@@ -201,6 +201,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Movie Mode (universal toggle): the tint is driven by the average colour of this mascot's
     // monitor, unless the mascot has a tint of its own (Tint action), which always wins.
     private boolean movieTintActive = false;
+    private float   movieR = -1f, movieG = -1f, movieB = -1f;   // last movie colour (a Tint action may reset the live one)
     private int     lastTintRgb = 0;
     private float   lastTintOpacity = 0f;
     // Lerped color channels for dynamic color expressions — current lerps toward target each tick.
@@ -1088,7 +1089,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                 // Dynamic tint: re-evaluate expressions each tick so tint tracks sensors
                 // even when the Tint action is no longer the active action.
-                if( tintVarMap != null && ( tintTargetVar != null || tintColorVar != null ) )
+                final boolean movieForced = Main.getInstance( ) != null && Main.getInstance( ).isMovieModeForced( this );
+                if( !movieForced && tintVarMap != null && ( tintTargetVar != null || tintColorVar != null ) )
                 {
                     if( tintTargetVar != null )
                     {
@@ -2211,8 +2213,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if( main == null ) return;
         final java.util.Properties pr = main.getProperties( );
         final boolean on = main.getMovieModeFor( this );
-        final boolean ownTint = tintVarMap != null || ( !movieTintActive && tintTargetOpacity > 0.001f );
-        if( ownTint ) return;
+        // The global switch never overrides a tint the mascot owns; the per-mascot/per-set one does.
+        final boolean forced = main.isMovieModeForced( this );
+        final boolean ownTint = !forced && ( tintVarMap != null || ( !movieTintActive && tintTargetOpacity > 0.001f ) );
+        if( ownTint ) { movieTintActive = false; return; }
         if( on )
         {
             final java.awt.Rectangle bb = getBounds( );
@@ -2225,13 +2229,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if( !movieTintActive )
             {
                 movieTintActive = true;
-                if( tintColor == null ) tintColor = new java.awt.Color( rgb );
-                tintCurrentR = tintColor.getRed( ); tintCurrentG = tintColor.getGreen( ); tintCurrentB = tintColor.getBlue( );
+                if( movieR >= 0f ) { tintCurrentR = movieR; tintCurrentG = movieG; tintCurrentB = movieB; }
+                else
+                {
+                    if( tintColor == null ) tintColor = new java.awt.Color( rgb );
+                    tintCurrentR = tintColor.getRed( ); tintCurrentG = tintColor.getGreen( ); tintCurrentB = tintColor.getBlue( );
+                }
             }
             tintLerpFactor = 0.06f;
             tintCurrentR += ( ( ( rgb >> 16 ) & 255 ) - tintCurrentR ) * tintLerpFactor;
             tintCurrentG += ( ( ( rgb >> 8 ) & 255 ) - tintCurrentG ) * tintLerpFactor;
             tintCurrentB += ( ( rgb & 255 ) - tintCurrentB ) * tintLerpFactor;
+            movieR = tintCurrentR; movieG = tintCurrentG; movieB = tintCurrentB;
             tintColor = new java.awt.Color( (int) tintCurrentR, (int) tintCurrentG, (int) tintCurrentB );
             tintTargetOpacity = strength;
         }
@@ -2239,7 +2248,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             tintTargetOpacity = 0f;
             tintLerpFactor = 0.1f;
-            if( tintCurrentOpacity <= 0.01f ) { tintCurrentOpacity = 0f; tintColor = null; movieTintActive = false; }
+            if( tintCurrentOpacity <= 0.01f ) { tintCurrentOpacity = 0f; tintColor = null; movieTintActive = false; movieR = -1f; }
         }
     }
 

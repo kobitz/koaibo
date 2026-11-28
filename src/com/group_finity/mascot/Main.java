@@ -1697,6 +1697,16 @@ public class Main
         return Boolean.parseBoolean( v );
     }
 
+    /** True when Movie Mode was switched on for this mascot or its image set specifically (right-click
+     *  menu), as opposed to the global Allowed Behaviours switch. Only then does it override the
+     *  mascot's own tint. */
+    public boolean isMovieModeForced( final Mascot mascot )
+    {
+        String v = properties.getProperty( "MovieMode.mascot" + mascot.getId( ) );
+        if( v == null ) v = properties.getProperty( "MovieMode.imageset." + mascot.getImageSet( ) );
+        return Boolean.parseBoolean( v );
+    }
+
     boolean toggleBooleanSetting( String propertyName, boolean defaultValue )
     {
         if( Boolean.parseBoolean( properties.getProperty( propertyName, defaultValue + "" ) ) )
