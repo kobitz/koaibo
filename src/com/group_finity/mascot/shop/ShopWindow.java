@@ -105,6 +105,7 @@ public final class ShopWindow extends JFrame
                 mi.addActionListener( ev -> browse( s[ 1 ] ) );
                 m.add( mi );
             }
+            com.group_finity.mascot.MenuStyle.popup( m );
             m.show( more, 0, more.getHeight() );
         } );
         top.add( more );

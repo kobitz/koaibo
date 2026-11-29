@@ -14,6 +14,8 @@ import java.awt.event.ItemEvent;
 import java.io.*;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import javax.swing.ImageIcon;
@@ -105,6 +107,9 @@ public class SettingsWindow extends javax.swing.JFrame
     private javax.swing.JComponent mascotSettingsPage;
     private javax.swing.JComponent appearanceSettingsPage;
     private SettingsNavigation settingsNavigation;
+    private final Map<String, javax.swing.JCheckBox> additionalOptions = new LinkedHashMap<>();
+    private javax.swing.JSpinner keepAliveControl;
+    private javax.swing.JSpinner resourceCapControl;
     private Boolean imageReloadRequired = false;
     private Boolean interactiveWindowReloadRequired = false;
     private Boolean environmentReloadRequired = false;
@@ -810,15 +815,14 @@ public class SettingsWindow extends javax.swing.JFrame
         appearance.addTab( "Theme Editor", themeEditor );
 
         final javax.swing.JPanel advanced = settingsColumn();
-        final javax.swing.JLabel advancedTitle = new javax.swing.JLabel( "Advanced configuration" );
+        final javax.swing.JLabel advancedTitle = new javax.swing.JLabel( "Performance & diagnostics" );
         advancedTitle.setFont( advancedTitle.getFont().deriveFont( java.awt.Font.BOLD, 16f ) );
         advancedTitle.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
         advanced.add( advancedTitle );
         advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
         final javax.swing.JTextArea advancedHelp = new javax.swing.JTextArea(
-                "Performance and diagnostic settings currently remain in conf/settings.properties.\n"
-                + "This section will gain editable controls in the polish pass.\n\n"
-                + "Examples: OllamaKeepAliveSec, OllamaResourceCap, BubbleNativeParking." );
+                "These options are read live by koaibo. Lower CPU limits may reduce contention, "
+                + "while longer model keep-alive avoids repeated model reloads at the cost of memory." );
         advancedHelp.setEditable( false );
         advancedHelp.setOpaque( false );
         advancedHelp.setLineWrap( true );
@@ -826,6 +830,37 @@ public class SettingsWindow extends javax.swing.JFrame
         advancedHelp.setFocusable( false );
         advancedHelp.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
         advanced.add( advancedHelp );
+        advanced.add( javax.swing.Box.createVerticalStrut( 16 ) );
+        final Properties appSettings = Main.getInstance().getProperties();
+        advanced.add( option( appSettings, "BubbleNativeParking", true,
+                "Reuse parked chat bubble windows" ) );
+        advanced.add( javax.swing.Box.createVerticalStrut( 16 ) );
+        final javax.swing.JLabel keepAliveLabel = new javax.swing.JLabel( "Ollama keep-alive (seconds)" );
+        keepAliveLabel.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( keepAliveLabel );
+        keepAliveControl = new javax.swing.JSpinner( new SpinnerNumberModel(
+                Math.max( 0, Math.min( 86400, intProperty( appSettings, "OllamaKeepAliveSec", 45 ) ) ),
+                0, 86400, 15 ) );
+        keepAliveControl.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        keepAliveControl.setMaximumSize( new Dimension( Integer.MAX_VALUE, 34 ) );
+        advanced.add( keepAliveControl );
+        advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
+        final javax.swing.JLabel resourceLabel = new javax.swing.JLabel( "Ollama CPU resource cap (0.10 - 1.00)" );
+        resourceLabel.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( resourceLabel );
+        final double resourceCap = Math.max( 0.1, Math.min( 1.0,
+                doubleProperty( appSettings, "OllamaResourceCap", 0.5 ) ) );
+        resourceCapControl = new javax.swing.JSpinner( new SpinnerNumberModel(
+                resourceCap, 0.1, 1.0, 0.025 ) );
+        resourceCapControl.setEditor( new javax.swing.JSpinner.NumberEditor( resourceCapControl, "0.000" ) );
+        resourceCapControl.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        resourceCapControl.setMaximumSize( new Dimension( Integer.MAX_VALUE, 34 ) );
+        advanced.add( resourceCapControl );
+        advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
+        final javax.swing.JLabel advancedNote = new javax.swing.JLabel(
+                "Other experimental settings remain in conf/settings.properties." );
+        advancedNote.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( advancedNote );
 
         // Preserve real colour/image samples when the dark settings palette is
         // applied to legacy controls. A swatch must never inherit the card fill.
@@ -883,15 +918,34 @@ public class SettingsWindow extends javax.swing.JFrame
     /** Separate the original General controls into logical pages without replacing them. */
     private void buildGeneralTab( final Properties properties )
     {
+        additionalOptions.clear();
         final javax.swing.JPanel general = settingsGrid();
         final javax.swing.JPanel mascots = settingsGrid();
         final javax.swing.JPanel page = settingsGrid();
         addRow( general, chkAlwaysOnTop, 2 );
         addRow( general, chkAlwaysOnTopDebugWindow, 2 );
+        addRow( general, new javax.swing.JLabel( "Desktop & sound" ), 14 );
+        addRow( general, option( properties, "Sounds", true,
+                Main.getInstance().getLanguageString( "SoundEffects", "Sound effects" ) ), 4 );
+        addRow( general, option( properties, "Multiscreen", true,
+                Main.getInstance().getLanguageString( "Multiscreen", "Multiple monitors" ) ), 4 );
+        addRow( general, option( properties, "ScreenLoop", false,
+                Main.getInstance().getLanguageString( "ScreenLoop", "Screen loop" ) ), 4 );
         addRow( mascots, chkAlwaysShowShimejiChooser, 2 );
         addRow( mascots, chkAlwaysShowInformationScreen, 2 );
+        addRow( mascots, new javax.swing.JLabel( "Global behavior defaults" ), 14 );
+        addRow( mascots, option( properties, "Breeding", true,
+                Main.getInstance().getLanguageString( "BreedingCloning", "Breeding / cloning" ) ), 4 );
+        addRow( mascots, option( properties, "Transients", true,
+                Main.getInstance().getLanguageString( "BreedingTransient", "Transient clones" ) ), 4 );
+        addRow( mascots, option( properties, "Transformation", true,
+                Main.getInstance().getLanguageString( "Transformation", "Transformations" ) ), 4 );
+        addRow( mascots, option( properties, "Throwing", true,
+                Main.getInstance().getLanguageString( "ThrowingWindows", "Throwing windows" ) ), 4 );
+        addRow( mascots, option( properties, "Collision", false,
+                Main.getInstance().getLanguageString( "MascotCollision", "Mascot collision" ) ), 4 );
         addRow( mascots, new javax.swing.JLabel(
-                "Choose Mascot and Allowed Behaviours remain in the tray menu." ), 12 );
+                "Per-mascot overrides remain in each mascot's right-click menu." ), 12 );
         for( final java.awt.Component c : new java.awt.Component[ ] {
                 lblOpacity, sldOpacity, lblScaling, sldScaling } )
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
@@ -985,6 +1039,28 @@ public class SettingsWindow extends javax.swing.JFrame
         page.setOpaque( false );
         page.setBorder( javax.swing.BorderFactory.createEmptyBorder( 8, 10, 8, 10 ) );
         return page;
+    }
+
+    private javax.swing.JCheckBox option( final Properties settings, final String key,
+                                          final boolean defaultValue, final String caption )
+    {
+        final javax.swing.JCheckBox checkbox = new javax.swing.JCheckBox( caption,
+                Boolean.parseBoolean( settings.getProperty( key, String.valueOf( defaultValue ) ) ) );
+        checkbox.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        additionalOptions.put( key, checkbox );
+        return checkbox;
+    }
+
+    private static int intProperty( final Properties settings, final String key, final int fallback )
+    {
+        try { return Integer.parseInt( settings.getProperty( key, String.valueOf( fallback ) ).trim() ); }
+        catch( final NumberFormatException ignored ) { return fallback; }
+    }
+
+    private static double doubleProperty( final Properties settings, final String key, final double fallback )
+    {
+        try { return Double.parseDouble( settings.getProperty( key, String.valueOf( fallback ) ).trim() ); }
+        catch( final NumberFormatException ignored ) { return fallback; }
     }
 
     private static javax.swing.JScrollPane settingsScroll( final javax.swing.JPanel page )
@@ -2787,6 +2863,30 @@ public class SettingsWindow extends javax.swing.JFrame
         try
         {
             Properties properties = Main.getInstance( ).getProperties( );
+            // Commit numeric editor text before saving anything. Invalid text
+            // must leave the window open, just like an uncommitted form field.
+            try
+            {
+                if( keepAliveControl != null ) keepAliveControl.commitEdit();
+                if( resourceCapControl != null ) resourceCapControl.commitEdit();
+            }
+            catch( final java.text.ParseException | IllegalArgumentException invalid )
+            {
+                JOptionPane.showMessageDialog( this, "Check the advanced numeric values.",
+                        "Invalid setting", JOptionPane.WARNING_MESSAGE );
+                return;
+            }
+            final int keepAliveSeconds = keepAliveControl == null ? 45
+                    : ( (Number)keepAliveControl.getValue() ).intValue();
+            final double cpuCapValue = resourceCapControl == null ? 0.5
+                    : ( (Number)resourceCapControl.getValue() ).doubleValue();
+            if( keepAliveSeconds < 0 || keepAliveSeconds > 86400
+                    || !Double.isFinite( cpuCapValue ) || cpuCapValue < 0.1 || cpuCapValue > 1.0 )
+            {
+                JOptionPane.showMessageDialog( this, "Keep-alive must be 0-86400 seconds and CPU cap 0.10-1.00.",
+                        "Setting out of range", JOptionPane.WARNING_MESSAGE );
+                return;
+            }
             String interactiveWindows = listData.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" );
             String interactiveWindowsBlacklist = blacklistData.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" );
             String[ ] windowArray = properties.getProperty( "WindowSize", "600x500" ).split( "x" );
@@ -2811,6 +2911,21 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "AlwaysShowInformationScreen", alwaysShowInformationScreen.toString( ) );
                 properties.setProperty( "AlwaysOnTopDebugWindow", alwaysOnTopDebugWindow.toString( ) );
                 properties.setProperty( "AlwaysOnTop", alwaysOnTop.toString( ) );
+                final javax.swing.JCheckBox collisionOption = additionalOptions.get( "Collision" );
+                if( collisionOption != null && collisionOption.isSelected()
+                        != Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) )
+                    properties.keySet().removeIf( key -> String.valueOf( key ).startsWith( "Collision.imageset." ) );
+                for( final Map.Entry<String, javax.swing.JCheckBox> option : additionalOptions.entrySet() )
+                    properties.setProperty( option.getKey(), String.valueOf( option.getValue().isSelected() ) );
+                if( additionalOptions.containsKey( "Sounds" ) )
+                    com.group_finity.mascot.sound.Sounds.setMuted(
+                            !additionalOptions.get( "Sounds" ).isSelected() );
+                if( keepAliveControl != null )
+                    properties.setProperty( "OllamaKeepAliveSec",
+                            String.valueOf( keepAliveSeconds ) );
+                if( resourceCapControl != null )
+                    properties.setProperty( "OllamaResourceCap", String.format( java.util.Locale.ROOT,
+                            "%.3f", cpuCapValue ) );
                 // Apply to all running mascots
                 for( com.group_finity.mascot.Mascot m : Main.getInstance( ).getManager( ).getMascotList( ) )
                     m.applyAlwaysOnTop( );

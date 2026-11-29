@@ -683,6 +683,13 @@ final class MascotPopupMenu
         popup.add( onlyOneMenu );
         popup.add( closeMenu );
 
+        // A compact, non-interactive companion card anchors the menu without
+        // changing the command order, submenus, or custom volume slider.
+        final String mascotName = m.getImageSet();
+        popup.insert( MenuStyle.header( mascotName,
+                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36 ), 0 );
+        MenuStyle.popup( popup );
+
         m.getWindow( ).asComponent( ).requestFocus( );
 
         // lightweight popups expect the shimeji window to draw them if they fall inside the shimeji window boundary

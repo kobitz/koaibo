@@ -9,6 +9,14 @@ public class DebugWindow extends javax.swing.JFrame
     public DebugWindow( )
     {
         initComponents( );
+        // The generated readouts and tab models remain intact; only their
+        // initial paint style changes. No work is added to live tick updates.
+        SettingsLook.styleTree( getContentPane() );
+        getContentPane().setBackground( SettingsLook.CARD );
+        if( getContentPane() instanceof javax.swing.JComponent content )
+            content.setOpaque( true );
+        setIconImages( WindowSupport.icons() );
+        setTitle( "koaibo - Statistics" );
     }
 
     /** This method is called from within the constructor to

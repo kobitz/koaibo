@@ -598,7 +598,11 @@ public class Main
                         // create the form and border
                         form = new JDialog( frame, false );
                         final JPanel panel = new JPanel( );
-                        panel.setBorder( new EmptyBorder( 5, 5, 5, 5 ) );
+                        panel.setBackground( SettingsLook.RAIL );
+                        panel.setBorder( javax.swing.BorderFactory.createCompoundBorder(
+                            javax.swing.BorderFactory.createLineBorder( SettingsLook.OUTLINE ),
+                            new EmptyBorder( 8, 10, 8, 10 ) ) );
+                        form.getContentPane().setBackground( SettingsLook.RAIL );
                         form.add( panel );
         
                         // buttons and action handling
@@ -870,6 +874,7 @@ public class Main
                                     {
                                     }
                                 } );
+                                MenuStyle.popup( behaviourPopup );
                                 behaviourPopup.show( btnAllowedBehaviours, 0, btnAllowedBehaviours.getHeight( ) );
                                 btnAllowedBehaviours.requestFocusInWindow( );
                             }
@@ -1317,6 +1322,7 @@ public class Main
                                     {
                                     }
                                 } );
+                                MenuStyle.popup( languagePopup );
                                 languagePopup.show( btnLanguage, 0, btnLanguage.getHeight( ) );
                                 btnLanguage.requestFocusInWindow( );
                             }
@@ -1341,6 +1347,12 @@ public class Main
                             }
                         } );
 
+                        for( final JButton button : new JButton[]{ btnCallShimeji,
+                                btnFollowCursor, btnReduceToOne, btnRestoreWindows,
+                                btnAllowedBehaviours, btnChooseShimeji, btnShop,
+                                btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
+                            SettingsLook.styleButton( button, button == btnSettings );
+
                         // layout
                         float scaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;
                         panel.setLayout( new java.awt.GridBagLayout( ) );
@@ -1348,6 +1360,9 @@ public class Main
                         gridBag.fill = GridBagConstraints.HORIZONTAL;
                         gridBag.gridx = 0;
                         gridBag.gridy = 0;
+                        gridBag.weightx = 1;
+                        panel.add( MenuStyle.header( "koaibo", "COMPANION CONTROL", 38 ), gridBag );
+                        gridBag.gridy++;
                         panel.add( btnCallShimeji, gridBag );
                         gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
                         gridBag.gridy++;
@@ -1394,11 +1409,10 @@ public class Main
                         width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnPauseAll.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnDismissAll.getText( ) ), width );
-                        panel.setPreferredSize( new Dimension( width + 64, 
-                                (int)( 24 * scaling ) + // 12 padding on top and bottom
-                                (int)( 80 * scaling ) + // 14 insets of 5 height normally (incl. the Get Mascots button)
-                                11 * metrics.getHeight( ) + // 11 button faces
-                                84 ) );
+                        // Derive height from the actual styled buttons. The
+                        // legacy fixed formula clipped taller controls.
+                        panel.setPreferredSize( new Dimension( width + 74,
+                                panel.getPreferredSize().height ) );
                         form.pack( );
                         
                         // setting location of the form
