@@ -8,6 +8,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Image;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -69,7 +70,7 @@ public final class SettingsNavigation extends JPanel
         rail.setPreferredSize( new Dimension( 236, 0 ) );
         final JPanel brand = new JPanel( new BorderLayout( 12, 0 ) );
         brand.setOpaque( false );
-        brand.add( new JLabel( new RobotIcon() ), BorderLayout.WEST );
+        brand.add( new JLabel( brandIcon() ), BorderLayout.WEST );
         final JPanel brandText = new JPanel( new BorderLayout( 0, 3 ) );
         brandText.setOpaque( false );
         final JLabel brandName = new JLabel( "koaibo" );
@@ -188,6 +189,17 @@ public final class SettingsNavigation extends JPanel
     {
         final Page page = pages.get( key );
         return page == null ? null : page.content;
+    }
+
+    private static Icon brandIcon()
+    {
+        // Use the same 112px koaibo artwork as the window/About icon.
+        // Scaling from the source at paint time keeps the visor, ears, and
+        // violet outline sharp at Windows 125% and 150% display scaling.
+        for( final Image source : WindowSupport.icons() )
+            if( source.getWidth( null ) >= 56 && source.getHeight( null ) >= 56 )
+                return WindowSupport.scaledIcon( source, 64 );
+        return new RobotIcon(); // portable fallback if img/ is unavailable
     }
 
     private static final class CategoryRenderer extends DefaultListCellRenderer
