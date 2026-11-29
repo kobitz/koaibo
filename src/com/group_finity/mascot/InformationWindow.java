@@ -13,13 +13,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.StringTokenizer;
 
@@ -33,7 +28,6 @@ import javax.swing.event.HyperlinkEvent;
  */
 public class InformationWindow extends javax.swing.JFrame
 {
-    private final Path themePath = Paths.get( ".", "conf", "theme.properties" );
     private String   imageSet;
     private String[] imageFilenames = { };
     private int      imageIndex = 0;
@@ -94,21 +88,8 @@ public class InformationWindow extends javax.swing.JFrame
         }
         
         // text
-        Properties themeProperties = new Properties( );
-        FileInputStream input;
-        try
-        {
-            input = new FileInputStream( themePath.toFile( ) );
-            themeProperties.load( input );
-        }
-        catch( FileNotFoundException ex )
-        {
-        }
-        catch( IOException ex )
-        {
-        }
-        Color textColour = Color.decode( themeProperties.getProperty( "nimrodlf.b", "#000000" ) );
-        Color linkColour = Color.decode( themeProperties.getProperty( "nimrodlf.p2", "#28B0F5" ) );
+        Color textColour = SettingsLook.TEXT;
+        Color linkColour = SettingsLook.ACCENT;
         
         final ResourceBundle language = Main.getInstance( ).getLanguageBundle( );
         setTitle( config.containsInformationKey( "Name" ) ? config.getInformation( "Name" ) : language.getString( "Information" ) );

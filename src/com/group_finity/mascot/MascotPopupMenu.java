@@ -727,7 +727,7 @@ final class MascotPopupMenu
                                         catch( final java.awt.IllegalComponentStateException ex )
                                         {
                                             // The popup was already closing (e.g. a menu item was just
-                                            // clicked); the NimROD look-and-feel then asks for the screen
+                                            // clicked); the popup peer may then ask for the screen
                                             // position of a component that is no longer showing. Harmless.
                                             log.log( java.util.logging.Level.FINE, "Popup already hidden", ex );
                                         }
@@ -757,7 +757,9 @@ final class MascotPopupMenu
                 monitor = device.getDefaultConfiguration().getBounds();
                 break;
             }
-        final Point location = MenuStyle.mascotPopupLocation( clicked, popup.getPreferredSize(), monitor );
+        final java.awt.Dimension menuSize = popup.getPreferredSize();
+        final Point location = MenuStyle.mascotPopupLocation( clicked, menuSize, monitor );
+        MenuStyle.setPointerCorner( popup, MenuStyle.closestCorner( clicked, location, menuSize ) );
         SwingUtilities.convertPointFromScreen( location, invoker );
         popup.show( invoker, location.x, location.y );
         // Capture the popup's screen rectangle so the native dismiss listener can tell
@@ -798,6 +800,15 @@ final class MascotPopupMenu
             final java.awt.Dimension sp = slider.getPreferredSize( );
             setPreferredSize( new java.awt.Dimension(
                 30 + sp.width, sp.height + 3 ) );
+        }
+
+        @Override protected void paintComponent( final java.awt.Graphics graphics )
+        {
+            // This row has no text or icon. A default JMenuItem UI can still
+            // draw its reserved leading-icon/check gutter as a tiny square.
+            // Paint only the surface; Swing paints the child slider afterward.
+            graphics.setColor( SettingsLook.RAIL );
+            graphics.fillRect( 0, 0, getWidth(), getHeight() );
         }
 
         @Override

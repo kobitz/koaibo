@@ -20,7 +20,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 
 **Right-click any mascot** for its menu:
 
-- **Mascot name or portrait** — click the identity card at the top to call another of that character; the name highlights on hover. When there's room, the context menu opens up-left from the mouse, with its pointed bottom-right corner at the click.
+- **Mascot name or portrait** — click the identity card at the top to call another of that character; the name highlights on hover. The context menu places its nearest pointed corner at your click, adjusting to the available space on the monitor.
 - **Set Behaviour** — directly trigger any animation/behavior (sit, climb, jump, and so on).
 - **Desktop & Tools** — restore windows, reveal statistics, and toggle Tooltip, Save Location, Manual Only, Assistant Mode, or Always On Top for this mascot.
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.
@@ -31,7 +31,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
 The **Mascots** section also shows your installed/active counts and links to the Mascot Library. Opening it from Settings asks before discarding unsaved edits. The **General** page contains Language; choose Done to apply a new language and reload the mascots. The tray still has a Language shortcut.
-Under **Appearance → Color Themes**, choose Koaibo Dark, Midnight Violet, Arctic Blue, Light, or Custom. The theme previews immediately, but only Done saves it; Cancel restores the previous colors. Change any of the nine color roles to create a Custom theme. The separate **Theme Editor** still edits the older NimROD controls.
+Under **Appearance → Color Themes**, choose Koaibo Dark, Midnight Violet, Arctic Blue, Light, or Custom. The theme previews immediately, but only Done saves it; Cancel restores the previous colors. Change any of the nine color roles to create a Custom theme. The same palette supplies the standard dialogs; the old Theme Editor and NimROD dependency have been retired.
 
 ## Hotkeys
 

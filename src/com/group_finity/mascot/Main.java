@@ -35,8 +35,6 @@ import com.group_finity.mascot.image.ImagePairs;
 import com.group_finity.mascot.imagesetchooser.ImageSetChooser;
 import com.group_finity.mascot.sound.Sounds;
 import com.joconner.i18n.Utf8ResourceBundleControl;
-import com.nilo.plaf.nimrod.NimRODLookAndFeel;
-import com.nilo.plaf.nimrod.NimRODTheme;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -233,8 +231,7 @@ public class Main
         {
         }
 
-        // The modern window and context-menu colors are separate from NimROD's
-        // legacy theme.properties editor. Load them before any UI is created.
+        // Use the same palette for modern windows and remaining standard dialogs.
         SettingsLook.applyPalette( AppearancePalettes.active( properties ) );
 
         // load languages
@@ -249,69 +246,18 @@ public class Main
             exit( );
         }
         
-        // load theme
+        // Install the built-in Swing look and feel. MenuDPI and the Ubuntu font
+        // remain supported; the obsolete legacy theme.properties is not read.
         try
         {
-            // default light theme
-            NimRODLookAndFeel lookAndFeel = new NimRODLookAndFeel( );
-            
-            // check for theme properties
-            NimRODTheme theme = null;
-            try
-            {
-                if( new File( Paths.get( "conf", "theme.properties" ).toString( ) ).isFile( ) )
-                {
-                    theme = new NimRODTheme( Paths.get( "conf", "theme.properties" ).toString( ) );
-                }
-            }
-            catch( Exception exc )
-            {
-                theme = null;
-            }
-            
-            if( theme == null )
-            {
-                // default back to light theme if not found/valid
-                theme = new NimRODTheme( );
-                theme.setPrimary1( Color.decode( "#1EA6EB" ) );
-                theme.setPrimary2( Color.decode( "#28B0F5" ) );
-                theme.setPrimary3( Color.decode( "#32BAFF" ) );
-                theme.setSecondary1( Color.decode( "#BCBCBE" ) );
-                theme.setSecondary2( Color.decode( "#C6C6C8" ) );
-                theme.setSecondary3( Color.decode( "#D0D0D2" ) );
-                theme.setMenuOpacity( 255 );
-                theme.setFrameOpacity( 255 );
-            }
-            
-            // handle menu size
             if( !properties.containsKey( "MenuDPI" ) )
             {
                 properties.setProperty( "MenuDPI", Math.max( java.awt.Toolkit.getDefaultToolkit( ).getScreenResolution( ), 96 ) + "" );
                 updateConfigFile( );
             }
             float menuScaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;
-            java.awt.Font font = UBUNTU_R.deriveFont( java.awt.Font.PLAIN, theme.getUserTextFont( ).getSize( ) * menuScaling );
-            theme.setFont( font );
-            
-            NimRODLookAndFeel.setCurrentTheme( theme );
-            JFrame.setDefaultLookAndFeelDecorated( true );
-            JDialog.setDefaultLookAndFeelDecorated( true );
-            // all done
-            lookAndFeel.initialize( );
-            UIManager.setLookAndFeel( lookAndFeel );
-
-            // Apply Ubuntu-R to every Swing component type that renders text in menus.
-            // NimROD's theme.setFont() covers most paths; these UIManager overrides
-            // catch the tray JPopupMenu and any components that bypass the theme font.
-            final javax.swing.plaf.FontUIResource ubuntuResource =
-                new javax.swing.plaf.FontUIResource( font );
-            for( java.util.Enumeration<Object> keys = UIManager.getDefaults( ).keys( ); keys.hasMoreElements( ); )
-            {
-                final Object key = keys.nextElement( );
-                final Object val = UIManager.get( key );
-                if( val instanceof javax.swing.plaf.FontUIResource )
-                    UIManager.put( key, ubuntuResource );
-            }
+            java.awt.Font font = UBUNTU_R.deriveFont( java.awt.Font.PLAIN, 12f * menuScaling );
+            AppLookAndFeel.install( font );
         }
         catch( Exception ex )
         {

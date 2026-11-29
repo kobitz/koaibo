@@ -28,19 +28,14 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
-import com.nilo.plaf.nimrod.NimRODLookAndFeel;
-import com.nilo.plaf.nimrod.NimRODTheme;
-import com.nilo.plaf.nimrod.NimRODFontDialog;
-import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.Path;
 
 /**
  * @author Kilkakon
@@ -48,10 +43,6 @@ import java.nio.file.Paths;
 public class SettingsWindow extends javax.swing.JFrame
 {
     private final Path configPath = Paths.get( ".", "conf", "settings.properties" );	// Config file name
-    private final Path themePath = Paths.get( ".", "conf", "theme.properties" );
-    private NimRODTheme theme;
-    private NimRODTheme oldTheme;
-    private NimRODLookAndFeel lookAndFeel;
     private final ArrayList<String> listData = new ArrayList<String>( );
     private final ArrayList<String> blacklistData = new ArrayList<String>( );
     private Boolean alwaysShowShimejiChooser = false;
@@ -281,29 +272,17 @@ public class SettingsWindow extends javax.swing.JFrame
                 blacklistData.add( item );
         lstInteractiveWindowsBlacklist.setListData( blacklistData.toArray( ) );
         
-        Properties themeProperties = new Properties( );
-        FileInputStream input;
-        try
-        {
-            input = new FileInputStream( themePath.toFile( ) );
-            themeProperties.load( input );
-        }
-        catch( FileNotFoundException ex )
-        {
-        }
-        catch( IOException ex )
-        {
-        }
-        primaryColour1 = Color.decode( themeProperties.getProperty( "nimrodlf.p1", "#1EA6EB" ) );
-        primaryColour2 = Color.decode( themeProperties.getProperty( "nimrodlf.p2", "#28B0F5" ) );
-        primaryColour3 = Color.decode( themeProperties.getProperty( "nimrodlf.p3", "#32BAFF" ) );
-        secondaryColour1 = Color.decode( themeProperties.getProperty( "nimrodlf.s1", "#BCBCBE" ) );
-        secondaryColour2 = Color.decode( themeProperties.getProperty( "nimrodlf.s2", "#C6C6C8" ) );
-        secondaryColour3 = Color.decode( themeProperties.getProperty( "nimrodlf.s3", "#D0D0D2" ) );
-        blackColour = Color.decode( themeProperties.getProperty( "nimrodlf.b", "#000000" ) );
-        whiteColour = Color.decode( themeProperties.getProperty( "nimrodlf.w", "#FFFFFF" ) );
-        menuOpacity = Integer.parseInt( properties.getProperty( "nimrodlf.menuOpacity", "255" ) ) / 255;
-        font = Font.decode( themeProperties.getProperty( "nimrodlf.font", "SansSerif-PLAIN-12" ) );
+        // The obsolete theme form remains in the generated template for now,
+        // but is no longer mounted or persisted. AppearancePalettes owns colors.
+        primaryColour1 = Color.decode( "#1EA6EB" );
+        primaryColour2 = Color.decode( "#28B0F5" );
+        primaryColour3 = Color.decode( "#32BAFF" );
+        secondaryColour1 = Color.decode( "#BCBCBE" );
+        secondaryColour2 = Color.decode( "#C6C6C8" );
+        secondaryColour3 = Color.decode( "#D0D0D2" );
+        blackColour = Color.BLACK;
+        whiteColour = Color.WHITE;
+        font = Font.decode( "SansSerif-PLAIN-12" );
         font = font.deriveFont( font.getSize( ) * menuScaling );
         pnlPrimaryColour1Preview.setBackground( primaryColour1 );
         txtPrimaryColour1.setText( String.format( "#%02X%02X%02X", primaryColour1.getRed( ), primaryColour1.getGreen( ), primaryColour1.getBlue( ) ) );
@@ -319,29 +298,7 @@ public class SettingsWindow extends javax.swing.JFrame
         txtBlackColour.setText( String.format( "#%02X%02X%02X", blackColour.getRed( ), blackColour.getGreen( ), blackColour.getBlue( ) ) );
         pnlWhiteColourPreview.setBackground( whiteColour );
         txtWhiteColour.setText( String.format( "#%02X%02X%02X", whiteColour.getRed( ), whiteColour.getGreen( ), whiteColour.getBlue( ) ) );
-        theme = new NimRODTheme( );
-        theme.setPrimary1( primaryColour1 );
-        theme.setPrimary2( primaryColour2 );
-        theme.setPrimary3( primaryColour3 );
-        theme.setSecondary1( secondaryColour1 );
-        theme.setSecondary2( secondaryColour2 );
-        theme.setSecondary3( secondaryColour3 );
-        theme.setBlack( blackColour );
-        theme.setWhite( whiteColour );
         sldMenuOpacity.setValue( (int)( menuOpacity * 100 ) );
-        theme.setFont( font );
-        oldTheme = new NimRODTheme( );
-        oldTheme.setPrimary1( primaryColour1 );
-        oldTheme.setPrimary2( primaryColour2 );
-        oldTheme.setPrimary3( primaryColour3 );
-        oldTheme.setSecondary1( secondaryColour1 );
-        oldTheme.setSecondary2( secondaryColour2 );
-        oldTheme.setSecondary3( secondaryColour3 );
-        oldTheme.setBlack( blackColour );
-        oldTheme.setWhite( whiteColour );
-        oldTheme.setMenuOpacity( (int)( menuOpacity * 255 ) );
-        oldTheme.setFont( font );
-        lookAndFeel = (NimRODLookAndFeel)UIManager.getLookAndFeel( );
         
         chkWindowModeEnabled.setSelected( windowedMode );
         spnWindowWidth.setBackground( txtBackgroundColour.getBackground( ) );
@@ -923,7 +880,11 @@ public class SettingsWindow extends javax.swing.JFrame
         {
             @Override public void windowClosed( final java.awt.event.WindowEvent e )
             {
-                if( !settingsCommitted ) SettingsLook.applyPalette( initialAppearancePalette );
+                if( !settingsCommitted )
+                {
+                    SettingsLook.applyPalette( initialAppearancePalette );
+                    AppLookAndFeel.applyPalette();
+                }
             }
         } );
         previewAppearancePalette();
@@ -934,6 +895,7 @@ public class SettingsWindow extends javax.swing.JFrame
     {
         if( selectedAppearancePalette == null ) return;
         SettingsLook.applyPalette( selectedAppearancePalette );
+        AppLookAndFeel.applyPalette();
         for( int i = 0; i < paletteChips.length; i++ )
         {
             if( paletteChips[i] != null ) paletteChips[i].setBackground( selectedAppearancePalette.get( i ) );
@@ -953,8 +915,6 @@ public class SettingsWindow extends javax.swing.JFrame
             SettingsLook.styleButton( btnCancel, false );
             SettingsLook.styleButton( btnDone, true );
         }
-        if( themeHelpKey == null ) showThemeIntro();
-        else updateThemeHelpText( themeHelpKey );
         repaint();
     }
 
@@ -968,8 +928,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {
         final java.awt.Component general = pnlTabs.getComponentAt( 0 );
         final java.awt.Component interactions = pnlTabs.getComponentAt( 1 );
-        final java.awt.Component themeEditor = pnlTabs.getComponentAt( 2 );
-        showThemeIntro();
         final java.awt.Component windowedModeSettings = pnlTabs.getComponentAt( 3 );
         final java.awt.Component about = pnlTabs.getComponentAt( 4 );
 
@@ -977,7 +935,6 @@ public class SettingsWindow extends javax.swing.JFrame
         appearance.addTab( "Mascot Display & Effects", appearanceSettingsPage );
         appearance.addTab( "Windowed Mode", windowedModeSettings );
         appearance.addTab( "Color Themes", createAppearanceThemesPage( Main.getInstance().getProperties() ) );
-        appearance.addTab( "Theme Editor", themeEditor );
 
         final javax.swing.JPanel advanced = settingsColumn();
         final javax.swing.JLabel advancedTitle = new javax.swing.JLabel( "Performance & diagnostics" );
@@ -3131,8 +3088,6 @@ public class SettingsWindow extends javax.swing.JFrame
             String interactiveWindowsBlacklist = blacklistData.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" );
             String[ ] windowArray = properties.getProperty( "WindowSize", "600x500" ).split( "x" );
             Dimension window = new Dimension( Integer.parseInt( windowArray[ 0 ] ), Integer.parseInt( windowArray[ 1 ] ) );
-            float menuScaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;
-
             environmentReloadRequired = properties.getProperty( "Environment", "generic" ).equals( "virtual" ) != windowedMode ||
                                         !window.equals( windowSize ) ||
                                         !Color.decode( properties.getProperty( "Background", "#00FF00" ) ).equals( backgroundColour ) ||
@@ -3244,33 +3199,6 @@ public class SettingsWindow extends javax.swing.JFrame
             com.group_finity.mascot.assistant.AssistantShared.ollamaClient = null;
             com.group_finity.mascot.assistant.SituationModel.resetConfig( );
 
-            FileOutputStream themeOutput = new FileOutputStream( themePath.toFile( ) );
-            try
-            {
-                properties = new Properties( );
-                properties.setProperty( "nimrodlf.p1", String.format( "#%02X%02X%02X", primaryColour1.getRed( ), primaryColour1.getGreen( ), primaryColour1.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.p2", String.format( "#%02X%02X%02X", primaryColour2.getRed( ), primaryColour2.getGreen( ), primaryColour2.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.p3", String.format( "#%02X%02X%02X", primaryColour3.getRed( ), primaryColour3.getGreen( ), primaryColour3.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.s1", String.format( "#%02X%02X%02X", secondaryColour1.getRed( ), secondaryColour1.getGreen( ), secondaryColour1.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.s2", String.format( "#%02X%02X%02X", secondaryColour2.getRed( ), secondaryColour2.getGreen( ), secondaryColour2.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.s3", String.format( "#%02X%02X%02X", secondaryColour3.getRed( ), secondaryColour3.getGreen( ), secondaryColour3.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.b", String.format( "#%02X%02X%02X", blackColour.getRed( ), blackColour.getGreen( ), blackColour.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.w", String.format( "#%02X%02X%02X", whiteColour.getRed( ), whiteColour.getGreen( ), whiteColour.getBlue( ) ) );
-                properties.setProperty( "nimrodlf.menuOpacity", String.valueOf( (int)( menuOpacity * 255 ) ) );
-                properties.setProperty( "nimrodlf.frameOpacity", "255" );
-                properties.setProperty( "nimrodlf.font", String.format( "%s-%s-%d", 
-                                                                        font.getName( ),
-                                                                        font.getStyle( ) == Font.PLAIN ? "PLAIN" : 
-                                                                        font.getStyle( ) == Font.BOLD ? "BOLD" :
-                                                                        font.getStyle( ) == Font.ITALIC ? "ITALIC" :
-                                                                        "BOLDITALIC",
-                                                                        (int)( font.getSize( ) / menuScaling ) ) );
-                properties.store( themeOutput, null );
-            }
-            finally
-            {
-                themeOutput.close( );
-            }
         }
         catch( Exception e )
         {
@@ -3281,8 +3209,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private void btnCancelActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnCancelActionPerformed
     {//GEN-HEADEREND:event_btnCancelActionPerformed
         if( initialAppearancePalette != null ) SettingsLook.applyPalette( initialAppearancePalette );
-        theme = oldTheme;
-        refreshTheme( );
+        AppLookAndFeel.applyPalette();
         dispose( );
     }//GEN-LAST:event_btnCancelActionPerformed
 
@@ -3480,16 +3407,12 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnWhiteColourChangeActionPerformed
         updateThemeHelpText( "WhiteColourHelpText" );
         whiteColour = chooseColour( whiteColour, txtWhiteColour, pnlWhiteColourPreview, "ChooseColour" );
-        theme.setWhite( whiteColour );
-        refreshTheme( );
     }//GEN-LAST:event_btnWhiteColourChangeActionPerformed
 
     private void btnBlackColourChangeActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnBlackColourChangeActionPerformed
     {//GEN-HEADEREND:event_btnBlackColourChangeActionPerformed
         updateThemeHelpText( "BlackColourHelpText" );
         blackColour = chooseColour( blackColour, txtBlackColour, pnlBlackColourPreview, "ChooseColour" );
-        theme.setBlack( blackColour );
-        refreshTheme( );
     }//GEN-LAST:event_btnBlackColourChangeActionPerformed
 
     private void sldMenuOpacityStateChanged(javax.swing.event.ChangeEvent evt)//GEN-FIRST:event_sldMenuOpacityStateChanged
@@ -3501,7 +3424,6 @@ public class SettingsWindow extends javax.swing.JFrame
             else
             {
                 menuOpacity = sldMenuOpacity.getValue( ) / 100.0;
-                theme.setMenuOpacity( (int)( menuOpacity * 255 ) );
             }
         }
     }//GEN-LAST:event_sldMenuOpacityStateChanged
@@ -3510,8 +3432,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnSecondaryColour3ChangeActionPerformed
         updateThemeHelpText( "SecondaryColour3HelpText" );
         secondaryColour3 = chooseColour( secondaryColour3, txtSecondaryColour3, pnlSecondaryColour3Preview, "ChooseColour" );
-        theme.setSecondary3( secondaryColour3 );
-        refreshTheme( );
     }//GEN-LAST:event_btnSecondaryColour3ChangeActionPerformed
 
     private void txtSecondaryColour3FocusLost(java.awt.event.FocusEvent evt)//GEN-FIRST:event_txtSecondaryColour3FocusLost
@@ -3524,8 +3444,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setSecondary3( secondaryColour3 );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3535,8 +3453,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnSecondaryColour2ChangeActionPerformed
         updateThemeHelpText( "SecondaryColour2HelpText" );
         secondaryColour2 = chooseColour( secondaryColour2, txtSecondaryColour2, pnlSecondaryColour2Preview, "ChooseColour" );
-        theme.setSecondary2( secondaryColour2 );
-        refreshTheme( );
     }//GEN-LAST:event_btnSecondaryColour2ChangeActionPerformed
 
     private void txtSecondaryColour2FocusLost(java.awt.event.FocusEvent evt)//GEN-FIRST:event_txtSecondaryColour2FocusLost
@@ -3549,8 +3465,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setSecondary2( secondaryColour2 );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3560,8 +3474,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnSecondaryColour1ChangeActionPerformed
         updateThemeHelpText( "SecondaryColour1HelpText" );
         secondaryColour1 = chooseColour( secondaryColour1, txtSecondaryColour1, pnlSecondaryColour1Preview, "ChooseColour" );
-        theme.setSecondary1( secondaryColour1 );
-        refreshTheme( );
     }//GEN-LAST:event_btnSecondaryColour1ChangeActionPerformed
 
     private void txtSecondaryColour1FocusLost(java.awt.event.FocusEvent evt)//GEN-FIRST:event_txtSecondaryColour1FocusLost
@@ -3574,8 +3486,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setSecondary1( secondaryColour1 );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3585,8 +3495,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnPrimaryColour2ChangeActionPerformed
         updateThemeHelpText( "PrimaryColour2HelpText" );
         primaryColour2 = chooseColour( primaryColour2, txtPrimaryColour2, pnlPrimaryColour2Preview, "ChooseColour" );
-        theme.setPrimary2( primaryColour2 );
-        refreshTheme( );
     }//GEN-LAST:event_btnPrimaryColour2ChangeActionPerformed
 
     private void txtPrimaryColour2FocusLost(java.awt.event.FocusEvent evt)//GEN-FIRST:event_txtPrimaryColour2FocusLost
@@ -3599,8 +3507,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setPrimary2( primaryColour2 );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3610,8 +3516,6 @@ public class SettingsWindow extends javax.swing.JFrame
     {//GEN-HEADEREND:event_btnPrimaryColour1ChangeActionPerformed
         updateThemeHelpText( "PrimaryColour1HelpText" );
         primaryColour1 = chooseColour( primaryColour1, txtPrimaryColour1, pnlPrimaryColour1Preview, "ChooseColour" );
-        theme.setPrimary1( primaryColour1 );
-        refreshTheme( );
     }//GEN-LAST:event_btnPrimaryColour1ChangeActionPerformed
     
     private void btnResetActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnResetActionPerformed
@@ -3643,17 +3547,7 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlWhiteColourPreview.setBackground( whiteColour );
         txtWhiteColour.setText( String.format( "#%02X%02X%02X", whiteColour.getRed( ), whiteColour.getGreen( ), whiteColour.getBlue( ) ) );
         menuOpacity = 1.0;
-        theme.setPrimary1( primaryColour1 );
-        theme.setPrimary2( primaryColour2 );
-        theme.setPrimary3( primaryColour3 );
-        theme.setSecondary1( secondaryColour1 );
-        theme.setSecondary2( secondaryColour2 );
-        theme.setSecondary3( secondaryColour3 );
-        theme.setBlack( blackColour );
-        theme.setWhite( whiteColour );
-        theme.setFont( font );
         sldMenuOpacity.setValue( (int)( menuOpacity * 100 ) );
-        refreshTheme( );
         pnlEditorPane.setText( "" );
         colourWasChanged = false;
         suppressTextChanged = false;
@@ -3661,17 +3555,8 @@ public class SettingsWindow extends javax.swing.JFrame
 
     private void btnChangeFontActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnChangeFontActionPerformed
     {//GEN-HEADEREND:event_btnChangeFontActionPerformed
-        JFrame frame = this;
-        NimRODFontDialog dialog = new NimRODFontDialog( frame, font );
-        dialog.pack( );
-        dialog.setLocationRelativeTo( frame );
-        dialog.setVisible( true );
-        font = dialog.getSelectedFont( );
-        if( !dialog.isCanceled( ) )
-        {
-            theme.setFont( font );
-            refreshTheme( );
-        }
+        // The legacy theme form is no longer exposed. Fonts for the app are
+        // configured at startup using MenuDPI and the bundled Ubuntu face.
     }//GEN-LAST:event_btnChangeFontActionPerformed
 
     private void txtPrimaryColour1FocusLost(java.awt.event.FocusEvent evt)//GEN-FIRST:event_txtPrimaryColour1FocusLost
@@ -3684,8 +3569,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setPrimary1( primaryColour1 );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3701,8 +3584,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setBlack( blackColour );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3718,8 +3599,6 @@ public class SettingsWindow extends javax.swing.JFrame
                     if( colourWasChanged )
                     {
                         colourWasChanged = false;
-                        theme.setWhite( whiteColour );
-                        refreshTheme( );
                     }
                 }
             } );
@@ -3866,11 +3745,7 @@ public class SettingsWindow extends javax.swing.JFrame
     {
         themeHelpKey = null;
         pnlEditorPane.setBackground( SettingsLook.CARD );
-        pnlEditorPane.setText( "<html><font color='" + AppearancePalettes.hex( SettingsLook.TEXT )
-                + "'><b>Legacy theme color guide</b>"
-                + "<p>Select a color field to see what it changes. These colors control "
-                + "the older NimROD controls; Color Themes changes the modern interface.</p>"
-                + "<p>Your custom NimROD settings remain editable here.</p></font></html>" );
+        pnlEditorPane.setText( "" );
         pnlEditorPane.setCaretPosition( 0 );
     }
 
@@ -3925,26 +3800,6 @@ public class SettingsWindow extends javax.swing.JFrame
         
         lblBackgroundImage.setIcon( new ImageIcon( image ) );
         lblBackgroundImage.setPreferredSize( new Dimension( image.getWidth( null ), image.getHeight( null ) ) );
-    }
-    
-    private void refreshTheme( )
-    {
-        try
-        {
-            NimRODLookAndFeel.setCurrentTheme( theme );
-            UIManager.setLookAndFeel( lookAndFeel );
-            SwingUtilities.updateComponentTreeUI( this );
-            if( settingsNavigation != null )
-            {
-                settingsNavigation.restylePages();
-                SettingsLook.styleButton( btnCancel, false );
-                SettingsLook.styleButton( btnDone, true );
-            }
-            pack( );
-        }
-        catch( UnsupportedLookAndFeelException ex )
-        {
-        }
     }
     
     // Variables declaration - do not modify//GEN-BEGIN:variables

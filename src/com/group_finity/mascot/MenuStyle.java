@@ -69,6 +69,7 @@ public final class MenuStyle
     private static final int CORNER_RADIUS = 28;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
     private static final String POINTER_CORNER_KEY = "koaibo.pointerCorner";
+    enum PointerCorner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
     private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
     private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
     private static final ExecutorService THUMBNAIL_WORKER = Executors.newSingleThreadExecutor( task ->
@@ -86,7 +87,7 @@ public final class MenuStyle
                 BorderFactory.createEmptyBorder( 3, 5, 3, 5 ) );
     }
 
-    /** The embedded volume slider keeps its existing event routing with no NimROD white track/frame. */
+    /** The embedded volume slider keeps its existing event routing and custom track. */
     static void slider( final JSlider slider )
     {
         slider.setBorder( BorderFactory.createEmptyBorder() );
@@ -326,9 +327,8 @@ public final class MenuStyle
     /** Only called after all items have been added, including nested menus. */
     public static void popup( final JPopupMenu menu )
     {
-        // NimRODPopupMenuUI overrides both update() and getPopup(), adding its
-        // own pale edge/background capture around the menu. Our locally styled
-        // popups must use the plain Swing popup peer and paint their own border.
+        // The local popup owns its window/background instead of inheriting a
+        // global look-and-feel's popup rendering.
         menu.setUI( new BasicPopupMenuUI() );
         menu.setOpaque( true );
         menu.setBackground( SettingsLook.RAIL );
@@ -352,10 +352,10 @@ public final class MenuStyle
         }
     }
 
-    /** The mascot's primary popup points at the click with a square lower-right corner. */
+    /** The mascot's primary popup has one corner reserved for the cursor. */
     static void mascotPopup( final JPopupMenu menu )
     {
-        menu.putClientProperty( POINTER_CORNER_KEY, Boolean.TRUE );
+        menu.putClientProperty( POINTER_CORNER_KEY, PointerCorner.BOTTOM_RIGHT );
         popup( menu );
     }
 
@@ -371,29 +371,50 @@ public final class MenuStyle
                 Math.max( monitor.y, Math.min( y, monitor.y + monitor.height - popupSize.height ) ) );
     }
 
-    private static boolean pointsToCursor( final Component component )
+    /** Identify the actual corner nearest the click after placement/clamping. */
+    static PointerCorner closestCorner( final Point click, final Point location,
+                                        final Dimension popupSize )
+    {
+        final boolean left = Math.abs( click.x - location.x )
+                <= Math.abs( click.x - ( location.x + popupSize.width ) );
+        final boolean top = Math.abs( click.y - location.y )
+                <= Math.abs( click.y - ( location.y + popupSize.height ) );
+        return top ? ( left ? PointerCorner.TOP_LEFT : PointerCorner.TOP_RIGHT )
+                : ( left ? PointerCorner.BOTTOM_LEFT : PointerCorner.BOTTOM_RIGHT );
+    }
+
+    static void setPointerCorner( final JPopupMenu menu, final PointerCorner corner )
+    {
+        menu.putClientProperty( POINTER_CORNER_KEY, corner );
+    }
+
+    private static PointerCorner pointerCorner( final Component component )
     {
         return component instanceof JPopupMenu popup
-                && Boolean.TRUE.equals( popup.getClientProperty( POINTER_CORNER_KEY ) );
+                && popup.getClientProperty( POINTER_CORNER_KEY ) instanceof PointerCorner corner
+                ? corner : null;
     }
 
     /** Both the peer's shape and our painted border use this same contour. */
     private static Shape popupShape( final double x, final double y,
                                      final double width, final double height,
-                                     final boolean pointedBottomRight )
+                                     final PointerCorner pointer )
     {
         final double r = Math.min( CORNER_RADIUS / 2.0, Math.min( width, height ) / 2.0 );
         final Path2D.Double shape = new Path2D.Double();
-        shape.moveTo( x + r, y );
-        shape.lineTo( x + width - r, y );
-        shape.quadTo( x + width, y, x + width, y + r );
-        shape.lineTo( x + width, y + height - ( pointedBottomRight ? 0 : r ) );
-        if( !pointedBottomRight )
-            shape.quadTo( x + width, y + height, x + width - r, y + height );
-        shape.lineTo( x + r, y + height );
-        shape.quadTo( x, y + height, x, y + height - r );
-        shape.lineTo( x, y + r );
-        shape.quadTo( x, y, x + r, y );
+        final double tl = pointer == PointerCorner.TOP_LEFT ? 0 : r;
+        final double tr = pointer == PointerCorner.TOP_RIGHT ? 0 : r;
+        final double br = pointer == PointerCorner.BOTTOM_RIGHT ? 0 : r;
+        final double bl = pointer == PointerCorner.BOTTOM_LEFT ? 0 : r;
+        shape.moveTo( x + tl, y );
+        shape.lineTo( x + width - tr, y );
+        if( tr > 0 ) shape.quadTo( x + width, y, x + width, y + tr );
+        shape.lineTo( x + width, y + height - br );
+        if( br > 0 ) shape.quadTo( x + width, y + height, x + width - br, y + height );
+        shape.lineTo( x + bl, y + height );
+        if( bl > 0 ) shape.quadTo( x, y + height, x, y + height - bl );
+        shape.lineTo( x, y + tl );
+        if( tl > 0 ) shape.quadTo( x, y, x + tl, y );
         shape.closePath();
         return shape;
     }
@@ -401,7 +422,7 @@ public final class MenuStyle
     /** Tray dialog and popup border share the exact same outer contour. */
     static Shape roundedWindowShape( final int width, final int height )
     {
-        return popupShape( 0, 0, width, height, false );
+        return popupShape( 0, 0, width, height, null );
     }
 
     /** Native popup windows need a matching clip; otherwise the outer corners stay square. */
@@ -422,14 +443,14 @@ public final class MenuStyle
                     if( !( window instanceof JWindow ) ) return;
                     try
                     {
-                        // NimROD can leave a pale native popup/root-pane backing
-                        // around the custom dark rounded menu on Windows.
+                        // Keep the heavyweight popup's native clip in sync with
+                        // the same contour used by the menu border.
                         final JWindow popupWindow = (JWindow) window;
                         popupWindow.setBackground( SettingsLook.RAIL );
                         popupWindow.getContentPane().setBackground( SettingsLook.RAIL );
                         popupWindow.getRootPane().setBorder( BorderFactory.createEmptyBorder() );
                         window.setShape( popupShape( 0, 0, window.getWidth(),
-                                window.getHeight(), pointsToCursor( menu ) ) );
+                                window.getHeight(), pointerCorner( menu ) ) );
                         shapedWindow = window;
                     }
                     catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
@@ -483,7 +504,7 @@ public final class MenuStyle
                 g.setColor( SettingsLook.OUTLINE );
                 g.setStroke( new BasicStroke( 1f ) );
                 g.draw( popupShape( x + 0.5, y + 0.5,
-                        width - 1, height - 1, pointsToCursor( c ) ) );
+                        width - 1, height - 1, pointerCorner( c ) ) );
             }
             finally { g.dispose(); }
         }

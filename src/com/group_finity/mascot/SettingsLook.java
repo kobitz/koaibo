@@ -30,8 +30,8 @@ import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import javax.swing.text.JTextComponent;
 
 /**
- * Lightweight palette for koaibo settings and management windows. No global LookAndFeel
- * replacement, blur, timer, transparency animation, or native window is used.
+ * Lightweight palette for koaibo settings and management windows. Standard
+ * dialogs use AppLookAndFeel, while these windows paint their own controls.
  */
 public final class SettingsLook
 {
@@ -81,9 +81,7 @@ public final class SettingsLook
             scroll.setViewportBorder( null );
             scroll.setBackground( CARD );
             scroll.setOpaque( false );
-            // Legacy NimROD themes colour the viewport, even when the page's
-            // grid panel is transparent. Give the viewport its own stable
-            // card fill so light and user-edited themes cannot show through.
+            // Keep the viewport filled even when the page itself is transparent.
             scroll.getViewport().setBackground( CARD );
             scroll.getViewport().setOpaque( true );
             final Component view = scroll.getViewport().getView();
@@ -103,9 +101,8 @@ public final class SettingsLook
         if( component instanceof JPanel panel )
         {
             // Ordinary form panels are layout containers, not color previews.
-            // Their NimROD background may already be stale after a live theme
-            // change, so checking it against UIManager's current default is
-            // unreliable. Real preview swatches are explicitly marked above.
+            // Backgrounds can be stale after a live theme preview. Real color
+            // preview swatches are explicitly marked above.
             panel.setOpaque( false );
         }
         if( component instanceof JLabel label )
@@ -127,8 +124,8 @@ public final class SettingsLook
             }
             else if( text instanceof javax.swing.JEditorPane )
             {
-                // The legacy theme help pane is read-only HTML. Without an
-                // explicit background it keeps NimROD's bright white fill.
+                // Read-only HTML panes need an explicit background so they
+                // do not show their look-and-feel's default fill.
                 text.setBackground( CARD );
                 text.setOpaque( true );
                 text.setBorder( BorderFactory.createEmptyBorder( 12, 12, 12, 12 ) );

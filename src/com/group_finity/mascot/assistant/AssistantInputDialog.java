@@ -87,8 +87,8 @@ public class AssistantInputDialog
             }
         });
 
-        // Use a custom-painted JPanel instead of JButton to bypass NimROD LAF
-        // button chrome, which ignores setBorderPainted/setBorder entirely.
+        // Use a custom-painted JPanel instead of JButton so the action keeps
+        // the intended appearance independently of built-in button chrome.
         final JPanel sendBtn = new JPanel( new java.awt.GridBagLayout() )
         {
             @Override protected void paintComponent( final Graphics g )

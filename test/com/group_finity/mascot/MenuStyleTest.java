@@ -1,6 +1,8 @@
 package com.group_finity.mascot;
 
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -34,6 +36,22 @@ public final class MenuStyleTest
     {
         SwingUtilities.invokeAndWait( () ->
         {
+            try { AppLookAndFeel.install( new Font( "SansSerif", Font.PLAIN, 13 ) ); }
+            catch( final javax.swing.UnsupportedLookAndFeelException error )
+            { throw new AssertionError( "the built-in UI must initialize", error ); }
+            check( javax.swing.UIManager.getLookAndFeel() instanceof javax.swing.plaf.metal.MetalLookAndFeel,
+                    "the app no longer initializes the third-party look and feel" );
+            check( SettingsLook.TEXT.equals( javax.swing.UIManager.getColor( "Label.foreground" ) ),
+                    "standard dialogs inherit the modern palette" );
+            SettingsLook.applyPalette( AppearancePalettes.LIGHT );
+            AppLookAndFeel.applyPalette();
+            check( AppearancePalettes.LIGHT.get( 7 ).equals(
+                            javax.swing.UIManager.getColor( "Label.foreground" ) )
+                            && AppearancePalettes.LIGHT.get( 0 ).equals(
+                            javax.swing.UIManager.getColor( "OptionPane.background" ) ),
+                    "standard dialogs follow the light appearance preset" );
+            SettingsLook.applyPalette( AppearancePalettes.DARK );
+            AppLookAndFeel.applyPalette();
             final JPopupMenu popup = new JPopupMenu();
             final JPanel header = MenuStyle.header( "koaibo", "MASCOT 1 | ACTIVE", 36 );
             final JMenuItem action = new JMenuItem( "Follow Cursor" );
@@ -81,6 +99,32 @@ public final class MenuStyleTest
             mascotGraphics.dispose();
             check( ( mascotBorder.getRGB( 209, 89 ) >>> 24 ) != 0,
                     "mascot context menu keeps a pointed lower-right anchor" );
+            for( final MenuStyle.PointerCorner corner : MenuStyle.PointerCorner.values() )
+            {
+                MenuStyle.setPointerCorner( mascotMenu, corner );
+                final BufferedImage corners = new BufferedImage( 210, 90, BufferedImage.TYPE_INT_ARGB );
+                final Graphics2D g = corners.createGraphics();
+                mascotMenu.getBorder().paintBorder( mascotMenu, g, 0, 0, 210, 90 );
+                g.dispose();
+                final int x = corner == MenuStyle.PointerCorner.TOP_LEFT
+                        || corner == MenuStyle.PointerCorner.BOTTOM_LEFT ? 0 : 209;
+                final int y = corner == MenuStyle.PointerCorner.TOP_LEFT
+                        || corner == MenuStyle.PointerCorner.TOP_RIGHT ? 0 : 89;
+                check( ( corners.getRGB( x, y ) >>> 24 ) > 0,
+                        "pointed corner is drawn at " + corner );
+            }
+            check( MenuStyle.PointerCorner.BOTTOM_RIGHT == MenuStyle.closestCorner(
+                    new Point( 800, 600 ), new Point( 600, 300 ), new Dimension( 200, 300 ) ),
+                    "up-left popup points from lower-right" );
+            check( MenuStyle.PointerCorner.TOP_LEFT == MenuStyle.closestCorner(
+                    new Point( 40, 50 ), new Point( 40, 50 ), new Dimension( 200, 300 ) ),
+                    "down-right popup points from upper-left" );
+            check( MenuStyle.PointerCorner.TOP_RIGHT == MenuStyle.closestCorner(
+                    new Point( 800, 50 ), new Point( 600, 50 ), new Dimension( 200, 300 ) ),
+                    "down-left popup points from upper-right" );
+            check( MenuStyle.PointerCorner.BOTTOM_LEFT == MenuStyle.closestCorner(
+                    new Point( 40, 600 ), new Point( 40, 300 ), new Dimension( 200, 300 ) ),
+                    "up-right popup points from lower-left" );
             check( new Point( 600, 300 ).equals( MenuStyle.mascotPopupLocation(
                     new Point( 800, 600 ), new java.awt.Dimension( 200, 300 ),
                     new Rectangle( 0, 0, 1920, 1080 ) ) ),

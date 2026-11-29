@@ -15,7 +15,6 @@ koaibo stands on a lot of other people's work. Thank you to all of them.
 - **JNativeHook** - global keyboard and mouse hooks.
 - **Nashorn (standalone)** - the JavaScript engine for XML conditions.
 - **ASM** - bytecode library used by Nashorn.
-- **NimROD Look and Feel** - Swing theme.
 - **AbsoluteLayout** (NetBeans) - settings window layout.
 
 ## Local AI and data services
