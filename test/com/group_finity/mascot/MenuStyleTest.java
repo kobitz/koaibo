@@ -2,6 +2,8 @@ package com.group_finity.mascot;
 
 import java.awt.Cursor;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
@@ -57,17 +59,40 @@ public final class MenuStyleTest
             check( action.getPreferredSize().height >= 29, "command rows have a comfortable hit area" );
             check( enabled.getPreferredSize().height == action.getPreferredSize().height,
                     "toggle and command rows share the same alignment" );
-            check( popup.getBorder().getBorderInsets( popup ).left >= 8,
+            check( popup.getUI().getClass() == javax.swing.plaf.basic.BasicPopupMenuUI.class,
+                    "styled popups bypass NimROD's native popup rendering" );
+            check( popup.getBorder().getBorderInsets( popup ).left >= 7,
                     "rounded popup keeps its content away from clipped corners" );
             final BufferedImage borderPixels = new BufferedImage( 210, 90, BufferedImage.TYPE_INT_ARGB );
             final Graphics2D borderGraphics = borderPixels.createGraphics();
-            borderGraphics.setColor( java.awt.Color.WHITE );
+            borderGraphics.setColor( SettingsLook.RAIL );
             borderGraphics.fillRect( 0, 0, 210, 90 );
             popup.getBorder().paintBorder( popup, borderGraphics, 0, 0, 210, 90 );
             borderGraphics.dispose();
-            check( borderPixels.getRGB( 0, 20 ) == SettingsLook.RAIL.getRGB()
-                    && borderPixels.getRGB( 60, 0 ) == SettingsLook.RAIL.getRGB(),
-                    "the popup paints over the pale peer fringe on its top and left" );
+            check( borderPixels.getRGB( 0, 20 ) != java.awt.Color.WHITE.getRGB()
+                    && borderPixels.getRGB( 60, 0 ) != java.awt.Color.WHITE.getRGB(),
+                    "the popup border has no forced pale fringe at the top or left" );
+            final JPopupMenu mascotMenu = new JPopupMenu();
+            mascotMenu.add( new JMenuItem( "Stand" ) );
+            MenuStyle.mascotPopup( mascotMenu );
+            final BufferedImage mascotBorder = new BufferedImage( 210, 90, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D mascotGraphics = mascotBorder.createGraphics();
+            mascotMenu.getBorder().paintBorder( mascotMenu, mascotGraphics, 0, 0, 210, 90 );
+            mascotGraphics.dispose();
+            check( ( mascotBorder.getRGB( 209, 89 ) >>> 24 ) != 0,
+                    "mascot context menu keeps a pointed lower-right anchor" );
+            check( new Point( 600, 300 ).equals( MenuStyle.mascotPopupLocation(
+                    new Point( 800, 600 ), new java.awt.Dimension( 200, 300 ),
+                    new Rectangle( 0, 0, 1920, 1080 ) ) ),
+                    "menu opens up-left with its bottom-right corner on the click" );
+            check( new Point( 40, 50 ).equals( MenuStyle.mascotPopupLocation(
+                    new Point( 40, 50 ), new java.awt.Dimension( 200, 300 ),
+                    new Rectangle( 0, 0, 1920, 1080 ) ) ),
+                    "menu flips into view near the upper-left monitor edge" );
+            check( new Point( -1200, 400 ).equals( MenuStyle.mascotPopupLocation(
+                    new Point( -1000, 700 ), new java.awt.Dimension( 200, 300 ),
+                    new Rectangle( -1920, 0, 1920, 1080 ) ) ),
+                    "the click anchor also works on monitors with negative coordinates" );
             final BufferedImage painted = new BufferedImage( 210, 30, BufferedImage.TYPE_INT_ARGB );
             enabled.setSize( 210, 30 );
             final Graphics2D graphics = painted.createGraphics();

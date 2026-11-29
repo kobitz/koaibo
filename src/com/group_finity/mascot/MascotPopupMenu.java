@@ -681,7 +681,7 @@ final class MascotPopupMenu
             popup.setVisible( false );
             Main.getInstance().createMascot( m.imageSet );
         } ), 0 );
-        MenuStyle.popup( popup );
+        MenuStyle.mascotPopup( popup );
 
         m.getWindow( ).asComponent( ).requestFocus( );
 
@@ -746,7 +746,20 @@ final class MascotPopupMenu
         HotkeyManager.ensureHook( );
         GlobalScreen.addNativeMouseListener( m.popupDismissListener );
 
-        popup.show( m.getWindow( ).asComponent( ), x, y );
+        final java.awt.Component invoker = m.getWindow().asComponent();
+        final Point clicked = new Point( x, y );
+        SwingUtilities.convertPointToScreen( clicked, invoker );
+        java.awt.Rectangle monitor = invoker.getGraphicsConfiguration().getBounds();
+        for( final java.awt.GraphicsDevice device : java.awt.GraphicsEnvironment
+                .getLocalGraphicsEnvironment().getScreenDevices() )
+            if( device.getDefaultConfiguration().getBounds().contains( clicked ) )
+            {
+                monitor = device.getDefaultConfiguration().getBounds();
+                break;
+            }
+        final Point location = MenuStyle.mascotPopupLocation( clicked, popup.getPreferredSize(), monitor );
+        SwingUtilities.convertPointFromScreen( location, invoker );
+        popup.show( invoker, location.x, location.y );
         // Capture the popup's screen rectangle so the native dismiss listener can tell
         // inside-clicks (slider/menu items, handled by Swing) from outside-clicks.
         try

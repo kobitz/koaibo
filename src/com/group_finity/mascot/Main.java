@@ -44,7 +44,6 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.awt.geom.RoundRectangle2D;
 
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
@@ -1423,8 +1422,7 @@ public class Main
                         form.pack( );
                         try
                         {
-                            form.setShape( new RoundRectangle2D.Double( 0, 0,
-                                    form.getWidth(), form.getHeight(), 16, 16 ) );
+                            form.setShape( MenuStyle.roundedWindowShape( form.getWidth(), form.getHeight() ) );
                         }
                         catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
                         {

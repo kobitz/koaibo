@@ -20,7 +20,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 
 **Right-click any mascot** for its menu:
 
-- **Mascot name or portrait** — click the identity card at the top to call another of that character; the name highlights on hover.
+- **Mascot name or portrait** — click the identity card at the top to call another of that character; the name highlights on hover. When there's room, the context menu opens up-left from the mouse, with its pointed bottom-right corner at the click.
 - **Set Behaviour** — directly trigger any animation/behavior (sit, climb, jump, and so on).
 - **Desktop & Tools** — restore windows, reveal statistics, and toggle Tooltip, Save Location, Manual Only, Assistant Mode, or Always On Top for this mascot.
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.

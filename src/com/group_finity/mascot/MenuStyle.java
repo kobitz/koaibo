@@ -11,9 +11,12 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Window;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,6 +53,7 @@ import javax.swing.event.PopupMenuListener;
 import javax.swing.plaf.basic.BasicCheckBoxMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuUI;
+import javax.swing.plaf.basic.BasicPopupMenuUI;
 import javax.swing.plaf.basic.BasicRadioButtonMenuItemUI;
 import javax.swing.plaf.basic.BasicSliderUI;
 
@@ -64,6 +68,7 @@ public final class MenuStyle
     private static final Image BRAND_SOURCE = findBrandSource();
     private static final int CORNER_RADIUS = 28;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
+    private static final String POINTER_CORNER_KEY = "koaibo.pointerCorner";
     private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
     private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
     private static final ExecutorService THUMBNAIL_WORKER = Executors.newSingleThreadExecutor( task ->
@@ -321,6 +326,10 @@ public final class MenuStyle
     /** Only called after all items have been added, including nested menus. */
     public static void popup( final JPopupMenu menu )
     {
+        // NimRODPopupMenuUI overrides both update() and getPopup(), adding its
+        // own pale edge/background capture around the menu. Our locally styled
+        // popups must use the plain Swing popup peer and paint their own border.
+        menu.setUI( new BasicPopupMenuUI() );
         menu.setOpaque( true );
         menu.setBackground( SettingsLook.RAIL );
         menu.setForeground( SettingsLook.TEXT );
@@ -341,6 +350,58 @@ public final class MenuStyle
                 separator.setBackground( SettingsLook.RAIL );
             }
         }
+    }
+
+    /** The mascot's primary popup points at the click with a square lower-right corner. */
+    static void mascotPopup( final JPopupMenu menu )
+    {
+        menu.putClientProperty( POINTER_CORNER_KEY, Boolean.TRUE );
+        popup( menu );
+    }
+
+    /** Prefer the bottom-right corner at the click; flip axes when near a screen edge. */
+    static Point mascotPopupLocation( final Point click, final Dimension popupSize,
+                                      final Rectangle monitor )
+    {
+        final int x = click.x - popupSize.width >= monitor.x
+                ? click.x - popupSize.width : click.x;
+        final int y = click.y - popupSize.height >= monitor.y
+                ? click.y - popupSize.height : click.y;
+        return new Point( Math.max( monitor.x, Math.min( x, monitor.x + monitor.width - popupSize.width ) ),
+                Math.max( monitor.y, Math.min( y, monitor.y + monitor.height - popupSize.height ) ) );
+    }
+
+    private static boolean pointsToCursor( final Component component )
+    {
+        return component instanceof JPopupMenu popup
+                && Boolean.TRUE.equals( popup.getClientProperty( POINTER_CORNER_KEY ) );
+    }
+
+    /** Both the peer's shape and our painted border use this same contour. */
+    private static Shape popupShape( final double x, final double y,
+                                     final double width, final double height,
+                                     final boolean pointedBottomRight )
+    {
+        final double r = Math.min( CORNER_RADIUS / 2.0, Math.min( width, height ) / 2.0 );
+        final Path2D.Double shape = new Path2D.Double();
+        shape.moveTo( x + r, y );
+        shape.lineTo( x + width - r, y );
+        shape.quadTo( x + width, y, x + width, y + r );
+        shape.lineTo( x + width, y + height - ( pointedBottomRight ? 0 : r ) );
+        if( !pointedBottomRight )
+            shape.quadTo( x + width, y + height, x + width - r, y + height );
+        shape.lineTo( x + r, y + height );
+        shape.quadTo( x, y + height, x, y + height - r );
+        shape.lineTo( x, y + r );
+        shape.quadTo( x, y, x + r, y );
+        shape.closePath();
+        return shape;
+    }
+
+    /** Tray dialog and popup border share the exact same outer contour. */
+    static Shape roundedWindowShape( final int width, final int height )
+    {
+        return popupShape( 0, 0, width, height, false );
     }
 
     /** Native popup windows need a matching clip; otherwise the outer corners stay square. */
@@ -367,8 +428,8 @@ public final class MenuStyle
                         popupWindow.setBackground( SettingsLook.RAIL );
                         popupWindow.getContentPane().setBackground( SettingsLook.RAIL );
                         popupWindow.getRootPane().setBorder( BorderFactory.createEmptyBorder() );
-                        window.setShape( new RoundRectangle2D.Double( 0, 0,
-                                window.getWidth(), window.getHeight(), CORNER_RADIUS, CORNER_RADIUS ) );
+                        window.setShape( popupShape( 0, 0, window.getWidth(),
+                                window.getHeight(), pointsToCursor( menu ) ) );
                         shapedWindow = window;
                     }
                     catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
@@ -403,12 +464,12 @@ public final class MenuStyle
     {
         @Override public Insets getBorderInsets( final Component c )
         {
-            return new Insets( 8, 8, 8, 8 );
+            return new Insets( 7, 7, 7, 7 );
         }
 
         @Override public Insets getBorderInsets( final Component c, final Insets insets )
         {
-            insets.set( 8, 8, 8, 8 );
+            insets.set( 7, 7, 7, 7 );
             return insets;
         }
 
@@ -419,15 +480,10 @@ public final class MenuStyle
             try
             {
                 g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
-                // Cover the one-pixel pale edge emitted by some heavyweight
-                // popup peers before drawing the outline further inward.
-                g.setColor( SettingsLook.RAIL );
-                g.fillRect( x, y, width, 2 );
-                g.fillRect( x, y, 2, height );
                 g.setColor( SettingsLook.OUTLINE );
                 g.setStroke( new BasicStroke( 1f ) );
-                g.drawRoundRect( x + 2, y + 2, width - 5, height - 5,
-                        CORNER_RADIUS, CORNER_RADIUS );
+                g.draw( popupShape( x + 0.5, y + 0.5,
+                        width - 1, height - 1, pointsToCursor( c ) ) );
             }
             finally { g.dispose(); }
         }
