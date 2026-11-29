@@ -66,9 +66,9 @@ Everything stays on localhost; no page data leaves the machine. Load `shimeji-vi
 - **Chat** — click-to-reply bubbles, typed input, persistent per-character memory (`memory.json`) with automatic summarization, keyword-gated permanent memories, and timers/reminders.
 - **React to your screen** — periodic glances at the active window title and screen captures fed to a local vision model.
 - **React to system audio** — a 15s WASAPI loopback buffer is transcribed (and auto-translated to English, e.g. for Japanese shows) so mascots can comment on videos, music, and calls.
-- **React to your voice** — name triggers ("Hornet, ...") answer directly; hotword→behavior dispatch fires animations instantly; overheard speech (talking on a call, reacting aloud) draws occasional in-character remarks, with transcript-level echo removal so speaker bleed isn't mistaken for the user.
+- **React to your voice** — name triggers ("Koaibo, ...") answer directly; hotword→behavior dispatch fires animations instantly; overheard speech (talking on a call, reacting aloud) draws occasional in-character remarks, with transcript-level echo removal so speaker bleed isn't mistaken for the user.
 - **Talk to each other** — peer reactions with per-character relationship tones, anti-style-contamination rules, and chain-depth caps.
-- **Reflect the machine** — CPU/GPU/RAM/temperature exposed to behavior scripts: campfires that scale with CPU load, glitch animations under heavy load, sensor-driven tint overlays. On MSI laptops a lit blue campfire drives the cooling, ramping both fans to max via Cooler Boost.
+- **Reflect the machine** — CPU/GPU/RAM/temperature exposed to behavior scripts: behaviors that react to CPU load, glitch animations under heavy load, sensor-driven tint overlays. On MSI laptops a mascot that broadcasts the `CoolerBoost` affordance drives the cooling, ramping both fans to max via Cooler Boost.
 - **Know your files** — a local drive index answers file-aware questions through a query router: keyword (exact), semantic (vague topical recall via local `nomic-embed-text` embeddings), recency ("last thing I downloaded"), aggregate (counts/sizes/"what can I delete"), and folder listing. The index and embeddings never leave the machine.
 - **Sense the situation** — a shared, continuously-sampled situational model fuses what you're doing (app sessions, activity tempo, audio, system load) into one read, so mascots react to your *state* — focused, multitasking, winding down — and speak when something actually changes, not on a blind timer. An optional small periodic LLM pass adds a one-line narrative + conservative mood.
 
@@ -104,7 +104,7 @@ img/
     └── *.png                 ← sprite sheets
 ```
 
-**Helper sets:** drop an empty file named `hidden.txt` into a mascot's `conf` folder and it won't appear in *Choose Shimeji* or be picked by *Call Shimeji* or a tray click. It still loads, and other mascots can still spawn it, which suits sidekick or effect sets (Hornet's Needle uses it).
+**Helper sets:** drop an empty file named `hidden.txt` into a mascot's `conf` folder and it won't appear in *Choose Shimeji* or be picked by *Call Shimeji* or a tray click. It still loads, and other mascots can still spawn it, which suits sidekick or effect sets.
 
 Sprites are referenced by filename from within `actions.xml`. The engine handles rendering, physics, and window interaction — you only describe what the mascot does and when.
 
@@ -137,8 +137,8 @@ Right: open with your reaction to the specific detail.</SpeechRule>
 
 Optional tags (all must be present in `loadInformation()`'s whitelist in `Configuration.java` to take effect):
 
-- **`<ThirdPersonRewrite>`** — rewrites first-person pronouns to the mascot's name post-generation (used by Paimon).
-- **`<ConsoleReadout>`** — set `true` to display a live console/log stream projected ahead of the mascot (used by 2B).
+- **`<ThirdPersonRewrite>`** — rewrites first-person pronouns to the mascot's name post-generation.
+- **`<ConsoleReadout>`** — set `true` to display a live console/log stream projected ahead of the mascot.
 
 ### Enabling assistant mode
 
@@ -148,7 +148,7 @@ Memory is stored per-mascot in `img/<name>/conf/memory.json` and accumulates aut
 
 ## Current cast
 
-The original Shimeji, Hornet (Hollow Knight), Holo (Spice and Wolf), Paimon (Genshin Impact), 2B (NieR: Automata), plus an ambient ecosystem (Mosscreep/Mossfly colonies in two colors that Hornet hunts, CPU-reactive campfires). Each has a hand-tuned personality, speech rules, and voice trigger.
+**koaibo** is the bundled default mascot. Add more through *Get Mascots* or by dropping image sets into `img/`.
 
 ## Requirements
 

@@ -32,9 +32,9 @@ koaibo stands on a lot of other people's work. Thank you to all of them.
 
 ## Mascots and the characters they portray
 
-Every mascot's artwork belongs to its artist, and every character belongs to its rights holder. Characters shipped or referenced here include Hollow Knight's Hornet and Mosscreeps (Team Cherry), Holo from *Spice and Wolf* (Isuna Hasekura, Keito Koume), Paimon from *Genshin Impact* (HoYoverse / miHoYo), and 2B from *NieR: Automata* (PlatinumGames / Square Enix). This is a fan project; no endorsement by any of them is implied.
+Every mascot's artwork belongs to its artist, and every character belongs to its rights holder. The only bundled mascot is **koaibo**.
 
-**Sprite artists: TODO (Ko to fill in).** Name the artist of each bundled mascot (2B, Campfire, Holo, Hornet, Mosscreep, Mossfly, Paimon) here, with a link to where they published it, before the next release. Only mascots you are allowed to redistribute should ship (`installer/mascots.txt`).
+**Sprite artist: TODO (Ko to fill in).** Name the artist of the koaibo sprites here before the next release. Only mascots you are allowed to redistribute should ship (`installer/mascots.txt`).
 
 **Get Mascots** never re-hosts anything: mascots listed from Cachomon and other creators open the creator's own page. Each entry shows its creator; please support them there (many are on Patreon).
 

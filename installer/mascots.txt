@@ -3,16 +3,4 @@
 # Only list mascots you are allowed to redistribute (your own work, or with the creator's permission).
 # Sets are read from <repo>\img (clean copies), never from your personal install folder.
 # Sound files are picked up automatically from each set's XML (every /Something.wav it references).
-2B
-CampfireON
-CampfireON_blue
-CampfireReactive
-Holo
-Hornet
-Mosscreep (White)
-Mossfly (White)
-Paimon
-Shimeji
-Hornet_Needle
-Mosscreep (Orange)
-Mossfly (Orange)
+koaibo

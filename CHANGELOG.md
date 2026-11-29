@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **New default mascot: koaibo.** The previous bundled mascots (the original Shimeji, Hornet and her needle, Holo, Paimon, 2B, the campfires, Mosscreeps and Mossflies) are no longer included, and a fresh install starts with koaibo.
 - **Movie Mode settings** on the General tab: Strength and Brightness sliders and a profile list with *Save* / *Save as...*. The built-in profile is **Ambient** (0.50 / 0.90); the defaults change from strength 0.45, brightness 1.00. Slider and profile changes show live (mascots stay on screen, frozen, while Settings is open); *Cancel* or closing the window puts the old values back. Saving or deleting a profile (red X in the dropdown, not on Ambient or the selected one) takes effect at once.
 - **Clones start tinted** under Movie Mode instead of appearing untinted and fading in.
 - **Settings, Get Mascots and Choose Shimeji are normal windows:** taskbar button, minimize and maximize. Settings opens tall and narrow (420 x 700). Minimizing Settings or Choose Shimeji un-pauses the mascots until it is restored.

@@ -137,7 +137,7 @@ public final class AssistantMemory
                 + "FACTS:\n<one fact per line>\nTONE:<adjective phrase>"
                 + ( hasPeers
                     ? "\nPEER_TONE:<name>:<adjective phrase>"
-                      + "\nExample: PEER_TONE:Hornet:grudging respect"
+                      + "\nExample: PEER_TONE:<their name>:grudging respect"
                       + "\nOne PEER_TONE line per peer. The name and tone must be on the SAME line as PEER_TONE:."
                     : "" );
 

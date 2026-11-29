@@ -481,7 +481,7 @@ public class Manager {
 
 	/** Toggle MSI Cooler Boost on/off based on whether any mascot is currently
 	 *  broadcasting the "CoolerBoost" affordance. Any image set opts in purely via
-	 *  XML -- an Action carrying Affordance="CoolerBoost" (e.g. CampfireON_blue). */
+	 *  XML -- an Action carrying Affordance="CoolerBoost". */
 	public static final String COOLER_BOOST_AFFORDANCE = "CoolerBoost";
 
 	private void checkCoolerBoostState( )

@@ -51,8 +51,8 @@ If you want multiple Shimeji types, you must have multiple image sets.  Basicall
 For example, if you want to add, say, a new Batman Shimeji:
 
 1. Create an img/Batman folder.
-2. You must have an image set that mimicks the contents of img/Shimeji.  Create and put new versions of shime1.png - shime46.png (with Batman images of course) in the img/Batman folder.  The filenames must be the same as the img/Shimeji files.  Refer to img/Shimeji for the proper character positions.
-3. Start Shimeji-ee.  Now Shimeji and Batman will drop.  Right click Batman to perform Batman specific options.  Adding "Call Shimeji" from the tray icon will randomly create add either Shimeji or Batman.
+2. Create shime1.png - shime46.png in the img/Batman folder, following the classic Shimeji pose layout.  A set without its own conf folder uses conf/actions.xml and conf/behaviors.xml, which expect those filenames.
+3. Start Shimeji-ee.  Now koaibo and Batman will drop.  Right click Batman to perform Batman specific options.  Adding "Call Shimeji" from the tray icon will randomly create add either koaibo or Batman.
 
 When Shimeji-ee starts, one Shimeji for every image set in the img folder will be created.  If you have too many image sets, a lot of your computer's memory will be used... so be careful.  Shimeji-ee can eat up to 60% of your system's free memory.  
 
@@ -231,7 +231,7 @@ Manager also exposes getNearestAffordance() and triggerBehavior() methods for sc
 ---- MSI Cooler Boost ----
 
 On MSI laptops, a mascot can drive the machine's fans.  Any action that broadcasts the
-"CoolerBoost" affordance (for example the blue campfire mascot) ramps both fans to maximum
+"CoolerBoost" affordance ramps both fans to maximum
 while that mascot is present; when no mascot is broadcasting it, boost turns back off.
 
 This is handled through the same MSI_ACPI firmware interface MSI Center uses (TempSensor.exe
@@ -426,8 +426,8 @@ using Ollama -- no internet connection or API key required after setup.
 Add a <Personality> block inside the <Information> block of the mascot's behaviors.xml:
 
   <Information>
-    <Name>Hornet</Name>
-    <Personality>You are Hornet from Hollow Knight.
+    <Name>YourMascot</Name>
+    <Personality>You are [your character].
       Personality: Stern, terse, dry.
       Speech style: One or two sentences maximum. No filler words.
     </Personality>
@@ -519,14 +519,13 @@ Ask "what am I looking at?" or "what's on my screen?" and the mascot will captur
 screenshot and describe it using a local vision model (gemma4:e2b-it-qat by default, configurable
 via VisionModel in settings.properties).
 
----- Live Console Readout (2B) ----
+---- Live Console Readout ----
 
-The 2B mascot displays a faint, monospaced stream of the application's live console/log
-output projected ahead of her in the direction she is facing -- a YoRHa unit jacked into
-the machine.  It shows the last few log lines (tick-watchdog notices, peer/memory/situation/
-drive events, raw output) with a recency fade, in its own lightweight overlay window that
-never disturbs the speech bubbles.  It appears only for 2B, turns on and off with her
-assistant mode, and each 2B clone gets its own.
+A mascot with <ConsoleReadout>true</ConsoleReadout> in its <Information> block displays a
+faint, monospaced stream of the application's live console/log output projected ahead of it
+in the direction it is facing.  It shows the last few log lines with a recency fade, in its
+own lightweight overlay window that never disturbs the speech bubbles.  It turns on and off
+with the mascot's assistant mode, and each clone gets its own.
 
 ---- Drive Awareness ----
 
