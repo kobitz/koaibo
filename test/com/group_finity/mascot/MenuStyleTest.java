@@ -63,6 +63,15 @@ public final class MenuStyleTest
                     "no old checkbox gutter is painted at the left" );
             check( painted.getRGB( 184, 15 ) == SettingsLook.ACCENT.getRGB(),
                     "enabled switches are rendered at the right edge" );
+            final BufferedImage sprite = new BufferedImage( 80, 80, BufferedImage.TYPE_INT_ARGB );
+            for( int y = 30; y < 50; y++ )
+                for( int x = 4; x < 24; x++ ) sprite.setRGB( x, y, 0xff88e5ff );
+            final BufferedImage avatar = MenuStyle.cropThumbnail( sprite, 36 );
+            check( avatar.getWidth() == 36 && avatar.getHeight() == 36,
+                    "mascot thumbnails use a fixed menu avatar size" );
+            check( ( avatar.getRGB( 18, 18 ) >>> 24 ) > 0
+                    && ( avatar.getRGB( 0, 0 ) >>> 24 ) == 0,
+                    "off-center sprite art is centered without its empty canvas" );
             action.doClick();
             check( invoked[0] == 1, "restyling preserves action handlers" );
         } );

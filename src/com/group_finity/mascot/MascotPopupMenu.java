@@ -688,7 +688,7 @@ final class MascotPopupMenu
         // A compact, non-interactive companion card anchors the menu without
         // changing the command order, submenus, or custom volume slider.
         final String mascotName = m.getImageSet();
-        popup.insert( MenuStyle.header( mascotName,
+        popup.insert( MenuStyle.mascotHeader( mascotName, mascotName,
                 "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36 ), 0 );
         MenuStyle.popup( popup );
 

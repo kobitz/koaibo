@@ -30,6 +30,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 **The system-tray icon** manages all active mascots: add mascots, open the **Mascot Library** (choose installed mascots or discover/import new ones), *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the library's Installed list or get picked by *Call Mascot*.
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
+The **Mascots** section also shows your installed/active counts and links to the Mascot Library. Opening it from Settings asks before discarding unsaved edits.
 
 ## Hotkeys
 

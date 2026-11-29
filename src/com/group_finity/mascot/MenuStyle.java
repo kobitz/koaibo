@@ -13,6 +13,16 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -27,6 +37,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
 import javax.swing.JWindow;
+import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.Border;
@@ -48,6 +59,14 @@ public final class MenuStyle
     private static final Image BRAND_SOURCE = findBrandSource();
     private static final int CORNER_RADIUS = 14;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
+    private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
+    private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
+    private static final ExecutorService THUMBNAIL_WORKER = Executors.newSingleThreadExecutor( task ->
+    {
+        final Thread worker = new Thread( task, "mascot-menu-thumbnail" );
+        worker.setDaemon( true );
+        return worker;
+    } );
 
     private MenuStyle() { }
 
@@ -83,6 +102,83 @@ public final class MenuStyle
         labels.add( Box.createVerticalGlue() );
         result.add( labels, BorderLayout.CENTER );
         result.setFocusable( false );
+        return result;
+    }
+
+    /** Swap the brand mark for the actual character art once its thumbnail is ready. */
+    static JPanel mascotHeader( final String imageSet, final String name,
+                                final String detail, final int iconSize )
+    {
+        final JPanel result = header( name, detail, iconSize );
+        final BorderLayout layout = (BorderLayout) result.getLayout();
+        final Component west = layout.getLayoutComponent( BorderLayout.WEST );
+        final JLabel thumbnail;
+        if( west instanceof JLabel label ) thumbnail = label;
+        else
+        {
+            thumbnail = new JLabel();
+            result.add( thumbnail, BorderLayout.WEST );
+        }
+        thumbnail.setPreferredSize( new Dimension( iconSize, iconSize ) );
+        thumbnail.setHorizontalAlignment( JLabel.CENTER );
+        final Icon cached = MASCOT_THUMBNAILS.get( imageSet );
+        if( cached != null ) thumbnail.setIcon( cached );
+        else if( imageSet != null && THUMBNAILS_LOADING.add( imageSet ) )
+        {
+            THUMBNAIL_WORKER.execute( () ->
+            {
+                try
+                {
+                    final Path source = Paths.get( "img", imageSet, "shime1.png" );
+                    if( !Files.isRegularFile( source ) ) return;
+                    final BufferedImage art = ImageIO.read( source.toFile() );
+                    if( art == null ) return;
+                    try
+                    {
+                        final ImageIcon icon = new ImageIcon( cropThumbnail( art, iconSize ) );
+                        MASCOT_THUMBNAILS.put( imageSet, icon );
+                        SwingUtilities.invokeLater( () -> thumbnail.setIcon( icon ) );
+                    }
+                    finally { art.flush(); }
+                }
+                catch( final Exception ignored ) { /* Retain the bundled icon if a set has no sprite. */ }
+                finally { THUMBNAILS_LOADING.remove( imageSet ); }
+            } );
+        }
+        return result;
+    }
+
+    /** Crop the empty transparent canvas before shrinking a mascot to a menu avatar. */
+    static BufferedImage cropThumbnail( final BufferedImage source, final int size )
+    {
+        int left = source.getWidth(), top = source.getHeight(), right = -1, bottom = -1;
+        for( int y = 0; y < source.getHeight(); y++ )
+            for( int x = 0; x < source.getWidth(); x++ )
+                if( ( source.getRGB( x, y ) >>> 24 ) > 16 )
+                {
+                    left = Math.min( left, x );
+                    top = Math.min( top, y );
+                    right = Math.max( right, x );
+                    bottom = Math.max( bottom, y );
+                }
+        if( right < left || bottom < top )
+        {
+            left = 0; top = 0; right = source.getWidth() - 1; bottom = source.getHeight() - 1;
+        }
+        final int contentW = right - left + 1, contentH = bottom - top + 1;
+        final double scale = Math.min( (double)( size - 2 ) / contentW, (double)( size - 2 ) / contentH );
+        final int outputW = Math.max( 1, (int)Math.round( contentW * scale ) );
+        final int outputH = Math.max( 1, (int)Math.round( contentH * scale ) );
+        final BufferedImage result = new BufferedImage( size, size, BufferedImage.TYPE_INT_ARGB );
+        final Graphics2D g = result.createGraphics();
+        try
+        {
+            g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC );
+            final int dx = ( size - outputW ) / 2, dy = ( size - outputH ) / 2;
+            g.drawImage( source, dx, dy, dx + outputW, dy + outputH,
+                    left, top, right + 1, bottom + 1, null );
+        }
+        finally { g.dispose(); }
         return result;
     }
 

@@ -991,6 +991,8 @@ public class Main
                                 Mascot.setPreviewWhilePaused( false );
                                 if( dialog.getInteractiveWindowReloadRequired( ) )
                                     NativeFactory.getInstance( ).getEnvironment( ).refreshCache( );
+                                if( dialog.shouldOpenLibraryAfterClose() )
+                                    MascotLibraryWindow.showLibrary( frame, false );
                             }
                         } );
                         

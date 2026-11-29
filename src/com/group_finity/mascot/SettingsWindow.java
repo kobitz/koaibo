@@ -65,6 +65,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private double movieStrength = MovieProfiles.DEFAULT_STRENGTH;
     private double movieBrightness = MovieProfiles.DEFAULT_BRIGHTNESS;
     private boolean settingsCommitted = false;   // set by Done
+    private boolean openLibraryAfterClose = false;
     private boolean movieProfilesChanged = false;
     private Boolean windowedMode = false;
     private Dimension windowSize = new Dimension( 600, 500 );
@@ -857,6 +858,33 @@ public class SettingsWindow extends javax.swing.JFrame
         resourceCapControl.setMaximumSize( new Dimension( Integer.MAX_VALUE, 34 ) );
         advanced.add( resourceCapControl );
         advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
+        final javax.swing.JLabel diagnosticsTitle = new javax.swing.JLabel( "Diagnostics" );
+        diagnosticsTitle.setFont( diagnosticsTitle.getFont().deriveFont( java.awt.Font.BOLD, 16f ) );
+        diagnosticsTitle.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( diagnosticsTitle );
+        advanced.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        chkAlwaysOnTopDebugWindow.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( chkAlwaysOnTopDebugWindow );
+        final javax.swing.JButton openLogs = new javax.swing.JButton( "Open log folder" );
+        openLogs.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        openLogs.addActionListener( e ->
+        {
+            try
+            {
+                final java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+                if( !desktop.isSupported( java.awt.Desktop.Action.OPEN ) )
+                    throw new UnsupportedOperationException( "Opening folders isn't supported on this desktop." );
+                desktop.open( Paths.get( "." ).toAbsolutePath().normalize().toFile() );
+            }
+            catch( final Exception ex )
+            {
+                JOptionPane.showMessageDialog( this, ex.getMessage(),
+                        "Couldn't open log folder", JOptionPane.INFORMATION_MESSAGE );
+            }
+        } );
+        advanced.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        advanced.add( openLogs );
+        advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
         final javax.swing.JLabel advancedNote = new javax.swing.JLabel(
                 "Other experimental settings remain in conf/settings.properties." );
         advancedNote.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
@@ -922,18 +950,34 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JPanel general = settingsGrid();
         final javax.swing.JPanel mascots = settingsGrid();
         final javax.swing.JPanel page = settingsGrid();
-        addRow( general, chkAlwaysOnTop, 2 );
-        addRow( general, chkAlwaysOnTopDebugWindow, 2 );
-        addRow( general, new javax.swing.JLabel( "Desktop & sound" ), 14 );
+        addRow( general, settingsSection( "Application windows" ), 2 );
+        addRow( general, chkAlwaysOnTop, 6 );
+        addRow( general, settingsSection( "Sound and displays" ), 18 );
         addRow( general, option( properties, "Sounds", true,
                 Main.getInstance().getLanguageString( "SoundEffects", "Sound effects" ) ), 4 );
         addRow( general, option( properties, "Multiscreen", true,
                 Main.getInstance().getLanguageString( "Multiscreen", "Multiple monitors" ) ), 4 );
         addRow( general, option( properties, "ScreenLoop", false,
                 Main.getInstance().getLanguageString( "ScreenLoop", "Screen loop" ) ), 4 );
-        addRow( mascots, chkAlwaysShowShimejiChooser, 2 );
-        addRow( mascots, chkAlwaysShowInformationScreen, 2 );
-        addRow( mascots, new javax.swing.JLabel( "Global behavior defaults" ), 14 );
+        addRow( mascots, settingsSection( "Your mascot library" ), 2 );
+        final int installed = MascotLibraryWindow.discoverInstalled( Paths.get( "img" ) ).size();
+        final int active = Main.getInstance().getImageSets().size();
+        addRow( mascots, new javax.swing.JLabel( installed + " installed  |  " + active + " active" ), 6 );
+        final javax.swing.JButton openLibrary = new javax.swing.JButton( "Open Mascot Library..." );
+        openLibrary.addActionListener( e ->
+        {
+            final int answer = JOptionPane.showConfirmDialog( this,
+                    "Open the Mascot Library? Settings will close without saving any pending changes.",
+                    "Open Mascot Library", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE );
+            if( answer != JOptionPane.YES_OPTION ) return;
+            openLibraryAfterClose = true;
+            btnCancel.doClick(); // Use the existing preview/theme rollback path.
+        } );
+        addRow( mascots, openLibrary, 8 );
+        addRow( mascots, settingsSection( "At startup" ), 19 );
+        addRow( mascots, chkAlwaysShowShimejiChooser, 6 );
+        addRow( mascots, chkAlwaysShowInformationScreen, 4 );
+        addRow( mascots, settingsSection( "Global behavior defaults" ), 19 );
         addRow( mascots, option( properties, "Breeding", true,
                 Main.getInstance().getLanguageString( "BreedingCloning", "Breeding / cloning" ) ), 4 );
         addRow( mascots, option( properties, "Transients", true,
@@ -1032,6 +1076,16 @@ public class SettingsWindow extends javax.swing.JFrame
         mascotSettingsPage = settingsScroll( mascots );
         appearanceSettingsPage = settingsScroll( page );
     }
+
+    private static javax.swing.JLabel settingsSection( final String text )
+    {
+        final javax.swing.JLabel heading = new javax.swing.JLabel( text );
+        heading.setFont( heading.getFont().deriveFont( java.awt.Font.BOLD, 16f ) );
+        return heading;
+    }
+
+    /** Main opens the Library after this window has finished its normal Cancel cleanup. */
+    public boolean shouldOpenLibraryAfterClose() { return openLibraryAfterClose; }
 
     private static javax.swing.JPanel settingsGrid()
     {
