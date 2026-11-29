@@ -1057,6 +1057,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( )
     {
+        if( isPreviewFrozen( ) && getBehavior( ) != null )
+        {
+            tickMovieMode( );
+            easeTintOpacity( );
+        }
         if( isAnimating( ) )
         {
             if( getBehavior( ) != null )
@@ -1127,11 +1132,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     }
                 }
                 tickMovieMode( );
-                // Lerp current opacity toward target
-                if( Math.abs( tintCurrentOpacity - tintTargetOpacity ) > 0.001f )
-                    tintCurrentOpacity += ( tintTargetOpacity - tintCurrentOpacity ) * tintLerpFactor;
-                else
-                    tintCurrentOpacity = tintTargetOpacity;
+                easeTintOpacity( );
 
                 // Track last known good on-screen position for recovery.
                 final java.awt.Rectangle b = getBounds( );
@@ -1525,7 +1526,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void apply( )
     {
-        if (isAnimating())
+        if (isAnimating() || isPreviewFrozen())
         {
             // currentScale is updated directly by Scale.tick() — nothing to do here
 
@@ -1687,7 +1688,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             }
             
             // play sound if requested
-            if( !Sounds.isMuted( ) && sound != null && Sounds.contains( sound ) )
+            if( isAnimating( ) && !Sounds.isMuted( ) && sound != null && Sounds.contains( sound ) )
             {
                 synchronized( log )
                 {
@@ -2111,6 +2112,28 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public int getTotalCount( )
     {
         return manager != null ? getManager( ).getCount( ) : 0;
+    }
+
+    /** While Settings is open, paused mascots stay on screen, frozen, so Movie Mode changes can be seen. */
+    private static volatile boolean previewWhilePaused = false;
+
+    static void setPreviewWhilePaused( final boolean preview )
+    {
+        previewWhilePaused = preview;
+    }
+
+    private boolean isPreviewFrozen( )
+    {
+        return previewWhilePaused && animating && paused;
+    }
+
+    private void easeTintOpacity( )
+    {
+        // Lerp current opacity toward target
+        if( Math.abs( tintCurrentOpacity - tintTargetOpacity ) > 0.001f )
+            tintCurrentOpacity += ( tintTargetOpacity - tintCurrentOpacity ) * tintLerpFactor;
+        else
+            tintCurrentOpacity = tintTargetOpacity;
     }
 
     public boolean isAnimating( )

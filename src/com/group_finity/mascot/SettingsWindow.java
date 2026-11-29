@@ -62,6 +62,8 @@ public class SettingsWindow extends javax.swing.JFrame
     private String movieProfile = MovieProfiles.DEFAULT_NAME;
     private double movieStrength = MovieProfiles.DEFAULT_STRENGTH;
     private double movieBrightness = MovieProfiles.DEFAULT_BRIGHTNESS;
+    private boolean settingsCommitted = false;   // set by Done
+    private boolean movieProfilesChanged = false;
     private Boolean windowedMode = false;
     private Dimension windowSize = new Dimension( 600, 500 );
     private Color backgroundColour = new Color( 0, 255, 0 );
@@ -353,6 +355,7 @@ public class SettingsWindow extends javax.swing.JFrame
         movieStrength = movie.strength;
         movieBrightness = movie.brightness;
         buildGeneralTab( properties );
+        restoreMovieValuesUnlessDone( properties );
 
         // localisation
         ResourceBundle language = Main.getInstance( ).getLanguageBundle( );
@@ -801,8 +804,19 @@ public class SettingsWindow extends javax.swing.JFrame
             lblStrength.setText( String.format( "Strength: %.2f", movieStrength ) );
             lblBrightness.setText( String.format( "Brightness: %.2f", movieBrightness ) );
         };
-        sldStrength.addChangeListener( e -> { movieStrength = sldStrength.getValue( ) / 100.0; showValues.run( ); } );
-        sldBrightness.addChangeListener( e -> { movieBrightness = sldBrightness.getValue( ) / 100.0; showValues.run( ); } );
+        // Applied to the running mascots at once; undone on close unless Done was pressed.
+        sldStrength.addChangeListener( e ->
+        {
+            movieStrength = sldStrength.getValue( ) / 100.0;
+            properties.setProperty( "MovieModeStrength", movieValue( movieStrength ) );
+            showValues.run( );
+        } );
+        sldBrightness.addChangeListener( e ->
+        {
+            movieBrightness = sldBrightness.getValue( ) / 100.0;
+            properties.setProperty( "MovieModeBrightness", movieValue( movieBrightness ) );
+            showValues.run( );
+        } );
         showValues.run( );
         addRow( page, lblStrength, 4 );
         addRow( page, sldStrength, 0 );
@@ -816,6 +830,7 @@ public class SettingsWindow extends javax.swing.JFrame
             sldStrength.setValue( (int)Math.round( p.strength * 100 ) );
             sldBrightness.setValue( (int)Math.round( p.brightness * 100 ) );
         } );
+        installProfileDeleting( cmbProfile );
         btnSave.addActionListener( e -> saveMovieProfile( movieProfile ) );
         btnSaveAs.addActionListener( e ->
         {
@@ -866,7 +881,167 @@ public class SettingsWindow extends javax.swing.JFrame
     {
         MovieProfiles.put( Main.getInstance( ).getProperties( ), name,
                            new MovieProfiles.Profile( movieStrength, movieBrightness ) );
+        movieProfilesChanged = true;
         Main.getInstance( ).updateConfigFile( );
+    }
+
+    private static String movieValue( final double value )
+    {
+        return String.format( java.util.Locale.ROOT, "%.2f", value );
+    }
+
+    /** Cancel and the close button put the previewed Movie Mode values back. */
+    private void restoreMovieValuesUnlessDone( final Properties properties )
+    {
+        final String strength = properties.getProperty( "MovieModeStrength" );
+        final String brightness = properties.getProperty( "MovieModeBrightness" );
+        addWindowListener( new java.awt.event.WindowAdapter( )
+        {
+            @Override
+            public void windowClosed( final java.awt.event.WindowEvent e )
+            {
+                if( settingsCommitted ) return;
+                restore( "MovieModeStrength", strength );
+                restore( "MovieModeBrightness", brightness );
+                // a profile save or delete wrote the previewed values to disk; write the originals back
+                if( movieProfilesChanged ) Main.getInstance( ).updateConfigFile( );
+            }
+
+            private void restore( final String key, final String value )
+            {
+                if( value == null ) properties.remove( key );
+                else properties.setProperty( key, value );
+            }
+        } );
+    }
+
+    /** Width of the clickable strip at the right of a dropdown row that holds the red X. */
+    private static final int DELETE_ZONE = 24;
+
+    private static boolean deletableProfile( final javax.swing.JComboBox<String> combo, final Object name )
+    {
+        return name != null && !MovieProfiles.DEFAULT_NAME.equals( name ) && !name.equals( combo.getSelectedItem( ) );
+    }
+
+    private static final class RedCross implements javax.swing.Icon
+    {
+        @Override public int getIconWidth( ) { return 9; }
+        @Override public int getIconHeight( ) { return 9; }
+
+        @Override
+        public void paintIcon( final java.awt.Component c, final java.awt.Graphics g, final int x, final int y )
+        {
+            final java.awt.Graphics2D g2 = (java.awt.Graphics2D)g.create( );
+            g2.setRenderingHint( java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON );
+            g2.setColor( new Color( 200, 30, 30 ) );
+            g2.setStroke( new java.awt.BasicStroke( 2f ) );
+            g2.drawLine( x + 1, y + 1, x + 7, y + 7 );
+            g2.drawLine( x + 7, y + 1, x + 1, y + 7 );
+            g2.dispose( );
+        }
+    }
+
+    /**
+     * Adds the red X to every dropdown row except Ambient and the selected profile. Rows are only
+     * painted, not live components, so clicks are caught on the popup's list: its own mouse
+     * listeners are wrapped so a click on the X does not also select the row.
+     */
+    private void installProfileDeleting( final javax.swing.JComboBox<String> combo )
+    {
+        @SuppressWarnings( "unchecked" )
+        final javax.swing.ListCellRenderer<Object> base = (javax.swing.ListCellRenderer<Object>)(javax.swing.ListCellRenderer<?>)combo.getRenderer( );
+        combo.setRenderer( ( list, value, index, selected, focus ) ->
+        {
+            final java.awt.Component text = base.getListCellRendererComponent( list, value, index, selected, focus );
+            if( index < 0 || !deletableProfile( combo, value ) ) return text;
+            final javax.swing.JPanel row = new javax.swing.JPanel( new java.awt.BorderLayout( ) );
+            row.setBackground( text.getBackground( ) );
+            final JLabel cross = new JLabel( new RedCross( ), JLabel.CENTER );
+            cross.setPreferredSize( new Dimension( DELETE_ZONE, 9 ) );
+            row.add( text, java.awt.BorderLayout.CENTER );
+            row.add( cross, java.awt.BorderLayout.EAST );
+            return row;
+        } );
+        combo.addPopupMenuListener( new javax.swing.event.PopupMenuListener( )
+        {
+            @Override
+            public void popupMenuWillBecomeVisible( final javax.swing.event.PopupMenuEvent e )
+            {
+                // looked up each time: a theme change builds a new popup
+                final Object popup = combo.getUI( ).getAccessibleChild( combo, 0 );
+                if( !( popup instanceof javax.swing.plaf.basic.ComboPopup ) ) return;
+                final javax.swing.JList<?> list = ( (javax.swing.plaf.basic.ComboPopup)popup ).getList( );
+                if( list.getClientProperty( "profileDelete" ) != null ) return;
+                list.putClientProperty( "profileDelete", Boolean.TRUE );
+                final java.awt.event.MouseListener[ ] originals = list.getMouseListeners( );
+                for( final java.awt.event.MouseListener original : originals )
+                    list.removeMouseListener( original );
+                list.addMouseListener( new java.awt.event.MouseAdapter( )
+                {
+                    private String crossAt( final java.awt.event.MouseEvent event )
+                    {
+                        final int row = list.locationToIndex( event.getPoint( ) );
+                        if( row < 0 ) return null;
+                        final java.awt.Rectangle cell = list.getCellBounds( row, row );
+                        final Object name = list.getModel( ).getElementAt( row );
+                        return cell.contains( event.getPoint( ) ) && event.getX( ) >= cell.x + cell.width - DELETE_ZONE
+                               && deletableProfile( combo, name ) ? (String)name : null;
+                    }
+
+                    @Override
+                    public void mousePressed( final java.awt.event.MouseEvent event )
+                    {
+                        if( crossAt( event ) != null ) return;
+                        for( final java.awt.event.MouseListener l : originals ) l.mousePressed( event );
+                    }
+
+                    @Override
+                    public void mouseReleased( final java.awt.event.MouseEvent event )
+                    {
+                        final String name = crossAt( event );
+                        if( name != null )
+                        {
+                            combo.hidePopup( );
+                            SwingUtilities.invokeLater( ( ) -> deleteMovieProfile( combo, name ) );
+                            return;
+                        }
+                        for( final java.awt.event.MouseListener l : originals ) l.mouseReleased( event );
+                    }
+
+                    @Override
+                    public void mouseClicked( final java.awt.event.MouseEvent event )
+                    {
+                        for( final java.awt.event.MouseListener l : originals ) l.mouseClicked( event );
+                    }
+
+                    @Override
+                    public void mouseEntered( final java.awt.event.MouseEvent event )
+                    {
+                        for( final java.awt.event.MouseListener l : originals ) l.mouseEntered( event );
+                    }
+
+                    @Override
+                    public void mouseExited( final java.awt.event.MouseEvent event )
+                    {
+                        for( final java.awt.event.MouseListener l : originals ) l.mouseExited( event );
+                    }
+                } );
+            }
+
+            @Override public void popupMenuWillBecomeInvisible( final javax.swing.event.PopupMenuEvent e ) { }
+            @Override public void popupMenuCanceled( final javax.swing.event.PopupMenuEvent e ) { }
+        } );
+    }
+
+    private void deleteMovieProfile( final javax.swing.JComboBox<String> combo, final String name )
+    {
+        if( JOptionPane.showConfirmDialog( this, "Delete the profile \"" + name + "\"?",
+                "Delete Movie Mode profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
+            return;
+        MovieProfiles.remove( Main.getInstance( ).getProperties( ), name );
+        movieProfilesChanged = true;
+        Main.getInstance( ).updateConfigFile( );
+        combo.removeItem( name );
     }
 
     public boolean display( )
@@ -875,7 +1050,7 @@ public class SettingsWindow extends javax.swing.JFrame
         
         // scale controls to fit; the window is tall and narrow, never larger than the screen
         final java.awt.Rectangle usable = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
-        setPreferredSize( new Dimension( Math.min( (int)( 400 * menuScaling ), usable.width ),
+        setPreferredSize( new Dimension( Math.min( (int)( 420 * menuScaling ), usable.width ),
                                          Math.min( (int)( 700 * menuScaling ), usable.height ) ) );
         sldOpacity.setPreferredSize( new Dimension( (int)( sldOpacity.getPreferredSize( ).width * menuScaling ), (int)( sldOpacity.getPreferredSize( ).height * menuScaling ) ) );
         sldScaling.setPreferredSize( new Dimension( (int)( sldScaling.getPreferredSize( ).width * menuScaling ), (int)( sldScaling.getPreferredSize( ).height * menuScaling ) ) );
@@ -2502,6 +2677,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "Opacity", Double.toString( opacity ) );
                 properties.setProperty( "Scaling", Double.toString( scaling ) );
                 properties.setProperty( "Filter", filter );
+                settingsCommitted = true;
                 properties.setProperty( MovieProfiles.ACTIVE_KEY, movieProfile );
                 properties.setProperty( "MovieModeStrength", String.format( java.util.Locale.ROOT, "%.2f", movieStrength ) );
                 properties.setProperty( "MovieModeBrightness", String.format( java.util.Locale.ROOT, "%.2f", movieBrightness ) );

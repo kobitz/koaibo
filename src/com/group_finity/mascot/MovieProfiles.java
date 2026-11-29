@@ -13,7 +13,7 @@ public final class MovieProfiles
 {
     public static final String DEFAULT_NAME = "Ambient";
     public static final double DEFAULT_STRENGTH = 0.5;
-    public static final double DEFAULT_BRIGHTNESS = 1.0;
+    public static final double DEFAULT_BRIGHTNESS = 0.9;
     public static final String ACTIVE_KEY = "MovieModeProfile";
     private static final String PREFIX = "MovieModeProfile.";
     private static final int MAX_NAME = 40;
@@ -74,6 +74,13 @@ public final class MovieProfiles
     public static void put( final Properties p, final String name, final Profile profile )
     {
         p.setProperty( PREFIX + name, String.format( java.util.Locale.ROOT, "%.2f,%.2f", profile.strength, profile.brightness ) );
+    }
+
+    /** Deletes a saved profile; "Ambient" cannot be deleted. */
+    public static void remove( final Properties p, final String name )
+    {
+        if( !DEFAULT_NAME.equals( name ) )
+            p.remove( PREFIX + name );
     }
 
     public static String activeName( final Properties p )

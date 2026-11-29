@@ -921,6 +921,7 @@ public class Main
                                 form.dispose( );
                                 if( focusSettingsOrChooser( ) )
                                     return;
+                                Mascot.setPreviewWhilePaused( true );  // frozen but visible, for live Movie Mode changes
                                 if( !getManager( ).isPaused( ) )
                                     getManager( ).togglePauseAll( ); // needed to stop the guys from potentially throwing away settings
                                 
@@ -974,6 +975,7 @@ public class Main
                                     if( getManager( ).isPaused( ) )
                                         getManager( ).togglePauseAll( );
                                 }
+                                Mascot.setPreviewWhilePaused( false );
                                 if( dialog.getInteractiveWindowReloadRequired( ) )
                                     NativeFactory.getInstance( ).getEnvironment( ).refreshCache( );
                             }

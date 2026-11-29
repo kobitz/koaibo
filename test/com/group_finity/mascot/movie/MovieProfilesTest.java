@@ -22,12 +22,16 @@ public class MovieProfilesTest
         final Properties p = new Properties( );
         check( "default list", Arrays.asList( "Ambient" ), MovieProfiles.names( p ) );
         check( "default strength", 0.5, MovieProfiles.current( p ).strength );
-        check( "default brightness", 1.0, MovieProfiles.current( p ).brightness );
+        check( "default brightness", 0.9, MovieProfiles.current( p ).brightness );
 
         MovieProfiles.put( p, "Night", new MovieProfiles.Profile( 0.7, 0.6 ) );
         MovieProfiles.put( p, "bright room", new MovieProfiles.Profile( 0.3, 1.2 ) );
         check( "order", Arrays.asList( "Ambient", "bright room", "Night" ), MovieProfiles.names( p ) );
         check( "round trip", 0.7, MovieProfiles.get( p, "Night" ).strength );
+
+        MovieProfiles.remove( p, "bright room" );
+        MovieProfiles.remove( p, "Ambient" );
+        check( "removed", Arrays.asList( "Ambient", "Night" ), MovieProfiles.names( p ) );
 
         p.setProperty( MovieProfiles.ACTIVE_KEY, "Night" );
         check( "active profile used", 0.6, MovieProfiles.current( p ).brightness );
