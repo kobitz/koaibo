@@ -4,6 +4,8 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Movie Mode brightness**: `MovieModeBrightness` in `settings.properties` (default 1.0, range 0 to 1.5) scales the sampled screen light; lower values give a darker tint.
+- **Video tracker works on any site you list in `VideoAreaAllowedHosts`**, including players embedded in an iframe from another domain, and recovers by itself after Shimeji restarts or you switch between tabs of the same site (extension v2.1; reinstall `shimeji-video-tracker.xpi`). Areas the browser stops refreshing expire after 4 s.
 - "Full screen this video" now makes the browser window fullscreen (F11 style) and switches YouTube/Twitch to theater mode, because browsers refuse scripted video fullscreen. Reinstall `shimeji-video-tracker.xpi` (v2.0).
 - **Movie Mode** (tray -> Allowed Behaviours): every mascot is tinted toward the average colour of the screen it stands on, so dark scenes darken them and bright or coloured ones light them. Off by default; local screen sampling only (about 3x/s, idle when off). The global switch leaves mascots that have their own tint alone; switching it on from a mascot's right-click -> Universal Behaviours overrides that mascot set's tints.
 - On a fullscreen monitor the video-tracker edges are ignored: the screen's own floor, ceiling and sides are the workspace.

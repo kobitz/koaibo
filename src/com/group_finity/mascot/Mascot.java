@@ -2221,8 +2221,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             final java.awt.Rectangle bb = getBounds( );
             if( bb == null ) return;
-            final int rgb = com.group_finity.mascot.environment.ScreenLight.rgbAt( bb.x + bb.width / 2, bb.y + bb.height / 2 );
+            int rgb = com.group_finity.mascot.environment.ScreenLight.rgbAt( bb.x + bb.width / 2, bb.y + bb.height / 2 );
             if( rgb < 0 ) return;
+            // MovieModeBrightness scales the sampled light (1.0 = as seen; lower = dimmer scene light
+            // so the tint is darker; up to 1.5). Applied to the colour, so hue is kept.
+            float bright = 1.0f;
+            try { bright = Math.max( 0f, Math.min( 1.5f, Float.parseFloat( pr.getProperty( "MovieModeBrightness", "1.0" ).trim() ) ) ); }
+            catch( NumberFormatException e ) { /* default */ }
+            if( bright != 1.0f )
+                rgb = ( Math.min( 255, Math.round( ( ( rgb >> 16 ) & 255 ) * bright ) ) << 16 )
+                    | ( Math.min( 255, Math.round( ( ( rgb >> 8 ) & 255 ) * bright ) ) << 8 )
+                    |   Math.min( 255, Math.round( ( rgb & 255 ) * bright ) );
             float strength = 0.45f;
             try { strength = Math.max( 0.05f, Math.min( 0.9f, Float.parseFloat( pr.getProperty( "MovieModeStrength", "0.45" ) ) ) ); }
             catch( NumberFormatException e ) { /* default */ }

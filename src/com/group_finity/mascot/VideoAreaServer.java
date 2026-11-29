@@ -40,6 +40,44 @@ public class VideoAreaServer
     private final ConcurrentHashMap<String, Rectangle> fullscreenAreas = new ConcurrentHashMap<>();
     private volatile List<Rectangle> fullscreenSnapshot = Collections.emptyList();
 
+    /**
+     * Areas registered with hb=1 (extension v2.1+, which re-sends every second) expire if they are
+     * not refreshed, so a tab that was closed/crashed, a browser that quit, or a lost DELETE can no
+     * longer leave phantom surfaces behind. Areas without hb never expire (older extensions).
+     */
+    private static final long HB_TTL_MS = 4000;
+    private final ConcurrentHashMap<String, Long> areaExpiry = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Long> fullscreenExpiry = new ConcurrentHashMap<>();
+
+    private static void stamp( final Map<String, Long> m, final String id, final boolean hb )
+    {
+        if( hb ) m.put( id, System.currentTimeMillis() + HB_TTL_MS ); else m.remove( id );
+    }
+
+    private synchronized void pruneExpired()
+    {
+        final long now = System.currentTimeMillis();
+        boolean a = false, f = false;
+        for( final Map.Entry<String, Long> e : areaExpiry.entrySet() )
+            if( e.getValue() < now ) { areaExpiry.remove( e.getKey() ); a |= areas.remove( e.getKey() ) != null; }
+        for( final Map.Entry<String, Long> e : fullscreenExpiry.entrySet() )
+            if( e.getValue() < now ) { fullscreenExpiry.remove( e.getKey() ); f |= fullscreenAreas.remove( e.getKey() ) != null; }
+        if( a ) rebuildSnapshot();
+        if( f ) rebuildFullscreenSnapshot();
+    }
+
+    /** GET /hosts: the allowed host suffixes, so the extension can decide where to run at all. */
+    private void handleHosts( HttpExchange ex ) throws IOException
+    {
+        if( !checkOrigin( ex ) ) return;
+        addCors( ex );
+        if( !"GET".equals( ex.getRequestMethod() ) ) { ex.sendResponseHeaders( 405, -1 ); ex.getResponseBody().close(); return; }
+        final byte[] b = String.join( ",", allowedHosts ).getBytes( StandardCharsets.UTF_8 );
+        ex.sendResponseHeaders( 200, b.length );
+        ex.getResponseBody().write( b );
+        ex.getResponseBody().close();
+    }
+
     public static void start()
     {
         start( null );
@@ -70,6 +108,7 @@ public class VideoAreaServer
             server.createContext( "/video",      this::handleVideo );
             server.createContext( "/fullscreen", this::handleFullscreen );
             server.createContext( "/command",    this::handleCommand );
+            server.createContext( "/hosts",      this::handleHosts );
             server.setExecutor( Executors.newSingleThreadExecutor( r -> {
                 Thread t = new Thread( r, "VideoAreaServer" );
                 t.setDaemon( true );
@@ -99,6 +138,7 @@ public class VideoAreaServer
 
         if( "GET".equals( method ) )
         {
+            pruneExpired();
             StringBuilder sb = new StringBuilder( "Registered video areas:\n" );
             for( Map.Entry<String,Rectangle> e : areas.entrySet() )
                 sb.append( e.getKey() ).append( ": " ).append( e.getValue() ).append( "\n" );
@@ -128,7 +168,8 @@ public class VideoAreaServer
                         new Rectangle( x, y, w, st ), new Rectangle( x, y + h - st, w, st ),
                         new Rectangle( x, y, st, h ), new Rectangle( x + w - st, y, st, h ) };
                     for( String sd : sides ) if( !idOk( id + "_" + sd, areas ) ) throw new IllegalArgumentException( "bad id" );
-                    for( int i = 0; i < 4; i++ ) areas.put( id + "_" + sides[ i ], strips[ i ] );
+                    final boolean hb = "1".equals( p.get( "hb" ) );
+                    for( int i = 0; i < 4; i++ ) { areas.put( id + "_" + sides[ i ], strips[ i ] ); stamp( areaExpiry, id + "_" + sides[ i ], hb ); }
                     rebuildSnapshot();
                     ex.sendResponseHeaders( 200, 0 );
                     ex.getResponseBody().close();
@@ -152,6 +193,7 @@ public class VideoAreaServer
             Map<String,String> p = parseForm( query != null ? query : "" );
             String id = p.getOrDefault( "id", "video" );
             areas.remove( id );
+            areaExpiry.remove( id );
             rebuildSnapshot();
             System.out.println( "[Shimeji] Video area removed: " + id );
             ex.sendResponseHeaders( 200, 0 );
@@ -201,6 +243,7 @@ public class VideoAreaServer
                 int w = Integer.parseInt( p.get( "w" ) );
                 int h = Integer.parseInt( p.get( "h" ) );
                 fullscreenAreas.put( id, new Rectangle( x, y, w, h ) );
+                stamp( fullscreenExpiry, id, "1".equals( p.get( "hb" ) ) );
                 rebuildFullscreenSnapshot();
                 System.out.println( "[Shimeji] Browser fullscreen registered: " + id + " " + x + "," + y + " " + w + "x" + h );
                 ex.sendResponseHeaders( 200, 0 );
@@ -217,6 +260,7 @@ public class VideoAreaServer
             Map<String,String> p = parseForm( query != null ? query : "" );
             String id = p.getOrDefault( "id", "browser" );
             fullscreenAreas.remove( id );
+            fullscreenExpiry.remove( id );
             rebuildFullscreenSnapshot();
             System.out.println( "[Shimeji] Browser fullscreen cleared: " + id );
             ex.sendResponseHeaders( 200, 0 );
@@ -238,7 +282,7 @@ public class VideoAreaServer
     private volatile long   pendingAtMs;
 
     /** True while the extension is reporting at least one video on screen. */
-    public boolean hasVideo() { return !areas.isEmpty(); }
+    public boolean hasVideo() { pruneExpired(); return !areas.isEmpty(); }
 
     /**
      * Queue one whitelisted command for the extension and wait up to {@code waitMs} for a tab to pick
@@ -379,6 +423,7 @@ public class VideoAreaServer
 
     public synchronized List<Rectangle> getSyntheticAreas()
     {
+        pruneExpired();
         final long now = System.nanoTime();
         final double dt = smoothLastNs == 0 ? 0 : Math.min( 0.25, ( now - smoothLastNs ) / 1e9 );
         smoothLastNs = now;
@@ -400,7 +445,7 @@ public class VideoAreaServer
         smoothedById = byId;
         return out;
     }
-    public List<Rectangle> getFullscreenAreas()  { return fullscreenSnapshot; }
+    public List<Rectangle> getFullscreenAreas()  { pruneExpired(); return fullscreenSnapshot; }
 
     /** Returns the site id (e.g. "youtube") for the synthetic area matching rect r, or "". */
     public String getSiteIdForRect( Rectangle r )
