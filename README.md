@@ -175,6 +175,8 @@ A 6 GB VRAM / 16 GB RAM laptop is the reference hardware; the engine is tuned to
 
 XML-driven behaviors (`conf/actions.xml`, `conf/behaviors.xml`, per-mascot overrides in `img/<name>/conf/`) with Nashorn JS expressions for conditions and velocities. Assistant and agent settings (models, bubble styling, voice polling, drive indexing, resource caps, `AgentEnabled`) live in `conf/settings.properties` and the in-app settings UI; a fresh install gets the defaults from the repo's `conf/settings.properties`.
 
+**Windows chat-bubble performance:** Empty bubble windows are briefly parked off-screen and reused to avoid repeated heavyweight topmost-window shows. At most 24 are retained for up to three minutes. Set `BubbleNativeParking=false` in `conf/settings.properties` and restart Koaibo to use the previous hide-on-idle behavior if a graphics driver has trouble with parked windows. Warnings beginning with `[BubbleNative]` identify native window operations that took at least 120 ms.
+
 ### Using a cloud / OpenAI-compatible API
 
 Open **Settings → Chat Bubbles**, set **AI Provider** to *OpenAI-compatible API*, enter the base URL and key, click **Load models**, then pick the text, vision and (optionally) embedding models. Any server that implements `POST /chat/completions` and `GET /models` works.
@@ -193,6 +195,7 @@ The first time you save with API mode on, a notice lists what gets sent: what yo
 The key is written to `conf/api.properties` (gitignored), not `conf/settings.properties`. To keep it off disk, set the `SHIMEJI_AI_API_KEY` environment variable, which takes precedence. Settings keys: `AiProvider`, `AiBaseUrl`, `AiTextModel`, `AiVisionModel`, `AiEmbeddingModel`.
 
 In API mode, **semantic drive search is off** (it would send file and folder names to the provider); set `DriveSemanticRemote=true` to allow it. Remote calls skip the local CPU-load deferral and use a 1-second dispatch floor. Prefer `https://` for anything that isn't on your own machine: the key is sent as a Bearer header, and a plain-`http` remote URL logs a warning.
+
 
 ## Lineage & license
 

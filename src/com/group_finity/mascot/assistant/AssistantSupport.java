@@ -147,7 +147,8 @@ public final class AssistantSupport
      */
     public void ensureFreshBubble()
     {
-        if( m.assistantBubble() == null || m.assistantBubble().hasActiveResponse() )
+        if( m.assistantBubble() == null || m.assistantBubble().hasActiveResponse()
+                || m.assistantBubble().isFullyDespawned() )
         {
             m.setAssistantBubble( new com.group_finity.mascot.assistant.AssistantBubble(
                 m::handleReply, m.getImageSet() ) );

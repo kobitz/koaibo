@@ -7,10 +7,13 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
 
 /**
  * Floating assistant text above a mascot, styled to match MascotTooltip.
@@ -22,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class AssistantBubble
 {
+    private static final Logger LOG = Logger.getLogger( AssistantBubble.class.getName() );
     // ── Appearance (read from properties at construction; call applySettings() to refresh) ──
     private static final int   MAX_MESSAGES   = 5;
     private static final int   Y_GAP          = 8;
@@ -50,6 +54,38 @@ public class AssistantBubble
     // CopyOnWriteArrayList: ManagerThread iterates, EDT adds/removes — both safe.
     private static final List<AssistantBubble> ALL_BUBBLES = new CopyOnWriteArrayList<>();
 
+    // A freshly shown layered, topmost JWindow can block the Windows EDT in
+    // WWindowPeer.show()/setAlwaysOnTopNative for over a second. Keep a bounded
+    // set of idle peers alive, but park them far outside every display so they
+    // cannot cover the desktop or intercept mouse clicks.
+    private static final int  PARK_X = -20000, PARK_Y = -20000;
+    private static final int  MAX_PARKED_WINDOWS = 24;
+    private static final long PARK_WINDOW_NS = 180_000_000_000L;
+    private static final long SLOW_NATIVE_NS = 120_000_000L;
+    private static final long NATIVE_LOG_INTERVAL_NS = 10_000_000_000L;
+    private static final AtomicLong LAST_NATIVE_LOG_NS = new AtomicLong();
+
+    private static void warnSlowNative( final String operation, final long startNs )
+    {
+        final long elapsed = System.nanoTime() - startNs;
+        if( elapsed < SLOW_NATIVE_NS ) return;
+        final long previous = LAST_NATIVE_LOG_NS.get();
+        if( startNs - previous < NATIVE_LOG_INTERVAL_NS
+                || !LAST_NATIVE_LOG_NS.compareAndSet( previous, startNs ) ) return;
+        LOG.warning( "[BubbleNative] " + operation + " took " + ( elapsed / 1_000_000L ) + "ms" );
+    }
+
+    private static boolean nativeParkingEnabled()
+    {
+        // Reversible switch for driver-specific problems with off-screen peers.
+        try
+        {
+            return !"false".equalsIgnoreCase( Main.getInstance().getProperties()
+                .getProperty( "BubbleNativeParking", "true" ).trim() );
+        }
+        catch( final Exception ignored ) { return true; }
+    }
+
     // One shared 16ms EDT timer drives all bubble lerp animations.
     // Replaces per-bubble timers so the OS gets one batch of window moves per frame
     // instead of N separate native calls each triggering its own compositing update.
@@ -58,6 +94,10 @@ public class AssistantBubble
     private static final Timer    SHARED_MOVER;
     private static final Runnable MOVER_STARTER;
     private static final AtomicBoolean MOVER_START_QUEUED = new AtomicBoolean();
+    // One new heavyweight window per 30ms EDT turn. Peer-reaction storms can
+    // otherwise trigger several consecutive WWindowPeer.show() calls at once.
+    private static final ArrayDeque<AssistantBubble> SHOW_QUEUE = new ArrayDeque<>();
+    private static final Timer SHARED_SHOW_TIMER;
     static {
         SHARED_MOVER = new Timer( 16, e -> {
             boolean anyMoving = false;
@@ -70,6 +110,13 @@ public class AssistantBubble
             try { if( !SHARED_MOVER.isRunning() ) SHARED_MOVER.start(); }
             finally { MOVER_START_QUEUED.set( false ); }
         };
+        SHARED_SHOW_TIMER = new Timer( 30, e -> {
+            final AssistantBubble next = SHOW_QUEUE.poll();
+            if( next != null ) next.showQueuedWindow();
+            if( SHOW_QUEUE.isEmpty() ) ( (Timer) e.getSource() ).stop();
+        } );
+        SHARED_SHOW_TIMER.setInitialDelay( 0 );
+        SHARED_SHOW_TIMER.setCoalesce( true );
     }
 
     // X button
@@ -201,6 +248,14 @@ public class AssistantBubble
     private int     lastTailX       = Integer.MIN_VALUE; // x the tail points at (anchor, else center)
     private float   offsetFrac      = 0.5f;    // BubbleOffset setting: fraction of sprite height, in front of anchor
     private boolean everPositioned = false;
+    private volatile boolean parked = false;
+    private volatile long parkedSinceNs = 0L;
+    private volatile boolean retired = false;
+    private volatile boolean disposed = false;
+    private volatile boolean showQueued = false; // modified on EDT, read by Manager
+    private boolean pendingTransparencyRefresh = false;
+    private volatile Rectangle pendingEdtLayoutBounds;
+    private final AtomicBoolean edtLayoutQueued = new AtomicBoolean();
     private volatile int     targetX     = 0;
     private volatile int     targetY     = 0;
     private volatile boolean needsMove   = false;  // signals SHARED_MOVER to animate this bubble
@@ -634,6 +689,113 @@ public class AssistantBubble
         return Main.UBUNTU_B.deriveFont( java.awt.Font.PLAIN, fontSize );
     }
 
+    private void setWindowVisible( final boolean visible )
+    {
+        if( window.isVisible() == visible ) return;
+        final long startNs = System.nanoTime();
+        window.setVisible( visible );
+        warnSlowNative( visible ? "show" : "hide", startNs );
+    }
+
+    private void setWindowLocation( final int x, final int y )
+    {
+        if( window.getX() == x && window.getY() == y ) return;
+        final long startNs = System.nanoTime();
+        window.setLocation( x, y );
+        warnSlowNative( "move", startNs );
+    }
+
+    private void setWindowSize( final int w, final int h )
+    {
+        if( window.getWidth() == w && window.getHeight() == h ) return;
+        final long startNs = System.nanoTime();
+        window.setSize( w, h );
+        warnSlowNative( "resize", startNs );
+    }
+
+    private void queueWindowShow()
+    {
+        if( showQueued || disposed || retired || window.isVisible() ) return;
+        showQueued = true;
+        SHOW_QUEUE.offer( this );
+        if( !SHARED_SHOW_TIMER.isRunning() ) SHARED_SHOW_TIMER.start();
+    }
+
+    private void cancelQueuedShow()
+    {
+        if( !showQueued ) return;
+        showQueued = false;
+        SHOW_QUEUE.remove( this );
+        if( SHOW_QUEUE.isEmpty() ) SHARED_SHOW_TIMER.stop();
+    }
+
+    private void showQueuedWindow()
+    {
+        if( !showQueued ) return;
+        showQueued = false;
+        if( disposed || retired || parked || window.isVisible()
+                || ( !thinking && !timerActive && messages.isEmpty() ) ) return;
+        setWindowVisible( true );
+        // Reapply the position after peer creation; Windows may override it.
+        final long startNs = System.nanoTime();
+        window.setLocation( targetX, targetY );
+        warnSlowNative( "post-show move", startNs );
+    }
+
+    /**
+     * Hiding a layered JWindow forces another costly topmost native show next
+     * time. Park empty bubbles off-screen and reuse the peer for nearby future
+     * reactions; 24 peers / three minutes is a bounded tradeoff, not a leak.
+     */
+    private void parkWindowIfIdle()
+    {
+        if( disposed || retired || parked || !window.isVisible()
+                || thinking || timerActive || !messages.isEmpty() ) return;
+        if( !SwingUtilities.isEventDispatchThread() )
+        {
+            SwingUtilities.invokeLater( this::parkWindowIfIdle );
+            return;
+        }
+        if( !nativeParkingEnabled() )
+        {
+            setWindowVisible( false );
+            return;
+        }
+
+        int count = 0;
+        AssistantBubble oldest = null;
+        for( final AssistantBubble b : ALL_BUBBLES )
+        {
+            if( b == this || !b.parked ) continue;
+            count++;
+            if( oldest == null || b.parkedSinceNs < oldest.parkedSinceNs )
+                oldest = b;
+        }
+        if( count >= MAX_PARKED_WINDOWS && oldest != null )
+            oldest.retireParkedWindow();
+
+        needsMove = false;
+        if( screenChangeTimer != null )
+        {
+            screenChangeTimer.stop();
+            screenChangeTimer = null;
+            pendingTransparencyRefresh = true;
+        }
+        parkedSinceNs = System.nanoTime();
+        parked = true;
+        setWindowLocation( PARK_X, PARK_Y );
+    }
+
+    /** Mark an evicted peer for the normal mascot-thread disposal path. */
+    private void retireParkedWindow()
+    {
+        if( !parked ) return;
+        retired = true;
+        parked = false;
+        needsMove = false;
+        setWindowVisible( false );
+    }
+
     // ── Constructor ───────────────────────────────────────────────────────────
     public AssistantBubble( final ReplyCallback replyCallback, final String ownerImageSet )
     {
@@ -690,7 +852,7 @@ public class AssistantBubble
                     {
                         clearTimerState();
                         if( lastBounds != null ) layout( lastBounds );
-                        if( messages.isEmpty() && !thinking ) window.setVisible( false );
+                        parkWindowIfIdle();
                         return;
                     }
                     closeReplyDialog();
@@ -698,7 +860,7 @@ public class AssistantBubble
                     messages.remove( toRemove );
                     recheckAiMessages();
                     if( lastBounds != null ) layout( lastBounds );
-                    if( messages.isEmpty() && !thinking ) window.setVisible( false );
+                    parkWindowIfIdle();
                 }
             }
         });
@@ -741,7 +903,7 @@ public class AssistantBubble
                         messages.remove( hit );
                         recheckAiMessages();
                         if( lastBounds != null ) layout( lastBounds );
-                        if( messages.isEmpty() && !thinking ) window.setVisible( false );
+                        parkWindowIfIdle();
                         return;
                     }
                     selectedMessage = hit;
@@ -956,7 +1118,7 @@ public class AssistantBubble
 
     public void reposition( final Rectangle mascotBounds )
     {
-        if( window == null || !window.isVisible() ) return;
+        if( disposed || retired || parked || !window.isVisible() ) return;
         // Fast path: if window size hasn't changed, just update the target position
         // without re-running layout() (scratch BufferedImage, font metrics, setSize, etc.).
         // reposition() is called every 40ms tick; layout() is expensive.
@@ -969,13 +1131,38 @@ public class AssistantBubble
             if( xWindow.isVisible() )     positionXWindow();
             return;
         }
+        // The manager owns the mascot ticks, not the Swing peer. In the uncommon
+        // size-mismatch path layout() resizes the native window; never do that
+        // off the EDT or race its setVisible()/setBackground() calls.
+        if( !SwingUtilities.isEventDispatchThread() )
+        {
+            pendingEdtLayoutBounds = new Rectangle( mascotBounds );
+            if( edtLayoutQueued.compareAndSet( false, true ) )
+                SwingUtilities.invokeLater( () ->
+                {
+                    try
+                    {
+                        final Rectangle bounds = pendingEdtLayoutBounds;
+                        if( !disposed && !retired && !parked && window.isVisible() && bounds != null )
+                        {
+                            layout( bounds );
+                            if( replyDialog != null && replyDialog.isVisible() )
+                                positionReplyDialog( bounds );
+                            if( xWindow.isVisible() ) positionXWindow();
+                        }
+                    }
+                    finally { edtLayoutQueued.set( false ); }
+                } );
+            return;
+        }
         layout( mascotBounds );
         if( replyDialog != null && replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
-        if( xWindow.isVisible() )     positionXWindow();
+        if( xWindow.isVisible() ) positionXWindow();
     }
 
     public void dismiss()
     {
+        cancelQueuedShow();
         xWindow.setVisible( false );
         closeReplyDialog();
         thinking = false;
@@ -988,11 +1175,21 @@ public class AssistantBubble
         messages.clear();
         selectedMessage = null;
         if( screenChangeTimer != null ) { screenChangeTimer.stop(); screenChangeTimer = null; }
-        window.setVisible( false );
+        if( disposed ) setWindowVisible( false );
+        else parkWindowIfIdle();
     }
 
     public void dispose()
     {
+        if( !SwingUtilities.isEventDispatchThread() )
+        {
+            // Mascot.destroy() may run on ManagerThread. Never dispose a peer
+            // there while an EDT show/move is in progress.
+            disposed = true;
+            SwingUtilities.invokeLater( this::dispose );
+            return;
+        }
+        disposed = true;
         ALL_BUBBLES.remove( this );
         dismiss();
         if( replyDialog != null ) replyDialog.dispose();
@@ -1000,13 +1197,13 @@ public class AssistantBubble
         window.dispose();
     }
 
-    public boolean isVisible()  { return window != null && window.isVisible(); }
-    public boolean isThinking() { return window != null && window.isVisible() && thinking; }
+    public boolean isVisible()  { return !parked && !disposed && window.isVisible(); }
+    public boolean isThinking() { return isVisible() && thinking; }
 
     /** Returns this bubble's current target screen rect for sibling collision queries. Null if hidden. */
     public Rectangle getTargetBounds()
     {
-        if( !everPositioned || window == null || !window.isVisible() ) return null;
+        if( !everPositioned || parked || retired || !window.isVisible() ) return null;
         return new Rectangle( targetX, targetY, lastLayoutW, lastLayoutH );
     }
 
@@ -1268,8 +1465,7 @@ public class AssistantBubble
             if( msg.alpha != prevAlpha || msg.timer == null )
                 panel.repaint();
 
-            if( messages.isEmpty() && !thinking )
-                window.setVisible( false );
+            parkWindowIfIdle();
         });
         msg.timer.start();
     }
@@ -1399,7 +1595,10 @@ public class AssistantBubble
     /** Safe to call from any thread — reads only volatile fields. */
     public boolean isFullyDespawned()
     {
-        return !window.isVisible() && !thinking && !timerActive;
+        if( disposed || retired ) return true;
+        if( thinking || timerActive || showQueued || !messages.isEmpty() ) return false;
+        if( parked ) return System.nanoTime() - parkedSinceNs >= PARK_WINDOW_NS;
+        return !window.isVisible();
     }
 
     private static String formatCountdown( final long endMs, final String reminder )
@@ -1536,11 +1735,11 @@ public class AssistantBubble
         // Only call setSize when dimensions actually changed — avoids native resize + repaint spam.
         if( winW != window.getWidth() || winH != window.getHeight() )
         {
-            window.setSize( winW, winH );
+            setWindowSize( winW, winH );
             // Windows may reposition the native window during a resize; re-anchor immediately
             // so the lerp doesn't fight an OS-default position on the next frame.
-            if( everPositioned && window.isVisible() )
-                window.setLocation( (int) curX, (int) curY );
+            if( everPositioned && !parked && window.isVisible() )
+                setWindowLocation( (int) curX, (int) curY );
         }
         lastLayoutW = winW;
         lastLayoutH = winH;
@@ -1570,18 +1769,34 @@ public class AssistantBubble
             needsTransparencyRefresh = !currentScreen.equals( lastScreen );
             lastScreen = currentScreen;
         }
-        if( needsTransparencyRefresh )
+        if( needsTransparencyRefresh || pendingTransparencyRefresh )
         {
+            pendingTransparencyRefresh = false;
             if( screenChangeTimer != null ) screenChangeTimer.stop();
             screenChangeTimer = new Timer( 300, e ->
             {
+                if( disposed || retired || parked )
+                {
+                    pendingTransparencyRefresh = !disposed && !retired;
+                    screenChangeTimer = null;
+                    return;
+                }
+                // A first show may be queued behind other bubbles. Repair only
+                // after its native peer exists, especially on monitor two.
+                if( showQueued || !window.isVisible() )
+                {
+                    ( (Timer) e.getSource() ).restart();
+                    return;
+                }
                 final boolean wasVisible = window.isVisible();
-                window.setVisible( false );
-                if( wasVisible ) window.setVisible( true );
+                setWindowVisible( false );
+                if( wasVisible ) setWindowVisible( true );
                 // Re-apply AFTER setVisible(true) — on secondary monitors the native peer
                 // is re-created during show, resetting per-pixel transparency. Calling
                 // setBackground on the hidden window (old order) didn't survive that reset.
+                final long resetStartNs = System.nanoTime();
                 window.setBackground( new Color( 0, 0, 0, 0 ) );
+                warnSlowNative( "transparency reset", resetStartNs );
                 window.repaint();
                 screenChangeTimer = null;
             });
@@ -1592,7 +1807,7 @@ public class AssistantBubble
 
     private void positionWindow( final Rectangle mascotBounds, final int w, final int h )
     {
-        if( window == null ) return;
+        if( disposed || retired ) return;
         final Rectangle screen  = getScreenBounds( mascotBounds );
         final int mascotCX      = mascotBounds.x + mascotBounds.width / 2;
         final int mascotCY      = mascotBounds.y + mascotBounds.height / 2;
@@ -1745,7 +1960,7 @@ public class AssistantBubble
 
         // Teleport on first show, or when the window was hidden after messages faded.
         // In both cases setVisible(true) must be called before the shared mover can animate it.
-        if( !everPositioned || !window.isVisible() )
+        if( !everPositioned || parked || !window.isVisible() )
         {
             // Never show a Swing window from the manager thread: the EDT can be inside setBackground()/paint
             // on the same window (screen-change timer, fade) holding the AWT tree lock while this thread holds
@@ -1755,12 +1970,19 @@ public class AssistantBubble
                 SwingUtilities.invokeLater( () -> positionWindow( mascotBounds, w, h ) );
                 return;
             }
+            // A delayed show can outlive an unsuccessful/dismissed reaction.
+            if( !thinking && !timerActive && messages.isEmpty() ) return;
+            final boolean wasParked = parked;
+            parked = false;
+            parkedSinceNs = 0L;
             everPositioned = true;
             curX = winX; curY = winY;
             smoothMascotCX = lastTailX;
-            window.setLocation( winX, winY );
-            window.setVisible( true );
-            window.setLocation( winX, winY ); // re-apply after native peer creation
+            setWindowLocation( winX, winY );
+            if( !window.isVisible() )
+                queueWindowShow();
+            // On the parked path we reuse the existing peer: no native show.
+            if( wasParked ) panel.repaint();
             return;
         }
         // Most ticks leave a resting bubble at exactly the same position. Do not
@@ -1776,7 +1998,7 @@ public class AssistantBubble
     // Called by SHARED_MOVER on EDT each frame. Returns true while still in motion.
     private boolean animateStep()
     {
-        if( !needsMove || window == null || !window.isVisible() ) return false;
+        if( !needsMove || parked || retired || disposed || !window.isVisible() ) return false;
         final float dx = targetX - curX;
         final float dy = targetY - curY;
         if( Math.abs(dx) < SNAP_PX && Math.abs(dy) < SNAP_PX )
@@ -1785,7 +2007,7 @@ public class AssistantBubble
             smoothMascotCX = lastTailX;
             needsMove = false;
             if( window.getX() != targetX || window.getY() != targetY )
-                window.setLocation( targetX, targetY );
+                setWindowLocation( targetX, targetY );
             return false;
         }
         curX += dx * LERP;
@@ -1795,7 +2017,7 @@ public class AssistantBubble
         final int newY = Math.round( curY );
         if( newX != window.getX() || newY != window.getY() )
         {
-            window.setLocation( newX, newY );
+            setWindowLocation( newX, newY );
             panel.repaint();
         }
         return true;
