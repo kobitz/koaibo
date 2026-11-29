@@ -4,21 +4,22 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicReference;
 
 import com.group_finity.mascot.Main;
 
 /**
  * Produces scaled MascotImages without blocking the manager thread.
- * One instance per mascot (recreated when source image changes).
+ * Shared by mascots using the same source frame.
  * Uses a background thread for GDI-heavy NativeImage construction.
  * Respects the Filter setting from settings.properties (bicubic or nearest).
  */
 public class ScalableNativeImage
 {
     private static final double ROUND = 10.0;
+    private static final int MAX_PENDING_SCALES = 2;
 
     private static final ExecutorService WORKER =
         Executors.newSingleThreadExecutor( r -> {
@@ -29,9 +30,17 @@ public class ScalableNativeImage
 
     private final MascotImage  source;
     private final String       imageSet;
-    private final AtomicReference<CachedEntry> ready    = new AtomicReference<>( null );
-    private volatile boolean                   building = false;
-    private volatile double                    buildingScale = Double.NaN;
+    // A tiny immutable cache keeps adjacent scale buckets available when clones
+    // use different sizes or an animation changes size back and forth.
+    private volatile CachedEntry[] ready = new CachedEntry[ 0 ];
+
+    // At most one worker task per source frame, with two pending *distinct* scale
+    // buckets. Superseded requests are discarded before they reach the GDI queue;
+    // previously every changing scale enqueued another expensive native bitmap.
+    private final Object buildLock = new Object( );
+    private final ArrayDeque<ScaleRequest> pending = new ArrayDeque<>( MAX_PENDING_SCALES );
+    private ScaleRequest buildingRequest;
+    private boolean workerScheduled;
 
     // Full-resolution source PNG (premultiplied + mirrored to match this frame), loaded once on
     // the worker thread the first time a scaled frame is built. Lets dynamic resizing rasterize
@@ -55,69 +64,105 @@ public class ScalableNativeImage
     public MascotImage get( double scale )
     {
         double rounded = Math.round( scale * ROUND ) / ROUND;
+        CachedEntry[] cached = ready;
+        for( CachedEntry entry : cached )
+            if( entry.scale == rounded ) return entry.image;
 
-        CachedEntry entry = ready.get( );
+        if( source.getBufferedImage( ) == null )
+            return cached.length > 0 ? cached[ 0 ].image : null;
 
-        // Only submit if: not already building this exact scale, and cache doesn't have it
-        boolean cacheHit = entry != null && entry.scale == rounded;
-        boolean alreadyBuilding = building && buildingScale == rounded;
-
-        if( !cacheHit && !alreadyBuilding )
+        synchronized( buildLock )
         {
-            building = true;
-            buildingScale = rounded;
-            final double   finalScale  = rounded;
-            final BufferedImage src    = source.getBufferedImage( );
-            final Point         center = source.getCenter( );
+            // A build may have completed while the caller read the settings.
+            for( CachedEntry entry : ready )
+                if( entry.scale == rounded ) return entry.image;
 
-            // Read filter setting on the submitting thread (Main is thread-safe for getProperties)
-            final String filterProp = imageSet != null
-                ? Main.getInstance( ).getProperties( ).getProperty( "Filter.imageset." + imageSet,
-                    Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" ) )
-                : Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" );
-            final Object interpolation = filterProp.equalsIgnoreCase( "bicubic" )
-                ? RenderingHints.VALUE_INTERPOLATION_BICUBIC
-                : RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR;
+            boolean alreadyQueued = buildingRequest != null && buildingRequest.scale == rounded;
+            if( !alreadyQueued )
+                for( ScaleRequest request : pending )
+                    if( request.scale == rounded ) { alreadyQueued = true; break; }
 
-            if( src != null )
+            if( !alreadyQueued )
             {
-                WORKER.submit( () -> {
-                    try
-                    {
-                        // Target dimensions are still derived from the globalScaling-baked source so
-                        // the final size (and thus the renderCX/renderCY anchor math) is byte-for-byte
-                        // what the old resample produced. Only the PIXELS are sourced differently:
-                        // draw from the full-resolution PNG when available, so e.g. global 0.5 + dynamic
-                        // 1.4 rasterizes 1.0 -> 0.7 in one step instead of 1.0 -> 0.5 -> 0.7 (no double
-                        // resample, no compounded blur). Falls back to the baked bitmap if the source
-                        // PNG can't be loaded (programmatic images, read failure).
-                        int w = Math.max( 1, (int) Math.round( src.getWidth()  * finalScale ) );
-                        int h = Math.max( 1, (int) Math.round( src.getHeight() * finalScale ) );
-
-                        BufferedImage drawSrc = loadNativeSource( );
-                        if( drawSrc == null )
-                            drawSrc = src;
-
-                        BufferedImage scaled = new BufferedImage( w, h, BufferedImage.TYPE_INT_ARGB_PRE );
-                        Graphics2D g = scaled.createGraphics( );
-                        g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, interpolation );
-                        g.drawImage( drawSrc, 0, 0, w, h, null );
-                        g.dispose( );
-
-                        Point newCenter = new Point(
-                            (int) Math.round( center.x * finalScale ),
-                            (int) Math.round( center.y * finalScale ) );
-
-                        MascotImage result = new MascotImage( scaled, newCenter );
-                        ready.set( new CachedEntry( finalScale, result ) );
-                    }
-                    catch( Exception e ) { /* leave old cache entry */ }
-                    finally             { building = false; }
-                } );
+                // Only consult settings for a *new* request, not for every
+                // mascot tick while its scale is waiting in the worker queue.
+                final String filterProp = imageSet != null
+                    ? Main.getInstance( ).getProperties( ).getProperty( "Filter.imageset." + imageSet,
+                        Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" ) )
+                    : Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" );
+                final Object interpolation = filterProp.equalsIgnoreCase( "bicubic" )
+                    ? RenderingHints.VALUE_INTERPOLATION_BICUBIC
+                    : RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR;
+                if( pending.size( ) == MAX_PENDING_SCALES ) pending.removeFirst( );
+                pending.addLast( new ScaleRequest( rounded, interpolation ) );
+            }
+            if( !workerScheduled )
+            {
+                workerScheduled = true;
+                WORKER.execute( this::buildNext );
             }
         }
+        return cached.length > 0 ? cached[ 0 ].image : null;
+    }
 
-        return entry != null ? entry.image : null;
+    private void buildNext( )
+    {
+        final ScaleRequest request;
+        synchronized( buildLock )
+        {
+            request = pending.pollFirst( );
+            buildingRequest = request;
+        }
+
+        try
+        {
+            if( request != null )
+            {
+                final double finalScale = request.scale;
+                final BufferedImage src = source.getBufferedImage( );
+                final Point center = source.getCenter( );
+
+                // Match the old anchor and output dimensions, but draw pixels directly
+                // from the original PNG where available (avoids double resampling).
+                int w = Math.max( 1, (int) Math.round( src.getWidth( ) * finalScale ) );
+                int h = Math.max( 1, (int) Math.round( src.getHeight( ) * finalScale ) );
+                BufferedImage drawSrc = loadNativeSource( );
+                if( drawSrc == null ) drawSrc = src;
+
+                BufferedImage scaled = new BufferedImage( w, h, BufferedImage.TYPE_INT_ARGB_PRE );
+                Graphics2D g = scaled.createGraphics( );
+                try
+                {
+                    g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, request.interpolation );
+                    g.drawImage( drawSrc, 0, 0, w, h, null );
+                }
+                finally { g.dispose( ); }
+
+                Point newCenter = new Point(
+                    (int) Math.round( center.x * finalScale ),
+                    (int) Math.round( center.y * finalScale ) );
+                MascotImage result = new MascotImage( scaled, newCenter );
+                synchronized( buildLock )
+                {
+                    CachedEntry[] old = ready;
+                    ready = old.length == 0
+                        ? new CachedEntry[] { new CachedEntry( finalScale, result ) }
+                        : new CachedEntry[] { new CachedEntry( finalScale, result ), old[ 0 ] };
+                }
+            }
+        }
+        catch( Exception e ) { /* leave the previous cached image available */ }
+        finally
+        {
+            synchronized( buildLock )
+            {
+                buildingRequest = null;
+                if( !pending.isEmpty( ) )
+                    WORKER.execute( this::buildNext ); // next turn in the shared queue, fairly
+                else
+                    workerScheduled = false;
+            }
+        }
     }
 
     /**
@@ -160,5 +205,12 @@ public class ScalableNativeImage
         final double      scale;
         final MascotImage image;
         CachedEntry( double s, MascotImage i ) { scale = s; image = i; }
+    }
+
+    private static class ScaleRequest
+    {
+        final double scale;
+        final Object interpolation;
+        ScaleRequest( double s, Object i ) { scale = s; interpolation = i; }
     }
 }

@@ -1551,9 +1551,27 @@ public class AssistantBubble
         if( xWindow.isVisible() )     positionXWindow();
 
         final Rectangle currentScreen = getScreenBounds( mascotBounds );
-        if( !currentScreen.equals( lastScreen ) )
+        // The constructor already configured per-pixel transparency. The first
+        // layout is not a monitor change: re-showing the window and calling
+        // setBackground here forces Windows to rebuild its layered surface on
+        // the EDT (and can stall it for over a second under load).
+        // Preserve the initial repair on secondary monitors, where the peer
+        // can genuinely lose transparency when it is first shown there.
+        final boolean needsTransparencyRefresh;
+        if( lastScreen == null )
         {
             lastScreen = currentScreen;
+            final Rectangle primaryScreen = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration().getBounds();
+            needsTransparencyRefresh = !currentScreen.equals( primaryScreen );
+        }
+        else
+        {
+            needsTransparencyRefresh = !currentScreen.equals( lastScreen );
+            lastScreen = currentScreen;
+        }
+        if( needsTransparencyRefresh )
+        {
             if( screenChangeTimer != null ) screenChangeTimer.stop();
             screenChangeTimer = new Timer( 300, e ->
             {
