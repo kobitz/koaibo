@@ -101,6 +101,9 @@ public class SettingsWindow extends javax.swing.JFrame
     private String whisperModel   = "tiny";
     private int    whisperThreads = 1;
     private int    voicePollMs    = 6000;
+    // Pass 1: move existing controls without rebuilding their listeners or save path.
+    private javax.swing.JComponent mascotSettingsPage;
+    private javax.swing.JComponent appearanceSettingsPage;
     private Boolean imageReloadRequired = false;
     private Boolean interactiveWindowReloadRequired = false;
     private Boolean environmentReloadRequired = false;
@@ -748,34 +751,127 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlChatBubbles.add(sldThreads);
         pnlChatBubbles.add(javax.swing.Box.createVerticalGlue());
 
-        // Add Chat Bubbles tab in a scroll pane: the AI/provider controls make the
-        // tab taller than the dialog on smaller screens.
-        final javax.swing.JScrollPane scrChatBubbles = new javax.swing.JScrollPane( pnlChatBubbles );
-        scrChatBubbles.setBorder( null );
-        scrChatBubbles.getVerticalScrollBar( ).setUnitIncrement( 16 );
-        pnlTabs.addTab("Chat Bubbles", scrChatBubbles);
-        // Move About to end if it exists
-        final int aboutIdx = pnlTabs.indexOfTab("About");
-        if( aboutIdx >= 0 && aboutIdx != pnlTabs.getTabCount() - 1 )
+        // Rehome the existing controls into separate Chat, Bubble, and Voice
+        // sections. Reparenting preserves every listener and the Done save path.
+        final javax.swing.JPanel bubbleControls = settingsColumn();
+        final javax.swing.JPanel providerControls = settingsColumn();
+        final javax.swing.JPanel voiceControls = settingsColumn();
+        final javax.swing.JPanel[] sections = { bubbleControls, providerControls, voiceControls };
+        int section = 0;
+        for( final java.awt.Component c : pnlChatBubbles.getComponents() )
         {
-            final java.awt.Component aboutComp = pnlTabs.getComponentAt( aboutIdx );
-            pnlTabs.removeTabAt( aboutIdx );
-            pnlTabs.addTab( "About", aboutComp );
+            if( c == lblProvider ) section = 1;
+            if( c == lblPoll ) section = 2;
+            sections[section].add( c );
         }
+        final javax.swing.JTabbedPane chatGroups = new javax.swing.JTabbedPane();
+        chatGroups.addTab( "Provider & Models", columnScroll( providerControls ) );
+        chatGroups.addTab( "Bubble Appearance", columnScroll( bubbleControls ) );
+        installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );
 
         return true;
 
     }
+
+    private static javax.swing.JPanel settingsColumn()
+    {
+        final javax.swing.JPanel panel = new javax.swing.JPanel();
+        panel.setLayout( new javax.swing.BoxLayout( panel, javax.swing.BoxLayout.Y_AXIS ) );
+        panel.setBorder( javax.swing.BorderFactory.createEmptyBorder( 12, 12, 12, 12 ) );
+        return panel;
+    }
+
+    private static javax.swing.JScrollPane columnScroll( final javax.swing.JPanel panel )
+    {
+        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( panel );
+        scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder() );
+        scroll.getVerticalScrollBar().setUnitIncrement( 16 );
+        return scroll;
+    }
+
+    /**
+     * Install the sidebar around the loaded legacy controls. The NetBeans
+     * generated form remains an initialization template until a later pass;
+     * the original controls are reused, not recreated or duplicated.
+     */
+    private void installSettingsNavigation( final java.awt.Component chat,
+                                            final java.awt.Component voice )
+    {
+        final java.awt.Component general = pnlTabs.getComponentAt( 0 );
+        final java.awt.Component interactions = pnlTabs.getComponentAt( 1 );
+        final java.awt.Component themeEditor = pnlTabs.getComponentAt( 2 );
+        final java.awt.Component windowedModeSettings = pnlTabs.getComponentAt( 3 );
+        final java.awt.Component about = pnlTabs.getComponentAt( 4 );
+
+        final javax.swing.JTabbedPane appearance = new javax.swing.JTabbedPane();
+        appearance.addTab( "Mascot Display & Effects", appearanceSettingsPage );
+        appearance.addTab( "Theme Editor", themeEditor );
+
+        final javax.swing.JTabbedPane desktop = new javax.swing.JTabbedPane();
+        desktop.addTab( "Window Interaction", interactions );
+        desktop.addTab( "Windowed Mode", windowedModeSettings );
+
+        final javax.swing.JPanel advanced = settingsColumn();
+        final javax.swing.JLabel advancedTitle = new javax.swing.JLabel( "Advanced configuration" );
+        advancedTitle.setFont( advancedTitle.getFont().deriveFont( java.awt.Font.BOLD, 16f ) );
+        advancedTitle.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( advancedTitle );
+        advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
+        final javax.swing.JTextArea advancedHelp = new javax.swing.JTextArea(
+                "Performance and diagnostic settings currently remain in conf/settings.properties.\n"
+                + "This section will gain editable controls in the polish pass.\n\n"
+                + "Examples: OllamaKeepAliveSec, OllamaResourceCap, BubbleNativeParking." );
+        advancedHelp.setEditable( false );
+        advancedHelp.setOpaque( false );
+        advancedHelp.setLineWrap( true );
+        advancedHelp.setWrapStyleWord( true );
+        advancedHelp.setFocusable( false );
+        advancedHelp.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        advanced.add( advancedHelp );
+
+        final SettingsNavigation navigation = new SettingsNavigation();
+        final ResourceBundle language = Main.getInstance().getLanguageBundle();
+        navigation.addPage( "general", language.getString( "General" ),
+                "Application and desktop preferences", general );
+        navigation.addPage( "mascots", "Mascots",
+                "Mascot selection and information", mascotSettingsPage );
+        navigation.addPage( "appearance", "Appearance",
+                "Mascot display, movie effects, and theme", appearance );
+        navigation.addPage( "chat", "Chat & AI",
+                "AI providers, models, and chat bubbles", chat );
+        navigation.addPage( "voice", "Voice & Audio",
+                "Whisper model and voice polling", voice );
+        navigation.addPage( "desktop", "Desktop Interaction",
+                "Window interaction rules and windowed mode", desktop );
+        navigation.addPage( "advanced", "Advanced",
+                "Performance settings and diagnostics", columnScroll( advanced ) );
+        navigation.addPage( "about", language.getString( "About" ),
+                "koaibo version and credits", about );
+
+        // The old GroupLayout and its tab strip are no longer displayed. Its
+        // footer is the very same Done/Cancel pair with unchanged event handlers.
+        getContentPane().removeAll();
+        getContentPane().setLayout( new java.awt.BorderLayout( 0, 0 ) );
+        getContentPane().add( navigation, java.awt.BorderLayout.CENTER );
+        pnlFooter.setLayout( new java.awt.FlowLayout( java.awt.FlowLayout.RIGHT, 10, 5 ) );
+        getContentPane().add( pnlFooter, java.awt.BorderLayout.SOUTH );
+        getContentPane().revalidate();
+    }
     
-    /** Re-lays the General tab with Movie Mode between Scaling and Filter, in a scroll pane. */
+    /** Separate the original General controls into logical pages without replacing them. */
     private void buildGeneralTab( final Properties properties )
     {
-        final javax.swing.JPanel page = new javax.swing.JPanel( new java.awt.GridBagLayout( ) );
-        page.setOpaque( false );
-        page.setBorder( javax.swing.BorderFactory.createEmptyBorder( 8, 10, 8, 10 ) );
+        final javax.swing.JPanel general = settingsGrid();
+        final javax.swing.JPanel mascots = settingsGrid();
+        final javax.swing.JPanel page = settingsGrid();
+        addRow( general, chkAlwaysOnTop, 2 );
+        addRow( general, chkAlwaysOnTopDebugWindow, 2 );
+        addRow( mascots, chkAlwaysShowShimejiChooser, 2 );
+        addRow( mascots, chkAlwaysShowInformationScreen, 2 );
+        addRow( mascots, new javax.swing.JLabel(
+                "Choose Mascot and Allowed Behaviours remain in the tray menu." ), 12 );
         for( final java.awt.Component c : new java.awt.Component[ ] {
-                chkAlwaysShowShimejiChooser, chkAlwaysShowInformationScreen, chkAlwaysOnTopDebugWindow,
-                chkAlwaysOnTop, lblOpacity, sldOpacity, lblScaling, sldScaling } )
+                lblOpacity, sldOpacity, lblScaling, sldScaling } )
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
 
         final javax.swing.JLabel lblMovie = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "MovieMode", "Movie Mode" ) );
@@ -856,16 +952,31 @@ public class SettingsWindow extends javax.swing.JFrame
         addRow( page, lblFilter, 8 );
         for( final java.awt.Component c : new java.awt.Component[ ] { radFilterNearest, radFilterBicubic, radFilterHqx } )
             addRow( page, c, 2 );
-        final java.awt.GridBagConstraints filler = new java.awt.GridBagConstraints( );
+        pnlTabs.setComponentAt( 0, settingsScroll( general ) );
+        mascotSettingsPage = settingsScroll( mascots );
+        appearanceSettingsPage = settingsScroll( page );
+    }
+
+    private static javax.swing.JPanel settingsGrid()
+    {
+        final javax.swing.JPanel page = new javax.swing.JPanel( new java.awt.GridBagLayout() );
+        page.setOpaque( false );
+        page.setBorder( javax.swing.BorderFactory.createEmptyBorder( 8, 10, 8, 10 ) );
+        return page;
+    }
+
+    private static javax.swing.JScrollPane settingsScroll( final javax.swing.JPanel page )
+    {
+        final java.awt.GridBagConstraints filler = new java.awt.GridBagConstraints();
         filler.gridx = 0;
         filler.weighty = 1;
-        page.add( javax.swing.Box.createGlue( ), filler );
-
+        page.add( javax.swing.Box.createGlue(), filler );
         final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( page,
-                javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER );
-        scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder( ) );
-        scroll.getVerticalScrollBar( ).setUnitIncrement( 16 );
-        pnlTabs.setComponentAt( 0, scroll );
+                javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER );
+        scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder() );
+        scroll.getVerticalScrollBar().setUnitIncrement( 16 );
+        return scroll;
     }
 
     private static void addRow( final javax.swing.JPanel page, final java.awt.Component c, final int gapAbove )
@@ -1052,10 +1163,10 @@ public class SettingsWindow extends javax.swing.JFrame
     {
         float menuScaling = Float.parseFloat( Main.getInstance( ).getProperties( ).getProperty( "MenuDPI", "96" ) ) / 96;
         
-        // scale controls to fit; the window is tall and narrow, never larger than the screen
+        // Wider sidebar layout; still cap the window to the usable desktop.
         final java.awt.Rectangle usable = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
-        setPreferredSize( new Dimension( Math.min( (int)( 420 * menuScaling ), usable.width ),
-                                         Math.min( (int)( 700 * menuScaling ), usable.height ) ) );
+        setPreferredSize( new Dimension( Math.min( (int)( 1000 * menuScaling ), usable.width ),
+                                         Math.min( (int)( 730 * menuScaling ), usable.height ) ) );
         sldOpacity.setPreferredSize( new Dimension( (int)( sldOpacity.getPreferredSize( ).width * menuScaling ), (int)( sldOpacity.getPreferredSize( ).height * menuScaling ) ) );
         sldScaling.setPreferredSize( new Dimension( (int)( sldScaling.getPreferredSize( ).width * menuScaling ), (int)( sldScaling.getPreferredSize( ).height * menuScaling ) ) );
         btnAddInteractiveWindow.setPreferredSize( new Dimension( (int)( btnAddInteractiveWindow.getPreferredSize( ).width * menuScaling ), (int)( btnAddInteractiveWindow.getPreferredSize( ).height * menuScaling ) ) );

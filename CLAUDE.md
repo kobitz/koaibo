@@ -249,7 +249,7 @@ VAD on, `no_speech_threshold=0.7`, `temperature=0.0`, `compression_ratio_thresho
 | `OllamaGpuGate` | 100 | GPU-load % gate for deferrable requests. **Default 100 = inert (CPU-only gating)** — GPU thermals are solid, so this is off unless lowered. Same hold/drop mechanics as `OllamaLoadGate` |
 | `OllamaThermalDeferMaxMs` | 25000 | Max ms a deferrable request is held before it's dropped (with `onError`). A reaction this stale is irrelevant anyway; under sustained load reactions correctly go quiet. 0 = drop immediately when the gate is exceeded |
 
-Chat Bubbles tab built in `init()` (not `initComponents()`) so properties load first. Model dropdown fetches from `GET /api/tags`.
+Chat & AI and Voice & Audio pages are assembled in `SettingsWindow.init()` (not `initComponents()`) after properties load. The generated form controls are moved into new sidebar sections while retaining their listeners and saved property keys. Model dropdown fetches from `GET /api/tags`.
 
 ## Key Files
 
@@ -309,7 +309,7 @@ Chat Bubbles tab built in `init()` (not `initComponents()`) so properties load f
 - **`Main.updateConfigFile()` filters `*.mascotN` keys out of the saved copy only** — the live `Properties` keeps them. `DisabledBehaviours.mascotN` is read back at runtime by `Configuration.isBehaviorEnabled()`, so purging it from memory (the old behavior) silently re-enabled per-mascot toggles whenever 2+ mascots of the same image set were active. Per-mascot runtime keys are transient by design and must never persist to disk; `PinnedMascot.N` keys always persist.
 - **Schema files are read from the install folder at runtime** (`C:\Users\ko\Desktop\Mario Install Testing\conf\`), NOT from the JAR — `conf/` is on the classpath via `MANIFEST.MF`. Any addition to `conf/schema.properties` or `conf/schema_ja.properties` in source **must also be applied to the install folder copies** in the same edit session.
 - Java 17 target: `var` and text blocks are allowed, but keep the older convention of no non-ASCII in `/** */` javadoc.
-- `SettingsWindow.java` is NetBeans-generated — `initComponents()` is GEN-BEGIN/END guarded. Add new tabs in `init()`.
+- `SettingsWindow.java` is partly NetBeans-generated — `initComponents()` is GEN-BEGIN/END guarded. Pass 1 (Nov 2026) adds `SettingsNavigation` and rehomes the existing form controls in `init()` into eight sidebar pages. Change category/section structure in `installSettingsNavigation()` and `buildGeneralTab()`, not in generated code; keep saving in `btnDoneActionPerformed()` and preserve existing property keys. Movie Mode now lives under Appearance -> Mascot Display & Effects (old notes may still say General). Advanced is informational until a later pass adds UI controls. Look-and-feel changes belong to Pass 2.
 - **Log-level convention (audited June 15 2026):** `log.warning` = a *problem* (failed/rejected/null/NaN/timeout) OR a discrete user-meaningful *event* (name trigger, sustained-noise bump, missing behavior tag, queue-full drop, TickWatch slow tick). Routine "did the normal thing successfully" status logs at `FINE` so it stays out of the INFO-level `ShimejieeLog` (still captured by ConsoleTap/Debug.bat at `Level.ALL`). Demoted to FINE in the audit: `[Memory] Peer tone set`, `[Memory] Summarized for`, `[Memory] Raw summary response` (verbose dump), `[Voice] Poll interval`/`Capture started on`/`Mic opened at` (startup info), `[WeatherTool] fetching`/`<result>` (status). When adding a log line, pick the level by this rule.
 
 ## Current Mascots
