@@ -126,10 +126,6 @@ public final class MenuStyleTest
             buttonPaint.dispose();
             check( buttonPixels.getRGB( 10, 8 ) == SettingsLook.RAIL.getRGB(),
                     "dialog button uses a dark, non-gradient surface" );
-            final javax.swing.JComponent trayDivider = MenuStyle.traySeparator();
-            check( trayDivider.getPreferredSize().height == 1
-                    && SettingsLook.OUTLINE.equals( trayDivider.getBackground() ),
-                    "tray separator is a single outline-colored hairline" );
             check( SettingsLook.TEXT.equals( javax.swing.UIManager.getColor( "Label.foreground" ) ),
                     "standard dialogs inherit the modern palette" );
             SettingsLook.applyPalette( AppearancePalettes.LIGHT );
@@ -143,6 +139,16 @@ public final class MenuStyleTest
             AppLookAndFeel.applyPalette();
             final JPopupMenu popup = new JPopupMenu();
             final JPanel header = MenuStyle.header( "koaibo", "MASCOT 1 | ACTIVE", 36 );
+            final int headerHeight = header.getPreferredSize().height;
+            header.setSize( 220, headerHeight );
+            header.doLayout();
+            final BufferedImage headerPixels = new BufferedImage( 220, headerHeight,
+                    BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D headerGraphics = headerPixels.createGraphics();
+            header.paint( headerGraphics );
+            headerGraphics.dispose();
+            check( headerPixels.getRGB( 110, headerHeight - 1 ) == SettingsLook.RAIL.getRGB(),
+                    "tray brand header has no stray dividing line above Call Mascot" );
             final JMenuItem action = new JMenuItem( "Follow Cursor" );
             final int[] invoked = { 0 };
             action.addActionListener( e -> invoked[0]++ );

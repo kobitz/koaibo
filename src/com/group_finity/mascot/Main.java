@@ -1328,8 +1328,6 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnRestoreWindows, gridBag );
                         gridBag.gridy++;
-                        panel.add( MenuStyle.traySeparator(), gridBag );
-                        gridBag.gridy++;
                         panel.add( btnAllowedBehaviours, gridBag );
                         gridBag.gridy++;
                         panel.add( btnLibrary, gridBag );
@@ -1337,8 +1335,6 @@ public class Main
                         panel.add( btnSettings, gridBag );
                         gridBag.gridy++;
                         panel.add( btnLanguage, gridBag );
-                        gridBag.gridy++;
-                        panel.add( MenuStyle.traySeparator(), gridBag );
                         gridBag.gridy++;
                         panel.add( btnPauseAll, gridBag );
                         gridBag.gridy++;
@@ -1362,8 +1358,12 @@ public class Main
                         width = Math.max( metrics.stringWidth( btnDismissAll.getText( ) ), width );
                         // Derive height from the actual styled buttons. The
                         // legacy fixed formula clipped taller controls.
-                        panel.setPreferredSize( new Dimension( width + 74,
-                                panel.getPreferredSize().height ) );
+                        // Never force the tray narrower than GridBagLayout's natural width:
+                        // otherwise it switches to minimum row sizes and vertically centers
+                        // the commands in an oversized dialog (and clips the header subtitle).
+                        final Dimension naturalTraySize = panel.getPreferredSize();
+                        panel.setPreferredSize( new Dimension( Math.max( width + 74, naturalTraySize.width ),
+                                naturalTraySize.height ) );
                         form.pack( );
                         try
                         {
