@@ -26,7 +26,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 
 /**
- * Sidebar and content host for settings pages. Owns navigation only: the
+ * Sidebar and content host for settings and management pages. Owns navigation only: the
  * existing SettingsWindow controls retain their listeners, load/save logic,
  * and configuration keys when they are moved into this host.
  *
@@ -44,6 +44,7 @@ public final class SettingsNavigation extends JPanel
     private final JPanel cards = new JPanel( cardLayout );
     private final JLabel heading = new JLabel();
     private final JLabel subtitle = new JLabel();
+    private java.util.function.Consumer<String> pageSelected;
 
     private static final class Page
     {
@@ -61,6 +62,12 @@ public final class SettingsNavigation extends JPanel
 
     public SettingsNavigation()
     {
+        this( "S E T T I N G S", "Personalize your companions" );
+    }
+
+    /** Reuse the settings shell for other koaibo management windows. */
+    public SettingsNavigation( final String workspaceLabel, final String footerCaption )
+    {
         super( new BorderLayout( 0, 0 ) );
         setBackground( SettingsLook.ROOT );
 
@@ -76,7 +83,7 @@ public final class SettingsNavigation extends JPanel
         final JLabel brandName = new JLabel( "koaibo" );
         brandName.setForeground( SettingsLook.TEXT );
         brandName.setFont( brandName.getFont().deriveFont( Font.BOLD, 23f ) );
-        final JLabel brandSub = new JLabel( "S E T T I N G S" );
+        final JLabel brandSub = new JLabel( workspaceLabel );
         brandSub.setForeground( SettingsLook.MUTED );
         brandSub.setFont( brandSub.getFont().deriveFont( 10f ) );
         brandText.add( brandName, BorderLayout.CENTER );
@@ -102,11 +109,12 @@ public final class SettingsNavigation extends JPanel
             heading.setText( page.label );
             subtitle.setText( page.description );
             cardLayout.show( cards, key );
+            if( pageSelected != null ) pageSelected.accept( key );
         } );
         restyleSidebar();
         railScroll.getVerticalScrollBar().setUnitIncrement( 20 );
         rail.add( railScroll, BorderLayout.CENTER );
-        final JLabel caption = new JLabel( "Personalize your companions" );
+        final JLabel caption = new JLabel( footerCaption );
         caption.setForeground( SettingsLook.MUTED );
         caption.setFont( caption.getFont().deriveFont( 11f ) );
         caption.setBorder( BorderFactory.createEmptyBorder( 10, 5, 4, 0 ) );
@@ -174,6 +182,11 @@ public final class SettingsNavigation extends JPanel
         final int index = pageKeys.indexOf( key );
         if( index < 0 ) throw new IllegalArgumentException( "Unknown settings page: " + key );
         sidebar.setSelectedIndex( index );
+    }
+
+    public void onPageSelected( final java.util.function.Consumer<String> callback )
+    {
+        pageSelected = callback;
     }
 
     public int getPageCount() { return pages.size(); }

@@ -34,6 +34,8 @@ import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import com.group_finity.mascot.Main;
+import com.group_finity.mascot.MascotLibraryWindow;
+import com.group_finity.mascot.SettingsLook;
 
 /**
  * "Get Mascots": browse a curated catalog. Free, redistributable mascots install in one click
@@ -41,7 +43,7 @@ import com.group_finity.mascot.Main;
  * Patreon, Ko-fi ...) open the creator's page; the user downloads there and brings the zip back
  * with "Import .zip". The shop never scrapes or re-hosts a creator's files.
  */
-public final class ShopWindow extends JFrame
+public final class ShopWindow extends JPanel
 {
     static final String DEFAULT_CATALOG_URL = "https://raw.githubusercontent.com/kobitz/koaibo/main/conf/shop_catalog.json";
 
@@ -65,19 +67,19 @@ public final class ShopWindow extends JFrame
     private final JProgressBar bar = new JProgressBar();
     private ShopCatalog catalog = null;
     private boolean busy = false;
+    private volatile boolean closed = false;
     private String note = "";
+    private final Runnable installedCallback;
 
     public static void showShop( final JFrame owner )
     {
-        if( com.group_finity.mascot.WindowSupport.focusIfOpen( ShopWindow.class ) ) return;
-        new ShopWindow( owner ).setVisible( true );
+        MascotLibraryWindow.showLibrary( owner, true );
     }
 
-    private ShopWindow( final JFrame owner )
+    public ShopWindow( final Runnable installedCallback )
     {
-        super( "Get Mascots" );
-        setDefaultCloseOperation( DISPOSE_ON_CLOSE );
-        setIconImages( com.group_finity.mascot.WindowSupport.icons() );
+        super( new BorderLayout() );
+        this.installedCallback = installedCallback;
 
         final JPanel top = new JPanel( new FlowLayout( FlowLayout.LEFT, 8, 6 ) );
         top.add( new JLabel( "Search" ) );
@@ -124,9 +126,6 @@ public final class ShopWindow extends JFrame
         add( top, BorderLayout.NORTH );
         add( scroll, BorderLayout.CENTER );
         add( bottom, BorderLayout.SOUTH );
-        setSize( 720, 560 );
-        setLocationRelativeTo( owner );
-
         search.getDocument().addDocumentListener( new DocumentListener()
         {
             public void insertUpdate( final DocumentEvent e ) { rebuild(); }
@@ -174,6 +173,7 @@ public final class ShopWindow extends JFrame
             }
             @Override protected void done()
             {
+                if( closed ) return;
                 try
                 {
                     final Object[] r = get();
@@ -189,6 +189,7 @@ public final class ShopWindow extends JFrame
 
     private void rebuild()
     {
+        if( closed ) return;
         generation++;
         list.removeAll();
         if( catalog != null )
@@ -221,11 +222,7 @@ public final class ShopWindow extends JFrame
 
     private JPanel card( final ShopEntry e )
     {
-        final JPanel c = new JPanel( new BorderLayout( 10, 0 ) );
-        c.setBorder( BorderFactory.createCompoundBorder(
-            BorderFactory.createEmptyBorder( 4, 8, 4, 8 ),
-            BorderFactory.createCompoundBorder( BorderFactory.createLineBorder( new java.awt.Color( 128, 128, 128, 90 ) ),
-                                               BorderFactory.createEmptyBorder( 8, 10, 8, 10 ) ) ) );
+        final JPanel c = new SettingsLook.Card( new BorderLayout( 10, 0 ) );
         c.setMaximumSize( new Dimension( Integer.MAX_VALUE, 170 ) );
 
         final JLabel pic = new JLabel();
@@ -290,6 +287,7 @@ public final class ShopWindow extends JFrame
         }
         c.add( text, BorderLayout.CENTER );
         c.add( buttons, BorderLayout.EAST );
+        SettingsLook.styleTree( c );
         return c;
     }
 
@@ -330,6 +328,7 @@ public final class ShopWindow extends JFrame
 
     private void loadPreview( final ShopEntry e, final JLabel pic )
     {
+        if( closed ) return;
         final Path local = Paths.get( "img", e.id, "shime1.png" );
         final boolean isLocal = Files.isRegularFile( local );
         if( !isLocal && ( !thumbnailsEnabled() || e.previewUrl == null || e.previewUrl.isEmpty() ) ) return;
@@ -355,7 +354,8 @@ public final class ShopWindow extends JFrame
                 pic.setIcon( icon );
             }
         };
-        previewPool.execute( worker );
+        try { previewPool.execute( worker ); }
+        catch( final java.util.concurrent.RejectedExecutionException ignored ) { /* closed */ }
     }
 
     // ── actions ──────────────────────────────────────────────────────────────
@@ -436,6 +436,7 @@ public final class ShopWindow extends JFrame
 
     private void finished( final SwingWorker<List<String>, ?> w, final String verb )
     {
+        if( closed ) return; // Download/import may finish after the Library is dismissed.
         setBusy( false, " " );
         try
         {
@@ -447,6 +448,7 @@ public final class ShopWindow extends JFrame
                 "Get Mascots", JOptionPane.YES_NO_OPTION );
             if( a == JOptionPane.YES_OPTION )
                 for( final String n : names ) Main.getInstance().activateImageSet( n );
+            if( installedCallback != null ) installedCallback.run();
         }
         catch( final Exception ex )
         {
@@ -454,5 +456,13 @@ public final class ShopWindow extends JFrame
             status.setText( "Nothing was installed." );
             JOptionPane.showMessageDialog( this, t.getMessage(), "Get Mascots", JOptionPane.WARNING_MESSAGE );
         }
+    }
+
+    /** Releases thumbnail workers when the containing library window closes. */
+    public void shutdown()
+    {
+        closed = true;
+        generation++;
+        previewPool.shutdownNow();
     }
 }

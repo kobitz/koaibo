@@ -27,7 +27,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.
 - …plus this fork's extras: a tooltip toggle, a per-character sound-effects volume slider, and the AI **assistant mode** toggle with its personal-behaviour checkboxes.
 
-**The system-tray icon** manages all active mascots: add mascots, choose which image sets are active, *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open **Get Mascots**, open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the chooser or get picked by *Call Mascot*.
+**The system-tray icon** manages all active mascots: add mascots, open the **Mascot Library** (choose installed mascots or discover/import new ones), *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the library's Installed list or get picked by *Call Mascot*.
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
 
@@ -83,9 +83,9 @@ Off by default. Tick *Agent Tools* in the tray menu under Allowed Behaviours (or
 
 Only your own words trigger these: text from the screen, other people's audio, or anything a mascot reads can never give it an order. See `CLAUDE.md` for the safety rules.
 
-## Get Mascots
+## Mascot Library
 
-Tray menu → **Get Mascots...** browses a catalog of community mascots. Entries either link to the creator's own page (you download, then use *Import .zip*) or install in place when the creator allows redistribution; installs are checksum-verified and never overwrite an existing mascot. The shop only touches the network while it's open (`ShopThumbnails=false` skips preview images).
+Tray menu → **Mascot Library...** opens one window with **Installed** and **Discover & Import** sections. Installed lets you select which mascots are active and apply the change, or call another copy of an active mascot. Discover browses the community catalog. Entries either link to the creator's page (download, then use *Import .zip*) or install in place when redistribution is permitted; installs are checksum-verified and never overwrite an existing mascot. The catalog only contacts the network after you open Discover (`ShopThumbnails=false` skips preview images).
 
 ## Making your own
 
@@ -148,7 +148,7 @@ Memory is stored per-mascot in `img/<name>/conf/memory.json` and accumulates aut
 
 ## Current cast
 
-**koaibo** is the bundled default mascot. Add more through *Get Mascots* or by dropping image sets into `img/`.
+**koaibo** is the bundled default mascot. Add more through *Mascot Library* or by dropping image sets into `img/`.
 
 ## Requirements
 

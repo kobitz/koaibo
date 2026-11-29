@@ -30,10 +30,10 @@ import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import javax.swing.text.JTextComponent;
 
 /**
- * Lightweight, settings-window-only koaibo palette. No global LookAndFeel
+ * Lightweight palette for koaibo settings and management windows. No global LookAndFeel
  * replacement, blur, timer, transparency animation, or native window is used.
  */
-final class SettingsLook
+public final class SettingsLook
 {
     static final Color ROOT     = new Color( 20, 27, 38 );
     static final Color RAIL     = new Color( 25, 34, 47 );
@@ -55,7 +55,7 @@ final class SettingsLook
     }
 
     /** Keep intentionally coloured preview panels intact when styling the tree. */
-    static void styleTree( final Component component )
+    public static void styleTree( final Component component )
     {
         if( component == null ) return;
         if( component instanceof JComponent jc && Boolean.TRUE.equals( jc.getClientProperty( SWATCH ) ) )
@@ -180,9 +180,9 @@ final class SettingsLook
     }
 
     /** Background and hairline border drawn only when the component repaints. */
-    static final class Card extends JPanel
+    public static final class Card extends JPanel
     {
-        Card( final java.awt.LayoutManager layout )
+        public Card( final java.awt.LayoutManager layout )
         {
             super( layout );
             setOpaque( false );

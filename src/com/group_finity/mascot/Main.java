@@ -914,41 +914,15 @@ public class Main
                             }
                         } );
                         
-                        final JButton btnChooseShimeji = new JButton( languageBundle.getString( "ChooseShimeji" ) );
-                        btnChooseShimeji.addActionListener( new ActionListener( )
+                        final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
+                        btnLibrary.addActionListener( new ActionListener( )
                         {
                             public void actionPerformed( final ActionEvent event )
                             {
                                 form.dispose( );
                                 if( focusSettingsOrChooser( ) )
                                     return;
-                                if( !getManager( ).isPaused( ) )
-                                    getManager( ).togglePauseAll( ); // needed to stop the guys from potentially throwing away settings
-                                
-                                ImageSetChooser chooser = new ImageSetChooser( frame, true );
-                                resumeWhileMinimized( chooser );
-                                ArrayList<String> chosen = chooser.display( );
-                                if( chosen != null )
-                                {
-                                    // hidden sets are not in the list, so keep any that are already running
-                                    for( String active : imageSets )
-                                        if( ImageSetChooser.isHidden( active ) && !chosen.contains( active ) )
-                                            chosen.add( active );
-                                }
-                                setActiveImageSets( chosen );
-                                
-                                if( getManager( ).isPaused( ) )
-                                    getManager( ).togglePauseAll( );
-                            }
-                        } );
-                        
-                        final JButton btnShop = new JButton( getLanguageString( "GetMascots", "Get Mascots..." ) );
-                        btnShop.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                form.dispose( );
-                                com.group_finity.mascot.shop.ShopWindow.showShop( frame );
+                                MascotLibraryWindow.showLibrary( frame, false );
                             }
                         } );
                         
@@ -1383,7 +1357,7 @@ public class Main
 
                         for( final JButton button : new JButton[]{ btnCallShimeji,
                                 btnFollowCursor, btnReduceToOne, btnRestoreWindows,
-                                btnAllowedBehaviours, btnChooseShimeji, btnShop,
+                                btnAllowedBehaviours, btnLibrary,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
                             SettingsLook.styleButton( button, button == btnSettings );
 
@@ -1410,10 +1384,7 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnAllowedBehaviours, gridBag );
                         gridBag.gridy++;
-                        panel.add( btnChooseShimeji, gridBag );
-                        
-                        gridBag.gridy++;
-                        panel.add( btnShop, gridBag );
+                        panel.add( btnLibrary, gridBag );
                         gridBag.gridy++;
                         panel.add( btnSettings, gridBag );
                         gridBag.gridy++;
@@ -1437,8 +1408,7 @@ public class Main
                         width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnRestoreWindows.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnAllowedBehaviours.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnChooseShimeji.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnShop.getText( ) ), width );
+                        width = Math.max( metrics.stringWidth( btnLibrary.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnSettings.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnPauseAll.getText( ) ), width );
@@ -1857,10 +1827,12 @@ public class Main
         updateConfigFile( );
     }
     
-    /** Settings and Choose Shimeji are no longer modal, so only one of them may be open at a time. */
+    /** Focus an existing management window instead of opening a conflicting second one. */
     private static boolean focusSettingsOrChooser( )
     {
-        return WindowSupport.focusIfOpen( SettingsWindow.class ) || WindowSupport.focusIfOpen( ImageSetChooser.class );
+        return WindowSupport.focusIfOpen( SettingsWindow.class )
+                || WindowSupport.focusIfOpen( ImageSetChooser.class )
+                || WindowSupport.focusIfOpen( MascotLibraryWindow.class );
     }
 
     /** Mascots are paused while these windows are up; let them move again while one is minimized. */
@@ -1966,6 +1938,35 @@ public class Main
         final ArrayList<String> next = new ArrayList<String>( imageSets );
         next.add( imageSet );
         setActiveImageSets( next );
+    }
+
+    /** Apply the Library's installed selection without disturbing hidden helper mascots. */
+    public void applyLibrarySelection( final java.util.List<String> selected )
+    {
+        if( selected == null ) return;
+        final java.util.LinkedHashSet<String> visible = new java.util.LinkedHashSet<>( );
+        for( final String name : selected )
+        {
+            if( name != null && !ImageSetChooser.isHidden( name )
+                    && java.nio.file.Files.isDirectory( Paths.get( "img", name ) ) )
+                visible.add( name );
+        }
+        final ArrayList<String> next = new ArrayList<>( visible );
+        for( final String active : imageSets )
+            if( ImageSetChooser.isHidden( active ) && !next.contains( active ) ) next.add( active );
+
+        final boolean alreadyPaused = getManager( ).isPaused( );
+        if( !alreadyPaused ) getManager( ).togglePauseAll( );
+        try
+        {
+            setActiveImageSets( next );
+            properties.setProperty( "ActiveShimeji", String.join( "/", visible ) );
+            updateConfigFile( );
+        }
+        finally
+        {
+            if( !alreadyPaused && getManager( ).isPaused( ) ) getManager( ).togglePauseAll( );
+        }
     }
 
     private void populateArrayListWithChildSets( String imageSet, ArrayList<String> childList )

@@ -32,8 +32,11 @@ public final class SettingsNavigationTest
             check( "general".equals( nav.getSelectedPage() ), "first page selected initially" );
             check( nav.getPageContent( "general" ) == general,
                     "original controls are hosted, not recreated" );
+            final String[] notification = { null };
+            nav.onPageSelected( key -> notification[0] = key );
             nav.selectPage( "ai" );
             check( "ai".equals( nav.getSelectedPage() ), "selection switches by stable key" );
+            check( "ai".equals( notification[0] ), "pages can start lazy work when selected" );
             check( nav.getPageContent( "ai" ) == ai, "AI controls stay with their page" );
             check( nav.getPageContent( "missing" ) == null, "unknown page has no content" );
 
