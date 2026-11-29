@@ -18,7 +18,7 @@ public final class WindowSupport
 {
     private WindowSupport( ) { }
 
-    /** Window/taskbar icons: the large art first (About tab uses it), then the 16px tray art. */
+    /** Window/taskbar icons: the large art first (About tab uses the large one), then the 16px tray art. */
     public static List<Image> icons( )
     {
         final List<Image> icons = new ArrayList<>( );
@@ -36,6 +36,26 @@ public final class WindowSupport
             }
         }
         return icons;
+    }
+
+    /**
+     * A square icon that scales from the full-size source each time it is painted. Pre-scaling with
+     * getScaledInstance throws pixels away that Windows display scaling (125%, 150%) then needs.
+     */
+    public static javax.swing.Icon scaledIcon( final Image source, final int side )
+    {
+        return new javax.swing.Icon( )
+        {
+            @Override public int getIconWidth( ) { return side; }
+            @Override public int getIconHeight( ) { return side; }
+            @Override public void paintIcon( final java.awt.Component c, final java.awt.Graphics g, final int x, final int y )
+            {
+                final java.awt.Graphics2D g2 = (java.awt.Graphics2D)g.create( );
+                g2.setRenderingHint( java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC );
+                g2.drawImage( source, x, y, side, side, null );
+                g2.dispose( );
+            }
+        };
     }
 
     /**

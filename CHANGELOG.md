@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Sharper About icon:** Settings -> About shows the 112 px art at full size, and stays sharp with Windows display scaling.
 - **The program is now koaibo:** `koaibo.exe` / `koaibo.jar`, tray tooltip, log file `koaiboLog0.log`. *Choose Shimeji* is now *Choose Mascot* and *Call Shimeji* is *Call Mascot* (English). Settings and mascots are unaffected.
 - **Follow-up animations work again** (koaibo and the default `conf/behaviors.xml`): the 7 `<NextBehavior>` blocks were being ignored. *Chase Mouse* now appears under Set Behaviour, and a mascot facing the cursor sometimes jumps to it.
 - **Smaller download:** builds include only the images each mascot's XML uses and its `conf` files.

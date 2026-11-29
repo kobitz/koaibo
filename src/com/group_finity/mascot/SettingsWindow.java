@@ -1104,10 +1104,13 @@ public class SettingsWindow extends javax.swing.JFrame
         cmbBackgroundImageMode.setPreferredSize( btnBackgroundImageRemove.getPreferredSize( ) );
         pnlBackgroundImage.setPreferredSize( new Dimension( (int)( pnlBackgroundImage.getPreferredSize( ).width * menuScaling ), (int)( pnlBackgroundImage.getPreferredSize( ).height * menuScaling ) ) );
         pnlBackgroundImage.setMaximumSize( pnlBackgroundImage.getPreferredSize( ) );
-        lblIcon.setPreferredSize( new Dimension( (int)( lblIcon.getPreferredSize( ).width * menuScaling ), (int)( lblIcon.getPreferredSize( ).height * menuScaling ) ) );
+        // The About icon: the largest art there is, shown at its native 112 px.
+        final int iconSide = (int)( 112 * menuScaling );
+        lblIcon.setPreferredSize( new Dimension( iconSide, iconSide ) );
+        lblIcon.setMinimumSize( lblIcon.getPreferredSize( ) );
         lblIcon.setMaximumSize( lblIcon.getPreferredSize( ) );
-        if( getIconImages( ).size( ) > 0 )
-            lblIcon.setIcon( new ImageIcon( getIconImages( ).get( 0 ).getScaledInstance( lblIcon.getPreferredSize( ).width, lblIcon.getPreferredSize( ).height, java.awt.Image.SCALE_DEFAULT ) ) );
+        getIconImages( ).stream( ).max( java.util.Comparator.comparingInt( ( java.awt.Image i ) -> i.getWidth( null ) ) )
+            .ifPresent( image -> lblIcon.setIcon( WindowSupport.scaledIcon( image, iconSide ) ) );
         btnWebsite.setPreferredSize( new Dimension( (int)( btnWebsite.getPreferredSize( ).width * menuScaling ), (int)( btnWebsite.getPreferredSize( ).height * menuScaling ) ) );
         btnDiscord.setPreferredSize( new Dimension( (int)( btnDiscord.getPreferredSize( ).width * menuScaling ), (int)( btnDiscord.getPreferredSize( ).height * menuScaling ) ) );
         btnPatreon.setPreferredSize( new Dimension( (int)( btnPatreon.getPreferredSize( ).width * menuScaling ), (int)( btnPatreon.getPreferredSize( ).height * menuScaling ) ) );
