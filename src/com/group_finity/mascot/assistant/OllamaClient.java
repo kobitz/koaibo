@@ -632,8 +632,8 @@ public class OllamaClient
      * split both shifted weights into system RAM (vetoed by Ko: throttle compute,
      * never RAM/VRAM) and crashed llama-server on gemma4 with
      * GGML_ASSERT(n_inputs < GGML_SCHED_MAX_SPLIT_INPUTS) (June 2026).
-     * "Available" is measured at dispatch time — the request queue is serial, so
-     * the model is idle when measured and its own usage never counts against itself.
+     * The CPU thread budget must stay constant across requests: changing num_thread
+     * makes Ollama tear down and reload the model runner.
      */
     private double resourceCap()
     {
@@ -648,18 +648,6 @@ public class OllamaClient
         {
             return 0.5;
         }
-    }
-
-    /**
-     * Rounds an availability fraction to quarter steps (floor 0.25). num_thread is
-     * a model-LOAD option in Ollama — a value that wobbles with every load sample
-     * would force a full model reload on each request. Quarter buckets keep the
-     * option identical across small load fluctuations.
-     */
-    private static double bucketQuarter( final double f )
-    {
-        final double b = Math.round( f * 4.0 ) / 4.0;
-        return Math.max( 0.25, Math.min( 1.0, b ) );
     }
 
     /**
@@ -678,32 +666,27 @@ public class OllamaClient
     }
 
     /**
-     * Threads for the CPU side of inference: logical cores x idle-CPU-fraction x
-     * resource cap, quarter-bucketed for option stability. On a 16-thread CPU at
-     * the default 0.5 cap this is 8 threads when idle, 4 at 50% system load.
-     * Returns 0 (= omit the option) when uncapped, so Ollama keeps its own
-     * physical-core default.
+     * Threads for the CPU side of inference: logical cores available to Ollama
+     * times the configured resource cap. This is intentionally independent of
+     * instantaneous CPU load, because num_thread is a model-load option and a
+     * change from e.g. 1 to 2 threads forces Ollama to reload the entire runner.
+     * Ambient load is still handled by awaitCpuHeadroom() BEFORE dispatching
+     * deferrable requests. Returns 0 (omit the option) when uncapped.
      */
     private int computeNumThreads()
     {
-        final double cap = resourceCap();
-        if( cap >= 0.99 ) return 0;
-        double idle = 1.0;
-        try
-        {
-            final double load = com.group_finity.mascot.environment.CpuTempMonitor
-                .getInstance().getCpuLoad();
-            if( load >= 0 ) idle = ( 100.0 - load ) / 100.0;
-        }
-        catch( final Exception ignored ) {}
-        // Cores actually available to Ollama, not the raw logical count — it's
-        // affinity-restricted away from the cores reserved for Shimeji (see
-        // ProcessPriorityUtil), so a thread count based on the full core
-        // count would oversubscribe its own smaller allotted set.
         final int totalCores = Runtime.getRuntime().availableProcessors();
         final int reserved   = com.group_finity.mascot.environment.ProcessPriorityUtil.reservedCoreCount();
-        final int cores       = Math.max( 1, totalCores - reserved );
-        return Math.max( 1, (int) Math.round( cores * bucketQuarter( idle ) * cap ) );
+        return stableThreadCount( totalCores, reserved, resourceCap() );
+    }
+
+    /** Deterministic runner option, separated for regression testing. */
+    static int stableThreadCount( final int totalCores, final int reserved, final double cap )
+    {
+        if( cap >= 0.99 ) return 0;
+        final int cores = Math.max( 1, totalCores - Math.max( 0, reserved ) );
+        // Round down to avoid exceeding the requested CPU budget (20 * .125 = 2).
+        return Math.max( 1, (int) Math.floor( cores * cap ) );
     }
 
     /**
