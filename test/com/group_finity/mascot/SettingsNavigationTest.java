@@ -1,5 +1,7 @@
 package com.group_finity.mascot;
 
+import java.awt.Color;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
@@ -47,6 +49,27 @@ public final class SettingsNavigationTest
             // its existing listeners and model after navigation.
             check( general.getParent() != null,
                     "general pane still attached" );
+
+            // Styling must not repaint actual theme-editor samples or remove
+            // pre-existing button listeners when controls are reparented.
+            final JPanel sample = new JPanel();
+            final Color chosenColour = new Color( 240, 76, 108 );
+            sample.setBackground( chosenColour );
+            SettingsLook.markSwatch( sample );
+            final JButton existing = new JButton( "Preview" );
+            final int[] presses = { 0 };
+            existing.addActionListener( e -> presses[0]++ );
+            final JPanel controls = new JPanel();
+            controls.add( sample );
+            controls.add( existing );
+            SettingsLook.styleTree( controls );
+            check( chosenColour.equals( sample.getBackground() ),
+                    "theme preview sample keeps its chosen colour" );
+            existing.doClick();
+            check( presses[0] == 1, "styling preserves the original click listener" );
+            nav.restylePages();
+            check( nav.getPageContent( "general" ) == general,
+                    "theme refresh retains original page content" );
         } );
         System.out.println( "SettingsNavigationTest: " + checks + "/" + checks + " passed" );
     }

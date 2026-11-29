@@ -2,15 +2,21 @@ package com.group_finity.mascot;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -23,8 +29,8 @@ import javax.swing.SwingConstants;
  * existing SettingsWindow controls retain their listeners, load/save logic,
  * and configuration keys when they are moved into this host.
  *
- * Pass 2 will style this shell; keep page identifiers independent of labels
- * so localization and future settings search do not change the navigation API.
+ * Stable page identifiers stay independent of labels, for localization and
+ * future settings search. All painting is lightweight and confined here.
  */
 public final class SettingsNavigation extends JPanel
 {
@@ -54,17 +60,35 @@ public final class SettingsNavigation extends JPanel
     public SettingsNavigation()
     {
         super( new BorderLayout( 0, 0 ) );
+        setBackground( SettingsLook.ROOT );
 
-        final JPanel rail = new JPanel( new BorderLayout( 0, 14 ) );
-        rail.setBorder( BorderFactory.createEmptyBorder( 20, 14, 14, 14 ) );
-        rail.setPreferredSize( new Dimension( 204, 0 ) );
-        final JLabel brand = new JLabel( "koaibo", SwingConstants.LEFT );
-        brand.setFont( brand.getFont().deriveFont( Font.BOLD, 23f ) );
+        final JPanel rail = new JPanel( new BorderLayout( 0, 22 ) );
+        rail.setBackground( SettingsLook.RAIL );
+        rail.setBorder( BorderFactory.createEmptyBorder( 22, 14, 18, 14 ) );
+        rail.setPreferredSize( new Dimension( 236, 0 ) );
+        final JPanel brand = new JPanel( new BorderLayout( 12, 0 ) );
+        brand.setOpaque( false );
+        brand.add( new JLabel( new RobotIcon() ), BorderLayout.WEST );
+        final JPanel brandText = new JPanel( new BorderLayout( 0, 3 ) );
+        brandText.setOpaque( false );
+        final JLabel brandName = new JLabel( "koaibo" );
+        brandName.setForeground( SettingsLook.TEXT );
+        brandName.setFont( brandName.getFont().deriveFont( Font.BOLD, 23f ) );
+        final JLabel brandSub = new JLabel( "S E T T I N G S" );
+        brandSub.setForeground( SettingsLook.MUTED );
+        brandSub.setFont( brandSub.getFont().deriveFont( 10f ) );
+        brandText.add( brandName, BorderLayout.CENTER );
+        brandText.add( brandSub, BorderLayout.SOUTH );
+        brand.add( brandText, BorderLayout.CENTER );
         rail.add( brand, BorderLayout.NORTH );
 
         sidebar.setSelectionMode( ListSelectionModel.SINGLE_SELECTION );
-        sidebar.setFixedCellHeight( 42 );
+        sidebar.setFixedCellHeight( 46 );
         sidebar.setFocusable( true );
+        sidebar.setBackground( SettingsLook.RAIL );
+        sidebar.setForeground( SettingsLook.TEXT );
+        sidebar.setFont( sidebar.getFont().deriveFont( 14f ) );
+        sidebar.setCellRenderer( new CategoryRenderer() );
         sidebar.getAccessibleContext().setAccessibleName( "Settings categories" );
         sidebar.addListSelectionListener( e ->
         {
@@ -79,16 +103,30 @@ public final class SettingsNavigation extends JPanel
         } );
         final JScrollPane railScroll = new JScrollPane( sidebar );
         railScroll.setBorder( BorderFactory.createEmptyBorder() );
+        railScroll.setOpaque( false );
+        railScroll.getViewport().setOpaque( false );
+        railScroll.getVerticalScrollBar().setUnitIncrement( 20 );
         rail.add( railScroll, BorderLayout.CENTER );
+        final JLabel caption = new JLabel( "Personalize your companions" );
+        caption.setForeground( SettingsLook.MUTED );
+        caption.setFont( caption.getFont().deriveFont( 11f ) );
+        caption.setBorder( BorderFactory.createEmptyBorder( 10, 5, 4, 0 ) );
+        rail.add( caption, BorderLayout.SOUTH );
         add( rail, BorderLayout.WEST );
 
-        final JPanel content = new JPanel( new BorderLayout( 0, 12 ) );
-        content.setBorder( BorderFactory.createEmptyBorder( 18, 20, 12, 18 ) );
-        final JPanel header = new JPanel( new BorderLayout( 0, 5 ) );
-        heading.setFont( heading.getFont().deriveFont( Font.BOLD, 23f ) );
+        final JPanel content = new JPanel( new BorderLayout( 0, 20 ) );
+        content.setBackground( SettingsLook.ROOT );
+        content.setBorder( BorderFactory.createEmptyBorder( 27, 26, 20, 26 ) );
+        final JPanel header = new JPanel( new BorderLayout( 0, 6 ) );
+        header.setOpaque( false );
+        heading.setForeground( SettingsLook.TEXT );
+        subtitle.setForeground( SettingsLook.MUTED );
+        heading.setFont( heading.getFont().deriveFont( Font.BOLD, 27f ) );
+        subtitle.setFont( subtitle.getFont().deriveFont( 14f ) );
         header.add( heading, BorderLayout.NORTH );
         header.add( subtitle, BorderLayout.SOUTH );
         content.add( header, BorderLayout.NORTH );
+        cards.setOpaque( false );
         content.add( cards, BorderLayout.CENTER );
         add( content, BorderLayout.CENTER );
     }
@@ -101,8 +139,19 @@ public final class SettingsNavigation extends JPanel
         pages.put( key, new Page( label, description, content ) );
         pageKeys.add( key );
         names.addElement( label );
-        cards.add( content, key );
+        SettingsLook.styleTree( content );
+        final SettingsLook.Card card = new SettingsLook.Card( new BorderLayout() );
+        card.add( content, BorderLayout.CENTER );
+        cards.add( card, key );
         if( names.size() == 1 ) sidebar.setSelectedIndex( 0 );
+    }
+
+    /** Restore local styling after the live legacy theme editor refreshes Swing UI delegates. */
+    public void restylePages()
+    {
+        for( final Page page : pages.values() ) SettingsLook.styleTree( page.content );
+        sidebar.setCellRenderer( new CategoryRenderer() );
+        repaint();
     }
 
     public void selectPage( final String key )
@@ -125,5 +174,113 @@ public final class SettingsNavigation extends JPanel
     {
         final Page page = pages.get( key );
         return page == null ? null : page.content;
+    }
+
+    private static final class CategoryRenderer extends DefaultListCellRenderer
+    {
+        private boolean selected;
+
+        @Override public Component getListCellRendererComponent( final JList<?> list,
+                final Object value, final int index, final boolean isSelected,
+                final boolean hasFocus )
+        {
+            super.getListCellRendererComponent( list, value, index, isSelected, hasFocus );
+            selected = isSelected;
+            setOpaque( false );
+            setForeground( isSelected ? SettingsLook.ACCENT : SettingsLook.TEXT );
+            setFont( list.getFont().deriveFont( isSelected ? Font.BOLD : Font.PLAIN ) );
+            setIcon( new NavigationIcon( index, isSelected ) );
+            setIconTextGap( 14 );
+            setBorder( BorderFactory.createEmptyBorder( 0, 15, 0, 6 ) );
+            return this;
+        }
+
+        @Override protected void paintComponent( final Graphics g )
+        {
+            if( selected )
+            {
+                final Graphics2D g2 = (Graphics2D)g.create();
+                g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON );
+                g2.setColor( SettingsLook.SELECTED );
+                g2.fillRoundRect( 0, 2, getWidth(), getHeight() - 4, 12, 12 );
+                g2.setColor( SettingsLook.ACCENT );
+                g2.fillRoundRect( 0, 10, 3, getHeight() - 20, 3, 3 );
+                g2.dispose();
+            }
+            super.paintComponent( g );
+        }
+    }
+
+    private static final class NavigationIcon implements Icon
+    {
+        private final int index;
+        private final Color color;
+        NavigationIcon( final int index, final boolean selected )
+        {
+            this.index = index;
+            color = selected ? SettingsLook.ACCENT : SettingsLook.MUTED;
+        }
+        @Override public int getIconWidth() { return 17; }
+        @Override public int getIconHeight() { return 17; }
+        @Override public void paintIcon( final Component c, final Graphics g, final int x, final int y )
+        {
+            final Graphics2D g2 = (Graphics2D)g.create();
+            g2.translate( x, y );
+            g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON );
+            g2.setColor( color );
+            g2.setStroke( new java.awt.BasicStroke( 1.8f ) );
+            if( index == 3 )
+            {
+                g2.drawRoundRect( 1, 2, 15, 11, 3, 3 );
+                g2.drawLine( 4, 13, 7, 16 );
+                g2.drawLine( 7, 16, 9, 13 );
+            }
+            else if( index == 5 )
+            {
+                g2.drawRoundRect( 1, 1, 15, 14, 3, 3 );
+                g2.drawLine( 1, 5, 16, 5 );
+            }
+            else
+            {
+                g2.drawOval( 1, 1, 14, 14 );
+                if( index == 0 || index == 6 )
+                {
+                    g2.drawLine( 8, 4, 8, 12 );
+                    g2.drawLine( 4, 8, 12, 8 );
+                }
+                else if( index == 7 )
+                {
+                    g2.drawLine( 8, 7, 8, 12 );
+                    g2.fillOval( 7, 4, 2, 2 );
+                }
+                else g2.drawArc( 4, 4, 8, 8, 30, 250 );
+            }
+            g2.dispose();
+        }
+    }
+
+    private static final class RobotIcon implements Icon
+    {
+        @Override public int getIconWidth() { return 56; }
+        @Override public int getIconHeight() { return 56; }
+        @Override public void paintIcon( final Component c, final Graphics g, final int x, final int y )
+        {
+            final Graphics2D g2 = (Graphics2D)g.create();
+            g2.translate( x, y );
+            g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON );
+            g2.setColor( new Color( 232, 241, 249 ) );
+            g2.fillPolygon( new int[]{ 7, 15, 23 }, new int[]{ 19, 2, 18 }, 3 );
+            g2.fillPolygon( new int[]{ 33, 42, 49 }, new int[]{ 18, 2, 19 }, 3 );
+            g2.fillRoundRect( 2, 14, 52, 40, 19, 19 );
+            g2.setColor( new Color( 15, 27, 41 ) );
+            g2.fillRoundRect( 8, 21, 40, 25, 13, 13 );
+            g2.setColor( SettingsLook.ACCENT );
+            g2.fillOval( 18, 27, 7, 12 );
+            g2.fillOval( 32, 27, 7, 12 );
+            g2.dispose();
+        }
     }
 }

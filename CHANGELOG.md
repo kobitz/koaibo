@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Settings redesign, pass 2:** settings now has a koaibo cat-bot mark, charcoal sidebar, cyan page selection, rounded section cards, styled controls and a clearer Done/Cancel footer. This styling is confined to Settings (not the mascot windows or global look-and-feel) and avoids background rendering work. Windowed Mode, which displays all mascots together in a resizable window, is now under Appearance rather than Desktop Interaction.
 - **Settings redesign, pass 1:** an eight-category sidebar replaces the crowded legacy tabs. Existing controls move to General, Mascots, Appearance, Chat & AI, Voice & Audio, Desktop Interaction, Advanced, and About; provider/model and bubble controls are separate subpages. The Done/Cancel handlers, stored settings keys, theme editor, Movie Mode preview, and window allow/block lists remain unchanged. Advanced is informational for now; its existing settings remain in `conf/settings.properties`.
 - **Idle chat bubbles are actually reused:** back-to-back assistant reactions reclaim parked windows from the same mascot instead of creating new native windows. Timer bubbles remain separate, stale stacking state is cleared, and expiry cannot dispose a bubble as it is reclaimed.
 - **Audio capture stays off:** a reaction already in flight can no longer restart system-audio capture after the last assistant is turned off.

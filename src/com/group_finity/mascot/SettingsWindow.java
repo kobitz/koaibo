@@ -104,6 +104,7 @@ public class SettingsWindow extends javax.swing.JFrame
     // Pass 1: move existing controls without rebuilding their listeners or save path.
     private javax.swing.JComponent mascotSettingsPage;
     private javax.swing.JComponent appearanceSettingsPage;
+    private SettingsNavigation settingsNavigation;
     private Boolean imageReloadRequired = false;
     private Boolean interactiveWindowReloadRequired = false;
     private Boolean environmentReloadRequired = false;
@@ -805,11 +806,8 @@ public class SettingsWindow extends javax.swing.JFrame
 
         final javax.swing.JTabbedPane appearance = new javax.swing.JTabbedPane();
         appearance.addTab( "Mascot Display & Effects", appearanceSettingsPage );
+        appearance.addTab( "Windowed Mode", windowedModeSettings );
         appearance.addTab( "Theme Editor", themeEditor );
-
-        final javax.swing.JTabbedPane desktop = new javax.swing.JTabbedPane();
-        desktop.addTab( "Window Interaction", interactions );
-        desktop.addTab( "Windowed Mode", windowedModeSettings );
 
         final javax.swing.JPanel advanced = settingsColumn();
         final javax.swing.JLabel advancedTitle = new javax.swing.JLabel( "Advanced configuration" );
@@ -829,6 +827,15 @@ public class SettingsWindow extends javax.swing.JFrame
         advancedHelp.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
         advanced.add( advancedHelp );
 
+        // Preserve real colour/image samples when the dark settings palette is
+        // applied to legacy controls. A swatch must never inherit the card fill.
+        for( final javax.swing.JComponent swatch : new javax.swing.JComponent[]{
+                pnlPrimaryColour1Preview, pnlPrimaryColour2Preview,
+                pnlSecondaryColour1Preview, pnlSecondaryColour2Preview,
+                pnlSecondaryColour3Preview, pnlBlackColourPreview,
+                pnlWhiteColourPreview, pnlBackgroundPreview, pnlBackgroundImage } )
+            SettingsLook.markSwatch( swatch );
+
         final SettingsNavigation navigation = new SettingsNavigation();
         final ResourceBundle language = Main.getInstance().getLanguageBundle();
         navigation.addPage( "general", language.getString( "General" ),
@@ -842,7 +849,7 @@ public class SettingsWindow extends javax.swing.JFrame
         navigation.addPage( "voice", "Voice & Audio",
                 "Whisper model and voice polling", voice );
         navigation.addPage( "desktop", "Desktop Interaction",
-                "Window interaction rules and windowed mode", desktop );
+                "Rules for interacting with other application windows", interactions );
         navigation.addPage( "advanced", "Advanced",
                 "Performance settings and diagnostics", columnScroll( advanced ) );
         navigation.addPage( "about", language.getString( "About" ),
@@ -852,9 +859,24 @@ public class SettingsWindow extends javax.swing.JFrame
         // footer is the very same Done/Cancel pair with unchanged event handlers.
         getContentPane().removeAll();
         getContentPane().setLayout( new java.awt.BorderLayout( 0, 0 ) );
+        getContentPane().setBackground( SettingsLook.ROOT );
+        settingsNavigation = navigation;
         getContentPane().add( navigation, java.awt.BorderLayout.CENTER );
         pnlFooter.setLayout( new java.awt.FlowLayout( java.awt.FlowLayout.RIGHT, 10, 5 ) );
-        getContentPane().add( pnlFooter, java.awt.BorderLayout.SOUTH );
+        pnlFooter.setOpaque( false );
+        SettingsLook.styleButton( btnCancel, false );
+        SettingsLook.styleButton( btnDone, true );
+        final javax.swing.JPanel footer = new javax.swing.JPanel( new java.awt.BorderLayout( 10, 0 ) );
+        footer.setBackground( SettingsLook.RAIL );
+        footer.setBorder( javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createMatteBorder( 1, 0, 0, 0, SettingsLook.OUTLINE ),
+                javax.swing.BorderFactory.createEmptyBorder( 6, 22, 6, 18 ) ) );
+        final javax.swing.JLabel hint = new javax.swing.JLabel(
+                "Your changes are saved when you choose Done." );
+        hint.setForeground( SettingsLook.MUTED );
+        footer.add( hint, java.awt.BorderLayout.WEST );
+        footer.add( pnlFooter, java.awt.BorderLayout.EAST );
+        getContentPane().add( footer, java.awt.BorderLayout.SOUTH );
         getContentPane().revalidate();
     }
     
@@ -3536,6 +3558,12 @@ public class SettingsWindow extends javax.swing.JFrame
             NimRODLookAndFeel.setCurrentTheme( theme );
             UIManager.setLookAndFeel( lookAndFeel );
             SwingUtilities.updateComponentTreeUI( this );
+            if( settingsNavigation != null )
+            {
+                settingsNavigation.restylePages();
+                SettingsLook.styleButton( btnCancel, false );
+                SettingsLook.styleButton( btnDone, true );
+            }
             pack( );
         }
         catch( UnsupportedLookAndFeelException ex )
