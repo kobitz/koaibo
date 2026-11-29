@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **New icon, sharp at every size:** `img/icon.ico` (exe, shortcuts, installer) now holds 16/20/24/32/40/48/64/96 px instead of only 16 px, which Windows stretched.
 - **Video tracker (extension v2.4): leaving or closing a tab clears its video immediately.** The background script now deletes a tab's areas itself on tab switch/close and tells the tab to stop, each tab also re-checks every 0.5 s whether it is still the visible tab, and the page's own leave handler sends its deletes before clearing its state (v2.1 cleared it first, so nothing was sent and Shimeji only noticed when the 4 s expiry ran out).
 - **Fullscreen = any window covering the monitor** (taskbar ignored): browsers in F11 or video fullscreen now behave like any other fullscreen app, with no extension involved. The extension (v2.2) no longer reports fullscreen and gained a toolbar badge (ON / ... / ?) that shows whether a tab is being tracked.
 - **Movie Mode brightness**: `MovieModeBrightness` in `settings.properties` (default 1.0, range 0 to 1.5) scales the sampled screen light; lower values give a darker tint.

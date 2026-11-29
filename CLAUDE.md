@@ -17,6 +17,11 @@ A heavily modified fork of Shimeji-ee (Java/Windows desktop mascot app) with an 
 - **Source folder (here):** `D:\Downloads\Shimeji Workspace\Stable` — Java source, build files, assets.
 - **Install folder:** `C:\Users\ko\Desktop\Mario Install Testing` — deployed instance. JAR, `img/`, `conf/`, `memory.json`, logs all live here, NOT in source.
 
+## Icons
+
+- `img/icon.png` (16x16): tray icon and the app's window icons.
+- `img/icon.ico`: exe (Launch4j `<icon>`), therefore the shortcuts, plus the installer. Multi-size, uncompressed BMP entries: 16 (same hand pixel art as `icon.png`), 20/24/32/40/48/64/96 (downscaled from a 112 px master that is not in the repo). Keep all sizes when replacing it. No 256 yet (needs a larger master). Ko's own `config.xml`/`configTest.xml` Launch4j files live outside the repo and set their icon path separately.
+
 ## Build Commands
 
 1. Run `Build.bat` (repo root; the install folder has a `Build.lnk` shortcut to it) → [1] Release, [2] Test (both need `Build.local.bat` Launch4j configs), [3] Ant only, [4] Portable (any machine: auto-finds/downloads Launch4j into gitignored `tools\`, generates the Launch4j config, outputs `dist\koaibo\Shimeji.exe`; written without Windows access, so fix the script if it errors). Default choice is 2 when Build.local.bat sets the Launch4j paths, else 4
