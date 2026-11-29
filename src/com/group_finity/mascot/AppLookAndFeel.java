@@ -2,6 +2,7 @@ package com.group_finity.mascot;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -36,6 +37,20 @@ final class AppLookAndFeel
         // light tabs without touching application-specific control handlers.
         UIManager.put( "ButtonUI", KoaiboButtonUI.class.getName() );
         UIManager.put( "TabbedPaneUI", SettingsLook.FlatTabsUI.class.getName() );
+        UIManager.put( "SliderUI", KoaiboSliderUI.class.getName() );
+        UIManager.put( "ScrollBarUI", KoaiboScrollBarUI.class.getName() );
+        UIManager.put( "ComboBoxUI", KoaiboComboBoxUI.class.getName() );
+        UIManager.put( "CheckBoxUI", javax.swing.plaf.basic.BasicCheckBoxUI.class.getName() );
+        UIManager.put( "RadioButtonUI", javax.swing.plaf.basic.BasicRadioButtonUI.class.getName() );
+        UIManager.put( "CheckBox.icon", new KoaiboControls.ToggleIcon( false ) );
+        UIManager.put( "RadioButton.icon", new KoaiboControls.ToggleIcon( true ) );
+        final KoaiboControls.FieldBorder fieldBorder = new KoaiboControls.FieldBorder();
+        for( final String key : new String[]{ "TextField.border", "FormattedTextField.border",
+                "PasswordField.border", "ComboBox.border", "Spinner.border",
+                "TitledBorder.border" } )
+            UIManager.put( key, fieldBorder );
+        UIManager.put( "ScrollBar.width", 14 );
+        UIManager.put( "ScrollBar.minimumThumbSize", new Dimension( 10, 20 ) );
         UIManager.put( "OptionPane.questionIcon", new StatusIcon( "?", null ) );
         UIManager.put( "OptionPane.informationIcon", new StatusIcon( "i", null ) );
         UIManager.put( "OptionPane.warningIcon", new StatusIcon( "!", new Color( 240, 184, 96 ) ) );
@@ -69,6 +84,8 @@ final class AppLookAndFeel
                 "RadioButtonMenuItem.background", "PopupMenu.background", "ToolTip.background",
                 "TabbedPane.background", "ScrollPane.background", "Button.background",
                 "ToggleButton.background", "CheckBox.background", "RadioButton.background" );
+        defaults( field, "ComboBox.buttonBackground", "ComboBox.disabledBackground",
+                "Spinner.arrowButtonBackground", "TextField.inactiveBackground" );
         defaults( field, "TextField.background", "FormattedTextField.background",
                 "PasswordField.background", "TextArea.background", "TextPane.background",
                 "EditorPane.background", "ComboBox.background", "List.background",
@@ -83,17 +100,21 @@ final class AppLookAndFeel
                 "ComboBox.foreground", "TabbedPane.foreground", "ToolTip.foreground" );
         defaults( muted, "Label.disabledForeground", "MenuItem.disabledForeground",
                 "CheckBoxMenuItem.disabledForeground", "RadioButtonMenuItem.disabledForeground",
-                "Button.disabledText" );
+                "Button.disabledText", "TitledBorder.titleColor" );
         defaults( selection, "List.selectionBackground", "Table.selectionBackground",
                 "Tree.selectionBackground", "TextField.selectionBackground",
                 "TextArea.selectionBackground", "TextPane.selectionBackground" );
+        defaults( selection, "ComboBox.selectionBackground" );
         defaults( accent, "List.selectionForeground", "Table.selectionForeground",
                 "Tree.selectionForeground", "TextField.selectionForeground",
                 "TextArea.selectionForeground", "TextPane.selectionForeground" );
+        defaults( accent, "ComboBox.selectionForeground" );
         // Metal otherwise paints pale beveled highlights around standard
         // dialogs even when their surfaces use a dark palette.
         defaults( outline, "controlShadow", "controlDkShadow", "controlHighlight",
-                "controlLtHighlight", "primaryControlShadow", "Separator.foreground" );
+                "controlLtHighlight", "primaryControlShadow", "Separator.foreground",
+                "ComboBox.buttonShadow", "ComboBox.buttonDarkShadow",
+                "ComboBox.buttonHighlight", "Spinner.arrowButtonBorderColor" );
         defaults( accent, "focus", "primaryControl" );
     }
 

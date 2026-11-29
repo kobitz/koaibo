@@ -1,0 +1,90 @@
+package com.group_finity.mascot;
+
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import javax.swing.JComponent;
+import javax.swing.JSlider;
+import javax.swing.SwingConstants;
+import javax.swing.plaf.ComponentUI;
+import javax.swing.plaf.basic.BasicSliderUI;
+
+/** Flat, palette-aware track and thumb. BasicSliderUI retains mouse/keyboard mechanics. */
+public final class KoaiboSliderUI extends BasicSliderUI
+{
+    public KoaiboSliderUI( final JSlider slider ) { super( slider ); }
+
+    public static ComponentUI createUI( final JComponent component )
+    {
+        return new KoaiboSliderUI( (JSlider) component );
+    }
+
+    @Override protected Dimension getThumbSize() { return new Dimension( 15, 15 ); }
+
+    @Override public void paintTrack( final Graphics graphics )
+    {
+        final Graphics2D g = (Graphics2D) graphics.create();
+        try
+        {
+            g.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON );
+            if( slider.getOrientation() == SwingConstants.HORIZONTAL )
+            {
+                final int y = trackRect.y + trackRect.height / 2 - 2;
+                final int left = trackRect.x;
+                final int right = trackRect.x + trackRect.width;
+                final int valueX = Math.max( left, Math.min( right,
+                        thumbRect.x + thumbRect.width / 2 ) );
+                g.setColor( SettingsLook.OUTLINE );
+                g.fillRoundRect( left, y, right - left, 4, 4, 4 );
+                g.setColor( slider.isEnabled() ? SettingsLook.ACCENT : SettingsLook.MUTED );
+                if( slider.getInverted() )
+                    g.fillRoundRect( valueX, y, right - valueX, 4, 4, 4 );
+                else
+                    g.fillRoundRect( left, y, valueX - left, 4, 4, 4 );
+            }
+            else
+            {
+                final int x = trackRect.x + trackRect.width / 2 - 2;
+                final int top = trackRect.y;
+                final int bottom = trackRect.y + trackRect.height;
+                final int valueY = Math.max( top, Math.min( bottom,
+                        thumbRect.y + thumbRect.height / 2 ) );
+                g.setColor( SettingsLook.OUTLINE );
+                g.fillRoundRect( x, top, 4, bottom - top, 4, 4 );
+                g.setColor( slider.isEnabled() ? SettingsLook.ACCENT : SettingsLook.MUTED );
+                if( slider.getInverted() )
+                    g.fillRoundRect( x, top, 4, valueY - top, 4, 4 );
+                else
+                    g.fillRoundRect( x, valueY, 4, bottom - valueY, 4, 4 );
+            }
+        }
+        finally { g.dispose(); }
+    }
+
+    @Override public void paintThumb( final Graphics graphics )
+    {
+        final Graphics2D g = (Graphics2D) graphics.create();
+        try
+        {
+            g.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON );
+            g.setColor( slider.isEnabled() ? SettingsLook.ACCENT : SettingsLook.MUTED );
+            g.fillOval( thumbRect.x + 1, thumbRect.y + 1,
+                    thumbRect.width - 2, thumbRect.height - 2 );
+            g.setColor( SettingsLook.RAIL );
+            g.drawOval( thumbRect.x + 1, thumbRect.y + 1,
+                    thumbRect.width - 2, thumbRect.height - 2 );
+            if( slider.isFocusOwner() )
+            {
+                g.setColor( SettingsLook.ACCENT );
+                g.drawOval( thumbRect.x - 1, thumbRect.y - 1,
+                        thumbRect.width + 1, thumbRect.height + 1 );
+            }
+        }
+        finally { g.dispose(); }
+    }
+
+    @Override public void paintFocus( final Graphics graphics ) { }
+}

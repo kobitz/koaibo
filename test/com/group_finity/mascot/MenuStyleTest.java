@@ -9,7 +9,9 @@ import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JCheckBox;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.MenuElement;
@@ -17,7 +19,11 @@ import javax.swing.MenuSelectionManager;
 import javax.swing.JPopupMenu;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JScrollBar;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.JRadioButton;
+import javax.swing.JSpinner;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.ButtonUI;
 
@@ -48,6 +54,57 @@ public final class MenuStyleTest
                     "standard confirmation/chooser buttons receive koaibo styling" );
             check( new JTabbedPane().getUI() instanceof SettingsLook.FlatTabsUI,
                     "standard color-chooser tabs use the flat appearance" );
+            final JSlider dialogSlider = new JSlider( 0, 100, 40 );
+            check( dialogSlider.getUI() instanceof KoaiboSliderUI,
+                    "color chooser and Settings sliders share a flat delegate" );
+            dialogSlider.setValue( 70 );
+            check( dialogSlider.getValue() == 70, "themed slider retains its value model" );
+            final JScrollBar dialogScrollbar = new JScrollBar();
+            check( dialogScrollbar.getUI() instanceof KoaiboScrollBarUI,
+                    "file chooser scrollbars use the palette-aware delegate" );
+            dialogScrollbar.setValues( 25, 10, 0, 100 );
+            check( dialogScrollbar.getValue() == 25, "themed scrollbar retains its range model" );
+            final JCheckBox dialogCheck = new JCheckBox( "Enabled", true );
+            final JRadioButton dialogRadio = new JRadioButton( "Hue", true );
+            check( javax.swing.UIManager.getIcon( "CheckBox.icon" ) instanceof KoaiboControls.ToggleIcon
+                    && javax.swing.UIManager.getIcon( "RadioButton.icon" ) instanceof KoaiboControls.ToggleIcon,
+                    "checkboxes and radio buttons have unified toggle artwork" );
+            check( dialogCheck.getUI() instanceof javax.swing.plaf.basic.BasicCheckBoxUI
+                    && dialogRadio.getUI() instanceof javax.swing.plaf.basic.BasicRadioButtonUI,
+                    "standard toggles use the lightweight basic delegates" );
+            dialogCheck.doClick();
+            check( !dialogCheck.isSelected(), "themed checkbox still toggles normally" );
+            final JComboBox<String> dialogCombo = new JComboBox<>( new String[]{ "Koaibo Dark", "Light" } );
+            check( dialogCombo.getUI() instanceof KoaiboComboBoxUI,
+                    "dropdowns use the palette-aware arrow and background" );
+            dialogCombo.setSelectedIndex( 1 );
+            check( "Light".equals( dialogCombo.getSelectedItem() ),
+                    "themed dropdown keeps its selection model" );
+            final JTextField dialogEntry = new JTextField( "test" );
+            check( dialogEntry.getBorder() instanceof KoaiboControls.FieldBorder,
+                    "text entry borders inherit the muted palette outline" );
+            check( new JSpinner().getBorder() instanceof KoaiboControls.FieldBorder
+                    && javax.swing.UIManager.getBorder( "TitledBorder.border" )
+                    instanceof KoaiboControls.FieldBorder,
+                    "numeric and chooser-panel outlines share the palette border" );
+            final BufferedImage fieldPixels = new BufferedImage( 120, 28, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D fieldPaint = fieldPixels.createGraphics();
+            dialogEntry.getBorder().paintBorder( dialogEntry, fieldPaint, 0, 0, 120, 28 );
+            fieldPaint.dispose();
+            check( ( fieldPixels.getRGB( 40, 0 ) & 0xffffff )
+                    == ( SettingsLook.OUTLINE.getRGB() & 0xffffff ),
+                    "field outline paints with the theme instead of bright white" );
+            SettingsLook.applyPalette( AppearancePalettes.LIGHT );
+            AppLookAndFeel.applyPalette();
+            final BufferedImage lightOutline = new BufferedImage( 120, 28, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D lightGraphics = lightOutline.createGraphics();
+            dialogEntry.getBorder().paintBorder( dialogEntry, lightGraphics, 0, 0, 120, 28 );
+            lightGraphics.dispose();
+            check( ( lightOutline.getRGB( 40, 0 ) & 0xffffff )
+                    == ( AppearancePalettes.LIGHT.get( 4 ).getRGB() & 0xffffff ),
+                    "existing field borders repaint with a newly selected palette" );
+            SettingsLook.applyPalette( AppearancePalettes.DARK );
+            AppLookAndFeel.applyPalette();
             check( javax.swing.UIManager.getIcon( "OptionPane.questionIcon" ).getIconWidth() == 32
                     && javax.swing.UIManager.getIcon( "OptionPane.warningIcon" ).getIconHeight() == 32,
                     "standard dialogs use the compact status icons" );
@@ -211,6 +268,8 @@ public final class MenuStyleTest
 
             final JSlider volume = new JSlider( 0, 100, 50 );
             MenuStyle.slider( volume );
+            check( !( volume.getUI() instanceof KoaiboSliderUI ),
+                    "mascot volume keeps its purpose-built slider UI" );
             volume.setSize( 160, 32 );
             final BufferedImage sliderImage = new BufferedImage( 160, 32, BufferedImage.TYPE_INT_ARGB );
             final Graphics2D sliderGraphics = sliderImage.createGraphics();

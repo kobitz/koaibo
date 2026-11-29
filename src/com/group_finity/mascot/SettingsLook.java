@@ -24,7 +24,6 @@ import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
-import javax.swing.border.AbstractBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import javax.swing.text.JTextComponent;
@@ -84,6 +83,10 @@ public final class SettingsLook
             // Keep the viewport filled even when the page itself is transparent.
             scroll.getViewport().setBackground( CARD );
             scroll.getViewport().setOpaque( true );
+            if( !( scroll.getVerticalScrollBar().getUI() instanceof KoaiboScrollBarUI ) )
+                scroll.getVerticalScrollBar().setUI( new KoaiboScrollBarUI() );
+            if( !( scroll.getHorizontalScrollBar().getUI() instanceof KoaiboScrollBarUI ) )
+                scroll.getHorizontalScrollBar().setUI( new KoaiboScrollBarUI() );
             final Component view = scroll.getViewport().getView();
             if( view != null ) styleTree( view );
             return;
@@ -118,9 +121,7 @@ public final class SettingsLook
             if( text.isEditable() )
             {
                 text.setBackground( FIELD );
-                text.setBorder( BorderFactory.createCompoundBorder(
-                        new RoundOutline( OUTLINE, 9 ),
-                        BorderFactory.createEmptyBorder( 5, 9, 5, 9 ) ) );
+                text.setBorder( new KoaiboControls.FieldBorder() );
             }
             else if( text instanceof javax.swing.JEditorPane )
             {
@@ -144,6 +145,7 @@ public final class SettingsLook
         {
             combo.setBackground( FIELD );
             combo.setForeground( TEXT );
+            combo.setBorder( new KoaiboControls.FieldBorder() );
             minimumFont( combo, 13f );
             // The arrow button is owned by the active ComboBoxUI; replacing
             // its UI would break its built-in sizing and dropdown behaviour.
@@ -154,15 +156,29 @@ public final class SettingsLook
         {
             spinner.setBackground( FIELD );
             spinner.setForeground( TEXT );
+            spinner.setBorder( new KoaiboControls.FieldBorder() );
             minimumFont( spinner, 13f );
-            // Only style the editor: spinner arrow buttons are LAF internals.
-            styleTree( spinner.getEditor() );
+            // A parent and its formatted text child should not paint two
+            // concentric outlines. Keep the parent's single border.
+            if( spinner.getEditor() instanceof JSpinner.DefaultEditor editor )
+            {
+                editor.setOpaque( false );
+                final javax.swing.JFormattedTextField field = editor.getTextField();
+                field.setBorder( BorderFactory.createEmptyBorder( 0, 3, 0, 3 ) );
+                field.setBackground( FIELD );
+                field.setForeground( TEXT );
+                field.setCaretColor( ACCENT );
+                minimumFont( field, 13f );
+            }
+            else styleTree( spinner.getEditor() );
             return;
         }
         else if( component instanceof JSlider slider )
         {
             slider.setOpaque( false );
             slider.setForeground( ACCENT );
+            if( !( slider.getUI() instanceof KoaiboSliderUI ) )
+                slider.setUI( new KoaiboSliderUI( slider ) );
         }
         else if( component instanceof JList<?> list )
         {
@@ -219,31 +235,6 @@ public final class SettingsLook
             g2.drawRoundRect( 0, 0, getWidth() - 1, getHeight() - 1, 18, 18 );
             g2.dispose();
             super.paintComponent( g );
-        }
-    }
-
-    private static final class RoundOutline extends AbstractBorder
-    {
-        private final Color color;
-        private final int radius;
-
-        RoundOutline( final Color color, final int radius )
-        {
-            this.color = color;
-            this.radius = radius;
-        }
-
-        @Override public Insets getBorderInsets( final Component c ) { return new Insets( 1, 1, 1, 1 ); }
-
-        @Override public void paintBorder( final Component c, final Graphics g,
-                                           final int x, final int y, final int width, final int height )
-        {
-            final Graphics2D g2 = (Graphics2D)g.create();
-            g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON );
-            g2.setColor( color );
-            g2.drawRoundRect( x, y, width - 1, height - 1, radius, radius );
-            g2.dispose();
         }
     }
 
