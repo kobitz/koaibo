@@ -270,11 +270,17 @@ public class WindowsEnvironment extends Environment
                 continue;
             final Rectangle wr = rects.get( i );
             if( wr == null || wr.width <= 0 || wr.height <= 0 ) continue;
-            // Must have WS_POPUP style — real fullscreen apps (games, video players)
-            // use popup windows. Regular windows with chrome won't match.
-            final int style = User32.INSTANCE.GetWindowLongW( hwnd, User32.GWL_STYLE );
-            final int WS_POPUP = 0x80000000;
-            if( ( style & WS_POPUP ) == 0 ) continue;
+            // Fullscreen means "this window covers the whole monitor, taskbar area included" (checked
+            // below) -- whatever kind of window it is: a game, a video player, or a browser in
+            // F11 / video fullscreen (browsers keep their normal window style, which is why the old
+            // WS_POPUP requirement missed them). A normal maximized window stops at the taskbar, so
+            // it never matches. Click-through / tool / no-activate overlays (game and recording
+            // overlays) and cloaked (hidden UWP) windows are not fullscreen apps.
+            final int ex = exStyles.get( i );
+            if( ( ex & ( User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | 0x08000000 /*WS_EX_NOACTIVATE*/ ) ) != 0 ) continue;
+            reuseFlags.setValue( 0 );
+            final NativeLong cloakRes = Dwmapi.INSTANCE.DwmGetWindowAttribute( hwnd, Dwmapi.DWMWA_CLOAKED, reuseFlags, 8 );
+            if( cloakRes.longValue( ) == 0 && reuseFlags.getValue( ) != 0 ) continue;
             // Find which monitor this window belongs to
             final com.group_finity.mascot.win.jna.POINT.ByValue pt2 =
                 new com.group_finity.mascot.win.jna.POINT.ByValue( );
@@ -301,35 +307,11 @@ public class WindowsEnvironment extends Environment
                 fsMonitors.add( monRect );
             }
         }
-        // (published once, below, after the browser-reported areas are merged in)
+        // (published once, below)
 
-        // Also treat any browser-reported fullscreen tabs as fullscreen monitors.
-        // The extension POSTs the browser window's screen rect to /fullscreen;
-        // we find which monitor that rect belongs to and add it to the set.
-        com.group_finity.mascot.VideoAreaServer vas2 =
-            com.group_finity.mascot.VideoAreaServer.getInstance();
-        if( vas2 != null )
-        {
-            for( java.awt.Rectangle br : vas2.getFullscreenAreas() )
-            {
-                final com.group_finity.mascot.win.jna.POINT.ByValue bpt =
-                    new com.group_finity.mascot.win.jna.POINT.ByValue( );
-                bpt.x = br.x + br.width  / 2;
-                bpt.y = br.y + br.height / 2;
-                final Pointer bMon = User32.INSTANCE.MonitorFromPoint( bpt, 2 );
-                if( bMon == null || bMon.equals( Pointer.NULL ) ) continue;
-                final com.group_finity.mascot.win.jna.MONITORINFO bmi =
-                    new com.group_finity.mascot.win.jna.MONITORINFO( );
-                bmi.cbSize = new NativeLong( bmi.size( ) );
-                bmi.write( );
-                if( !User32.INSTANCE.GetMonitorInfoW( bMon, bmi ) ) continue;
-                bmi.read( );
-                fsMonitors.add( new Rectangle(
-                    bmi.rcMonitor.left, bmi.rcMonitor.top,
-                    bmi.rcMonitor.right  - bmi.rcMonitor.left,
-                    bmi.rcMonitor.bottom - bmi.rcMonitor.top ) );
-            }
-        }
+        // Browser fullscreen (F11 / video fullscreen) needs no help from the browser extension: the
+        // browser window then covers the whole monitor and is caught by the loop above like any
+        // other fullscreen application.
 
         // Publish ONCE, as an immutable set, with a short hold. Two bugs lived here (Nov 2026):
         // (1) the set was published and then mutated by the browser merge above, so the tick

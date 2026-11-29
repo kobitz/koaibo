@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Fullscreen = any window covering the monitor** (taskbar ignored): browsers in F11 or video fullscreen now behave like any other fullscreen app, with no extension involved. The extension (v2.2) no longer reports fullscreen and gained a toolbar badge (ON / ... / ?) that shows whether a tab is being tracked.
 - **Movie Mode brightness**: `MovieModeBrightness` in `settings.properties` (default 1.0, range 0 to 1.5) scales the sampled screen light; lower values give a darker tint.
 - **Video tracker works on any site you list in `VideoAreaAllowedHosts`**, including players embedded in an iframe from another domain, and recovers by itself after Shimeji restarts or you switch between tabs of the same site (extension v2.1; reinstall `shimeji-video-tracker.xpi`). Areas the browser stops refreshing expire after 4 s.
 - "Full screen this video" now makes the browser window fullscreen (F11 style) and switches YouTube/Twitch to theater mode, because browsers refuse scripted video fullscreen. Reinstall `shimeji-video-tracker.xpi` (v2.0).
