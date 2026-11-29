@@ -79,7 +79,8 @@ final class AppLookAndFeel
         final ColorUIResource outline = color( SettingsLook.OUTLINE );
 
         defaults( root, "control", "Panel.background", "OptionPane.background",
-                "FileChooser.background", "ColorChooser.background", "Viewport.background" );
+                "FileChooser.background", "ColorChooser.background", "Viewport.background",
+                "Slider.background" );
         defaults( rail, "Menu.background", "MenuItem.background", "CheckBoxMenuItem.background",
                 "RadioButtonMenuItem.background", "PopupMenu.background", "ToolTip.background",
                 "TabbedPane.background", "ScrollPane.background", "Button.background",

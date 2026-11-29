@@ -57,6 +57,17 @@ public final class MenuStyleTest
             final JSlider dialogSlider = new JSlider( 0, 100, 40 );
             check( dialogSlider.getUI() instanceof KoaiboSliderUI,
                     "color chooser and Settings sliders share a flat delegate" );
+            check( !dialogSlider.isOpaque(),
+                    "HSV sliders let the chooser panel show through" );
+            dialogSlider.setOpaque( true );
+            dialogSlider.setBackground( java.awt.Color.WHITE );
+            dialogSlider.setSize( 180, 32 );
+            final BufferedImage hsvPixels = new BufferedImage( 180, 32, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D hsvGraphics = hsvPixels.createGraphics();
+            dialogSlider.paint( hsvGraphics );
+            hsvGraphics.dispose();
+            check( hsvPixels.getRGB( 4, 2 ) == SettingsLook.ROOT.getRGB(),
+                    "opaque chooser sliders paint theme background, not white" );
             dialogSlider.setValue( 70 );
             check( dialogSlider.getValue() == 70, "themed slider retains its value model" );
             final JScrollBar dialogScrollbar = new JScrollBar();

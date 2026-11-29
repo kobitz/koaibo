@@ -20,6 +20,26 @@ public final class KoaiboSliderUI extends BasicSliderUI
         return new KoaiboSliderUI( (JSlider) component );
     }
 
+    @Override public void installUI( final JComponent component )
+    {
+        super.installUI( component );
+        // JColorChooser leaves its HSV sliders opaque, exposing Metal's white
+        // Slider.background over the dark chooser. Let the parent show through.
+        component.setOpaque( false );
+    }
+
+    @Override public void update( final Graphics graphics, final JComponent component )
+    {
+        // Some chooser panels restore opacity after installing the UI. Never
+        // let BasicSliderUI.update() refill the track area in default white.
+        if( component.isOpaque() )
+        {
+            graphics.setColor( SettingsLook.ROOT );
+            graphics.fillRect( 0, 0, component.getWidth(), component.getHeight() );
+        }
+        paint( graphics, component );
+    }
+
     @Override protected Dimension getThumbSize() { return new Dimension( 15, 15 ); }
 
     @Override public void paintTrack( final Graphics graphics )
