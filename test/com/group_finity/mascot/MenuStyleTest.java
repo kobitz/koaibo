@@ -1,16 +1,17 @@
 package com.group_finity.mascot;
 
-import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
-import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.JPopupMenu;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.ButtonUI;
 
@@ -79,37 +80,45 @@ public final class MenuStyleTest
             action.doClick();
             check( invoked[0] == 1, "restyling preserves action handlers" );
 
-            final JPanel identity = MenuStyle.mascotHeader( "__missing_test_sprite__",
-                    "koaibo", "MASCOT 2 | ACTIVE", 36 );
             final int[] spawned = { 0 };
-            MenuStyle.makeHeaderClickable( identity, "Call Another", () -> spawned[0]++ );
-            final BorderLayout identityLayout = (BorderLayout) identity.getLayout();
-            final JLabel thumbnail = (JLabel) identityLayout.getLayoutComponent( BorderLayout.WEST );
-            final JPanel identityLabels = (JPanel) identityLayout.getLayoutComponent( BorderLayout.CENTER );
-            final JLabel identityName = (JLabel) identityLabels.getComponent( 1 );
-            final JLabel identityDetail = (JLabel) identityLabels.getComponent( 2 );
-            check( identity.getCursor().getType() == Cursor.HAND_CURSOR
-                    && thumbnail.getCursor().getType() == Cursor.HAND_CURSOR
-                    && identityName.getCursor().getType() == Cursor.HAND_CURSOR
-                    && identityDetail.getCursor().getType() == Cursor.HAND_CURSOR,
-                    "the whole identity card advertises a clickable link" );
-            check( "Call Another".equals( thumbnail.getToolTipText() )
-                    && "Call Another".equals( identityName.getToolTipText() ),
-                    "portrait and name share the localized action hint" );
-            identityName.dispatchEvent( mouse( identityName, MouseEvent.MOUSE_ENTERED, MouseEvent.NOBUTTON ) );
-            check( identityName.getForeground().equals( SettingsLook.ACCENT )
-                    && identity.getBackground().equals( SettingsLook.SELECTED ),
-                    "hover highlights the name and card" );
-            identityName.dispatchEvent( mouse( identityName, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1 ) );
-            thumbnail.dispatchEvent( mouse( thumbnail, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1 ) );
-            check( spawned[0] == 2, "name and thumbnail trigger the same spawn action" );
-            identityDetail.dispatchEvent( mouse( identityDetail, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON3 ) );
-            check( spawned[0] == 2, "right-clicking the identity card does not spawn" );
-            identity.dispatchEvent( new MouseEvent( identity, MouseEvent.MOUSE_EXITED,
-                    System.currentTimeMillis(), 0, -10, -10, 0, false ) );
-            check( identityName.getForeground().equals( SettingsLook.TEXT )
-                    && identity.getBackground().equals( SettingsLook.RAIL ),
-                    "the hover style resets on exit" );
+            final JMenuItem identity = MenuStyle.mascotHeaderAction(
+                    "__missing_test_sprite__", "koaibo", "MASCOT 2 | ACTIVE", 36,
+                    "Call Another", () -> spawned[0]++ );
+            final JMenu oldSelection = new JMenu( "Desktop & Tools" );
+            final JPopupMenu mascotPopup = new JPopupMenu();
+            mascotPopup.add( identity );
+            mascotPopup.add( oldSelection );
+            MenuStyle.popup( mascotPopup );
+            check( identity instanceof MenuElement && identity.getCursor().getType() == Cursor.HAND_CURSOR,
+                    "the card is a standard, fully clickable menu action" );
+            check( "Call Another".equals( identity.getToolTipText() ),
+                    "the card retains the localized action hint" );
+            final MenuSelectionManager selections = MenuSelectionManager.defaultManager();
+            selections.setSelectedPath( new MenuElement[]{ mascotPopup, oldSelection } );
+            identity.dispatchEvent( mouse( identity, MouseEvent.MOUSE_ENTERED, MouseEvent.NOBUTTON ) );
+            final MenuElement[] path = selections.getSelectedPath();
+            check( path.length == 2 && path[1] == identity && !oldSelection.isSelected(),
+                    "hovering the card clears other highlighted menu rows" );
+            identity.setSize( 215, 54 );
+            final BufferedImage highlighted = new BufferedImage( 215, 54, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D selectedGraphics = highlighted.createGraphics();
+            identity.paint( selectedGraphics );
+            selectedGraphics.dispose();
+            check( highlighted.getRGB( 3, 3 ) == SettingsLook.SELECTED.getRGB(),
+                    "the active card uses the same highlight as other menu rows" );
+            identity.doClick();
+            check( spawned[0] == 1, "the card invokes the existing spawn action" );
+            selections.clearSelectedPath();
+
+            final JSlider volume = new JSlider( 0, 100, 50 );
+            MenuStyle.slider( volume );
+            volume.setSize( 160, 32 );
+            final BufferedImage sliderImage = new BufferedImage( 160, 32, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D sliderGraphics = sliderImage.createGraphics();
+            volume.paint( sliderGraphics );
+            sliderGraphics.dispose();
+            check( volume.getValue() == 50 && sliderImage.getRGB( 0, 0 ) != 0xffffffff,
+                    "the themed volume control preserves its value without a white frame" );
         } );
         System.out.println( "MenuStyleTest: " + checks + "/" + checks + " passed" );
     }

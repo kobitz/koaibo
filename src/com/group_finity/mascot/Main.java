@@ -921,9 +921,9 @@ public class Main
                                 form.dispose( );
                                 if( focusSettingsOrChooser( ) )
                                     return;
-                                Mascot.setPreviewWhilePaused( true );  // frozen but visible, for live Movie Mode changes
-                                if( !getManager( ).isPaused( ) )
-                                    getManager( ).togglePauseAll( ); // needed to stop the guys from potentially throwing away settings
+                                // Keep mascots running while Settings is open. Only an
+                                // explicitly paused mascot needs the frozen Movie Mode preview.
+                                Mascot.setPreviewWhilePaused( true );
                                 
                                 SettingsWindow dialog = new SettingsWindow( frame, true );
                                 resumeWhileMinimized( dialog );
@@ -987,8 +987,6 @@ public class Main
                                 else
                                 {
                                     if( languageChanged ) refreshLanguage();
-                                    if( getManager( ).isPaused( ) )
-                                        getManager( ).togglePauseAll( );
                                 }
                                 Mascot.setPreviewWhilePaused( false );
                                 if( dialog.getInteractiveWindowReloadRequired( ) )
@@ -1363,7 +1361,7 @@ public class Main
                                 btnReduceToOne, btnRestoreWindows,
                                 btnAllowedBehaviours, btnLibrary,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
-                            SettingsLook.styleButton( button, button == btnSettings );
+                            SettingsLook.styleButton( button, false );
 
                         // layout
                         float scaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;

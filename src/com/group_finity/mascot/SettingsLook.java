@@ -111,6 +111,14 @@ public final class SettingsLook
                         new RoundOutline( OUTLINE, 9 ),
                         BorderFactory.createEmptyBorder( 5, 9, 5, 9 ) ) );
             }
+            else if( text instanceof javax.swing.JEditorPane )
+            {
+                // The legacy theme help pane is read-only HTML. Without an
+                // explicit background it keeps NimROD's bright white fill.
+                text.setBackground( CARD );
+                text.setOpaque( true );
+                text.setBorder( BorderFactory.createEmptyBorder( 12, 12, 12, 12 ) );
+            }
             else if( text instanceof JTextArea ) text.setOpaque( false );
         }
         else if( component instanceof JCheckBox || component instanceof JRadioButton )

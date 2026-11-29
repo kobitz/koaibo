@@ -2,6 +2,7 @@ package com.group_finity.mascot;
 
 import java.awt.Color;
 import javax.swing.JButton;
+import javax.swing.JEditorPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -99,6 +100,12 @@ public final class SettingsNavigationTest
                     "live theme refresh restores the viewport card color" );
             check( appearanceScroll.getViewport().isOpaque(),
                     "live theme refresh keeps the viewport opaque" );
+            final JEditorPane themeHelp = new JEditorPane( "text/html", "" );
+            themeHelp.setEditable( false );
+            themeHelp.setBackground( Color.WHITE );
+            SettingsLook.styleTree( themeHelp );
+            check( themeHelp.isOpaque() && SettingsLook.CARD.equals( themeHelp.getBackground() ),
+                    "the old white theme-help rectangle becomes a dark card" );
         } );
         System.out.println( "SettingsNavigationTest: " + checks + "/" + checks + " passed" );
     }

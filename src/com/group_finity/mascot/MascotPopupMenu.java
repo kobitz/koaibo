@@ -37,7 +37,6 @@ import java.util.ResourceBundle;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.SwingUtilities;
@@ -561,6 +560,7 @@ final class MascotPopupMenu
             props.getProperty( "Volume.imageset." + m.getImageSet( ), "100" ).trim( ) ) ) ); }
         catch( final Exception ex ) { initVolPct = 100; }
         final javax.swing.JSlider volumeSlider = new javax.swing.JSlider( 0, 100, initVolPct );
+        MenuStyle.slider( volumeSlider );
         // The "Volume: X%" label is a real (non-activating) menu item — LabelMenuItem — so the L&F
         // positions its text in EXACTLY the same column as every other item, with no hand-computed
         // gutter offset to get wrong. The slider sits on its own row below (SliderMenuItem). A titled
@@ -671,17 +671,16 @@ final class MascotPopupMenu
         dismissOptions.add( closeMenu );
         popup.add( dismissOptions );
 
-        // The identity card doubles as Call Another; make its entire surface
-        // clickable so both the portrait and name work as the same shortcut.
+        // A real JMenuItem acts as the identity card and Call Another action;
+        // Swing's menu selection manager now owns its hover and click lifecycle.
         final String mascotName = m.getImageSet();
-        final JPanel identityCard = MenuStyle.mascotHeader( mascotName, mascotName,
-                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36 );
-        MenuStyle.makeHeaderClickable( identityCard, languageBundle.getString( "CallAnother" ), () ->
+        popup.insert( MenuStyle.mascotHeaderAction( mascotName, mascotName,
+                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36,
+                languageBundle.getString( "CallAnother" ), () ->
         {
             popup.setVisible( false );
             Main.getInstance().createMascot( m.imageSet );
-        } );
-        popup.insert( identityCard, 0 );
+        } ), 0 );
         MenuStyle.popup( popup );
 
         m.getWindow( ).asComponent( ).requestFocus( );

@@ -3,7 +3,6 @@ package com.group_finity.mascot;
 import java.awt.BorderLayout;
 import java.awt.BasicStroke;
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -16,8 +15,6 @@ import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,10 +33,13 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
+import javax.swing.JSlider;
 import javax.swing.JWindow;
 import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
@@ -51,6 +51,7 @@ import javax.swing.plaf.basic.BasicCheckBoxMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuUI;
 import javax.swing.plaf.basic.BasicRadioButtonMenuItemUI;
+import javax.swing.plaf.basic.BasicSliderUI;
 
 /**
  * Local koaibo styling for tray and mascot menus. Menu models, listeners,
@@ -63,8 +64,6 @@ public final class MenuStyle
     private static final Image BRAND_SOURCE = findBrandSource();
     private static final int CORNER_RADIUS = 14;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
-    private static final String HEADER_TITLE_KEY = "koaibo.header.title";
-    private static final String HEADER_SUBTITLE_KEY = "koaibo.header.subtitle";
     private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
     private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
     private static final ExecutorService THUMBNAIL_WORKER = Executors.newSingleThreadExecutor( task ->
@@ -80,6 +79,55 @@ public final class MenuStyle
     {
         return BorderFactory.createCompoundBorder( new RoundedPopupBorder(),
                 BorderFactory.createEmptyBorder( 3, 5, 3, 5 ) );
+    }
+
+    /** The embedded volume slider keeps its existing event routing with no NimROD white track/frame. */
+    static void slider( final JSlider slider )
+    {
+        slider.setBorder( BorderFactory.createEmptyBorder() );
+        slider.setBackground( SettingsLook.RAIL );
+        slider.setForeground( SettingsLook.ACCENT );
+        slider.setUI( new BasicSliderUI( slider )
+        {
+            @Override protected Dimension getThumbSize() { return new Dimension( 11, 17 ); }
+
+            @Override public void paintTrack( final Graphics graphics )
+            {
+                final Graphics2D g = (Graphics2D) graphics.create();
+                try
+                {
+                    final int middle = trackRect.y + trackRect.height / 2;
+                    final int width = trackRect.width;
+                    final int range = slider.getMaximum() - slider.getMinimum();
+                    final int filled = range == 0 ? 0 : Math.round(
+                            width * ( slider.getValue() - slider.getMinimum() ) / (float)range );
+                    g.setColor( SettingsLook.OUTLINE );
+                    g.fillRoundRect( trackRect.x, middle - 2, width, 4, 4, 4 );
+                    g.setColor( SettingsLook.ACCENT );
+                    g.fillRoundRect( trackRect.x, middle - 2, filled, 4, 4, 4 );
+                }
+                finally { g.dispose(); }
+            }
+
+            @Override public void paintThumb( final Graphics graphics )
+            {
+                final Graphics2D g = (Graphics2D) graphics.create();
+                try
+                {
+                    g.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
+                            RenderingHints.VALUE_ANTIALIAS_ON );
+                    g.setColor( SettingsLook.ACCENT );
+                    g.fillRoundRect( thumbRect.x, thumbRect.y, thumbRect.width - 1,
+                            thumbRect.height - 1, 7, 7 );
+                    g.setColor( SettingsLook.RAIL );
+                    g.drawRoundRect( thumbRect.x, thumbRect.y, thumbRect.width - 1,
+                            thumbRect.height - 1, 7, 7 );
+                }
+                finally { g.dispose(); }
+            }
+
+            @Override public void paintFocus( final Graphics graphics ) { }
+        } );
     }
 
     static JPanel header( final String name, final String detail, final int iconSize )
@@ -107,81 +155,22 @@ public final class MenuStyle
         labels.add( subtitle );
         labels.add( Box.createVerticalGlue() );
         result.add( labels, BorderLayout.CENTER );
-        result.putClientProperty( HEADER_TITLE_KEY, title );
-        result.putClientProperty( HEADER_SUBTITLE_KEY, subtitle );
         result.setFocusable( false );
         return result;
     }
 
-    /** Make the whole companion identity card a spawn shortcut, including its child labels and art. */
-    static void makeHeaderClickable( final JPanel header, final String actionLabel, final Runnable onClick )
+    /** A real menu item handles mouse press/release and selection more reliably than a nested JPanel. */
+    static JMenuItem mascotHeaderAction( final String imageSet, final String name,
+                                         final String detail, final int iconSize,
+                                         final String actionLabel, final Runnable onClick )
     {
-        final JLabel title = (JLabel) header.getClientProperty( HEADER_TITLE_KEY );
-        final JLabel subtitle = (JLabel) header.getClientProperty( HEADER_SUBTITLE_KEY );
-        final MouseAdapter clickHandler = new MouseAdapter()
-        {
-            private void setHovered( final boolean hovered )
-            {
-                header.setBackground( hovered ? SettingsLook.SELECTED : SettingsLook.RAIL );
-                title.setForeground( hovered ? SettingsLook.ACCENT : SettingsLook.TEXT );
-                subtitle.setForeground( hovered ? SettingsLook.TEXT : SettingsLook.MUTED );
-                header.repaint();
-            }
+        final MascotIdentityItem item = new MascotIdentityItem( name, detail, iconSize );
+        item.setToolTipText( actionLabel );
+        item.getAccessibleContext().setAccessibleDescription( actionLabel );
+        item.addActionListener( e -> onClick.run() );
 
-            @Override public void mouseEntered( final MouseEvent event )
-            {
-                setHovered( true );
-            }
-
-            @Override public void mouseExited( final MouseEvent event )
-            {
-                // Moving between the thumbnail, labels and surrounding panel must
-                // not flicker the hover treatment off between child components.
-                final Component source = (Component) event.getSource();
-                final java.awt.Point withinHeader = SwingUtilities.convertPoint(
-                        source, event.getPoint(), header );
-                if( !header.contains( withinHeader ) ) setHovered( false );
-            }
-
-            @Override public void mouseClicked( final MouseEvent event )
-            {
-                if( SwingUtilities.isLeftMouseButton( event ) ) onClick.run();
-            }
-        };
-        installHeaderClickTarget( header, clickHandler, actionLabel );
-        header.getAccessibleContext().setAccessibleDescription( actionLabel );
-    }
-
-    private static void installHeaderClickTarget( final Component component,
-                                                  final MouseAdapter clickHandler,
-                                                  final String tooltip )
-    {
-        component.setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) );
-        component.addMouseListener( clickHandler );
-        if( component instanceof JComponent view ) view.setToolTipText( tooltip );
-        if( component instanceof Container container )
-            for( final Component child : container.getComponents() )
-                installHeaderClickTarget( child, clickHandler, tooltip );
-    }
-
-    /** Swap the brand mark for the actual character art once its thumbnail is ready. */
-    static JPanel mascotHeader( final String imageSet, final String name,
-                                final String detail, final int iconSize )
-    {
-        final JPanel result = header( name, detail, iconSize );
-        final BorderLayout layout = (BorderLayout) result.getLayout();
-        final Component west = layout.getLayoutComponent( BorderLayout.WEST );
-        final JLabel thumbnail;
-        if( west instanceof JLabel label ) thumbnail = label;
-        else
-        {
-            thumbnail = new JLabel();
-            result.add( thumbnail, BorderLayout.WEST );
-        }
-        thumbnail.setPreferredSize( new Dimension( iconSize, iconSize ) );
-        thumbnail.setHorizontalAlignment( JLabel.CENTER );
         final Icon cached = MASCOT_THUMBNAILS.get( imageSet );
-        if( cached != null ) thumbnail.setIcon( cached );
+        if( cached != null ) item.setThumbnail( cached );
         else if( imageSet != null && THUMBNAILS_LOADING.add( imageSet ) )
         {
             THUMBNAIL_WORKER.execute( () ->
@@ -196,7 +185,7 @@ public final class MenuStyle
                     {
                         final ImageIcon icon = new ImageIcon( cropThumbnail( art, iconSize ) );
                         MASCOT_THUMBNAILS.put( imageSet, icon );
-                        SwingUtilities.invokeLater( () -> thumbnail.setIcon( icon ) );
+                        SwingUtilities.invokeLater( () -> item.setThumbnail( icon ) );
                     }
                     finally { art.flush(); }
                 }
@@ -204,7 +193,79 @@ public final class MenuStyle
                 finally { THUMBNAILS_LOADING.remove( imageSet ); }
             } );
         }
-        return result;
+        return item;
+    }
+
+    private static final class MascotIdentityItem extends JMenuItem
+    {
+        private final String detail;
+        private final int iconSize;
+        private final Font titleFont;
+        private final Font detailFont;
+        private Icon thumbnail;
+
+        MascotIdentityItem( final String name, final String detail, final int iconSize )
+        {
+            super( name );
+            this.detail = detail;
+            this.iconSize = iconSize;
+            titleFont = getFont().deriveFont( Font.BOLD, 14f );
+            detailFont = getFont().deriveFont( Font.PLAIN, 11f );
+            thumbnail = brandIcon( iconSize );
+            setUI( new BasicMenuItemUI() );
+            setBorder( BorderFactory.createEmptyBorder() );
+            setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) );
+            // Entering the card must clear an armed top-level item or open submenu.
+            addMouseListener( new java.awt.event.MouseAdapter()
+            {
+                @Override public void mouseEntered( final java.awt.event.MouseEvent event )
+                {
+                    if( getParent() instanceof JPopupMenu popup )
+                        MenuSelectionManager.defaultManager().setSelectedPath(
+                                new MenuElement[]{ popup, MascotIdentityItem.this } );
+                }
+            } );
+        }
+
+        void setThumbnail( final Icon icon )
+        {
+            thumbnail = icon;
+            repaint();
+        }
+
+        @Override public Dimension getPreferredSize()
+        {
+            final FontMetrics titleMetrics = getFontMetrics( titleFont );
+            final FontMetrics detailMetrics = getFontMetrics( detailFont );
+            return new Dimension( Math.max( 170, iconSize + 32 + Math.max(
+                    titleMetrics.stringWidth( getText() ), detailMetrics.stringWidth( detail ) ) ),
+                    Math.max( 54, iconSize + 16 ) );
+        }
+
+        @Override protected void paintComponent( final Graphics graphics )
+        {
+            final Graphics2D g = (Graphics2D) graphics.create();
+            try
+            {
+                g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
+                final boolean highlighted = getModel().isArmed() || getModel().isSelected();
+                g.setColor( highlighted ? SettingsLook.SELECTED : SettingsLook.RAIL );
+                g.fillRect( 0, 0, getWidth(), getHeight() );
+                g.setColor( SettingsLook.OUTLINE );
+                g.drawLine( 0, getHeight() - 1, getWidth(), getHeight() - 1 );
+                if( thumbnail != null ) thumbnail.paintIcon( this, g, 9,
+                        ( getHeight() - iconSize ) / 2 );
+                final int textX = iconSize + 19;
+                final int titleY = getHeight() / 2 - 2;
+                g.setFont( titleFont );
+                g.setColor( highlighted ? SettingsLook.ACCENT : SettingsLook.TEXT );
+                g.drawString( getText(), textX, titleY );
+                g.setFont( detailFont );
+                g.setColor( highlighted ? SettingsLook.TEXT : SettingsLook.MUTED );
+                g.drawString( detail, textX, titleY + 15 );
+            }
+            finally { g.dispose(); }
+        }
     }
 
     /** Crop the empty transparent canvas before shrinking a mascot to a menu avatar. */
@@ -300,6 +361,12 @@ public final class MenuStyle
                     if( !( window instanceof JWindow ) ) return;
                     try
                     {
+                        // NimROD can leave a pale native popup/root-pane backing
+                        // around the custom dark rounded menu on Windows.
+                        final JWindow popupWindow = (JWindow) window;
+                        popupWindow.setBackground( SettingsLook.RAIL );
+                        popupWindow.getContentPane().setBackground( SettingsLook.RAIL );
+                        popupWindow.getRootPane().setBorder( BorderFactory.createEmptyBorder() );
                         window.setShape( new RoundRectangle2D.Double( 0, 0,
                                 window.getWidth(), window.getHeight(), CORNER_RADIUS, CORNER_RADIUS ) );
                         shapedWindow = window;

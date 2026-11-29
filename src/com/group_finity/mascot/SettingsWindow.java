@@ -808,6 +808,12 @@ public class SettingsWindow extends javax.swing.JFrame
         final java.awt.Component general = pnlTabs.getComponentAt( 0 );
         final java.awt.Component interactions = pnlTabs.getComponentAt( 1 );
         final java.awt.Component themeEditor = pnlTabs.getComponentAt( 2 );
+        pnlEditorPane.setBackground( SettingsLook.CARD );
+        pnlEditorPane.setText( "<html><font color='#ECF3FA'><b>Theme color guide</b>"
+                + "<p>Select a color field to see what it changes. These colors control "
+                + "legacy menu elements; the modern Settings palette is separate.</p>"
+                + "<p>Custom themes remain editable here.</p></font></html>" );
+        pnlEditorPane.setCaretPosition( 0 );
         final java.awt.Component windowedModeSettings = pnlTabs.getComponentAt( 3 );
         final java.awt.Component about = pnlTabs.getComponentAt( 4 );
 
@@ -3707,7 +3713,10 @@ public class SettingsWindow extends javax.swing.JFrame
         html.append( "pt " );
         html.append( font.getFontName( ) );
         html.append( "; color:" );
-        html.append( String.format( "#%02X%02X%02X", blackColour.getRed( ), blackColour.getGreen( ), blackColour.getBlue( ) ) );
+        // The help pane now uses a dark surface, so keep its explanatory text
+        // readable even when the custom theme's text color is black.
+        html.append( String.format( "#%02X%02X%02X", SettingsLook.TEXT.getRed( ),
+                SettingsLook.TEXT.getGreen( ), SettingsLook.TEXT.getBlue( ) ) );
         html.append( "\">" );
         html.append( Main.getInstance( ).getLanguageBundle( ).getString( languageEntry ) );
         html.append( "</font>" );
