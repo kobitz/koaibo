@@ -3,7 +3,9 @@ package com.group_finity.mascot;
 import java.awt.Color;
 import javax.swing.JButton;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.JTabbedPane;
 
 /** Headless smoke test for the settings sidebar's navigation and page ownership. */
 public final class SettingsNavigationTest
@@ -65,11 +67,35 @@ public final class SettingsNavigationTest
             SettingsLook.styleTree( controls );
             check( chosenColour.equals( sample.getBackground() ),
                     "theme preview sample keeps its chosen colour" );
+            final JPanel legacyFill = new JPanel();
+            legacyFill.setBackground( new Color( 188, 188, 190 ) );
+            SettingsLook.styleTree( legacyFill );
+            check( !legacyFill.isOpaque(),
+                    "legacy colored layout panel no longer paints over the card" );
             existing.doClick();
             check( presses[0] == 1, "styling preserves the original click listener" );
             nav.restylePages();
             check( nav.getPageContent( "general" ) == general,
                     "theme refresh retains original page content" );
+
+            // The legacy form has transparent panels inside scroll panes.
+            // An opaque viewport painted NimROD's gray/cyan theme behind them.
+            final JPanel transparentPage = new JPanel();
+            transparentPage.setOpaque( false );
+            final JScrollPane appearanceScroll = new JScrollPane( transparentPage );
+            final JTabbedPane appearanceTabs = new JTabbedPane();
+            appearanceTabs.addTab( "Display", appearanceScroll );
+            nav.addPage( "appearance", "Appearance", "Mascot display", appearanceTabs );
+            check( appearanceScroll.getViewport().isOpaque(),
+                    "content viewport owns the card background" );
+            check( SettingsLook.CARD.equals( appearanceScroll.getViewport().getBackground() ),
+                    "light-theme viewport is replaced by the dark card color" );
+            SwingUtilities.updateComponentTreeUI( nav );
+            nav.restylePages();
+            check( SettingsLook.CARD.equals( appearanceScroll.getViewport().getBackground() ),
+                    "live theme refresh restores the viewport card color" );
+            check( appearanceScroll.getViewport().isOpaque(),
+                    "live theme refresh keeps the viewport opaque" );
         } );
         System.out.println( "SettingsNavigationTest: " + checks + "/" + checks + " passed" );
     }

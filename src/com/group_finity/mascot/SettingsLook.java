@@ -24,7 +24,6 @@ import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
-import javax.swing.UIManager;
 import javax.swing.border.AbstractBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
@@ -65,8 +64,14 @@ final class SettingsLook
         if( component instanceof JScrollPane scroll )
         {
             scroll.setBorder( BorderFactory.createEmptyBorder() );
+            scroll.setViewportBorder( null );
+            scroll.setBackground( CARD );
             scroll.setOpaque( false );
-            scroll.getViewport().setOpaque( false );
+            // Legacy NimROD themes colour the viewport, even when the page's
+            // grid panel is transparent. Give the viewport its own stable
+            // card fill so light and user-edited themes cannot show through.
+            scroll.getViewport().setBackground( CARD );
+            scroll.getViewport().setOpaque( true );
             final Component view = scroll.getViewport().getView();
             if( view != null ) styleTree( view );
             return;
@@ -83,11 +88,11 @@ final class SettingsLook
         }
         if( component instanceof JPanel panel )
         {
-            // The generated form contains several real colour samples. Only
-            // remove panel fills that match the current LAF default.
-            final Color defaultPanel = UIManager.getColor( "Panel.background" );
-            if( defaultPanel != null && defaultPanel.equals( panel.getBackground() ) )
-                panel.setOpaque( false );
+            // Ordinary form panels are layout containers, not color previews.
+            // Their NimROD background may already be stale after a live theme
+            // change, so checking it against UIManager's current default is
+            // unreliable. Real preview swatches are explicitly marked above.
+            panel.setOpaque( false );
         }
         if( component instanceof JLabel label )
         {

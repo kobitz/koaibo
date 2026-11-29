@@ -38,6 +38,7 @@ public final class SettingsNavigation extends JPanel
     private final List<String> pageKeys = new ArrayList<>();
     private final DefaultListModel<String> names = new DefaultListModel<>();
     private final JList<String> sidebar = new JList<>( names );
+    private final JScrollPane railScroll = new JScrollPane( sidebar );
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cards = new JPanel( cardLayout );
     private final JLabel heading = new JLabel();
@@ -101,10 +102,7 @@ public final class SettingsNavigation extends JPanel
             subtitle.setText( page.description );
             cardLayout.show( cards, key );
         } );
-        final JScrollPane railScroll = new JScrollPane( sidebar );
-        railScroll.setBorder( BorderFactory.createEmptyBorder() );
-        railScroll.setOpaque( false );
-        railScroll.getViewport().setOpaque( false );
+        restyleSidebar();
         railScroll.getVerticalScrollBar().setUnitIncrement( 20 );
         rail.add( railScroll, BorderLayout.CENTER );
         final JLabel caption = new JLabel( "Personalize your companions" );
@@ -150,8 +148,24 @@ public final class SettingsNavigation extends JPanel
     public void restylePages()
     {
         for( final Page page : pages.values() ) SettingsLook.styleTree( page.content );
-        sidebar.setCellRenderer( new CategoryRenderer() );
+        restyleSidebar();
         repaint();
+    }
+
+    private void restyleSidebar()
+    {
+        // updateComponentTreeUI() reinstalls native scroll/list borders when
+        // a theme is edited. Keep those outside the koaibo navigation rail.
+        railScroll.setBorder( BorderFactory.createEmptyBorder() );
+        railScroll.setViewportBorder( null );
+        railScroll.setBackground( SettingsLook.RAIL );
+        railScroll.setOpaque( false );
+        railScroll.getViewport().setBackground( SettingsLook.RAIL );
+        railScroll.getViewport().setOpaque( false );
+        sidebar.setBorder( BorderFactory.createEmptyBorder() );
+        sidebar.setBackground( SettingsLook.RAIL );
+        sidebar.setForeground( SettingsLook.TEXT );
+        sidebar.setCellRenderer( new CategoryRenderer() );
     }
 
     public void selectPage( final String key )
