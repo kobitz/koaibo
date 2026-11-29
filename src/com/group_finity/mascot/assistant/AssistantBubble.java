@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Floating assistant text above a mascot, styled to match MascotTooltip.
@@ -56,6 +57,7 @@ public class AssistantBubble
     // bubble gets a new target. coalesce=true prevents event queue pile-up.
     private static final Timer    SHARED_MOVER;
     private static final Runnable MOVER_STARTER;
+    private static final AtomicBoolean MOVER_START_QUEUED = new AtomicBoolean();
     static {
         SHARED_MOVER = new Timer( 16, e -> {
             boolean anyMoving = false;
@@ -64,7 +66,10 @@ public class AssistantBubble
             if( !anyMoving ) ( (Timer) e.getSource() ).stop();
         });
         SHARED_MOVER.setCoalesce( true );
-        MOVER_STARTER = () -> { if( !SHARED_MOVER.isRunning() ) SHARED_MOVER.start(); };
+        MOVER_STARTER = () -> {
+            try { if( !SHARED_MOVER.isRunning() ) SHARED_MOVER.start(); }
+            finally { MOVER_START_QUEUED.set( false ); }
+        };
     }
 
     // X button
@@ -129,8 +134,9 @@ public class AssistantBubble
     // ── State ─────────────────────────────────────────────────────────────────
     private final JWindow   window;
     private final TextPanel panel;
-    private final JDialog   replyDialog;
-    private final JTextField replyField;
+    // Most bubbles are never replied to; avoid creating a native dialog for each one.
+    private JDialog   replyDialog;
+    private JTextField replyField;
     private       boolean   replyFocusArmed = false;
 
     private volatile boolean thinking = false;
@@ -745,6 +751,14 @@ public class AssistantBubble
             }
         });
 
+        // Reply UI is allocated on demand in openReplyDialog().
+    }
+
+    /** Build the focusable reply window on first use, on the EDT. */
+    private void ensureReplyDialog()
+    {
+        if( replyDialog != null ) return;
+
         // ── Reply dialog (JDialog for focus) ──────────────────────────────
         replyDialog = new JDialog( (Frame) null, false );
         replyDialog.setUndecorated( true );
@@ -951,12 +965,12 @@ public class AssistantBubble
         if( curW == lastLayoutW && curH == lastLayoutH && lastLayoutW > 0 )
         {
             positionWindow( mascotBounds, curW, curH );
-            if( replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
+            if( replyDialog != null && replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
             if( xWindow.isVisible() )     positionXWindow();
             return;
         }
         layout( mascotBounds );
-        if( replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
+        if( replyDialog != null && replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
         if( xWindow.isVisible() )     positionXWindow();
     }
 
@@ -981,7 +995,7 @@ public class AssistantBubble
     {
         ALL_BUBBLES.remove( this );
         dismiss();
-        replyDialog.dispose();
+        if( replyDialog != null ) replyDialog.dispose();
         xWindow.dispose();
         window.dispose();
     }
@@ -1000,6 +1014,7 @@ public class AssistantBubble
 
     private void openReplyDialog( final Message msg )
     {
+        ensureReplyDialog();
         replyField.setText( "" );
         replyFocusArmed = false;
         if( lastBounds != null ) positionReplyDialog( lastBounds );
@@ -1020,7 +1035,7 @@ public class AssistantBubble
     {
         replyFocusArmed = false;
         selectedMessage = null;
-        replyDialog.setVisible( false );
+        if( replyDialog != null ) replyDialog.setVisible( false );
         xWindow.setVisible( false );
         panel.repaint();
     }
@@ -1123,7 +1138,8 @@ public class AssistantBubble
         // Convert message yStart from panel coords to screen coords
         final int screenX = window.getX() + window.getWidth() - X_BTN_R;
         final int screenY = window.getY() + selectedMessage.yStart - X_BTN_R - 4;
-        xWindow.setLocation( screenX, screenY );
+        if( xWindow.getX() != screenX || xWindow.getY() != screenY )
+            xWindow.setLocation( screenX, screenY );
     }
 
     private void positionReplyDialog( final Rectangle mascotBounds )
@@ -1141,7 +1157,8 @@ public class AssistantBubble
             y = bubbleY - dlgH - 2;
 
         x = Math.max( screen.x, Math.min( x, screen.x + screen.width - bubbleWidth ) );
-        replyDialog.setLocation( x, y );
+        if( replyDialog.getX() != x || replyDialog.getY() != y )
+            replyDialog.setLocation( x, y );
     }
 
     private void addMessage( final Message msg, final Rectangle mascotBounds )
@@ -1207,7 +1224,7 @@ public class AssistantBubble
         msg.timer = new Timer( FADE_TICK_MS, e ->
         {
             // Don't fade selected message while reply dialog is open
-            if( msg == selectedMessage && replyDialog.isVisible() ) return;
+            if( msg == selectedMessage && replyDialog != null && replyDialog.isVisible() ) return;
 
             final long now = System.currentTimeMillis();
             final float prevAlpha = msg.alpha;
@@ -1530,7 +1547,7 @@ public class AssistantBubble
         positionWindow( mascotBounds, winW, winH );
         panel.repaint();
 
-        if( replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
+        if( replyDialog != null && replyDialog.isVisible() ) positionReplyDialog( mascotBounds );
         if( xWindow.isVisible() )     positionXWindow();
 
         final Rectangle currentScreen = getScreenBounds( mascotBounds );
@@ -1704,6 +1721,7 @@ public class AssistantBubble
             }
         }
 
+        final boolean targetChanged = targetX != winX || targetY != winY;
         targetX = winX;
         targetY = winY;
 
@@ -1727,8 +1745,13 @@ public class AssistantBubble
             window.setLocation( winX, winY ); // re-apply after native peer creation
             return;
         }
+        // Most ticks leave a resting bubble at exactly the same position. Do not
+        // wake the shared mover and perform a native setLocation for those ticks.
+        if( !targetChanged && !needsMove ) return;
         needsMove = true;
-        if( !SHARED_MOVER.isRunning() )
+        // When native window creation stalls the EDT, queue at most one wakeup
+        // instead of one invokeLater per bubble per manager tick.
+        if( !SHARED_MOVER.isRunning() && MOVER_START_QUEUED.compareAndSet( false, true ) )
             SwingUtilities.invokeLater( MOVER_STARTER );
     }
 
@@ -1743,7 +1766,8 @@ public class AssistantBubble
             curX = targetX; curY = targetY;
             smoothMascotCX = lastTailX;
             needsMove = false;
-            window.setLocation( targetX, targetY );
+            if( window.getX() != targetX || window.getY() != targetY )
+                window.setLocation( targetX, targetY );
             return false;
         }
         curX += dx * LERP;
