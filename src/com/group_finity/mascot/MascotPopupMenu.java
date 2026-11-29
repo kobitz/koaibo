@@ -35,6 +35,7 @@ import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.ResourceBundle;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
@@ -131,16 +132,6 @@ final class MascotPopupMenu
                 if( m.pinnedLocation )
                     m.removePinnedLocation( );
                 m.dispose( );
-            }
-        } );
-
-        // "Follow Mouse!" Menu item
-        final JMenuItem gatherMenu = new JMenuItem( languageBundle.getString( "FollowCursor" ) );
-        gatherMenu.addActionListener( new ActionListener( )
-        {
-            public void actionPerformed( final ActionEvent event )
-            {
-                m.getManager( ).setBehaviorAll( Main.getInstance( ).getConfiguration(m.imageSet), Main.BEHAVIOR_GATHER, m.imageSet );
             }
         } );
 
@@ -562,11 +553,13 @@ final class MascotPopupMenu
         personalFilterSubmenu.add( filterBicubicMenu );
         personalFilterSubmenu.add( filterHqxMenu );
 
+        final JMenu toolsMenu = new JMenu( "Desktop & Tools" );
+        toolsMenu.add( restoreMenu );
+        toolsMenu.add( debugMenu );
+
         popup.add( increaseMenu );
         popup.add( new JSeparator( ) );
-        popup.add( gatherMenu );
-        popup.add( restoreMenu );
-        popup.add( debugMenu );
+        popup.add( toolsMenu );
         popup.add( tooltipMenu );
         // Per-image-set sound-effect volume (0-100%) in the main menu, under the tooltip toggle.
         // Persisted as Volume.imageset.<name>. Uses MenuSlider so dragging it does not dismiss the
@@ -681,9 +674,12 @@ final class MascotPopupMenu
         popup.add( alwaysOnTopMenu );
         popup.add( new JSeparator( ) );
         popup.add( disposeMenu );
-        popup.add( oneMenu );
-        popup.add( onlyOneMenu );
-        popup.add( closeMenu );
+        final JMenu dismissOptions = new JMenu( "More Dismiss Options" );
+        dismissOptions.add( oneMenu );
+        dismissOptions.add( onlyOneMenu );
+        dismissOptions.addSeparator();
+        dismissOptions.add( closeMenu );
+        popup.add( dismissOptions );
 
         // A compact, non-interactive companion card anchors the menu without
         // changing the command order, submenus, or custom volume slider.

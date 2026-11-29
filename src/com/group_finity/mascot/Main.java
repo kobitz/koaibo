@@ -98,9 +98,6 @@ public class Main
         }
         return new java.awt.Font( java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 12 );
     }
-    // Action that matches the "Gather Around Mouse!" context menu command
-    static final String BEHAVIOR_GATHER = "ChaseMouse";
-
     static
     {
         try
@@ -650,16 +647,6 @@ public class Main
                             }
                         } );
                         
-                        JButton btnFollowCursor = new JButton( languageBundle.getString( "FollowCursor" ) );
-                        btnFollowCursor.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                getManager( ).setBehaviorAll( BEHAVIOR_GATHER );
-                                form.dispose( );
-                            }
-                        } );
-                        
                         JButton btnReduceToOne = new JButton( languageBundle.getString( "ReduceToOne" ) );
                         btnReduceToOne.addActionListener( new ActionListener( )
                         {
@@ -942,6 +929,20 @@ public class Main
                                 resumeWhileMinimized( dialog );
                                 dialog.init( );
                                 dialog.display( );
+
+                                // Apply the new locale only after Done and only once. If
+                                // images/environment already need a reload below, use the
+                                // new bundle for that same reload rather than respawning twice.
+                                final String chosenLanguage = dialog.getCommittedLanguageTag();
+                                final boolean languageChanged = chosenLanguage != null
+                                        && !chosenLanguage.equalsIgnoreCase(
+                                                properties.getProperty( "Language", "en-GB" ) );
+                                if( languageChanged )
+                                {
+                                    properties.setProperty( "Language", chosenLanguage );
+                                    loadLanguageBundle();
+                                    updateConfigFile();
+                                }
                                 
                                 if( dialog.getEnvironmentReloadRequired( ) )
                                 {
@@ -985,6 +986,7 @@ public class Main
                                 }
                                 else
                                 {
+                                    if( languageChanged ) refreshLanguage();
                                     if( getManager( ).isPaused( ) )
                                         getManager( ).togglePauseAll( );
                                 }
@@ -1358,7 +1360,7 @@ public class Main
                         } );
 
                         for( final JButton button : new JButton[]{ btnCallShimeji,
-                                btnFollowCursor, btnReduceToOne, btnRestoreWindows,
+                                btnReduceToOne, btnRestoreWindows,
                                 btnAllowedBehaviours, btnLibrary,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
                             SettingsLook.styleButton( button, button == btnSettings );
@@ -1375,8 +1377,6 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnCallShimeji, gridBag );
                         gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
-                        gridBag.gridy++;
-                        panel.add( btnFollowCursor, gridBag );
                         gridBag.gridy++;
                         panel.add( btnReduceToOne, gridBag );
                         gridBag.gridy++;
@@ -1406,7 +1406,6 @@ public class Main
                         // set the form dimensions
                         java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
                         int width = metrics.stringWidth( btnCallShimeji.getText( ) );
-                        width = Math.max( metrics.stringWidth( btnFollowCursor.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnRestoreWindows.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnAllowedBehaviours.getText( ) ), width );
@@ -1673,10 +1672,15 @@ public class Main
         }
     }
 
-    private void refreshLanguage( )
+    private void loadLanguageBundle( )
     {
         ResourceBundle.Control utf8Control = new Utf8ResourceBundleControl( false );
         languageBundle = ResourceBundle.getBundle( "language", Locale.forLanguageTag( properties.getProperty( "Language", "en-GB" ) ), utf8Control );
+    }
+
+    private void refreshLanguage( )
+    {
+        loadLanguageBundle();
 
         boolean isExit = getManager( ).isExitOnLastRemoved( );
         getManager( ).setExitOnLastRemoved( false );

@@ -111,6 +111,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private final Map<String, javax.swing.JCheckBox> additionalOptions = new LinkedHashMap<>();
     private javax.swing.JSpinner keepAliveControl;
     private javax.swing.JSpinner resourceCapControl;
+    private javax.swing.JComboBox<LanguageOptions.Option> languageControl;
     private Boolean imageReloadRequired = false;
     private Boolean interactiveWindowReloadRequired = false;
     private Boolean environmentReloadRequired = false;
@@ -950,7 +951,19 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JPanel general = settingsGrid();
         final javax.swing.JPanel mascots = settingsGrid();
         final javax.swing.JPanel page = settingsGrid();
-        addRow( general, settingsSection( "Application windows" ), 2 );
+        addRow( general, settingsSection( "Language" ), 2 );
+        final LanguageOptions.Option selectedLanguage = LanguageOptions.forTag(
+                properties.getProperty( "Language", "en-GB" ) );
+        languageControl = new javax.swing.JComboBox<>( );
+        for( final LanguageOptions.Option language : LanguageOptions.all() )
+            languageControl.addItem( language );
+        if( !LanguageOptions.all().contains( selectedLanguage ) )
+            languageControl.addItem( selectedLanguage );
+        languageControl.setSelectedItem( selectedLanguage );
+        addRow( general, languageControl, 5 );
+        addRow( general, new javax.swing.JLabel(
+                "Language changes take effect when you choose Done." ), 6 );
+        addRow( general, settingsSection( "Application windows" ), 18 );
         addRow( general, chkAlwaysOnTop, 6 );
         addRow( general, settingsSection( "Sound and displays" ), 18 );
         addRow( general, option( properties, "Sounds", true,
@@ -1086,6 +1099,14 @@ public class SettingsWindow extends javax.swing.JFrame
 
     /** Main opens the Library after this window has finished its normal Cancel cleanup. */
     public boolean shouldOpenLibraryAfterClose() { return openLibraryAfterClose; }
+
+    /** Null means Cancel/close; language is not applied until Main resumes. */
+    public String getCommittedLanguageTag()
+    {
+        if( !settingsCommitted || languageControl == null ) return null;
+        final LanguageOptions.Option selection = (LanguageOptions.Option)languageControl.getSelectedItem();
+        return selection == null ? null : selection.tag();
+    }
 
     private static javax.swing.JPanel settingsGrid()
     {

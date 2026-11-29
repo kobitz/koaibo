@@ -21,16 +21,16 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 **Right-click any mascot** for its menu:
 
 - **Call Another** — spawn another of that character.
-- **Follow Cursor** — it chases your mouse.
 - **Set Behaviour** — directly trigger any animation/behavior (sit, climb, jump, and so on).
-- **Restore Windows** — put back any windows the mascots have moved.
+- **Desktop & Tools** — restore windows moved by mascots or reveal statistics.
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.
+- **More Dismiss Options** — remove others of the same set, everyone except this mascot, or all mascots.
 - …plus this fork's extras: a tooltip toggle, a per-character sound-effects volume slider, and the AI **assistant mode** toggle with its personal-behaviour checkboxes.
 
 **The system-tray icon** manages all active mascots: add mascots, open the **Mascot Library** (choose installed mascots or discover/import new ones), *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the library's Installed list or get picked by *Call Mascot*.
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
-The **Mascots** section also shows your installed/active counts and links to the Mascot Library. Opening it from Settings asks before discarding unsaved edits.
+The **Mascots** section also shows your installed/active counts and links to the Mascot Library. Opening it from Settings asks before discarding unsaved edits. The **General** page contains Language; choose Done to apply a new language and reload the mascots. The tray still has a Language shortcut.
 
 ## Hotkeys
 
