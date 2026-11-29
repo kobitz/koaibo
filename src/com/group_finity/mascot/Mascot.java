@@ -2,7 +2,6 @@ package com.group_finity.mascot;
 
 import static com.group_finity.mascot.assistant.AssistantShared.ollamaClient;
 import static com.group_finity.mascot.assistant.AssistantShared.audioBuffer;
-import static com.group_finity.mascot.assistant.AssistantShared.AUDIO_LOCK;
 import static com.group_finity.mascot.assistant.AssistantShared.lastAudioTranscriptText;
 import static com.group_finity.mascot.assistant.AssistantShared.DEFAULT_VISION_MODEL;
 import static com.group_finity.mascot.assistant.AssistantShared.QUICK_REACTION_STYLE_RULES;
@@ -1439,20 +1438,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             // (AssistantBubble stacks messages so a visible bubble is fine)
             // Start capture eagerly so the buffer is full before the first tick fires.
             if( audioBuffer == null )
-            {
-                synchronized( AUDIO_LOCK )
-                {
-                    if( audioBuffer == null )
-                    {
-                        audioBuffer = new com.group_finity.mascot.assistant.AudioTranscriptBuffer();
-                        if( !audioBuffer.start() )
-                        {
-                            log.warning( "[Audio] Failed to start capture." );
-                            audioBuffer = null;
-                        }
-                    }
-                }
-            }
+                com.group_finity.mascot.assistant.AssistantShared.ensureAudioBuffer();
             if( audioNextTrigger < 0 )
             {
                 final int ar = AUDIO_MAX_TICKS - AUDIO_MIN_TICKS;

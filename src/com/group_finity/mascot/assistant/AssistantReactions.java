@@ -267,21 +267,12 @@ public final class AssistantReactions
      */
     public void fireAudioReaction()
     {
-        synchronized( AssistantShared.AUDIO_LOCK )
+        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.ensureAudioBuffer();
+        if( buf == null )
         {
-            if( AssistantShared.audioBuffer == null )
-            {
-                AssistantShared.audioBuffer = new com.group_finity.mascot.assistant.AudioTranscriptBuffer();
-                if( !AssistantShared.audioBuffer.start() )
-                {
-                    log.warning( "[Audio] Failed to start capture — audio reactions disabled." );
-                    AssistantShared.audioBuffer = null;
-                    return;
-                }
-            }
+            log.fine( "[Audio] No capture (no active assistant, or it failed to start)." );
+            return;
         }
-
-        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.audioBuffer;
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance().getConfiguration( m.getImageSet() );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )
@@ -470,19 +461,8 @@ public final class AssistantReactions
                 || !globalUserSpeechLastFiredMs.compareAndSet( lastU, nowU ) )
             return;
 
-        synchronized( AssistantShared.AUDIO_LOCK )
-        {
-            if( AssistantShared.audioBuffer == null )
-            {
-                AssistantShared.audioBuffer = new com.group_finity.mascot.assistant.AudioTranscriptBuffer();
-                if( !AssistantShared.audioBuffer.start() )
-                {
-                    AssistantShared.audioBuffer = null; // react to the mic transcript alone
-                }
-            }
-        }
-
-        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.audioBuffer;
+        // null = no system audio; react to the mic transcript alone
+        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.ensureAudioBuffer();
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance().getConfiguration( m.getImageSet() );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )

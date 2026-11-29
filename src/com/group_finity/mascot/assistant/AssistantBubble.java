@@ -713,6 +713,14 @@ public class AssistantBubble
         warnSlowNative( "resize", startNs );
     }
 
+    /** Lay out and paint synchronously. EDT only. */
+    private void paintNow()
+    {
+        window.validate();
+        panel.repaint();
+        RepaintManager.currentManager( panel ).paintDirtyRegions();
+    }
+
     private void queueWindowShow()
     {
         if( showQueued || disposed || retired || window.isVisible() ) return;
@@ -1978,11 +1986,13 @@ public class AssistantBubble
             everPositioned = true;
             curX = winX; curY = winY;
             smoothMascotCX = lastTailX;
+            // A parked peer still holds whatever it last painted. Draw the new
+            // content while it is off-screen, so old text cannot flash on-screen.
+            if( wasParked ) paintNow();
             setWindowLocation( winX, winY );
+            // On the parked path we reuse the existing peer: no native show.
             if( !window.isVisible() )
                 queueWindowShow();
-            // On the parked path we reuse the existing peer: no native show.
-            if( wasParked ) panel.repaint();
             return;
         }
         // Most ticks leave a resting bubble at exactly the same position. Do not

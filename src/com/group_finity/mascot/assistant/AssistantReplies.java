@@ -198,20 +198,7 @@ public final class AssistantReplies
         log.info( "[Voice] Name trigger fired for " + m.getImageSet() );
 
         // Ensure the shared audio buffer is running
-        synchronized( AssistantShared.AUDIO_LOCK )
-        {
-            if( AssistantShared.audioBuffer == null )
-            {
-                AssistantShared.audioBuffer = new com.group_finity.mascot.assistant.AudioTranscriptBuffer();
-                if( !AssistantShared.audioBuffer.start() )
-                {
-                    log.warning( "[Voice] Failed to start audio buffer for name trigger." );
-                    AssistantShared.audioBuffer = null;
-                }
-            }
-        }
-
-        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.audioBuffer;
+        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.ensureAudioBuffer();
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance().getConfiguration( m.getImageSet() );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )

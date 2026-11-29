@@ -33,6 +33,7 @@ public final class AssistantLifecycleTest
 
         final TestAudioBuffer sharedCapture = new TestAudioBuffer();
         AssistantShared.audioBuffer = sharedCapture;
+        check( AssistantShared.ensureAudioBuffer() == sharedCapture, "active assistants share one buffer" );
 
         final long activeGen = AssistantShared.activityGeneration();
         AssistantShared.setMascotActive( first, true );
@@ -48,6 +49,8 @@ public final class AssistantLifecycleTest
             "last assistant releases shared audio" );
         AssistantShared.setMascotActive( clone, false );
         check( !AssistantShared.hasActiveMascots(), "duplicate disposal is harmless" );
+        check( AssistantShared.ensureAudioBuffer() == null && AssistantShared.audioBuffer == null,
+            "a late caller cannot restart capture while idle" );
 
         final CountDownLatch waiting = new CountDownLatch( 1 );
         final CountDownLatch awoken = new CountDownLatch( 1 );

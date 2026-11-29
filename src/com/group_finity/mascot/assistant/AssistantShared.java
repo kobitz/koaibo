@@ -86,6 +86,33 @@ public final class AssistantShared
     /** Shared across all mascots — only one capture thread needed. */
     public static com.group_finity.mascot.assistant.AudioTranscriptBuffer audioBuffer = null;
     public static final Object AUDIO_LOCK = new Object();
+
+    /**
+     * The shared capture buffer, started if needed, or null when no assistant is
+     * active or capture cannot start. This is the only place that creates it: the
+     * activity check happens under AUDIO_LOCK, so a late tick or voice callback
+     * cannot restart capture after the last assistant was turned off. Keep the
+     * returned reference; {@link #audioBuffer} can be cleared at any moment.
+     */
+    public static AudioTranscriptBuffer ensureAudioBuffer()
+    {
+        synchronized( AUDIO_LOCK )
+        {
+            if( !hasActiveMascots() ) return null;
+            if( audioBuffer == null )
+            {
+                final AudioTranscriptBuffer fresh = new AudioTranscriptBuffer();
+                if( !fresh.start() )
+                {
+                    java.util.logging.Logger.getLogger( AssistantShared.class.getName() )
+                        .warning( "[Audio] Failed to start capture." );
+                    return null;
+                }
+                audioBuffer = fresh;
+            }
+            return audioBuffer;
+        }
+    }
     /** Last system audio transcript; used to skip near-duplicate reactions across fires. */
     public static volatile String lastAudioTranscriptText = "";
 
