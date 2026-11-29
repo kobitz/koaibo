@@ -248,6 +248,10 @@ public class AssistantBubble
     private int     lastTailX       = Integer.MIN_VALUE; // x the tail points at (anchor, else center)
     private float   offsetFrac      = 0.5f;    // BubbleOffset setting: fraction of sprite height, in front of anchor
     private boolean everPositioned = false;
+    // ManagerThread tests idle expiry while the EDT can reclaim a parked peer.
+    // Protect the park/retire transition so a claimed peer cannot be disposed
+    // by an already-in-flight expiry check.
+    private final Object parkStateLock = new Object();
     private volatile boolean parked = false;
     private volatile long parkedSinceNs = 0L;
     private volatile boolean retired = false;
@@ -774,7 +778,7 @@ public class AssistantBubble
         AssistantBubble oldest = null;
         for( final AssistantBubble b : ALL_BUBBLES )
         {
-            if( b == this || !b.parked ) continue;
+            if( b == this || !b.parked || b.retired ) continue;
             count++;
             if( oldest == null || b.parkedSinceNs < oldest.parkedSinceNs )
                 oldest = b;
@@ -789,19 +793,55 @@ public class AssistantBubble
             screenChangeTimer = null;
             pendingTransparencyRefresh = true;
         }
-        parkedSinceNs = System.nanoTime();
-        parked = true;
+        synchronized( parkStateLock )
+        {
+            parkedSinceNs = System.nanoTime();
+            parked = true;
+        }
         setWindowLocation( PARK_X, PARK_Y );
     }
 
     /** Mark an evicted peer for the normal mascot-thread disposal path. */
     private void retireParkedWindow()
     {
-        if( !parked ) return;
-        retired = true;
-        parked = false;
+        synchronized( parkStateLock )
+        {
+            if( !parked || retired ) return;
+            retired = true;
+            parked = false;
+        }
         needsMove = false;
         setWindowVisible( false );
+    }
+
+    /**
+     * Called on the EDT before assigning an idle peer to a new AI exchange.
+     * Extends its expiry under the same lock used by ManagerThread. A peer
+     * already selected for pruning can never be reclaimed.
+     */
+    boolean claimParkedForReuse()
+    {
+        if( !SwingUtilities.isEventDispatchThread() ) return false;
+        synchronized( parkStateLock )
+        {
+            if( disposed || retired || !parked || thinking || timerActive
+                    || !messages.isEmpty() ) return false;
+            final long now = System.nanoTime();
+            if( now - parkedSinceNs >= PARK_WINDOW_NS )
+            {
+                retired = true;
+                return false;
+            }
+            parkedSinceNs = now;
+        }
+        // A dismissed bubble may still carry flags from its previous response;
+        // they affect stacking even though its messages have been cleared.
+        hasAiMessages = false;
+        hasSayMessage = false;
+        lastResponseTimestamp = 0L;
+        selectedMessage = null;
+        thinkingDots = 1;
+        return true;
     }
 
     // ── Constructor ───────────────────────────────────────────────────────────
@@ -1182,6 +1222,9 @@ public class AssistantBubble
             if( msg.timer != null ) { msg.timer.stop(); msg.timer = null; }
         messages.clear();
         selectedMessage = null;
+        hasAiMessages = false;
+        hasSayMessage = false;
+        lastResponseTimestamp = 0L;
         if( screenChangeTimer != null ) { screenChangeTimer.stop(); screenChangeTimer = null; }
         if( disposed ) setWindowVisible( false );
         else parkWindowIfIdle();
@@ -1605,7 +1648,22 @@ public class AssistantBubble
     {
         if( disposed || retired ) return true;
         if( thinking || timerActive || showQueued || !messages.isEmpty() ) return false;
-        if( parked ) return System.nanoTime() - parkedSinceNs >= PARK_WINDOW_NS;
+        if( parked )
+        {
+            synchronized( parkStateLock )
+            {
+                if( retired || disposed ) return true;
+                if( parked )
+                {
+                    if( System.nanoTime() - parkedSinceNs >= PARK_WINDOW_NS )
+                    {
+                        retired = true;
+                        return true;
+                    }
+                    return false;
+                }
+            }
+        }
         return !window.isVisible();
     }
 
@@ -1980,9 +2038,14 @@ public class AssistantBubble
             }
             // A delayed show can outlive an unsuccessful/dismissed reaction.
             if( !thinking && !timerActive && messages.isEmpty() ) return;
-            final boolean wasParked = parked;
-            parked = false;
-            parkedSinceNs = 0L;
+            final boolean wasParked;
+            synchronized( parkStateLock )
+            {
+                if( disposed || retired ) return;
+                wasParked = parked;
+                parked = false;
+                parkedSinceNs = 0L;
+            }
             everPositioned = true;
             curX = winX; curY = winY;
             smoothMascotCX = lastTailX;

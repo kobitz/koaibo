@@ -147,12 +147,29 @@ public final class AssistantSupport
      */
     public void ensureFreshBubble()
     {
-        if( m.assistantBubble() == null || m.assistantBubble().hasActiveResponse()
-                || m.assistantBubble().isFullyDespawned() )
+        final AssistantBubble current = m.assistantBubble();
+        if( current != null && !current.hasActiveResponse() && !current.isFullyDespawned() )
         {
-            m.setAssistantBubble( new com.group_finity.mascot.assistant.AssistantBubble(
-                m::handleReply, m.getImageSet() ) );
-            m.activeBubbles().add( m.assistantBubble() );
+            // A parked current bubble also needs its TTL refreshed: the mascot
+            // thread may otherwise dispose it between selection and showThinking.
+            if( current.claimParkedForReuse() || !current.isFullyDespawned() )
+                return;
         }
+
+        // Earlier response windows can already be parked while the newest one
+        // is still showing its text. Reclaim an idle peer owned by this mascot
+        // before paying for another native layered-window creation/show.
+        final AssistantBubble timer = m.existingTimerBubble();
+        for( final AssistantBubble candidate : m.activeBubbles() )
+        {
+            if( candidate == current || candidate == timer ) continue;
+            if( !candidate.claimParkedForReuse() ) continue;
+            m.setAssistantBubble( candidate );
+            return; // Already registered; do not add the same bubble twice.
+        }
+
+        final AssistantBubble fresh = new AssistantBubble( m::handleReply, m.getImageSet() );
+        m.setAssistantBubble( fresh );
+        m.activeBubbles().add( fresh );
     }
 }

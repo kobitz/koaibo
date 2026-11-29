@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Idle chat bubbles are actually reused:** back-to-back assistant reactions reclaim parked windows from the same mascot instead of creating new native windows. Timer bubbles remain separate, stale stacking state is cleared, and expiry cannot dispose a bubble as it is reclaimed.
 - **Audio capture stays off:** a reaction already in flight can no longer restart system-audio capture after the last assistant is turned off.
 - **Reused chat bubbles** are redrawn before they move back on-screen, so old text cannot flash.
 - **Sharper About icon:** Settings -> About shows the 112 px art at full size, and stays sharp with Windows display scaling.

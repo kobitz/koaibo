@@ -50,4 +50,7 @@ public interface AssistantHost
 
     /** The countdown-timer bubble, created and registered on first use. */
     AssistantBubble timerBubble( );
+
+    /** Existing timer bubble only; unlike timerBubble(), never creates a window. */
+    default AssistantBubble existingTimerBubble( ) { return null; }
 }

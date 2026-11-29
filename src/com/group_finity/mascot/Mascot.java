@@ -2495,6 +2495,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     @Override
+    public com.group_finity.mascot.assistant.AssistantBubble existingTimerBubble( )
+    {
+        return timerBubble;
+    }
+
+    @Override
     public String getImageSet( )
     {
         return imageSet;

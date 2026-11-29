@@ -220,10 +220,7 @@ public final class AssistantInput
 
         // Ensure a bubble exists so the dialog has something to attach to
         if( m.assistantBubble() == null )
-        {
-            m.setAssistantBubble( new AssistantBubble( this::handleReply, m.getImageSet() ) );
-            m.activeBubbles().add( m.assistantBubble() );
-        }
+            new AssistantSupport( m ).ensureFreshBubble();
 
         final Rectangle bounds = m.getBounds( );
 
