@@ -217,6 +217,25 @@ public class WindowsEnvironment extends Environment
         }
     }
 
+    /** Cheap Java-side prefilter for fullscreen detection. Most visible windows
+     *  cannot possibly cover a monitor, so avoid calling GetClassNameW, DWM,
+     *  MonitorFromPoint and GetMonitorInfoW for those windows at 25 scans/sec.
+     *  With no monitor table yet, conservatively run the original checks. */
+    private static boolean couldCoverMonitor( final Rectangle r )
+    {
+        final MonInfo[] monitors = monitorTable;
+        if( monitors.length == 0 ) return true;
+        for( final MonInfo info : monitors )
+        {
+            final Rectangle m = info.mon;
+            if( r.x <= m.x + 1 && r.y <= m.y + 1
+                    && (long) r.x + r.width >= (long) m.x + m.width - 1
+                    && (long) r.y + r.height >= (long) m.y + m.height - 1 )
+                return true;
+        }
+        return false;
+    }
+
     /** The shared EnumWindows scan. Runs only on the scanner thread (and once, synchronously,
      *  on first ensureScanner()), so its reusable native structs stay single-threaded. */
     private static void runScan( )
@@ -257,6 +276,9 @@ public class WindowsEnvironment extends Environment
             if( com.sun.jna.Pointer.createConstant( -1L ).equals( hwnd ) ) continue;
             // Skip minimized windows
             if( User32.INSTANCE.IsIconic( hwnd ) != 0 ) continue;
+            final Rectangle wr = rects.get( i );
+            if( wr == null || wr.width <= 0 || wr.height <= 0 ) continue;
+            if( !couldCoverMonitor( wr ) ) continue;
             // Skip shell/desktop windows that always cover the monitor
             final char[] cls = new char[ 256 ];
             User32.INSTANCE.GetClassNameW( hwnd, cls, 256 );
@@ -268,8 +290,6 @@ public class WindowsEnvironment extends Environment
              || className.equals( "DV2ControlHost" ) // start menu
              || className.equals( "Windows.UI.Core.CoreWindow" ) ) // UWP shell chrome
                 continue;
-            final Rectangle wr = rects.get( i );
-            if( wr == null || wr.width <= 0 || wr.height <= 0 ) continue;
             // Fullscreen means "this window covers the whole monitor, taskbar area included" (checked
             // below) -- whatever kind of window it is: a game, a video player, or a browser in
             // F11 / video fullscreen (browsers keep their normal window style, which is why the old

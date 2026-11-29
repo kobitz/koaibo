@@ -13,6 +13,74 @@ public final class AssistantShared
 {
     private AssistantShared( ) {}
 
+    // Lifecycle is tracked by unique runtime mascot ID, not image set: clones
+    // share these services. IDs avoid retaining GUI objects after disposal and
+    // make repeated disposal/menu events harmless.
+    private static final Object ACTIVITY_LOCK = new Object();
+    private static final java.util.Set<Integer> activeMascots = new java.util.HashSet<>();
+    private static long activityGeneration = 0L;
+
+    public static void setMascotActive( final int mascotId, final boolean active )
+    {
+        boolean becameIdle = false;
+        synchronized( ACTIVITY_LOCK )
+        {
+            final boolean wasIdle = activeMascots.isEmpty();
+            final boolean changed = active ? activeMascots.add( mascotId ) : activeMascots.remove( mascotId );
+            if( !changed ) return;
+            becameIdle = !wasIdle && activeMascots.isEmpty();
+            if( wasIdle != activeMascots.isEmpty() )
+            {
+                activityGeneration++;
+                ACTIVITY_LOCK.notifyAll();
+            }
+        }
+        if( becameIdle )
+        {
+            // Release the audio device and conversion thread once the last
+            // assistant is off; do not hold the activity lock during close().
+            synchronized( AUDIO_LOCK )
+            {
+                if( !hasActiveMascots() && audioBuffer != null )
+                {
+                    final AudioTranscriptBuffer old = audioBuffer;
+                    audioBuffer = null;
+                    old.stop();
+                }
+            }
+        }
+    }
+
+    public static boolean hasActiveMascots()
+    {
+        synchronized( ACTIVITY_LOCK ) { return !activeMascots.isEmpty(); }
+    }
+
+    /** Wait without polling while every mascot has Assistant Mode off. */
+    public static void awaitActiveMascot() throws InterruptedException
+    {
+        synchronized( ACTIVITY_LOCK )
+        {
+            while( activeMascots.isEmpty() ) ACTIVITY_LOCK.wait();
+        }
+    }
+
+    /** Token for a background service to detect a disable/re-enable transition. */
+    public static long activityGeneration()
+    {
+        synchronized( ACTIVITY_LOCK ) { return activityGeneration; }
+    }
+
+    /** Sleep until a change to the active/idle state, or a regular maintenance deadline. */
+    public static void awaitActivityChange( final long generation, final long timeoutMs )
+        throws InterruptedException
+    {
+        synchronized( ACTIVITY_LOCK )
+        {
+            if( generation == activityGeneration ) ACTIVITY_LOCK.wait( timeoutMs );
+        }
+    }
+
     public static com.group_finity.mascot.assistant.OllamaClient ollamaClient = null; // shared across all mascots
 
     /** Shared across all mascots — only one capture thread needed. */

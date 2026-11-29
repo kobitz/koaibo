@@ -36,7 +36,6 @@ public class AudioTranscriptBuffer
 
     // ── Capture resources ─────────────────────────────────────────────────────
     private TargetDataLine        line   = null;
-    private WasapiLoopbackCapture wasapi = null;
     private Thread                thread = null;
 
     private final AtomicBoolean running = new AtomicBoolean( false );
@@ -44,7 +43,7 @@ public class AudioTranscriptBuffer
     // ── Static instance reference (for VoiceCommandListener echo reference) ──
     private static volatile AudioTranscriptBuffer activeInstance = null;
 
-    public AudioTranscriptBuffer() { activeInstance = this; }
+    public AudioTranscriptBuffer() { }
 
     /**
      * Returns a snapshot of the most recently started instance's system audio
@@ -68,43 +67,94 @@ public class AudioTranscriptBuffer
     {
         if( running.get() ) return true;
 
-        // Prefer WASAPI loopback for system audio
-        final WasapiLoopbackCapture w = new WasapiLoopbackCapture();
-        if( w.open() )
+        // WASAPI is COM-based: initialize, read and release the interfaces on
+        // the SAME thread. Opening on the caller and closing from the menu's
+        // EDT after Assistant Mode is disabled would violate COM ownership.
+        final java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch( 1 );
+        final Object startGate = new Object();
+        final AtomicBoolean opened = new AtomicBoolean( false );
+        final AtomicBoolean cancelled = new AtomicBoolean( false );
+        thread = new Thread( () ->
         {
-            wasapi = w;
-            running.set( true );
-            thread = new Thread( this::captureLoopWasapi, "audio-capture" );
-            thread.setDaemon( true );
-            thread.start();
-            log.info( "[Audio] System capture started via WASAPI loopback." );
-        }
-        else
-        {
-            log.info( "[Audio] WASAPI unavailable, falling back to device scan." );
-            line = findLoopbackLine();
-            if( line == null )
-            {
-                log.warning( "[Audio] No suitable system audio input found." );
-                return false;
-            }
+            final WasapiLoopbackCapture capture = new WasapiLoopbackCapture();
+            boolean success = false;
             try
             {
-                line.open( FORMAT, BUFFER_BYTES / 4 );
-                line.start();
+                success = capture.open();
+                synchronized( startGate )
+                {
+                    if( success && !cancelled.get() )
+                    {
+                        running.set( true );
+                        opened.set( true );
+                    }
+                }
             }
-            catch( LineUnavailableException e )
-            {
-                log.log( Level.WARNING, "[Audio] Could not open system audio line", e );
-                return false;
-            }
-            running.set( true );
-            thread = new Thread( this::captureLoopLine, "audio-capture" );
-            thread.setDaemon( true );
-            thread.start();
-            log.info( "[Audio] System capture started on: " + line.getLineInfo() );
-        }
+            catch( Throwable t ) { log.log( Level.FINE, "[Audio] WASAPI initialization failed", t ); }
+            finally { ready.countDown(); }
 
+            try
+            {
+                if( opened.get() ) captureLoopWasapi( capture );
+            }
+            finally
+            {
+                // Matches CoInitializeEx in capture.open() on this exact thread.
+                try { capture.close(); }
+                catch( Throwable t ) { log.log( Level.FINE, "[Audio] WASAPI cleanup failed", t ); }
+                finally
+                {
+                    if( opened.get() )
+                    {
+                        running.set( false );
+                        if( activeInstance == this ) activeInstance = null;
+                    }
+                }
+            }
+        }, "audio-capture" );
+        thread.setDaemon( true );
+        thread.start();
+
+        try { ready.await( 10, java.util.concurrent.TimeUnit.SECONDS ); }
+        catch( InterruptedException e ) { Thread.currentThread().interrupt(); }
+        synchronized( startGate )
+        {
+            // Resolve timeout and success atomically: a late open must never
+            // race the fallback into running two capture loops on one buffer.
+            if( opened.get() )
+            {
+                activeInstance = this;
+                log.info( "[Audio] System capture started via WASAPI loopback." );
+                return true;
+            }
+            cancelled.set( true );
+        }
+        // If opening stalled, let its daemon finish/close later while the
+        // regular Java Sound fallback tries to start without blocking the tick.
+        log.info( "[Audio] WASAPI unavailable, falling back to device scan." );
+        line = findLoopbackLine();
+        if( line == null )
+        {
+            log.warning( "[Audio] No suitable system audio input found." );
+            return false;
+        }
+        try
+        {
+            line.open( FORMAT, BUFFER_BYTES / 4 );
+            line.start();
+        }
+        catch( LineUnavailableException e )
+        {
+            log.log( Level.WARNING, "[Audio] Could not open system audio line", e );
+            return false;
+        }
+        running.set( true );
+        thread = new Thread( this::captureLoopLine, "audio-capture" );
+        thread.setDaemon( true );
+        thread.start();
+        log.info( "[Audio] System capture started on: " + line.getLineInfo() );
+
+        activeInstance = this;
         return true;
     }
 
@@ -114,8 +164,8 @@ public class AudioTranscriptBuffer
         running.set( false );
         currentSysRms = 0;
         if( thread != null ) { thread.interrupt(); thread = null; }
-        if( wasapi != null ) { wasapi.close();     wasapi = null; }
         if( line   != null ) { line.stop(); line.close(); line = null; }
+        if( activeInstance == this ) activeInstance = null;
         log.info( "[Audio] Capture stopped." );
     }
 
@@ -197,11 +247,11 @@ public class AudioTranscriptBuffer
 
     // ── Private capture loops ─────────────────────────────────────────────────
 
-    private void captureLoopWasapi()
+    private void captureLoopWasapi( final WasapiLoopbackCapture capture )
     {
         while( running.get() )
         {
-            final byte[] converted = wasapi.readConverted();
+            final byte[] converted = capture.readConverted();
             if( converted == null ) { running.set( false ); break; }
             if( converted.length > 0 )
                 appendToSysRing( converted, converted.length );
@@ -215,10 +265,11 @@ public class AudioTranscriptBuffer
 
     private void captureLoopLine()
     {
+        final TargetDataLine capture = line;
         final byte[] chunk = new byte[ 4096 ];
         while( running.get() )
         {
-            final int n = line.read( chunk, 0, chunk.length );
+            final int n = capture.read( chunk, 0, chunk.length );
             if( n > 0 ) appendToSysRing( chunk, n );
         }
     }

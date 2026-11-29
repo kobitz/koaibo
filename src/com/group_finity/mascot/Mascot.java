@@ -323,9 +323,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final java.awt.image.BufferedImage buf =
             new java.awt.image.BufferedImage( w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB );
         buf.setRGB( 0, 0, w, h, px, 0, w );
-        final com.group_finity.mascot.image.NativeImage nativeImg = NativeFactory.getInstance( ).newNativeImage( buf );
-        nativeImg.updatePixels( buf );
-        return nativeImg;
+        // newNativeImage already uploads all pixels to its Windows DIB. Calling
+        // updatePixels again copies the full bitmap twice and allocates two more
+        // pixel arrays for every uncached tint composite.
+        return NativeFactory.getInstance( ).newNativeImage( buf );
     }
 
     private static final class TintRequest {
@@ -396,7 +397,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // ── Assistant mode ─────────────────────────────────────────────────────────
     // When true, left-clicking the mascot opens a chat input box instead of
     // triggering the normal drag behavior. Responses come from a local Ollama LLM.
-    boolean assistantMode = false;
+    volatile boolean assistantMode = false;
     com.group_finity.mascot.assistant.AssistantBubble assistantBubble = null;
     // 2B-only live system readout (console/log stream projected ahead of her).
     // Null for every other image set and whenever assistant mode is off.
@@ -565,6 +566,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
 
         log.log( Level.INFO, "Created a mascot ({0})", this );
+
+        if( assistantMode ) com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, true );
 
         // Register with voice command listener if assistant mode is on
         if( assistantMode ) registerVoiceCommand();
@@ -905,7 +908,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     // ── Inter-mascot communication ────────────────────────────────────────────
 
-    private void registerPeerListener()
+    void registerPeerListener()
     {
         final Mascot self = this;
         peerListener = new com.group_finity.mascot.assistant.MascotSpeechRegistry.PeerListener()
@@ -947,6 +950,25 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final String alias = getVoiceTrigger();
         if( alias != null ) vcl.unregister( alias );
         vcl.unregisterSpeechListener( getPersonalityName() );
+    }
+
+    /** A clone may have owned the shared voice/peer registrations. Hand them to
+     *  another enabled clone when this instance leaves Assistant Mode. */
+    void rebindAssistantListenersAfterDisable()
+    {
+        if( getManager() != null )
+        {
+            for( final Mascot other : getManager().getMascotList() )
+            {
+                if( other != this && other.assistantMode && getImageSet().equals( other.getImageSet() ) )
+                {
+                    other.registerVoiceCommand();
+                    other.registerPeerListener();
+                    return;
+                }
+            }
+        }
+        com.group_finity.mascot.assistant.MascotSpeechRegistry.unregister( getImageSet() );
     }
 
     private String getVoiceTrigger()
@@ -1782,6 +1804,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public void dispose( )
     {
         log.log( Level.INFO, "destroy mascot ({0})", this );
+        com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
         if( debugWindow != null )
         {

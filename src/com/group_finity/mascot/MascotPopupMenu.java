@@ -614,13 +614,26 @@ final class MascotPopupMenu
             @Override
             public void itemStateChanged( final ItemEvent e )
             {
-                m.assistantMode = assistantModeMenu.isSelected( );
+                final boolean enabled = assistantModeMenu.isSelected( );
+                if( m.assistantMode == enabled ) return;
+                m.assistantMode = enabled;
+                com.group_finity.mascot.assistant.AssistantShared.setMascotActive( m.getId(), enabled );
                 Main.getInstance( ).getProperties( ).setProperty(
                     "AssistantMode." + m.getImageSet(), String.valueOf( m.assistantMode ) );
                 if( m.assistantMode )
+                {
                     m.registerVoiceCommand();
+                    m.registerPeerListener();
+                    com.group_finity.mascot.assistant.DriveIndexTool.ensureStarted();
+                    com.group_finity.mascot.assistant.SituationModel.ensureStarted();
+                    com.group_finity.mascot.assistant.AgentTools.startup( Main.getInstance().getProperties() );
+                    com.group_finity.mascot.assistant.AgentTools.forHost( m ).bindScheduler();
+                }
                 else
+                {
                     m.unregisterVoiceCommand();
+                    m.rebindAssistantListenersAfterDisable();
+                }
                 // Dismiss all open bubbles when turning off
                 if( !m.assistantMode )
                 {

@@ -245,10 +245,17 @@ public class SituationModel
     {
         while( true )
         {
+            // Keep the last snapshot/journal in memory, but do no sampling or
+            // inference while every mascot has Assistant Mode disabled.
+            try { AssistantShared.awaitActiveMascot(); }
+            catch( InterruptedException e ) { Thread.currentThread().interrupt(); return; }
             try { sampleOnce( ); }
             catch( Exception e ) { log.log( Level.FINE, "situation sample error", e ); }
-            try { maybeSynthesize( ); }
-            catch( Exception e ) { log.log( Level.FINE, "situation synth error", e ); }
+            if( AssistantShared.hasActiveMascots() )
+            {
+                try { maybeSynthesize( ); }
+                catch( Exception e ) { log.log( Level.FINE, "situation synth error", e ); }
+            }
             try { Thread.sleep( SAMPLE_MS ); }
             catch( InterruptedException e ) { Thread.currentThread( ).interrupt( ); return; }
         }
@@ -554,6 +561,7 @@ public class SituationModel
 
     private void maybeSynthesize( )
     {
+        if( !AssistantShared.hasActiveMascots() ) return;
         final long now = System.currentTimeMillis( );
         if( now < nextSynthAtMs ) return;
 

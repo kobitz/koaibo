@@ -255,6 +255,11 @@ public class DriveIndexTool
             {
                 try
                 {
+                    // Sleep without polling after the last assistant is disabled.
+                    // A newly enabled assistant wakes the indexer immediately,
+                    // instead of waiting for the next hourly maintenance interval.
+                    AssistantShared.awaitActiveMascot();
+                    final long activityGen = AssistantShared.activityGeneration();
                     if( !INDEX_FILE.exists()
                             || System.currentTimeMillis() - INDEX_FILE.lastModified() > RESCAN_MS )
                     {
@@ -264,8 +269,8 @@ public class DriveIndexTool
                     // Incremental, budgeted: only embeds files not already cached at their
                     // current mtime, so most cycles are a cheap no-op. Independent of index
                     // staleness so freshly-added media gets embedded within RECHECK_MS.
-                    if( isSemanticOn() ) runEmbedPass();
-                    Thread.sleep( RECHECK_MS );
+                    if( AssistantShared.hasActiveMascots() && isSemanticOn() ) runEmbedPass();
+                    AssistantShared.awaitActivityChange( activityGen, RECHECK_MS );
                 }
                 catch( final InterruptedException ie ) { return; }
                 catch( final Exception e )
