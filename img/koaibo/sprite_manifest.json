@@ -1,0 +1,694 @@
+{
+  "shime1.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 1
+  },
+  "shime2.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 2
+  },
+  "shime3.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 3
+  },
+  "shime4.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 4
+  },
+  "shime5.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 6
+  },
+  "shime6.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 11
+  },
+  "shime7.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 13
+  },
+  "shime8.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 14
+  },
+  "shime9.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 15
+  },
+  "shime10.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 25
+  },
+  "shime11.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 26
+  },
+  "shime12.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 28
+  },
+  "shime13.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 30
+  },
+  "shime14.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 31
+  },
+  "shime15.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 32
+  },
+  "shime16.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 33
+  },
+  "shime17.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 34
+  },
+  "shime18.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 35
+  },
+  "shime19.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 36
+  },
+  "shime20.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 38
+  },
+  "shime21.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 39
+  },
+  "shime22.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 41
+  },
+  "shime23.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 42
+  },
+  "shime24.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 44
+  },
+  "shime25.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 47
+  },
+  "shime26.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 49
+  },
+  "shime27.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 50
+  },
+  "shime28.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 51
+  },
+  "shime29.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 52
+  },
+  "shime30.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 53
+  },
+  "shime31.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 54
+  },
+  "shime32.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 55
+  },
+  "shime33.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 56
+  },
+  "shime34.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 58
+  },
+  "shime35.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 59
+  },
+  "shime36.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 61
+  },
+  "shime37.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 62
+  },
+  "shime38.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 63
+  },
+  "shime39.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 64
+  },
+  "shime40.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 66
+  },
+  "shime41.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 67
+  },
+  "shime42.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 68,
+    "v22_proportion_fix": {
+      "visible_body_width": 93,
+      "visible_body_height": 93,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    }
+  },
+  "shime43.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 69,
+    "v22_proportion_fix": {
+      "visible_body_width": 120,
+      "visible_body_height": 61,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    },
+    "v23_proportion_fix": {
+      "before_visible_bbox": "120x61",
+      "after_visible_bbox": "120x73",
+      "note": "vertical fullness only; fixed X center and Y floor"
+    }
+  },
+  "shime44.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 70,
+    "v22_proportion_fix": {
+      "visible_body_width": 119,
+      "visible_body_height": 50,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    }
+  },
+  "shime45.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 72
+  },
+  "shime46.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 73
+  },
+  "shime47.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 74
+  },
+  "shime48.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 75
+  },
+  "shime49.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 76
+  },
+  "shime50.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 77
+  },
+  "shime51.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 82
+  },
+  "shime52.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 83
+  },
+  "shime53.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 84
+  },
+  "shime54.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 85
+  },
+  "shime55.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 86
+  },
+  "shime56.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 87
+  },
+  "shime57.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 88
+  },
+  "shime58.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 89
+  },
+  "shime59.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 90
+  },
+  "shime60.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 91
+  },
+  "shime61.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 92
+  },
+  "shime62.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 93
+  },
+  "shime63.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 94
+  },
+  "shime64.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 95
+  },
+  "shime65.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 96
+  },
+  "shime66.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 97
+  },
+  "shime67.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 98
+  },
+  "shime68.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 99
+  },
+  "shime69.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 100
+  },
+  "shime70.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 101
+  },
+  "shime71.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 102
+  },
+  "shime72.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 103
+  },
+  "shime73.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 1,
+    "legacy_v20_id": 104
+  },
+  "shime74.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 2,
+    "legacy_v20_id": 105
+  },
+  "shime75.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 3,
+    "legacy_v20_id": 106
+  },
+  "shime76.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 4,
+    "legacy_v20_id": 107
+  },
+  "shime77.png": {
+    "source": "v15 split atlas",
+    "cell": 5,
+    "legacy_v20_id": 108
+  },
+  "shime78.png": {
+    "source": "v15 split atlas",
+    "cell": 6,
+    "legacy_v20_id": 109
+  },
+  "shime79.png": {
+    "source": "v15 split atlas",
+    "cell": 7,
+    "legacy_v20_id": 110
+  },
+  "shime80.png": {
+    "source": "v15 split atlas",
+    "cell": 8,
+    "legacy_v20_id": 111
+  },
+  "shime81.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime15.png",
+    "target_body_width": 96,
+    "legacy_v20_id": 112
+  },
+  "shime82.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime16.png",
+    "target_body_width": 110,
+    "legacy_v20_id": 113
+  },
+  "shime83.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime26.png",
+    "target_body_width": 101,
+    "legacy_v20_id": 115
+  },
+  "shime84.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime28.png",
+    "target_body_width": 98,
+    "legacy_v20_id": 116
+  },
+  "shime85.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime32.png",
+    "target_body_width": 103,
+    "legacy_v20_id": 117
+  },
+  "shime86.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime35.png",
+    "target_body_width": 104,
+    "legacy_v20_id": 118
+  },
+  "shime87.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime69.png",
+    "target_body_width": 114,
+    "legacy_v20_id": 121
+  },
+  "shime88.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime71.png",
+    "target_body_width": 102,
+    "legacy_v20_id": 122
+  },
+  "shime89.png": {
+    "source": "v17 generated connected two-lobe division frame",
+    "reference": "shime110.png",
+    "purpose": "final Breed pose; clone spawns during its last tick",
+    "legacy_v20_id": 123
+  },
+  "shime90.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 0,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 124
+  },
+  "shime91.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 2,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 125
+  },
+  "shime92.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 4,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 126
+  },
+  "shime93.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 6,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 127
+  },
+  "shime94.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -2,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 128
+  },
+  "shime95.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -4,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 129
+  },
+  "shime96.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -6,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 130
+  },
+  "shime97.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -2,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 131
+  },
+  "shime98.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -4,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 132
+  },
+  "shime99.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -6,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 133
+  },
+  "shime100.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -8,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 134
+  },
+  "shime101.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -10,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 135
+  },
+  "shime102.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 2,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 136
+  },
+  "shime103.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 4,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 137
+  },
+  "shime104.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 6,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 138
+  },
+  "shime105.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 8,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 139
+  },
+  "shime106.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 10,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 140
+  },
+  "shime107.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime33 profile",
+    "legacy_v20_id": null
+  },
+  "shime108.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime6 profile",
+    "legacy_v20_id": null
+  },
+  "shime109.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime11 profile",
+    "legacy_v20_id": null
+  },
+  "shime110.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime13 profile",
+    "legacy_v20_id": null
+  },
+  "shime111.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime58 profile",
+    "legacy_v20_id": null,
+    "v22_proportion_fix": {
+      "visible_body_width": 82,
+      "visible_body_height": 86,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    }
+  },
+  "shime112.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime59 profile",
+    "legacy_v20_id": null
+  },
+  "shime113.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime61 profile",
+    "legacy_v20_id": null
+  },
+  "shime114.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "full-size delighted expression",
+    "legacy_v20_id": null
+  },
+  "shime115.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "pre-hop squash",
+    "legacy_v20_id": null
+  },
+  "shime116.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "elastic launch",
+    "legacy_v20_id": null
+  },
+  "shime117.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "tilted delighted airborne peak",
+    "legacy_v20_id": null
+  },
+  "shime118.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "soft landing squash",
+    "legacy_v20_id": null
+  },
+  "shime119.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 0 degrees",
+    "legacy_v20_id": null
+  },
+  "shime120.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 30 degrees",
+    "legacy_v20_id": null
+  },
+  "shime121.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 60 degrees",
+    "legacy_v20_id": null
+  },
+  "shime122.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 90 degrees",
+    "legacy_v20_id": null
+  },
+  "shime123.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 120 degrees",
+    "legacy_v20_id": null
+  },
+  "shime124.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 150 degrees",
+    "legacy_v20_id": null
+  },
+  "shime125.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 180 degrees",
+    "legacy_v20_id": null
+  },
+  "shime126.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 210 degrees",
+    "legacy_v20_id": null
+  },
+  "shime127.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 240 degrees",
+    "legacy_v20_id": null
+  },
+  "shime128.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 270 degrees",
+    "legacy_v20_id": null
+  },
+  "shime129.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 300 degrees",
+    "legacy_v20_id": null
+  },
+  "shime130.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 330 degrees",
+    "legacy_v20_id": null
+  },
+  "shime131.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "slow sleepy squash transition, normalized height",
+    "legacy_v20_id": null,
+    "v22_proportion_fix": {
+      "visible_body_width": 113,
+      "visible_body_height": 82,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    }
+  }
+}

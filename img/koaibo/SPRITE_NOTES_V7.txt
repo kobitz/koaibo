@@ -1,0 +1,5 @@
+Koaibo v7 Animation Pass
+
+Added 8 new sequential hop frames (shime47-54) extracted and cleaned from a dedicated chroma-key sheet. Jumping and Bouncing now use the new 8-frame sequence with anticipation, rise, airborne, landing and settle timing. Stand has a long hold plus a short blink-like expression. Walk, Run, Dash and Creep timings were tuned; ClimbWall and ClimbCeiling frame cadence tightened.
+
+The existing frame art for Walk/Run/Dash and climbing is reused. The new hop frames are isolated by automated chroma-key/component cleanup and mirrored to match the default left-facing orientation. Runtime timing and anchor feel still need user testing.

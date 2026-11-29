@@ -1,0 +1,6 @@
+Koaibo v3 movement and sequential hop pass
+
+New sequential sprite frames 17-28 were extracted from a 4x3 chroma-key sheet. Jumping and Bouncing use frames 17-24. Walk/Run/Dash now use explicit horizontal animation velocities matching the legacy Shimeji movement convention; Crawl has a slow explicit horizontal velocity. ClimbWall has explicit vertical velocities in each direction. Generated frames remain an art prototype and need runtime review.
+
+
+V4 facing pass: Added Look direction updates for cursor-directed jumps and dragged mascot; explicit facing for jumps from left/right walls and edges; manual jump orientation refreshed before jump.
