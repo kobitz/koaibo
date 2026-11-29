@@ -240,8 +240,10 @@ final class MascotPopupMenu
         } );
 
         // Add the Behaviors submenu.  Currently slightly buggy, sometimes the menu ghosts.
-        JLongMenu submenu = new JLongMenu( languageBundle.getString( "SetBehaviour" ), 30 );
-        JLongMenu allowedSubmenu = new JLongMenu( languageBundle.getString( "PersonalBehaviours" ), 30 );
+        // Keep long menus navigable at 720p after enlarging the hit areas.
+        // Overflow remains accessible through the existing "More" submenu.
+        JLongMenu submenu = new JLongMenu( languageBundle.getString( "SetBehaviour" ), 20 );
+        JLongMenu allowedSubmenu = new JLongMenu( languageBundle.getString( "PersonalBehaviours" ), 20 );
         // The MenuScroller would look better than the JLongMenu, but the initial positioning is not working correctly.
         //MenuScroller.setScrollerFor(submenu, 30, 125);
         submenu.setAutoscrolls( true );
@@ -456,7 +458,7 @@ final class MascotPopupMenu
             }
         } );
 
-        JLongMenu universalSubmenu = new JLongMenu( languageBundle.getString( "UniversalBehaviours" ), 30 );
+        JLongMenu universalSubmenu = new JLongMenu( languageBundle.getString( "UniversalBehaviours" ), 20 );
         universalSubmenu.add( breedingMenu );
         universalSubmenu.add( transientMenu );
         universalSubmenu.add( transformationMenu );
@@ -555,7 +557,7 @@ final class MascotPopupMenu
             }
         } );
 
-        JLongMenu personalFilterSubmenu = new JLongMenu( languageBundle.getString( "PersonalFilter" ), 30 );
+        JLongMenu personalFilterSubmenu = new JLongMenu( languageBundle.getString( "PersonalFilter" ), 20 );
         personalFilterSubmenu.add( filterNearestMenu );
         personalFilterSubmenu.add( filterBicubicMenu );
         personalFilterSubmenu.add( filterHqxMenu );
@@ -780,26 +782,9 @@ final class MascotPopupMenu
         {
             this.slider = slider;
 
-            // Indent past the L&F's check-icon gutter so the slider's track lines up under the menu
-            // items' text column rather than bleeding into the checkbox column. Robust via UIManager,
-            // with a sane fallback.
-            int checkGutter = 22;
-            try
-            {
-                final javax.swing.Icon checkIcon = javax.swing.UIManager.getIcon( "CheckBoxMenuItem.checkIcon" );
-                final Object gap = javax.swing.UIManager.get( "MenuItem.textIconGap" );
-                if( checkIcon != null )
-                    checkGutter = checkIcon.getIconWidth( ) + ( gap instanceof Integer ? (Integer) gap : 4 );
-            }
-            catch( final Exception ignore ) { }
-
-            // KEEP the default JMenuItem border (its left inset is where every item's content starts)
-            // and add the check-icon gutter ON TOP.
-            final javax.swing.border.Border base = getBorder( );
-            final java.awt.Insets bi = base != null ? base.getBorderInsets( this )
-                                                    : new java.awt.Insets( 0, 0, 0, 0 );
-            setBorder( javax.swing.BorderFactory.createCompoundBorder(
-                base, javax.swing.BorderFactory.createEmptyBorder( 0, checkGutter, 2, 6 ) ) );
+            // The redesigned menu no longer has a leading checkbox gutter.
+            // Line the slider up with the left-aligned command labels instead.
+            setBorder( javax.swing.BorderFactory.createEmptyBorder( 0, 15, 3, 15 ) );
 
             setLayout( new java.awt.BorderLayout( ) );
             add( slider, java.awt.BorderLayout.CENTER );
@@ -808,8 +793,7 @@ final class MascotPopupMenu
             // JMenuItem's UI sizes from text/icon, ignoring our child layout, so set it explicitly.
             final java.awt.Dimension sp = slider.getPreferredSize( );
             setPreferredSize( new java.awt.Dimension(
-                bi.left + checkGutter + sp.width + 6 + bi.right,
-                bi.top + sp.height + 2 + bi.bottom ) );
+                30 + sp.width, sp.height + 3 ) );
         }
 
         @Override
@@ -846,6 +830,21 @@ final class MascotPopupMenu
         {
             super( text );
             setOpaque( false );
+        }
+
+        @Override protected void paintComponent( final java.awt.Graphics graphics )
+        {
+            final java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            try
+            {
+                g.setColor( SettingsLook.RAIL );
+                g.fillRect( 0, 0, getWidth(), getHeight() );
+                g.setFont( getFont() );
+                g.setColor( SettingsLook.MUTED );
+                final java.awt.FontMetrics fm = g.getFontMetrics();
+                g.drawString( getText(), 15, ( getHeight() - fm.getHeight() ) / 2 + fm.getAscent() );
+            }
+            finally { g.dispose(); }
         }
 
         @Override

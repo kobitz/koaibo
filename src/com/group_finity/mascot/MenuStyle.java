@@ -1,14 +1,24 @@
 package com.group_finity.mascot;
 
 import java.awt.BorderLayout;
+import java.awt.BasicStroke;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.Window;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -16,6 +26,12 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
+import javax.swing.JWindow;
+import javax.swing.SwingUtilities;
+import javax.swing.border.AbstractBorder;
+import javax.swing.border.Border;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import javax.swing.plaf.basic.BasicCheckBoxMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuItemUI;
 import javax.swing.plaf.basic.BasicMenuUI;
@@ -30,8 +46,16 @@ public final class MenuStyle
     // Menu construction happens on a click. Decode the small brand asset only
     // once instead of synchronously reading both icon files for every popup.
     private static final Image BRAND_SOURCE = findBrandSource();
+    private static final int CORNER_RADIUS = 14;
+    private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
 
     private MenuStyle() { }
+
+    static Border trayBorder()
+    {
+        return BorderFactory.createCompoundBorder( new RoundedPopupBorder(),
+                BorderFactory.createEmptyBorder( 3, 5, 3, 5 ) );
+    }
 
     static JPanel header( final String name, final String detail, final int iconSize )
     {
@@ -84,9 +108,8 @@ public final class MenuStyle
         menu.setOpaque( true );
         menu.setBackground( SettingsLook.RAIL );
         menu.setForeground( SettingsLook.TEXT );
-        menu.setBorder( BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder( SettingsLook.OUTLINE ),
-                BorderFactory.createEmptyBorder( 4, 4, 4, 4 ) ) );
+        menu.setBorder( new RoundedPopupBorder() );
+        installRoundedWindow( menu );
         for( final Component child : menu.getComponents() )
         {
             if( child instanceof JMenu nested )
@@ -97,9 +120,88 @@ public final class MenuStyle
             else if( child instanceof JMenuItem item ) styleItem( item );
             else if( child instanceof JSeparator separator )
             {
+                separator.setPreferredSize( new Dimension( 1, 7 ) );
                 separator.setForeground( SettingsLook.OUTLINE );
                 separator.setBackground( SettingsLook.RAIL );
             }
+        }
+    }
+
+    /** Native popup windows need a matching clip; otherwise the outer corners stay square. */
+    private static void installRoundedWindow( final JPopupMenu menu )
+    {
+        if( Boolean.TRUE.equals( menu.getClientProperty( ROUNDED_POPUP_KEY ) ) ) return;
+        menu.putClientProperty( ROUNDED_POPUP_KEY, Boolean.TRUE );
+        menu.addPopupMenuListener( new PopupMenuListener()
+        {
+            private Window shapedWindow;
+
+            @Override public void popupMenuWillBecomeVisible( final PopupMenuEvent event )
+            {
+                SwingUtilities.invokeLater( () ->
+                {
+                    if( !menu.isShowing() ) return;
+                    final Window window = SwingUtilities.getWindowAncestor( menu );
+                    if( !( window instanceof JWindow ) ) return;
+                    try
+                    {
+                        window.setShape( new RoundRectangle2D.Double( 0, 0,
+                                window.getWidth(), window.getHeight(), CORNER_RADIUS, CORNER_RADIUS ) );
+                        shapedWindow = window;
+                    }
+                    catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
+                    {
+                        // Some compositors cannot shape heavyweight windows. The rounded
+                        // border and item highlights still work without native clipping.
+                    }
+                } );
+            }
+
+            @Override public void popupMenuWillBecomeInvisible( final PopupMenuEvent event )
+            {
+                resetShape();
+            }
+
+            @Override public void popupMenuCanceled( final PopupMenuEvent event )
+            {
+                resetShape();
+            }
+
+            private void resetShape()
+            {
+                if( shapedWindow == null ) return;
+                try { shapedWindow.setShape( null ); }
+                catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored ) { }
+                shapedWindow = null;
+            }
+        } );
+    }
+
+    private static final class RoundedPopupBorder extends AbstractBorder
+    {
+        @Override public Insets getBorderInsets( final Component c )
+        {
+            return new Insets( 6, 6, 6, 6 );
+        }
+
+        @Override public Insets getBorderInsets( final Component c, final Insets insets )
+        {
+            insets.set( 6, 6, 6, 6 );
+            return insets;
+        }
+
+        @Override public void paintBorder( final Component c, final Graphics graphics,
+                final int x, final int y, final int width, final int height )
+        {
+            final Graphics2D g = (Graphics2D) graphics.create();
+            try
+            {
+                g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
+                g.setColor( SettingsLook.OUTLINE );
+                g.setStroke( new BasicStroke( 1f ) );
+                g.drawRoundRect( x, y, width - 1, height - 1, CORNER_RADIUS, CORNER_RADIUS );
+            }
+            finally { g.dispose(); }
         }
     }
 
@@ -128,12 +230,76 @@ public final class MenuStyle
         item.setForeground( SettingsLook.TEXT );
         item.setFont( item.getFont().deriveFont( Math.max( 12f, item.getFont().getSize2D() ) ) );
         if( item.getClass() == JMenuItem.class || item.getClass() == JCheckBoxMenuItem.class
-                || item.getClass() == JRadioButtonMenuItem.class )
-            item.setBorder( BorderFactory.createEmptyBorder( 4, 12, 4, 12 ) );
+                || item.getClass() == JRadioButtonMenuItem.class || item instanceof JMenu )
+            item.setBorder( BorderFactory.createEmptyBorder() );
+    }
+
+    /** All text begins at the same inset; state and navigation live on the right. */
+    private static Dimension rowSize( final JComponent component )
+    {
+        final JMenuItem item = (JMenuItem) component;
+        final FontMetrics metrics = item.getFontMetrics( item.getFont() );
+        return new Dimension( Math.max( 148, metrics.stringWidth( item.getText() == null ? "" : item.getText() ) + 53 ),
+                Math.max( 29, metrics.getHeight() + 10 ) );
+    }
+
+    private static void paintRow( final Graphics graphics, final JComponent component )
+    {
+        final JMenuItem item = (JMenuItem) component;
+        final Graphics2D g = (Graphics2D) graphics.create();
+        try
+        {
+            g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
+            final int width = item.getWidth();
+            final int height = item.getHeight();
+            final boolean highlighted = item.getModel().isArmed()
+                    || ( item instanceof JMenu && item.getModel().isSelected() );
+            g.setColor( SettingsLook.RAIL );
+            g.fillRect( 0, 0, width, height );
+            if( highlighted )
+            {
+                g.setColor( SettingsLook.SELECTED );
+                g.fillRoundRect( 3, 1, width - 6, height - 2, 9, 9 );
+            }
+
+            g.setFont( item.getFont() );
+            final FontMetrics metrics = g.getFontMetrics();
+            g.setColor( !item.isEnabled() ? SettingsLook.MUTED
+                    : highlighted ? SettingsLook.ACCENT : SettingsLook.TEXT );
+            final int baseline = ( height - metrics.getHeight() ) / 2 + metrics.getAscent();
+            final String label = item.getText();
+            if( label != null )
+            {
+                final java.awt.Shape originalClip = g.getClip();
+                g.clipRect( 15, 0, Math.max( 0, width - 58 ), height );
+                g.drawString( label, 15, baseline );
+                g.setClip( originalClip );
+            }
+
+            final int right = width - 18;
+            if( item instanceof JMenu )
+            {
+                g.setStroke( new BasicStroke( 1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND ) );
+                g.drawLine( right - 3, height / 2 - 4, right + 1, height / 2 );
+                g.drawLine( right + 1, height / 2, right - 3, height / 2 + 4 );
+            }
+            else if( item instanceof JCheckBoxMenuItem || item instanceof JRadioButtonMenuItem )
+            {
+                final boolean active = item.isSelected();
+                final int sx = right - 15, sy = ( height - 15 ) / 2;
+                g.setColor( active ? SettingsLook.ACCENT : SettingsLook.OUTLINE );
+                g.fillRoundRect( sx, sy, 27, 15, 15, 15 );
+                g.setColor( active ? SettingsLook.RAIL : SettingsLook.MUTED );
+                g.fillOval( active ? sx + 14 : sx + 2, sy + 2, 11, 11 );
+            }
+        }
+        finally { g.dispose(); }
     }
 
     private static final class StyledItemUI extends BasicMenuItemUI
     {
+        @Override public void paint( final Graphics g, final JComponent c ) { paintRow( g, c ); }
+        @Override public Dimension getPreferredSize( final JComponent c ) { return rowSize( c ); }
         @Override protected void installDefaults()
         {
             super.installDefaults();
@@ -145,6 +311,8 @@ public final class MenuStyle
 
     private static final class StyledCheckUI extends BasicCheckBoxMenuItemUI
     {
+        @Override public void paint( final Graphics g, final JComponent c ) { paintRow( g, c ); }
+        @Override public Dimension getPreferredSize( final JComponent c ) { return rowSize( c ); }
         @Override protected void installDefaults()
         {
             super.installDefaults();
@@ -156,6 +324,8 @@ public final class MenuStyle
 
     private static final class StyledMenuUI extends BasicMenuUI
     {
+        @Override public void paint( final Graphics g, final JComponent c ) { paintRow( g, c ); }
+        @Override public Dimension getPreferredSize( final JComponent c ) { return rowSize( c ); }
         @Override protected void installDefaults()
         {
             super.installDefaults();
@@ -167,6 +337,8 @@ public final class MenuStyle
 
     private static final class StyledRadioUI extends BasicRadioButtonMenuItemUI
     {
+        @Override public void paint( final Graphics g, final JComponent c ) { paintRow( g, c ); }
+        @Override public Dimension getPreferredSize( final JComponent c ) { return rowSize( c ); }
         @Override protected void installDefaults()
         {
             super.installDefaults();

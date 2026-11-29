@@ -42,6 +42,9 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.RoundRectangle2D;
 
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
@@ -56,12 +59,14 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import javax.swing.JDialog;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.MenuSelectionManager;
 import javax.swing.UIManager;
 
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
-import javax.swing.border.EmptyBorder;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
@@ -597,13 +602,42 @@ public class Main
                         
                         // create the form and border
                         form = new JDialog( frame, false );
+                        form.setUndecorated( true );
+                        form.setResizable( false );
+                        final JDialog trayMenu = form;
                         final JPanel panel = new JPanel( );
                         panel.setBackground( SettingsLook.RAIL );
-                        panel.setBorder( javax.swing.BorderFactory.createCompoundBorder(
-                            javax.swing.BorderFactory.createLineBorder( SettingsLook.OUTLINE ),
-                            new EmptyBorder( 8, 10, 8, 10 ) ) );
+                        panel.setBorder( MenuStyle.trayBorder() );
                         form.getContentPane().setBackground( SettingsLook.RAIL );
                         form.add( panel );
+                        // A context menu should disappear on outside clicks, just like a
+                        // native popup. Defer the focus check so the two nested menus can
+                        // temporarily hold the mouse without dismissing their parent.
+                        trayMenu.addWindowFocusListener( new WindowAdapter()
+                        {
+                            @Override public void windowLostFocus( final WindowEvent e )
+                            {
+                                final javax.swing.Timer dismiss = new javax.swing.Timer( 120, null );
+                                dismiss.addActionListener( timerEvent ->
+                                {
+                                    if( !trayMenu.isDisplayable() || trayMenu.isFocused() )
+                                    {
+                                        dismiss.stop();
+                                        return;
+                                    }
+                                    // A nested menu may have focus temporarily. Close
+                                    // once that menu finishes unless focus returned.
+                                    if( MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return;
+                                    dismiss.stop();
+                                    trayMenu.dispose();
+                                } );
+                                dismiss.setDelay( 250 );
+                                dismiss.start();
+                            }
+                        } );
+                        trayMenu.getRootPane().registerKeyboardAction( escapeEvent -> trayMenu.dispose(),
+                                KeyStroke.getKeyStroke( java.awt.event.KeyEvent.VK_ESCAPE, 0 ),
+                                JComponent.WHEN_IN_FOCUSED_WINDOW );
         
                         // buttons and action handling
                         JButton btnCallShimeji = new JButton( languageBundle.getString( "CallShimeji" ) );
@@ -1414,6 +1448,15 @@ public class Main
                         panel.setPreferredSize( new Dimension( width + 74,
                                 panel.getPreferredSize().height ) );
                         form.pack( );
+                        try
+                        {
+                            form.setShape( new RoundRectangle2D.Double( 0, 0,
+                                    form.getWidth(), form.getHeight(), 16, 16 ) );
+                        }
+                        catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
+                        {
+                            // The rounded painted border remains if window shaping is unavailable.
+                        }
                         
                         // setting location of the form
                         form.setLocation( event.getPoint( ).x - form.getWidth( ), event.getPoint( ).y - form.getHeight( ) );
@@ -1429,6 +1472,7 @@ public class Main
                             form.setLocation( form.getX( ), event.getPoint( ).y );
                         }
                         form.setVisible( true );
+                        form.requestFocus();
                         form.setMinimumSize( form.getSize( ) );
                     }
                     else if( event.getButton( ) == MouseEvent.BUTTON1 )

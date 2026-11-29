@@ -1,5 +1,7 @@
 package com.group_finity.mascot;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -47,6 +49,20 @@ public final class MenuStyleTest
                     "nested menus inherit the same palette" );
             check( enabled.isSelected(), "restyling preserves selected toggles" );
             check( custom.getUI() == originalUI, "embedded control row keeps its UI delegate" );
+            check( action.getPreferredSize().height >= 29, "command rows have a comfortable hit area" );
+            check( enabled.getPreferredSize().height == action.getPreferredSize().height,
+                    "toggle and command rows share the same alignment" );
+            check( popup.getBorder().getBorderInsets( popup ).left >= 6,
+                    "rounded popup keeps its content away from clipped corners" );
+            final BufferedImage painted = new BufferedImage( 210, 30, BufferedImage.TYPE_INT_ARGB );
+            enabled.setSize( 210, 30 );
+            final Graphics2D graphics = painted.createGraphics();
+            enabled.paint( graphics );
+            graphics.dispose();
+            check( painted.getRGB( 7, 15 ) == SettingsLook.RAIL.getRGB(),
+                    "no old checkbox gutter is painted at the left" );
+            check( painted.getRGB( 184, 15 ) == SettingsLook.ACCENT.getRGB(),
+                    "enabled switches are rendered at the right edge" );
             action.doClick();
             check( invoked[0] == 1, "restyling preserves action handlers" );
         } );
