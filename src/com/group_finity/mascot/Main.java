@@ -234,6 +234,10 @@ public class Main
         {
         }
 
+        // The modern window and context-menu colors are separate from NimROD's
+        // legacy theme.properties editor. Load them before any UI is created.
+        SettingsLook.applyPalette( AppearancePalettes.active( properties ) );
+
         // load languages
         try   
         {

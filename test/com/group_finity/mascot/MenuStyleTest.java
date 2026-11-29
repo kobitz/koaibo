@@ -57,8 +57,17 @@ public final class MenuStyleTest
             check( action.getPreferredSize().height >= 29, "command rows have a comfortable hit area" );
             check( enabled.getPreferredSize().height == action.getPreferredSize().height,
                     "toggle and command rows share the same alignment" );
-            check( popup.getBorder().getBorderInsets( popup ).left >= 6,
+            check( popup.getBorder().getBorderInsets( popup ).left >= 8,
                     "rounded popup keeps its content away from clipped corners" );
+            final BufferedImage borderPixels = new BufferedImage( 210, 90, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D borderGraphics = borderPixels.createGraphics();
+            borderGraphics.setColor( java.awt.Color.WHITE );
+            borderGraphics.fillRect( 0, 0, 210, 90 );
+            popup.getBorder().paintBorder( popup, borderGraphics, 0, 0, 210, 90 );
+            borderGraphics.dispose();
+            check( borderPixels.getRGB( 0, 20 ) == SettingsLook.RAIL.getRGB()
+                    && borderPixels.getRGB( 60, 0 ) == SettingsLook.RAIL.getRGB(),
+                    "the popup paints over the pale peer fringe on its top and left" );
             final BufferedImage painted = new BufferedImage( 210, 30, BufferedImage.TYPE_INT_ARGB );
             enabled.setSize( 210, 30 );
             final Graphics2D graphics = painted.createGraphics();

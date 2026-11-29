@@ -42,6 +42,11 @@ public final class SettingsNavigation extends JPanel
     private final JScrollPane railScroll = new JScrollPane( sidebar );
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cards = new JPanel( cardLayout );
+    private final JPanel rail = new JPanel( new BorderLayout( 0, 22 ) );
+    private final JPanel content = new JPanel( new BorderLayout( 0, 20 ) );
+    private final JLabel brandName = new JLabel( "koaibo" );
+    private final JLabel brandSub = new JLabel();
+    private final JLabel caption = new JLabel();
     private final JLabel heading = new JLabel();
     private final JLabel subtitle = new JLabel();
     private java.util.function.Consumer<String> pageSelected;
@@ -71,7 +76,6 @@ public final class SettingsNavigation extends JPanel
         super( new BorderLayout( 0, 0 ) );
         setBackground( SettingsLook.ROOT );
 
-        final JPanel rail = new JPanel( new BorderLayout( 0, 22 ) );
         rail.setBackground( SettingsLook.RAIL );
         rail.setBorder( BorderFactory.createEmptyBorder( 22, 14, 18, 14 ) );
         rail.setPreferredSize( new Dimension( 236, 0 ) );
@@ -80,10 +84,9 @@ public final class SettingsNavigation extends JPanel
         brand.add( new JLabel( brandIcon() ), BorderLayout.WEST );
         final JPanel brandText = new JPanel( new BorderLayout( 0, 3 ) );
         brandText.setOpaque( false );
-        final JLabel brandName = new JLabel( "koaibo" );
         brandName.setForeground( SettingsLook.TEXT );
         brandName.setFont( brandName.getFont().deriveFont( Font.BOLD, 23f ) );
-        final JLabel brandSub = new JLabel( workspaceLabel );
+        brandSub.setText( workspaceLabel );
         brandSub.setForeground( SettingsLook.MUTED );
         brandSub.setFont( brandSub.getFont().deriveFont( 10f ) );
         brandText.add( brandName, BorderLayout.CENTER );
@@ -114,14 +117,13 @@ public final class SettingsNavigation extends JPanel
         restyleSidebar();
         railScroll.getVerticalScrollBar().setUnitIncrement( 20 );
         rail.add( railScroll, BorderLayout.CENTER );
-        final JLabel caption = new JLabel( footerCaption );
+        caption.setText( footerCaption );
         caption.setForeground( SettingsLook.MUTED );
         caption.setFont( caption.getFont().deriveFont( 11f ) );
         caption.setBorder( BorderFactory.createEmptyBorder( 10, 5, 4, 0 ) );
         rail.add( caption, BorderLayout.SOUTH );
         add( rail, BorderLayout.WEST );
 
-        final JPanel content = new JPanel( new BorderLayout( 0, 20 ) );
         content.setBackground( SettingsLook.ROOT );
         content.setBorder( BorderFactory.createEmptyBorder( 27, 26, 20, 26 ) );
         final JPanel header = new JPanel( new BorderLayout( 0, 6 ) );
@@ -156,6 +158,14 @@ public final class SettingsNavigation extends JPanel
     /** Restore local styling after the live legacy theme editor refreshes Swing UI delegates. */
     public void restylePages()
     {
+        setBackground( SettingsLook.ROOT );
+        rail.setBackground( SettingsLook.RAIL );
+        content.setBackground( SettingsLook.ROOT );
+        brandName.setForeground( SettingsLook.TEXT );
+        brandSub.setForeground( SettingsLook.MUTED );
+        caption.setForeground( SettingsLook.MUTED );
+        heading.setForeground( SettingsLook.TEXT );
+        subtitle.setForeground( SettingsLook.MUTED );
         for( final Page page : pages.values() ) SettingsLook.styleTree( page.content );
         restyleSidebar();
         repaint();

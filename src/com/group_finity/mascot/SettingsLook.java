@@ -35,15 +35,29 @@ import javax.swing.text.JTextComponent;
  */
 public final class SettingsLook
 {
-    static final Color ROOT     = new Color( 20, 27, 38 );
-    static final Color RAIL     = new Color( 25, 34, 47 );
-    static final Color CARD     = new Color( 32, 42, 55 );
-    static final Color FIELD    = new Color( 19, 28, 39 );
-    static final Color OUTLINE  = new Color( 54, 71, 88 );
-    static final Color SELECTED = new Color( 41, 71, 85 );
-    static final Color ACCENT   = new Color( 140, 229, 245 );
-    static final Color TEXT     = new Color( 236, 243, 250 );
-    static final Color MUTED    = new Color( 157, 174, 193 );
+    static volatile Color ROOT     = AppearancePalettes.DARK.get( 0 );
+    static volatile Color RAIL     = AppearancePalettes.DARK.get( 1 );
+    static volatile Color CARD     = AppearancePalettes.DARK.get( 2 );
+    static volatile Color FIELD    = AppearancePalettes.DARK.get( 3 );
+    static volatile Color OUTLINE  = AppearancePalettes.DARK.get( 4 );
+    static volatile Color SELECTED = AppearancePalettes.DARK.get( 5 );
+    static volatile Color ACCENT   = AppearancePalettes.DARK.get( 6 );
+    static volatile Color TEXT     = AppearancePalettes.DARK.get( 7 );
+    static volatile Color MUTED    = AppearancePalettes.DARK.get( 8 );
+
+    /** Palette changes happen on the Swing thread; paint code reads the current colors. */
+    static void applyPalette( final AppearancePalettes.Palette palette )
+    {
+        ROOT = palette.get( 0 );
+        RAIL = palette.get( 1 );
+        CARD = palette.get( 2 );
+        FIELD = palette.get( 3 );
+        OUTLINE = palette.get( 4 );
+        SELECTED = palette.get( 5 );
+        ACCENT = palette.get( 6 );
+        TEXT = palette.get( 7 );
+        MUTED = palette.get( 8 );
+    }
 
     private static final String SWATCH = "koaibo.colorSwatch";
 

@@ -108,6 +108,16 @@ public class SettingsWindow extends javax.swing.JFrame
     private javax.swing.JComponent mascotSettingsPage;
     private javax.swing.JComponent appearanceSettingsPage;
     private SettingsNavigation settingsNavigation;
+    private AppearancePalettes.Palette initialAppearancePalette;
+    private AppearancePalettes.Palette selectedAppearancePalette;
+    private AppearancePalettes.Palette customAppearancePalette;
+    private javax.swing.JComboBox<String> paletteSelector;
+    private final javax.swing.JPanel[] paletteChips = new javax.swing.JPanel[ AppearancePalettes.ROLES.length ];
+    private final javax.swing.JLabel[] paletteValues = new javax.swing.JLabel[ AppearancePalettes.ROLES.length ];
+    private javax.swing.JPanel palettePreview;
+    private javax.swing.JPanel settingsFooter;
+    private javax.swing.JLabel settingsFooterHint;
+    private String themeHelpKey;
     private final Map<String, javax.swing.JCheckBox> additionalOptions = new LinkedHashMap<>();
     private javax.swing.JSpinner keepAliveControl;
     private javax.swing.JSpinner resourceCapControl;
@@ -797,6 +807,157 @@ public class SettingsWindow extends javax.swing.JFrame
         return scroll;
     }
 
+    private javax.swing.JComponent createAppearanceThemesPage( final Properties properties )
+    {
+        initialAppearancePalette = AppearancePalettes.active( properties );
+        selectedAppearancePalette = initialAppearancePalette;
+        customAppearancePalette = AppearancePalettes.custom( properties );
+        final javax.swing.JPanel page = settingsColumn();
+        final javax.swing.JLabel title = new javax.swing.JLabel( "Interface color palette" );
+        title.setFont( title.getFont().deriveFont( java.awt.Font.BOLD, 16f ) );
+        title.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        page.add( title );
+        page.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        paletteSelector = new javax.swing.JComboBox<>();
+        for( final AppearancePalettes.Palette preset : AppearancePalettes.PRESETS )
+            paletteSelector.addItem( preset.name() );
+        paletteSelector.addItem( "Custom" );
+        paletteSelector.setSelectedItem( selectedAppearancePalette.name() );
+        paletteSelector.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        paletteSelector.setMaximumSize( new Dimension( Integer.MAX_VALUE, 35 ) );
+        page.add( paletteSelector );
+        page.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        final javax.swing.JLabel note = new javax.swing.JLabel(
+                "Changes preview live. Done saves; Cancel restores the previous palette." );
+        note.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        page.add( note );
+        page.add( javax.swing.Box.createVerticalStrut( 13 ) );
+        palettePreview = new javax.swing.JPanel()
+        {
+            @Override protected void paintComponent( final java.awt.Graphics graphics )
+            {
+                final java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+                try
+                {
+                    final AppearancePalettes.Palette p = selectedAppearancePalette;
+                    if( p == null ) return;
+                    g.setRenderingHint( java.awt.RenderingHints.KEY_ANTIALIASING,
+                            java.awt.RenderingHints.VALUE_ANTIALIAS_ON );
+                    final int w = getWidth(), h = getHeight();
+                    g.setColor( p.get( 0 ) );
+                    g.fillRoundRect( 0, 0, w - 1, h - 1, 15, 15 );
+                    g.setColor( p.get( 1 ) );
+                    g.fillRoundRect( 5, 5, w / 3, h - 10, 12, 12 );
+                    g.setColor( p.get( 2 ) );
+                    g.fillRoundRect( w / 3 + 15, 12, w * 2 / 3 - 29, h - 24, 12, 12 );
+                    g.setColor( p.get( 5 ) );
+                    g.fillRoundRect( 14, 27, w / 3 - 17, 27, 9, 9 );
+                    g.setFont( getFont().deriveFont( java.awt.Font.BOLD, 13f ) );
+                    g.setColor( p.get( 6 ) );
+                    g.drawString( "Appearance", 22, 46 );
+                    g.setColor( p.get( 7 ) );
+                    g.drawString( "Welcome back!", w / 3 + 29, 39 );
+                    g.setFont( getFont().deriveFont( 12f ) );
+                    g.setColor( p.get( 8 ) );
+                    g.drawString( "Your companions, your colors.", w / 3 + 29, 59 );
+                    g.setColor( p.get( 6 ) );
+                    g.fillRoundRect( w / 3 + 29, 73, 85, 24, 8, 8 );
+                    g.setColor( p.get( 0 ) );
+                    g.drawString( "Preview", w / 3 + 47, 89 );
+                }
+                finally { g.dispose(); }
+            }
+        };
+        palettePreview.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        palettePreview.setPreferredSize( new Dimension( 520, 118 ) );
+        palettePreview.setMaximumSize( new Dimension( Integer.MAX_VALUE, 118 ) );
+        page.add( palettePreview );
+        page.add( javax.swing.Box.createVerticalStrut( 15 ) );
+        final javax.swing.JLabel customLabel = new javax.swing.JLabel(
+                "Fine-tune any color to create your Custom palette:" );
+        customLabel.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        page.add( customLabel );
+        page.add( javax.swing.Box.createVerticalStrut( 6 ) );
+        for( int i = 0; i < AppearancePalettes.ROLES.length; i++ )
+        {
+            final int index = i;
+            final javax.swing.JPanel row = new javax.swing.JPanel( new java.awt.BorderLayout( 9, 0 ) );
+            row.setOpaque( false );
+            row.setMaximumSize( new Dimension( Integer.MAX_VALUE, 30 ) );
+            row.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+            row.add( new javax.swing.JLabel( AppearancePalettes.ROLES[i] ), java.awt.BorderLayout.WEST );
+            final javax.swing.JPanel right = new javax.swing.JPanel( new java.awt.FlowLayout(
+                    java.awt.FlowLayout.RIGHT, 7, 1 ) );
+            right.setOpaque( false );
+            paletteValues[i] = new javax.swing.JLabel();
+            right.add( paletteValues[i] );
+            final javax.swing.JPanel chip = new javax.swing.JPanel();
+            chip.setPreferredSize( new Dimension( 24, 20 ) );
+            SettingsLook.markSwatch( chip );
+            paletteChips[i] = chip;
+            right.add( chip );
+            final javax.swing.JButton change = new javax.swing.JButton( "Change" );
+            change.addActionListener( e ->
+            {
+                final Color chosen = JColorChooser.showDialog( this,
+                        "Choose " + AppearancePalettes.ROLES[index], selectedAppearancePalette.get( index ) );
+                if( chosen == null ) return;
+                customAppearancePalette = selectedAppearancePalette.with( index, chosen );
+                paletteSelector.setSelectedItem( "Custom" );
+                selectedAppearancePalette = customAppearancePalette;
+                previewAppearancePalette();
+            } );
+            right.add( change );
+            row.add( right, java.awt.BorderLayout.EAST );
+            page.add( row );
+        }
+        paletteSelector.addActionListener( e ->
+        {
+            final String selected = (String)paletteSelector.getSelectedItem();
+            if( "Custom".equals( selected ) ) selectedAppearancePalette = customAppearancePalette;
+            else for( final AppearancePalettes.Palette preset : AppearancePalettes.PRESETS )
+                if( preset.name().equals( selected ) ) selectedAppearancePalette = preset;
+            previewAppearancePalette();
+        } );
+        addWindowListener( new java.awt.event.WindowAdapter()
+        {
+            @Override public void windowClosed( final java.awt.event.WindowEvent e )
+            {
+                if( !settingsCommitted ) SettingsLook.applyPalette( initialAppearancePalette );
+            }
+        } );
+        previewAppearancePalette();
+        return columnScroll( page );
+    }
+
+    private void previewAppearancePalette()
+    {
+        if( selectedAppearancePalette == null ) return;
+        SettingsLook.applyPalette( selectedAppearancePalette );
+        for( int i = 0; i < paletteChips.length; i++ )
+        {
+            if( paletteChips[i] != null ) paletteChips[i].setBackground( selectedAppearancePalette.get( i ) );
+            if( paletteValues[i] != null ) paletteValues[i].setText(
+                    AppearancePalettes.hex( selectedAppearancePalette.get( i ) ) );
+        }
+        if( palettePreview != null ) palettePreview.repaint();
+        if( settingsNavigation != null ) settingsNavigation.restylePages();
+        getContentPane().setBackground( SettingsLook.ROOT );
+        if( settingsFooter != null )
+        {
+            settingsFooter.setBackground( SettingsLook.RAIL );
+            settingsFooter.setBorder( javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createMatteBorder( 1, 0, 0, 0, SettingsLook.OUTLINE ),
+                    javax.swing.BorderFactory.createEmptyBorder( 6, 22, 6, 18 ) ) );
+            settingsFooterHint.setForeground( SettingsLook.MUTED );
+            SettingsLook.styleButton( btnCancel, false );
+            SettingsLook.styleButton( btnDone, true );
+        }
+        if( themeHelpKey == null ) showThemeIntro();
+        else updateThemeHelpText( themeHelpKey );
+        repaint();
+    }
+
     /**
      * Install the sidebar around the loaded legacy controls. The NetBeans
      * generated form remains an initialization template until a later pass;
@@ -808,18 +969,14 @@ public class SettingsWindow extends javax.swing.JFrame
         final java.awt.Component general = pnlTabs.getComponentAt( 0 );
         final java.awt.Component interactions = pnlTabs.getComponentAt( 1 );
         final java.awt.Component themeEditor = pnlTabs.getComponentAt( 2 );
-        pnlEditorPane.setBackground( SettingsLook.CARD );
-        pnlEditorPane.setText( "<html><font color='#ECF3FA'><b>Theme color guide</b>"
-                + "<p>Select a color field to see what it changes. These colors control "
-                + "legacy menu elements; the modern Settings palette is separate.</p>"
-                + "<p>Custom themes remain editable here.</p></font></html>" );
-        pnlEditorPane.setCaretPosition( 0 );
+        showThemeIntro();
         final java.awt.Component windowedModeSettings = pnlTabs.getComponentAt( 3 );
         final java.awt.Component about = pnlTabs.getComponentAt( 4 );
 
         final javax.swing.JTabbedPane appearance = new javax.swing.JTabbedPane();
         appearance.addTab( "Mascot Display & Effects", appearanceSettingsPage );
         appearance.addTab( "Windowed Mode", windowedModeSettings );
+        appearance.addTab( "Color Themes", createAppearanceThemesPage( Main.getInstance().getProperties() ) );
         appearance.addTab( "Theme Editor", themeEditor );
 
         final javax.swing.JPanel advanced = settingsColumn();
@@ -937,12 +1094,14 @@ public class SettingsWindow extends javax.swing.JFrame
         SettingsLook.styleButton( btnCancel, false );
         SettingsLook.styleButton( btnDone, true );
         final javax.swing.JPanel footer = new javax.swing.JPanel( new java.awt.BorderLayout( 10, 0 ) );
+        settingsFooter = footer;
         footer.setBackground( SettingsLook.RAIL );
         footer.setBorder( javax.swing.BorderFactory.createCompoundBorder(
                 javax.swing.BorderFactory.createMatteBorder( 1, 0, 0, 0, SettingsLook.OUTLINE ),
                 javax.swing.BorderFactory.createEmptyBorder( 6, 22, 6, 18 ) ) );
         final javax.swing.JLabel hint = new javax.swing.JLabel(
                 "Your changes are saved when you choose Done." );
+        settingsFooterHint = hint;
         hint.setForeground( SettingsLook.MUTED );
         footer.add( hint, java.awt.BorderLayout.WEST );
         footer.add( pnlFooter, java.awt.BorderLayout.EAST );
@@ -3066,6 +3225,8 @@ public class SettingsWindow extends javax.swing.JFrame
                 // Apply to all live bubbles immediately
                 for( com.group_finity.mascot.Mascot m : Main.getInstance().getManager().getMascotList() )
                     m.applyBubbleSettings();
+                if( selectedAppearancePalette != null )
+                    AppearancePalettes.store( properties, selectedAppearancePalette, customAppearancePalette );
                 properties.store( output, "koaibo Configuration Options" );
             }
             finally
@@ -3119,6 +3280,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
     private void btnCancelActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnCancelActionPerformed
     {//GEN-HEADEREND:event_btnCancelActionPerformed
+        if( initialAppearancePalette != null ) SettingsLook.applyPalette( initialAppearancePalette );
         theme = oldTheme;
         refreshTheme( );
         dispose( );
@@ -3700,8 +3862,22 @@ public class SettingsWindow extends javax.swing.JFrame
         return colour;
     }
     
+    private void showThemeIntro()
+    {
+        themeHelpKey = null;
+        pnlEditorPane.setBackground( SettingsLook.CARD );
+        pnlEditorPane.setText( "<html><font color='" + AppearancePalettes.hex( SettingsLook.TEXT )
+                + "'><b>Legacy theme color guide</b>"
+                + "<p>Select a color field to see what it changes. These colors control "
+                + "the older NimROD controls; Color Themes changes the modern interface.</p>"
+                + "<p>Your custom NimROD settings remain editable here.</p></font></html>" );
+        pnlEditorPane.setCaretPosition( 0 );
+    }
+
     private void updateThemeHelpText( String languageEntry )
     {
+        themeHelpKey = languageEntry;
+        pnlEditorPane.setBackground( SettingsLook.CARD );
         StringBuilder html = new StringBuilder( "<font style=\"font:" );
         if( font.getStyle( ) == Font.BOLD )
             html.append( "bold " );
@@ -3722,6 +3898,7 @@ public class SettingsWindow extends javax.swing.JFrame
         html.append( "</font>" );
         
         pnlEditorPane.setText( html.toString( ) );
+        pnlEditorPane.setCaretPosition( 0 );
     }
     
     private void refreshBackgroundImage( )

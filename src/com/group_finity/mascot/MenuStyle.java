@@ -62,7 +62,7 @@ public final class MenuStyle
     // Menu construction happens on a click. Decode the small brand asset only
     // once instead of synchronously reading both icon files for every popup.
     private static final Image BRAND_SOURCE = findBrandSource();
-    private static final int CORNER_RADIUS = 14;
+    private static final int CORNER_RADIUS = 28;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
     private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
     private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
@@ -403,12 +403,12 @@ public final class MenuStyle
     {
         @Override public Insets getBorderInsets( final Component c )
         {
-            return new Insets( 6, 6, 6, 6 );
+            return new Insets( 8, 8, 8, 8 );
         }
 
         @Override public Insets getBorderInsets( final Component c, final Insets insets )
         {
-            insets.set( 6, 6, 6, 6 );
+            insets.set( 8, 8, 8, 8 );
             return insets;
         }
 
@@ -419,9 +419,15 @@ public final class MenuStyle
             try
             {
                 g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON );
+                // Cover the one-pixel pale edge emitted by some heavyweight
+                // popup peers before drawing the outline further inward.
+                g.setColor( SettingsLook.RAIL );
+                g.fillRect( x, y, width, 2 );
+                g.fillRect( x, y, 2, height );
                 g.setColor( SettingsLook.OUTLINE );
                 g.setStroke( new BasicStroke( 1f ) );
-                g.drawRoundRect( x, y, width - 1, height - 1, CORNER_RADIUS, CORNER_RADIUS );
+                g.drawRoundRect( x + 2, y + 2, width - 5, height - 5,
+                        CORNER_RADIUS, CORNER_RADIUS );
             }
             finally { g.dispose(); }
         }
