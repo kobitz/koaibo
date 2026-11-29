@@ -40,7 +40,20 @@ public final class ProcessPriorityUtil
     private static final boolean WINDOWS =
         System.getProperty( "os.name", "" ).toLowerCase().contains( "windows" );
 
+    // Capture BEFORE reserveCoresForSelf() narrows this JVM's affinity.
+    // Runtime.availableProcessors() may then report only the reserved cores,
+    // which previously made child affinity restrictions silently skip and
+    // changed Ollama's num_thread runner option during the same session.
+    private static final int HOST_LOGICAL_CORES =
+        Math.max( 1, Runtime.getRuntime().availableProcessors() );
+
     private ProcessPriorityUtil() {}
+
+    /** Host processor count as observed before the JVM reserved its cores. */
+    public static int hostLogicalCoreCount()
+    {
+        return HOST_LOGICAL_CORES;
+    }
 
     private interface K32 extends Library
     {
@@ -266,6 +279,20 @@ public final class ProcessPriorityUtil
         return mask;
     }
 
+    // Package-visible pure helpers for tests. Windows affinity masks address
+    // one 64-processor group; larger machines need group-aware APIs instead.
+    static long reservedMaskFor( final int total, final int reserved )
+    {
+        return total > 64 || reserved <= 0 || total <= reserved
+            ? 0L : maskRange( total - reserved, total );
+    }
+
+    static long inferenceMaskFor( final int total, final int reserved )
+    {
+        return total > 64 || reserved <= 0 || total <= reserved
+            ? 0L : maskRange( 0, total - reserved );
+    }
+
     private static volatile boolean affinitySelfWarned = false;
 
     /** Pin this JVM to the top N reserved cores. Call once at startup. */
@@ -274,18 +301,24 @@ public final class ProcessPriorityUtil
         if( !WINDOWS ) return;
         final int n = reservedCores();
         if( n <= 0 ) return;
-        final int total = Runtime.getRuntime().availableProcessors();
+        final int total = HOST_LOGICAL_CORES;
         if( total <= n )
         {
             log.warning( "[Affinity] Only " + total + " logical core(s) available — "
                 + "skipping reservation of " + n + "." );
             return;
         }
+        if( total > 64 )
+        {
+            log.warning( "[Affinity] More than 64 logical processors; skipping single-group affinity mask." );
+            return;
+        }
         try
         {
-            final long mask = maskRange( total - n, total ); // top n cores, self only
+            final long mask = reservedMaskFor( total, n ); // top n cores, self only
             if( K32.INSTANCE.SetProcessAffinityMask( K32.INSTANCE.GetCurrentProcess(), mask ) )
-                log.info( "[Affinity] koaibo pinned to " + n + " reserved core(s) of " + total + "." );
+                log.info( "[Affinity] koaibo pinned to " + n + " reserved core(s) of " + total
+                    + " (JVM now reports " + Runtime.getRuntime().availableProcessors() + ")." );
             else if( !affinitySelfWarned )
             {
                 affinitySelfWarned = true;
@@ -300,21 +333,28 @@ public final class ProcessPriorityUtil
 
     /** Restrict a specific process (by pid) to every core EXCEPT the ones
      *  reserved for Shimeji. Safe to call redundantly — cheap, idempotent. */
+    private static volatile boolean childAffinityWarned = false;
+
     public static void restrictAffinity( final long pid )
     {
         if( !WINDOWS ) return;
         final int n = reservedCores();
         if( n <= 0 ) return;
-        final int total = Runtime.getRuntime().availableProcessors();
-        if( total <= n ) return;
+        final int total = HOST_LOGICAL_CORES;
+        if( total <= n || total > 64 ) return;
         try
         {
             final Pointer h = K32.INSTANCE.OpenProcess( PROCESS_SET_INFORMATION, false, (int) pid );
             if( h == null ) return;
             try
             {
-                final long mask = maskRange( 0, total - n ); // everything but the reserved top n
-                K32.INSTANCE.SetProcessAffinityMask( h, mask );
+                final long mask = inferenceMaskFor( total, n ); // everything but the reserved top n
+                if( !K32.INSTANCE.SetProcessAffinityMask( h, mask ) && !childAffinityWarned )
+                {
+                    childAffinityWarned = true;
+                    log.warning( "[Affinity] Could not exclude inference process from reserved cores"
+                        + " (pid " + pid + "); CPU contention may still cause mouse lag." );
+                }
             }
             finally
             {

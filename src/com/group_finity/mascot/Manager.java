@@ -114,6 +114,9 @@ public class Manager {
 	private boolean exitOnLastRemoved = true;
 
 	private Thread thread;
+	// Medium tick delays are useful for mouse-lag diagnosis, but logging each
+	// one would create its own I/O overhead. Full slow ticks are always logged.
+	private long lastModerateTickReportNs = 0L;
 
 	public void setExitOnLastRemoved(boolean exitOnLastRemoved) {
 		this.exitOnLastRemoved = exitOnLastRemoved;
@@ -135,6 +138,8 @@ public class Manager {
 			@Override
 			public void run() {
 				long nextTick = System.nanoTime();
+				long lastTickEndNs = 0L;
+				long lastScheduleGapReportNs = 0L;
 				try {
 					for (;;) {
 						final long now = System.nanoTime();
@@ -156,8 +161,22 @@ public class Manager {
 						if (System.nanoTime() - nextTick > TICK_INTERVAL * 1_000_000L) {
 							nextTick = System.nanoTime();
 						}
+						// A pause *between* ticks won't appear in tick() timings.
+						// Log large scheduling gaps separately so OS/GPU stalls can be
+						// distinguished from slow mascot behavior or native painting.
+						final long actualStartNs = System.nanoTime();
+						if( lastTickEndNs != 0L )
+						{
+							final long idleGapMs = ( actualStartNs - lastTickEndNs ) / 1_000_000L;
+							if( idleGapMs >= 120L && actualStartNs - lastScheduleGapReportNs >= 10_000_000_000L )
+							{
+								lastScheduleGapReportNs = actualStartNs;
+								log.warning( "[TickWatch] Scheduler gap=" + idleGapMs
+									+ "ms between ticks (manager idle; possible system scheduling stall)" );
+							}
+						}
 						StallWatchdog.tickBegin();
-						try { tick(); } finally { StallWatchdog.tickEnd(); }
+						try { tick(); } finally { lastTickEndNs = System.nanoTime(); StallWatchdog.tickEnd(); }
 					}
 				} catch (final InterruptedException e) {
 				} catch (final Throwable e) {
@@ -425,11 +444,9 @@ public class Manager {
 		}
 
 		// ── Tick watchdog report ─────────────────────────────────────────────
-		// 250ms (raised from 200, from an original 120) — sub-250ms blips are
-		// accepted residue from a large mascot population + envScan, not the
-		// actionable "huge spike" we care about (the gemma4 generation
-		// starvation events run 400ms-1s). Logged per slow tick — a 1s crawl
-		// yields a handful of lines, which is the point: the log names the phase.
+		// Every 250ms+ tick is actionable. 120-249ms ticks are sampled at most
+		// once per ten seconds so short mouse-lag episodes are still visible,
+		// without turning normal crowded scenes into a disk-writing workload.
 		//
 		// Phase breakdown (each a measured sub-total, so they sum toward total):
 		//   envScan   = the in-tick window-scan cost, now ~0 (the EnumWindows walk runs on
@@ -444,7 +461,11 @@ public class Manager {
 		//   tick= mascot.tick() + hotkey hold logic (behavior/script eval)
 		//   apply=mascot.apply() (render/cache).
 		final long totalMs = (System.nanoTime() - tickStartNs) / 1_000_000L;
-		if (totalMs >= 250) {
+		final long reportNowNs = System.nanoTime();
+		final boolean moderateSample = totalMs >= 120 && totalMs < 250
+			&& reportNowNs - lastModerateTickReportNs >= 10_000_000_000L;
+		if (totalMs >= 250 || moderateSample) {
+			lastModerateTickReportNs = reportNowNs;
 			double cpu = -1, gpu = -1;
 			try {
 				final com.group_finity.mascot.environment.CpuTempMonitor mon =
@@ -457,7 +478,8 @@ public class Manager {
 			final long mascotsTotMs = mascotsTotalNs / 1_000_000L;
 			final long unattrMs = Math.max( 0, totalMs - envScanMs - mascotsTotMs );
 			final Runtime rt = Runtime.getRuntime();
-			log.warning( "[TickWatch] Slow tick: total=" + totalMs + "ms"
+			log.warning( "[TickWatch] " + ( moderateSample ? "Moderate" : "Slow" )
+				+ " tick: total=" + totalMs + "ms"
 				+ " envScan=" + envScanMs + "ms(enum=" + enumMs + "ms)"
 				+ " mascotsTot=" + mascotsTotMs + "ms"
 				+ " unattr=" + unattrMs + "ms"

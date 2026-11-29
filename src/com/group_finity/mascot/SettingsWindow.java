@@ -722,7 +722,11 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
 
         // ── Whisper thread count ──────────────────────────────────────────
-        final int maxThreads = Math.max( 1, Runtime.getRuntime().availableProcessors() );
+        // Whisper runs in its own process, outside koaibo's reserved core set.
+        // The JVM's live processor count shrinks after affinity is applied.
+        final int maxThreads = Math.max( 1,
+            com.group_finity.mascot.environment.ProcessPriorityUtil.hostLogicalCoreCount()
+            - com.group_finity.mascot.environment.ProcessPriorityUtil.reservedCoreCount() );
         final javax.swing.JLabel lblThreads = new javax.swing.JLabel(
             "Whisper CPU Threads: " + whisperThreads + " (takes effect on restart)" );
         lblThreads.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);

@@ -675,7 +675,10 @@ public class OllamaClient
      */
     private int computeNumThreads()
     {
-        final int totalCores = Runtime.getRuntime().availableProcessors();
+        // availableProcessors() shrinks after koaibo pins itself to reserved
+        // cores. Ollama runs in a separate process and must use the original
+        // host count, or requests toggle num_thread and reload the model.
+        final int totalCores = com.group_finity.mascot.environment.ProcessPriorityUtil.hostLogicalCoreCount();
         final int reserved   = com.group_finity.mascot.environment.ProcessPriorityUtil.reservedCoreCount();
         return stableThreadCount( totalCores, reserved, resourceCap() );
     }
