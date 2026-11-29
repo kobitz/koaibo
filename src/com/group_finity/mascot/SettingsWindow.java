@@ -43,7 +43,7 @@ import java.nio.file.Paths;
 /**
  * @author Kilkakon
  */
-public class SettingsWindow extends javax.swing.JDialog
+public class SettingsWindow extends javax.swing.JFrame
 {
     private final Path configPath = Paths.get( ".", "conf", "settings.properties" );	// Config file name
     private final Path themePath = Paths.get( ".", "conf", "theme.properties" );
@@ -59,6 +59,9 @@ public class SettingsWindow extends javax.swing.JDialog
     private String filter = "nearest";
     private double scaling = 1.0;
     private double opacity = 1.0;
+    private String movieProfile = MovieProfiles.DEFAULT_NAME;
+    private double movieStrength = MovieProfiles.DEFAULT_STRENGTH;
+    private double movieBrightness = MovieProfiles.DEFAULT_BRIGHTNESS;
     private Boolean windowedMode = false;
     private Dimension windowSize = new Dimension( 600, 500 );
     private Color backgroundColour = new Color( 0, 255, 0 );
@@ -105,8 +108,10 @@ public class SettingsWindow extends javax.swing.JDialog
      */    
     public SettingsWindow( java.awt.Frame parent, boolean modal )
     {
-        super( parent, modal );
+        // A JFrame (taskbar button, minimize/maximize); display( ) still blocks like the old modal dialog.
+        super( );
         initComponents( );
+        setIconImages( WindowSupport.icons( ) );
     }
     
     /**
@@ -343,6 +348,12 @@ public class SettingsWindow extends javax.swing.JDialog
         cmbBackgroundImageMode.setEnabled( windowedMode && backgroundImage != null );
         btnBackgroundImageRemove.setEnabled( windowedMode && backgroundImage != null );
         
+        movieProfile = MovieProfiles.activeName( properties );
+        final MovieProfiles.Profile movie = MovieProfiles.current( properties );
+        movieStrength = movie.strength;
+        movieBrightness = movie.brightness;
+        buildGeneralTab( properties );
+
         // localisation
         ResourceBundle language = Main.getInstance( ).getLanguageBundle( );
         setTitle( language.getString( "Settings" ) );
@@ -749,15 +760,123 @@ public class SettingsWindow extends javax.swing.JDialog
 
     }
     
+    /** Re-lays the General tab with Movie Mode between Scaling and Filter, in a scroll pane. */
+    private void buildGeneralTab( final Properties properties )
+    {
+        final javax.swing.JPanel page = new javax.swing.JPanel( new java.awt.GridBagLayout( ) );
+        page.setOpaque( false );
+        page.setBorder( javax.swing.BorderFactory.createEmptyBorder( 8, 10, 8, 10 ) );
+        for( final java.awt.Component c : new java.awt.Component[ ] {
+                chkAlwaysShowShimejiChooser, chkAlwaysShowInformationScreen, chkAlwaysOnTopDebugWindow,
+                chkAlwaysOnTop, lblOpacity, sldOpacity, lblScaling, sldScaling } )
+            addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
+
+        final javax.swing.JLabel lblMovie = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "MovieMode", "Movie Mode" ) );
+        addRow( page, lblMovie, 8 );
+
+        final javax.swing.JComboBox<String> cmbProfile = new javax.swing.JComboBox<>( );
+        for( final String name : MovieProfiles.names( properties ) )
+            cmbProfile.addItem( name );
+        cmbProfile.setSelectedItem( movieProfile );
+        final javax.swing.JButton btnSave = new javax.swing.JButton( "Save" );
+        btnSave.setToolTipText( "Store these values in the selected profile" );
+        final javax.swing.JButton btnSaveAs = new javax.swing.JButton( "Save as..." );
+        btnSaveAs.setToolTipText( "Store these values as a new profile" );
+        final javax.swing.JPanel profileRow = new javax.swing.JPanel( new java.awt.BorderLayout( 4, 0 ) );
+        profileRow.setOpaque( false );
+        final javax.swing.JPanel profileButtons = new javax.swing.JPanel( new java.awt.GridLayout( 1, 2, 4, 0 ) );
+        profileButtons.setOpaque( false );
+        profileButtons.add( btnSave );
+        profileButtons.add( btnSaveAs );
+        profileRow.add( cmbProfile, java.awt.BorderLayout.CENTER );
+        profileRow.add( profileButtons, java.awt.BorderLayout.EAST );
+        addRow( page, profileRow, 2 );
+
+        final javax.swing.JLabel lblStrength = new javax.swing.JLabel( );
+        final javax.swing.JSlider sldStrength = new javax.swing.JSlider( 5, 90, (int)Math.round( movieStrength * 100 ) );
+        final javax.swing.JLabel lblBrightness = new javax.swing.JLabel( );
+        final javax.swing.JSlider sldBrightness = new javax.swing.JSlider( 0, 150, (int)Math.round( movieBrightness * 100 ) );
+        final Runnable showValues = ( ) ->
+        {
+            lblStrength.setText( String.format( "Strength: %.2f", movieStrength ) );
+            lblBrightness.setText( String.format( "Brightness: %.2f", movieBrightness ) );
+        };
+        sldStrength.addChangeListener( e -> { movieStrength = sldStrength.getValue( ) / 100.0; showValues.run( ); } );
+        sldBrightness.addChangeListener( e -> { movieBrightness = sldBrightness.getValue( ) / 100.0; showValues.run( ); } );
+        showValues.run( );
+        addRow( page, lblStrength, 4 );
+        addRow( page, sldStrength, 0 );
+        addRow( page, lblBrightness, 4 );
+        addRow( page, sldBrightness, 0 );
+
+        cmbProfile.addActionListener( e ->
+        {
+            movieProfile = (String)cmbProfile.getSelectedItem( );
+            final MovieProfiles.Profile p = MovieProfiles.get( Main.getInstance( ).getProperties( ), movieProfile );
+            sldStrength.setValue( (int)Math.round( p.strength * 100 ) );
+            sldBrightness.setValue( (int)Math.round( p.brightness * 100 ) );
+        } );
+        btnSave.addActionListener( e -> saveMovieProfile( movieProfile ) );
+        btnSaveAs.addActionListener( e ->
+        {
+            final String name = MovieProfiles.cleanName( JOptionPane.showInputDialog( this, "New profile name:",
+                    "Save Movie Mode profile", JOptionPane.QUESTION_MESSAGE ) );
+            if( name.isEmpty( ) ) return;
+            String existing = null;
+            for( int i = 0; i < cmbProfile.getItemCount( ); i++ )
+                if( cmbProfile.getItemAt( i ).equalsIgnoreCase( name ) ) existing = cmbProfile.getItemAt( i );
+            if( existing != null && JOptionPane.showConfirmDialog( this, "Replace the profile \"" + existing + "\"?",
+                    "Save Movie Mode profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
+                return;
+            final String target = existing != null ? existing : name;
+            saveMovieProfile( target );
+            if( existing == null ) cmbProfile.addItem( target );
+            cmbProfile.setSelectedItem( target );
+        } );
+
+        addRow( page, lblFilter, 8 );
+        for( final java.awt.Component c : new java.awt.Component[ ] { radFilterNearest, radFilterBicubic, radFilterHqx } )
+            addRow( page, c, 2 );
+        final java.awt.GridBagConstraints filler = new java.awt.GridBagConstraints( );
+        filler.gridx = 0;
+        filler.weighty = 1;
+        page.add( javax.swing.Box.createGlue( ), filler );
+
+        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( page,
+                javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER );
+        scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder( ) );
+        scroll.getVerticalScrollBar( ).setUnitIncrement( 16 );
+        pnlTabs.setComponentAt( 0, scroll );
+    }
+
+    private static void addRow( final javax.swing.JPanel page, final java.awt.Component c, final int gapAbove )
+    {
+        final java.awt.GridBagConstraints g = new java.awt.GridBagConstraints( );
+        g.gridx = 0;
+        g.weightx = 1;
+        g.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        if( c instanceof javax.swing.JSlider || c instanceof javax.swing.JPanel )
+            g.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        g.insets = new java.awt.Insets( gapAbove, 0, 0, 0 );
+        page.add( c, g );
+    }
+
+    /** Save / Save as act at once, independently of Done and Cancel. */
+    private void saveMovieProfile( final String name )
+    {
+        MovieProfiles.put( Main.getInstance( ).getProperties( ), name,
+                           new MovieProfiles.Profile( movieStrength, movieBrightness ) );
+        Main.getInstance( ).updateConfigFile( );
+    }
+
     public boolean display( )
     {
         float menuScaling = Float.parseFloat( Main.getInstance( ).getProperties( ).getProperty( "MenuDPI", "96" ) ) / 96;
         
-        // scale controls to fit
-        // 520 = just enough for the General tab (the tallest besides Chat Bubbles, which scrolls); never taller than the screen.
+        // scale controls to fit; the window is tall and narrow, never larger than the screen
         final java.awt.Rectangle usable = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
-        final int contentH = Math.max( 400, Math.min( (int)( 520 * menuScaling ), usable.height - (int)( 80 * menuScaling ) ) );
-        getContentPane( ).setPreferredSize( new Dimension( (int)( 800 * menuScaling ), contentH ) );
+        setPreferredSize( new Dimension( Math.min( (int)( 400 * menuScaling ), usable.width ),
+                                         Math.min( (int)( 700 * menuScaling ), usable.height ) ) );
         sldOpacity.setPreferredSize( new Dimension( (int)( sldOpacity.getPreferredSize( ).width * menuScaling ), (int)( sldOpacity.getPreferredSize( ).height * menuScaling ) ) );
         sldScaling.setPreferredSize( new Dimension( (int)( sldScaling.getPreferredSize( ).width * menuScaling ), (int)( sldScaling.getPreferredSize( ).height * menuScaling ) ) );
         btnAddInteractiveWindow.setPreferredSize( new Dimension( (int)( btnAddInteractiveWindow.getPreferredSize( ).width * menuScaling ), (int)( btnAddInteractiveWindow.getPreferredSize( ).height * menuScaling ) ) );
@@ -818,8 +937,9 @@ public class SettingsWindow extends javax.swing.JDialog
         btnCancel.setPreferredSize( new Dimension( (int)( btnCancel.getPreferredSize( ).width * menuScaling ), (int)( btnCancel.getPreferredSize( ).height * menuScaling ) ) );
         pnlFooter.setPreferredSize( new Dimension( pnlFooter.getPreferredSize( ).width, btnDone.getPreferredSize( ).height + 6 ) );
         pack( );
+        setLocationRelativeTo( null );
         suppressTextChanged = false;
-        setVisible( true );
+        WindowSupport.showAndWait( this );
         suppressTextChanged = true;
         
         return true;
@@ -2382,6 +2502,9 @@ public class SettingsWindow extends javax.swing.JDialog
                 properties.setProperty( "Opacity", Double.toString( opacity ) );
                 properties.setProperty( "Scaling", Double.toString( scaling ) );
                 properties.setProperty( "Filter", filter );
+                properties.setProperty( MovieProfiles.ACTIVE_KEY, movieProfile );
+                properties.setProperty( "MovieModeStrength", String.format( java.util.Locale.ROOT, "%.2f", movieStrength ) );
+                properties.setProperty( "MovieModeBrightness", String.format( java.util.Locale.ROOT, "%.2f", movieBrightness ) );
                 properties.setProperty( "InteractiveWindows", interactiveWindows );
                 properties.setProperty( "InteractiveWindowsBlacklist", interactiveWindowsBlacklist );
                 properties.setProperty( "Environment", windowedMode ? "virtual" : "generic" );
@@ -2864,7 +2987,7 @@ public class SettingsWindow extends javax.swing.JDialog
 
     private void btnChangeFontActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnChangeFontActionPerformed
     {//GEN-HEADEREND:event_btnChangeFontActionPerformed
-        JFrame frame = (JFrame)SwingUtilities.getWindowAncestor( this );
+        JFrame frame = this;
         NimRODFontDialog dialog = new NimRODFontDialog( frame, font );
         dialog.pack( );
         dialog.setLocationRelativeTo( frame );

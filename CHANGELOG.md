@@ -4,6 +4,10 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Movie Mode settings** on the General tab: Strength and Brightness sliders and a profile list with *Save* / *Save as...*. The built-in profile is **Ambient** (0.50 / 1.00); the default strength rises from 0.45 to 0.50. Values apply on *Done*; saving a profile takes effect at once.
+- **Clones start tinted** under Movie Mode instead of appearing untinted and fading in.
+- **Settings, Get Mascots and Choose Shimeji are normal windows:** taskbar button, minimize and maximize. Settings opens tall and narrow (400 x 700). Minimizing Settings or Choose Shimeji un-pauses the mascots until it is restored.
+- **Get Mascots remembers the folder** last used by *Import .zip*.
 - **New icon, sharp at every size:** `img/icon.ico` (exe, shortcuts, installer) now holds 16/20/24/32/40/48/64/96 px instead of only 16 px, which Windows stretched.
 - **Video tracker (extension v2.4): leaving or closing a tab clears its video immediately.** The background script now deletes a tab's areas itself on tab switch/close and tells the tab to stop, each tab also re-checks every 0.5 s whether it is still the visible tab, and the page's own leave handler sends its deletes before clearing its state (v2.1 cleared it first, so nothing was sent and Shimeji only noticed when the 4 s expiry ran out).
 - **Fullscreen = any window covering the monitor** (taskbar ignored): browsers in F11 or video fullscreen now behave like any other fullscreen app, with no extension involved. The extension (v2.2) no longer reports fullscreen and gained a toolbar badge (ON / ... / ?) that shows whether a tab is being tracked.

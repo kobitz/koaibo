@@ -881,10 +881,13 @@ public class Main
                             public void actionPerformed( final ActionEvent event )
                             {
                                 form.dispose( );
+                                if( focusSettingsOrChooser( ) )
+                                    return;
                                 if( !getManager( ).isPaused( ) )
                                     getManager( ).togglePauseAll( ); // needed to stop the guys from potentially throwing away settings
                                 
                                 ImageSetChooser chooser = new ImageSetChooser( frame, true );
+                                resumeWhileMinimized( chooser );
                                 ArrayList<String> chosen = chooser.display( );
                                 if( chosen != null )
                                 {
@@ -916,11 +919,13 @@ public class Main
                             public void actionPerformed( final ActionEvent event )
                             {
                                 form.dispose( );
+                                if( focusSettingsOrChooser( ) )
+                                    return;
                                 if( !getManager( ).isPaused( ) )
                                     getManager( ).togglePauseAll( ); // needed to stop the guys from potentially throwing away settings
                                 
                                 SettingsWindow dialog = new SettingsWindow( frame, true );
-                                dialog.setIconImage( icon.getImage( ) );
+                                resumeWhileMinimized( dialog );
                                 dialog.init( );
                                 dialog.display( );
                                 
@@ -1792,7 +1797,34 @@ public class Main
         updateConfigFile( );
     }
     
-    void updateConfigFile( )
+    /** Settings and Choose Shimeji are no longer modal, so only one of them may be open at a time. */
+    private static boolean focusSettingsOrChooser( )
+    {
+        return WindowSupport.focusIfOpen( SettingsWindow.class ) || WindowSupport.focusIfOpen( ImageSetChooser.class );
+    }
+
+    /** Mascots are paused while these windows are up; let them move again while one is minimized. */
+    private void resumeWhileMinimized( final java.awt.Window window )
+    {
+        window.addWindowListener( new java.awt.event.WindowAdapter( )
+        {
+            @Override
+            public void windowIconified( final java.awt.event.WindowEvent e )
+            {
+                if( getManager( ).isPaused( ) )
+                    getManager( ).togglePauseAll( );
+            }
+
+            @Override
+            public void windowDeiconified( final java.awt.event.WindowEvent e )
+            {
+                if( !getManager( ).isPaused( ) )
+                    getManager( ).togglePauseAll( );
+            }
+        } );
+    }
+
+    public void updateConfigFile( )
     {
         try
         {

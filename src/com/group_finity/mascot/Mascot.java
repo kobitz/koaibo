@@ -2225,16 +2225,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if( rgb < 0 ) return;
             // MovieModeBrightness scales the sampled light (1.0 = as seen; lower = dimmer scene light
             // so the tint is darker; up to 1.5). Applied to the colour, so hue is kept.
-            float bright = 1.0f;
-            try { bright = Math.max( 0f, Math.min( 1.5f, Float.parseFloat( pr.getProperty( "MovieModeBrightness", "1.0" ).trim() ) ) ); }
-            catch( NumberFormatException e ) { /* default */ }
+            final MovieProfiles.Profile movie = MovieProfiles.current( pr );
+            final float bright = (float) movie.brightness;
             if( bright != 1.0f )
                 rgb = ( Math.min( 255, Math.round( ( ( rgb >> 16 ) & 255 ) * bright ) ) << 16 )
                     | ( Math.min( 255, Math.round( ( ( rgb >> 8 ) & 255 ) * bright ) ) << 8 )
                     |   Math.min( 255, Math.round( ( rgb & 255 ) * bright ) );
-            float strength = 0.45f;
-            try { strength = Math.max( 0.05f, Math.min( 0.9f, Float.parseFloat( pr.getProperty( "MovieModeStrength", "0.45" ) ) ) ); }
-            catch( NumberFormatException e ) { /* default */ }
+            final float strength = (float) movie.strength;
             if( !movieTintActive )
             {
                 movieTintActive = true;
@@ -2243,6 +2240,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 {
                     if( tintColor == null ) tintColor = new java.awt.Color( rgb );
                     tintCurrentR = tintColor.getRed( ); tintCurrentG = tintColor.getGreen( ); tintCurrentB = tintColor.getBlue( );
+                }
+                // Never drawn yet (clone, new or reloaded mascot): start fully tinted instead of fading in.
+                if( lastAppliedImage == null )
+                {
+                    tintCurrentR = ( rgb >> 16 ) & 255; tintCurrentG = ( rgb >> 8 ) & 255; tintCurrentB = rgb & 255;
+                    tintCurrentOpacity = strength;
                 }
             }
             tintLerpFactor = 0.06f;

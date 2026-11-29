@@ -19,7 +19,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -42,10 +41,9 @@ import com.group_finity.mascot.Main;
  * Patreon, Ko-fi ...) open the creator's page; the user downloads there and brings the zip back
  * with "Import .zip". The shop never scrapes or re-hosts a creator's files.
  */
-public final class ShopWindow extends JDialog
+public final class ShopWindow extends JFrame
 {
     static final String DEFAULT_CATALOG_URL = "https://raw.githubusercontent.com/kobitz/koaibo/main/conf/shop_catalog.json";
-    private static ShopWindow open;
 
     /** A vertical list that always matches the viewport width, so cards wrap instead of forcing a horizontal scrollbar. */
     private static final class ListPanel extends JPanel implements javax.swing.Scrollable
@@ -71,17 +69,15 @@ public final class ShopWindow extends JDialog
 
     public static void showShop( final JFrame owner )
     {
-        if( open != null && open.isDisplayable() ) { open.toFront(); return; }
-        open = new ShopWindow( owner );
-        open.setVisible( true );
+        if( com.group_finity.mascot.WindowSupport.focusIfOpen( ShopWindow.class ) ) return;
+        new ShopWindow( owner ).setVisible( true );
     }
 
     private ShopWindow( final JFrame owner )
     {
-        super( owner, "Get Mascots", false );
+        super( "Get Mascots" );
         setDefaultCloseOperation( DISPOSE_ON_CLOSE );
-        final java.awt.Image icon = owner != null ? owner.getIconImage() : null;
-        if( icon != null ) setIconImage( icon );
+        setIconImages( com.group_finity.mascot.WindowSupport.icons() );
 
         final JPanel top = new JPanel( new FlowLayout( FlowLayout.LEFT, 8, 6 ) );
         top.add( new JLabel( "Search" ) );
@@ -402,11 +398,19 @@ public final class ShopWindow extends JDialog
     private void importZip()
     {
         if( busy ) return;
+        final java.util.Properties settings = Main.getInstance().getProperties();
+        final String lastDir = settings.getProperty( "ShopImportDir", "" );
         final JFileChooser fc = new JFileChooser();
+        if( !lastDir.isEmpty() && new File( lastDir ).isDirectory() ) fc.setCurrentDirectory( new File( lastDir ) );
         fc.setDialogTitle( "Choose a mascot zip you downloaded" );
         fc.setFileFilter( new FileNameExtensionFilter( "Zip files", "zip" ) );
         if( fc.showOpenDialog( this ) != JFileChooser.APPROVE_OPTION ) return;
         final File f = fc.getSelectedFile();
+        if( f.getParentFile() != null )
+        {
+            settings.setProperty( "ShopImportDir", f.getParentFile().getAbsolutePath() );
+            Main.getInstance().updateConfigFile();
+        }
         String base = f.getName();
         if( base.toLowerCase( Locale.ROOT ).endsWith( ".zip" ) ) base = base.substring( 0, base.length() - 4 );
         final String fallback = base;

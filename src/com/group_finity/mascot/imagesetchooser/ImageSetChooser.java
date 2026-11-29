@@ -4,8 +4,6 @@ import com.group_finity.mascot.Main;
 import com.group_finity.mascot.config.Configuration;
 import com.group_finity.mascot.config.Entry;
 import java.awt.Font;
-import java.awt.Image;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -16,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.DefaultListSelectionModel;
-import javax.swing.ImageIcon;
 import javax.swing.UIManager;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
@@ -24,7 +21,7 @@ import org.w3c.dom.Document;
 /**
  * Chooser used to select the Shimeji image sets in use.
  */
-public class ImageSetChooser extends javax.swing.JDialog
+public class ImageSetChooser extends javax.swing.JFrame
 {
     private final Path configPath = Paths.get( ".", "conf", "settings.properties" );	// Config file name
     private final Path topDir = Paths.get( ".", "img" ); // Top Level Directory
@@ -50,25 +47,10 @@ public class ImageSetChooser extends javax.swing.JDialog
 
     public ImageSetChooser( java.awt.Frame parent, boolean modal )
     {
-        super( parent, modal );
+        // A JFrame (taskbar button, minimize/maximize); display( ) still blocks like the old modal dialog.
+        super( );
         initComponents( );
-        
-        // load icon
-        Image icon = null;
-        try
-        {
-            icon = new ImageIcon( Paths.get( ".", "img", "icon.png" ).toString( ) ).getImage( );
-        }
-        catch( final Exception e )
-        {
-            // not bothering reporting errors with loading the tray icon as it would have already been reported to the user by now
-        }
-        finally
-        {
-            if( icon == null )
-                icon = new BufferedImage( 16, 16, BufferedImage.TYPE_INT_RGB );
-        }
-        setIconImage( icon );
+        setIconImages( com.group_finity.mascot.WindowSupport.icons( ) );
         
         setLocationRelativeTo( null );
 
@@ -268,7 +250,7 @@ public class ImageSetChooser extends javax.swing.JDialog
         clearAllLabel.setFont( clearAllLabel.getFont( ).deriveFont( Font.BOLD ) );
         selectAllLabel.setForeground( UIManager.getColor( "Button.focus" ) );
         clearAllLabel.setForeground( UIManager.getColor( "Button.focus" ) );
-        setVisible( true );
+        com.group_finity.mascot.WindowSupport.showAndWait( this );
         if( closeProgram )
         {
             return null;

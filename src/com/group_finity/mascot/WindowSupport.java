@@ -1,0 +1,85 @@
+package com.group_finity.mascot;
+
+import java.awt.EventQueue;
+import java.awt.Frame;
+import java.awt.Image;
+import java.awt.Toolkit;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import javax.imageio.ImageIO;
+import javax.swing.JFrame;
+
+/** Shared bits for the app's real windows (taskbar button, minimize/maximize). */
+public final class WindowSupport
+{
+    private WindowSupport( ) { }
+
+    /** Window/taskbar icons: the large art first (About tab uses it), then the 16px tray art. */
+    public static List<Image> icons( )
+    {
+        final List<Image> icons = new ArrayList<>( );
+        for( final String name : new String[ ] { "icon-large.png", "icon.png" } )
+        {
+            try
+            {
+                final File file = new File( "img", name );
+                final Image image = file.isFile( ) ? ImageIO.read( file ) : null;
+                if( image != null ) icons.add( image );
+            }
+            catch( final java.io.IOException e )
+            {
+                // an unreadable icon just means the default Java one
+            }
+        }
+        return icons;
+    }
+
+    /**
+     * Shows the frame and returns once it has been disposed, like a modal dialog's setVisible
+     * (a JDialog cannot have a minimize button). Works on and off the event thread.
+     */
+    public static void showAndWait( final JFrame frame )
+    {
+        final CountDownLatch closed = new CountDownLatch( 1 );
+        final java.awt.SecondaryLoop loop = EventQueue.isDispatchThread( )
+            ? Toolkit.getDefaultToolkit( ).getSystemEventQueue( ).createSecondaryLoop( ) : null;
+        frame.addWindowListener( new WindowAdapter( )
+        {
+            @Override
+            public void windowClosed( final WindowEvent e )
+            {
+                closed.countDown( );
+                if( loop != null ) loop.exit( );
+            }
+        } );
+        frame.setVisible( true );
+        if( loop != null )
+        {
+            loop.enter( );
+        }
+        else
+        {
+            try { closed.await( ); }
+            catch( final InterruptedException e ) { Thread.currentThread( ).interrupt( ); }
+        }
+    }
+
+    /** If a window of this class is already open, restore and raise it and return true. */
+    public static boolean focusIfOpen( final Class<? extends Frame> type )
+    {
+        for( final Frame frame : Frame.getFrames( ) )
+        {
+            if( type.isInstance( frame ) && frame.isDisplayable( ) )
+            {
+                frame.setExtendedState( frame.getExtendedState( ) & ~Frame.ICONIFIED );
+                frame.toFront( );
+                return true;
+            }
+        }
+        return false;
+    }
+}
