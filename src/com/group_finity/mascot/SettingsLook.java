@@ -271,8 +271,12 @@ public final class SettingsLook
         }
     }
 
-    private static final class FlatTabsUI extends BasicTabbedPaneUI
+    public static final class FlatTabsUI extends BasicTabbedPaneUI
     {
+        public static javax.swing.plaf.ComponentUI createUI( final JComponent component )
+        {
+            return new FlatTabsUI();
+        }
         @Override protected void installDefaults()
         {
             super.installDefaults();

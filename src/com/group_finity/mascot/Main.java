@@ -63,7 +63,6 @@ import javax.swing.UIManager;
 
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JSeparator;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
@@ -1329,7 +1328,7 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnRestoreWindows, gridBag );
                         gridBag.gridy++;
-                        panel.add( new JSeparator( ), gridBag );
+                        panel.add( MenuStyle.traySeparator(), gridBag );
                         gridBag.gridy++;
                         panel.add( btnAllowedBehaviours, gridBag );
                         gridBag.gridy++;
@@ -1339,7 +1338,7 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnLanguage, gridBag );
                         gridBag.gridy++;
-                        panel.add( new JSeparator( ), gridBag );
+                        panel.add( MenuStyle.traySeparator(), gridBag );
                         gridBag.gridy++;
                         panel.add( btnPauseAll, gridBag );
                         gridBag.gridy++;

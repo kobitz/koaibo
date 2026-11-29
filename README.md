@@ -31,7 +31,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
 The **Mascots** section also shows your installed/active counts and links to the Mascot Library. Opening it from Settings asks before discarding unsaved edits. The **General** page contains Language; choose Done to apply a new language and reload the mascots. The tray still has a Language shortcut.
-Under **Appearance → Color Themes**, choose Koaibo Dark, Midnight Violet, Arctic Blue, Light, or Custom. The theme previews immediately, but only Done saves it; Cancel restores the previous colors. Change any of the nine color roles to create a Custom theme. The same palette supplies the standard dialogs; the old Theme Editor and NimROD dependency have been retired.
+Under **Appearance → Color Themes**, choose Koaibo Dark, Midnight Violet, Arctic Blue, Light, or Custom. The theme previews immediately, but only Done saves it; Cancel restores the previous colors. Change any of the nine color roles to create a Custom theme. The same palette supplies the standard confirmation, file chooser and color picker dialogs, including their buttons and tabs; the old Theme Editor and NimROD dependency have been retired.
 
 ## Hotkeys
 

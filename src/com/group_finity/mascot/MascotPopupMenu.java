@@ -845,6 +845,10 @@ final class MascotPopupMenu
         {
             super( text );
             setOpaque( false );
+            // The inherited Metal menu-item border is drawn AFTER paintComponent;
+            // it produces a tiny pale vertical mark beside this custom label.
+            setBorderPainted( false );
+            setBorder( javax.swing.BorderFactory.createEmptyBorder() );
         }
 
         @Override protected void paintComponent( final java.awt.Graphics graphics )

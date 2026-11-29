@@ -87,6 +87,16 @@ public final class MenuStyle
                 BorderFactory.createEmptyBorder( 3, 5, 3, 5 ) );
     }
 
+    /** One palette-colored hairline: Metal's JSeparator paints a second light bevel. */
+    static JComponent traySeparator()
+    {
+        final JPanel line = new JPanel();
+        line.setOpaque( true );
+        line.setBackground( SettingsLook.OUTLINE );
+        line.setPreferredSize( new Dimension( 1, 1 ) );
+        return line;
+    }
+
     /** The embedded volume slider keeps its existing event routing and custom track. */
     static void slider( final JSlider slider )
     {

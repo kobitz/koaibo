@@ -9,6 +9,7 @@ import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JButton;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.MenuElement;
@@ -16,6 +17,7 @@ import javax.swing.MenuSelectionManager;
 import javax.swing.JPopupMenu;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.ButtonUI;
 
@@ -41,6 +43,25 @@ public final class MenuStyleTest
             { throw new AssertionError( "the built-in UI must initialize", error ); }
             check( javax.swing.UIManager.getLookAndFeel() instanceof javax.swing.plaf.metal.MetalLookAndFeel,
                     "the app no longer initializes the third-party look and feel" );
+            final JButton dialogButton = new JButton( "Confirm" );
+            check( dialogButton.getUI() instanceof KoaiboButtonUI,
+                    "standard confirmation/chooser buttons receive koaibo styling" );
+            check( new JTabbedPane().getUI() instanceof SettingsLook.FlatTabsUI,
+                    "standard color-chooser tabs use the flat appearance" );
+            check( javax.swing.UIManager.getIcon( "OptionPane.questionIcon" ).getIconWidth() == 32
+                    && javax.swing.UIManager.getIcon( "OptionPane.warningIcon" ).getIconHeight() == 32,
+                    "standard dialogs use the compact status icons" );
+            dialogButton.setSize( 120, 34 );
+            final BufferedImage buttonPixels = new BufferedImage( 120, 34, BufferedImage.TYPE_INT_ARGB );
+            final Graphics2D buttonPaint = buttonPixels.createGraphics();
+            dialogButton.paint( buttonPaint );
+            buttonPaint.dispose();
+            check( buttonPixels.getRGB( 10, 8 ) == SettingsLook.RAIL.getRGB(),
+                    "dialog button uses a dark, non-gradient surface" );
+            final javax.swing.JComponent trayDivider = MenuStyle.traySeparator();
+            check( trayDivider.getPreferredSize().height == 1
+                    && SettingsLook.OUTLINE.equals( trayDivider.getBackground() ),
+                    "tray separator is a single outline-colored hairline" );
             check( SettingsLook.TEXT.equals( javax.swing.UIManager.getColor( "Label.foreground" ) ),
                     "standard dialogs inherit the modern palette" );
             SettingsLook.applyPalette( AppearancePalettes.LIGHT );
