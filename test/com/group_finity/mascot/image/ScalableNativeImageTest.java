@@ -31,11 +31,17 @@ public final class ScalableNativeImageTest
 
     public static void main( String[] args ) throws Exception
     {
+        check( ScalableNativeImage.quantizeScale( 1.024 ) == 1.0,
+            "scale stays in the first 5% bucket" );
+        check( ScalableNativeImage.quantizeScale( 1.026 ) == 1.05,
+            "scale advances to the next 5% bucket" );
+
         // Main creates a JFrame during initialization, so real MascotImages
         // need a display even though scaling itself runs on a daemon thread.
         if( GraphicsEnvironment.isHeadless( ) )
         {
-            System.out.println( "ScalableNativeImageTest: skipped (requires a display)" );
+            System.out.println( "ScalableNativeImageTest: " + checks + "/" + checks
+                + " passed (native render tests require a display)" );
             return;
         }
 
@@ -45,6 +51,7 @@ public final class ScalableNativeImageTest
         ScalableNativeImage scaler = new ScalableNativeImage( source );
 
         MascotImage small = awaitWidth( scaler, 0.8, 26 );
+        check( scaler.hasScale( 0.8 ), "built scale reported ready" );
         check( small.getCenter( ).equals( new Point( 8, 14 ) ), "small anchor" );
         MascotImage large = awaitWidth( scaler, 1.5, 48 );
         check( large.getCenter( ).equals( new Point( 15, 26 ) ), "large anchor" );

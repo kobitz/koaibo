@@ -18,7 +18,10 @@ import com.group_finity.mascot.Main;
  */
 public class ScalableNativeImage
 {
-    private static final double ROUND = 10.0;
+    // The Scale action already lerps continuously, but displaying only 10%
+    // buckets made the visible resize jump. 5% buckets are a useful compromise
+    // between smoothness and the cost of constructing native image surfaces.
+    private static final double ROUND = 20.0;
     private static final int MAX_PENDING_SCALES = 2;
 
     private static final ExecutorService WORKER =
@@ -61,9 +64,24 @@ public class ScalableNativeImage
 
     public MascotImage getSource( ) { return source; }
 
+    /** Shared bucket rule for foreground scaling and background prewarming. */
+    public static double quantizeScale( double scale )
+    {
+        return Math.round( scale * ROUND ) / ROUND;
+    }
+
+    /** True only when this exact scale bucket has finished building. */
+    public boolean hasScale( double scale )
+    {
+        final double rounded = quantizeScale( scale );
+        for( CachedEntry entry : ready )
+            if( entry.scale == rounded ) return true;
+        return false;
+    }
+
     public MascotImage get( double scale )
     {
-        double rounded = Math.round( scale * ROUND ) / ROUND;
+        double rounded = quantizeScale( scale );
         CachedEntry[] cached = ready;
         for( CachedEntry entry : cached )
             if( entry.scale == rounded ) return entry.image;

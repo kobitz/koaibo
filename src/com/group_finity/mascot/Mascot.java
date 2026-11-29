@@ -167,7 +167,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // the character's own animation set. Used only to scope pendingScaleBuild to this
     // mascot's own frames now that scalables itself is a shared, population-wide map.
     private final java.util.LinkedHashSet<MascotImage> myScaledFrames = new java.util.LinkedHashSet<>();
-    private static final int SCALE_BUILDS_PER_TICK = 2;
+    // Warm only a recent window of animation frames, and give the currently
+    // visible frame the first chance to enter the shared scale worker queue.
+    private static final int SCALE_WARM_FRAME_LIMIT = 24;
+    private static final int SCALE_BUILDS_PER_TICK = 1;
     // Source image dimensions (base image at globalScaling).
     // Used by renderCX/renderCY to compute anchor pixel offsets from actual displayed image size
     // instead of raw currentScale, avoiding a mismatch when the cache is stale.
@@ -1560,23 +1563,38 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                 if( Math.abs( currentScale - 1.0 ) > 0.005 )
                 {
+                    // Keep recently displayed animation frames, most recent last.
+                    // Warming every frame ever encountered can clog the worker
+                    // when size buckets change during a long-running animation.
+                    myScaledFrames.remove( getImage() );
                     myScaledFrames.add( getImage() );
+                    while( myScaledFrames.size() > SCALE_WARM_FRAME_LIMIT )
+                        myScaledFrames.remove( myScaledFrames.iterator().next() );
 
-                    // When rounded scale steps, queue every frame THIS mascot has used for
-                    // rebuild and drain a small budget of it each tick, instead of blocking
-                    // one tick on the whole set. Deliberately scoped to myScaledFrames, not
-                    // scalables.keySet() — scalables is now shared across every mascot, so
-                    // its full keyset would include frames belonging to other characters
-                    // entirely. Frames not yet rebuilt fall back to lastScaledImage below
-                    // (stale-but-correct), the same path already used while a scale is
-                    // "still building".
-                    double roundedScale = Math.round( currentScale * 10.0 ) / 10.0;
+                    com.group_finity.mascot.image.ScalableNativeImage scalable =
+                        scalables.computeIfAbsent( getImage(), img -> new com.group_finity.mascot.image.ScalableNativeImage( img, getImageSet() ) );
+
+                    // Prioritize the actual visible sprite over background warmups.
+                    MascotImage scaled = scalable.get( currentScale );
+
+                    // When the size bucket changes, queue only this mascot's recent
+                    // frames for gradual background warming. The shared scalables map
+                    // also contains other characters' frames, which must not be queued.
+                    // Frames still building use the last good image below.
+                    double roundedScale = com.group_finity.mascot.image.ScalableNativeImage.quantizeScale( currentScale );
                     if( roundedScale != lastDisplayScale )
                     {
-                        pendingScaleBuild = new java.util.ArrayDeque<>( myScaledFrames );
+                        pendingScaleBuild = new java.util.ArrayDeque<>();
+                        // Prefer recent animation frames; the active one is
+                        // already requested above and needs no warmup.
+                        for( MascotImage frame : myScaledFrames )
+                            if( frame != getImage() ) pendingScaleBuild.addFirst( frame );
                         lastDisplayScale = roundedScale;
                     }
-                    if( pendingScaleBuild != null )
+                    // Don't let speculative warmups queue ahead of the frame
+                    // the player can currently see. The worker can catch up
+                    // with its current bucket first, then warm nearby frames.
+                    if( pendingScaleBuild != null && scalable.hasScale( roundedScale ) )
                     {
                         for( int i = 0; i < SCALE_BUILDS_PER_TICK && !pendingScaleBuild.isEmpty(); i++ )
                         {
@@ -1587,10 +1605,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         if( pendingScaleBuild.isEmpty() ) pendingScaleBuild = null;
                     }
 
-                    com.group_finity.mascot.image.ScalableNativeImage scalable =
-                        scalables.computeIfAbsent( getImage(), img -> new com.group_finity.mascot.image.ScalableNativeImage( img, getImageSet() ) );
-
-                    MascotImage scaled = scalable.get( currentScale );
                     if( scaled != null )
                     {
                         lastScaledImage = scaled;
