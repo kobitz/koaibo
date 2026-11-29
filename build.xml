@@ -25,6 +25,8 @@
 		<!-- Fat jar: merges EVERY jar in lib/ into the output, so only keep jars the code actually uses. -->
 		<jar destfile="target/koaibo.jar" manifest="MANIFEST.MF">
 			<fileset dir="target/classes" />
+			<!-- The settings/About logo must work even when the process starts outside the install directory. -->
+			<zipfileset dir="." includes="img/icon-large.png" />
 			<zipgroupfileset dir="lib" includes="*.jar" />
 		</jar>
 	</target>

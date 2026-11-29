@@ -1510,13 +1510,13 @@ public class SettingsWindow extends javax.swing.JFrame
         cmbBackgroundImageMode.setPreferredSize( btnBackgroundImageRemove.getPreferredSize( ) );
         pnlBackgroundImage.setPreferredSize( new Dimension( (int)( pnlBackgroundImage.getPreferredSize( ).width * menuScaling ), (int)( pnlBackgroundImage.getPreferredSize( ).height * menuScaling ) ) );
         pnlBackgroundImage.setMaximumSize( pnlBackgroundImage.getPreferredSize( ) );
-        // The About icon: the largest art there is, shown at its native 112 px.
+        // About uses the same bundled cat-bot art as the sidebar, independent of the launch directory.
         final int iconSide = (int)( 112 * menuScaling );
         lblIcon.setPreferredSize( new Dimension( iconSide, iconSide ) );
         lblIcon.setMinimumSize( lblIcon.getPreferredSize( ) );
         lblIcon.setMaximumSize( lblIcon.getPreferredSize( ) );
-        getIconImages( ).stream( ).max( java.util.Comparator.comparingInt( ( java.awt.Image i ) -> i.getWidth( null ) ) )
-            .ifPresent( image -> lblIcon.setIcon( WindowSupport.scaledIcon( image, iconSide ) ) );
+        final java.awt.Image aboutImage = WindowSupport.brandImage();
+        if( aboutImage != null ) lblIcon.setIcon( WindowSupport.scaledIcon( aboutImage, iconSide ) );
         btnWebsite.setPreferredSize( new Dimension( (int)( btnWebsite.getPreferredSize( ).width * menuScaling ), (int)( btnWebsite.getPreferredSize( ).height * menuScaling ) ) );
         btnDiscord.setPreferredSize( new Dimension( (int)( btnDiscord.getPreferredSize( ).width * menuScaling ), (int)( btnDiscord.getPreferredSize( ).height * menuScaling ) ) );
         btnPatreon.setPreferredSize( new Dimension( (int)( btnPatreon.getPreferredSize( ).width * menuScaling ), (int)( btnPatreon.getPreferredSize( ).height * menuScaling ) ) );

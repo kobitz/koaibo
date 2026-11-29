@@ -7,6 +7,7 @@ import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -18,11 +19,40 @@ public final class WindowSupport
 {
     private WindowSupport( ) { }
 
+    /** The same cat-bot art in the Settings header, About page, and window icons. */
+    private static final Image BRAND_IMAGE = loadBrandImage( );
+
+    public static Image brandImage( )
+    {
+        return BRAND_IMAGE;
+    }
+
+    private static Image loadBrandImage( )
+    {
+        // Prefer the copy bundled with the jar: the working directory need not be the install folder.
+        try( final InputStream resource = WindowSupport.class.getResourceAsStream( "/img/icon-large.png" ) )
+        {
+            if( resource != null )
+            {
+                final Image image = ImageIO.read( resource );
+                if( image != null ) return image;
+            }
+        }
+        catch( final java.io.IOException e ) { /* development-tree fallback below */ }
+        try
+        {
+            final File file = new File( "img", "icon-large.png" );
+            return file.isFile( ) ? ImageIO.read( file ) : null;
+        }
+        catch( final java.io.IOException e ) { return null; }
+    }
+
     /** Window/taskbar icons: the large art first (About tab uses the large one), then the 16px tray art. */
     public static List<Image> icons( )
     {
         final List<Image> icons = new ArrayList<>( );
-        for( final String name : new String[ ] { "icon-large.png", "icon.png" } )
+        if( BRAND_IMAGE != null ) icons.add( BRAND_IMAGE );
+        for( final String name : new String[ ] { "icon.png" } )
         {
             try
             {

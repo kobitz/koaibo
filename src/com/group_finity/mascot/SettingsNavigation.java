@@ -216,12 +216,9 @@ public final class SettingsNavigation extends JPanel
 
     private static Icon brandIcon()
     {
-        // Use the same 112px koaibo artwork as the window/About icon.
-        // Scaling from the source at paint time keeps the visor, ears, and
-        // violet outline sharp at Windows 125% and 150% display scaling.
-        for( final Image source : WindowSupport.icons() )
-            if( source.getWidth( null ) >= 56 && source.getHeight( null ) >= 56 )
-                return WindowSupport.scaledIcon( source, 64 );
+        // Paint from the embedded full-resolution art on either monitor's display scale.
+        final Image source = WindowSupport.brandImage();
+        if( source != null ) return WindowSupport.scaledIcon( source, 64 );
         return new RobotIcon(); // portable fallback if img/ is unavailable
     }
 

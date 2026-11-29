@@ -1,6 +1,7 @@
 package com.group_finity.mascot;
 
 import java.awt.Color;
+import java.awt.Image;
 import javax.swing.JButton;
 import javax.swing.JEditorPane;
 import javax.swing.JPanel;
@@ -23,6 +24,13 @@ public final class SettingsNavigationTest
     {
         SwingUtilities.invokeAndWait( () ->
         {
+            final Image brand = WindowSupport.brandImage();
+            check( brand != null, "the cat-bot logo is available to settings and About" );
+            check( brand.getWidth( null ) == 112 && brand.getHeight( null ) == 112,
+                    "full-resolution 112px logo is loaded rather than the 16px tray icon" );
+            check( !WindowSupport.icons().isEmpty() && WindowSupport.icons().get( 0 ) == brand,
+                    "window branding uses the same source as Settings and About" );
+
             final SettingsNavigation nav = new SettingsNavigation();
             final JPanel general = new JPanel();
             final JPanel ai = new JPanel();

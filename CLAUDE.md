@@ -19,7 +19,7 @@ A heavily modified fork of Shimeji-ee (Java/Windows desktop mascot app) with an 
 
 ## Icons
 
-- `img/icon.png` (16x16): tray icon. `img/icon-large.png` (112x112): with `icon.png`, the icons of the app windows (`WindowSupport.icons()`).
+- `img/icon.png` (16x16): tray icon. `img/icon-large.png` (112x112): the user's purple-outline cat-bot art, shared by the Settings sidebar (64 px), About page (112 px), and window icons. Ant embeds this image at `/img/icon-large.png` in `koaibo.jar`; `WindowSupport.brandImage()` reads the bundled source first so these logos work even when the launch directory lacks `img/`. The on-disk file remains a development fallback. Test: `SettingsNavigationTest`.
 - `img/icon.ico`: exe (Launch4j `<icon>`), therefore the shortcuts, plus the installer. Multi-size, uncompressed BMP entries: 16 (same hand pixel art as `icon.png`), 20/24/32/40/48/64/96 (downscaled from a 112 px master that is not in the repo). Keep all sizes when replacing it. No 256 yet (needs a larger master). Ko's own `config.xml`/`configTest.xml` Launch4j files live outside the repo and set their icon path separately.
 
 ## Build Commands
