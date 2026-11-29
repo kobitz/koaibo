@@ -72,7 +72,7 @@ public class WhisperProcess
         final File script = findScript();
         if( script == null )
         {
-            log.severe( "[Whisper] Cannot find " + SCRIPT + " — place it next to ShimejiEE.jar" );
+            log.severe( "[Whisper] Cannot find " + SCRIPT + " — place it next to koaibo.jar" );
             return false;
         }
 

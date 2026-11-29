@@ -264,7 +264,7 @@ public final class AiSettings
         try( final java.io.OutputStream out = new java.io.FileOutputStream(
                 dir.resolve( "api.properties" ).toFile( ) ) )
         {
-            p.store( out, "Shimeji AI credentials - do not commit" );
+            p.store( out, "koaibo AI credentials - do not commit" );
         }
     }
 

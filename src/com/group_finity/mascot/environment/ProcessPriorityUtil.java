@@ -87,7 +87,7 @@ public final class ProcessPriorityUtil
         {
             if( K32.INSTANCE.SetPriorityClass(
                     K32.INSTANCE.GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS ) )
-                log.info( "[Priority] Shimeji raised to ABOVE_NORMAL." );
+                log.info( "[Priority] koaibo raised to ABOVE_NORMAL." );
             else
                 log.warning( "[Priority] Could not raise own priority class." );
         }
@@ -116,7 +116,7 @@ public final class ProcessPriorityUtil
             if( !K32.INSTANCE.SetPriorityClass( self, ABOVE_NORMAL_PRIORITY_CLASS ) && !selfWarned )
             {
                 selfWarned = true;
-                log.warning( "[Priority] Shimeji is NOT ABOVE_NORMAL and the raise failed — "
+                log.warning( "[Priority] koaibo is NOT ABOVE_NORMAL and the raise failed — "
                     + "inference bursts can starve the tick loop." );
             }
         }
@@ -285,7 +285,7 @@ public final class ProcessPriorityUtil
         {
             final long mask = maskRange( total - n, total ); // top n cores, self only
             if( K32.INSTANCE.SetProcessAffinityMask( K32.INSTANCE.GetCurrentProcess(), mask ) )
-                log.info( "[Affinity] Shimeji pinned to " + n + " reserved core(s) of " + total + "." );
+                log.info( "[Affinity] koaibo pinned to " + n + " reserved core(s) of " + total + "." );
             else if( !affinitySelfWarned )
             {
                 affinitySelfWarned = true;

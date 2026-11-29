@@ -34,7 +34,7 @@ if (-not $Iscc) {
 if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from https://jrsoftware.org/isinfo.php" }
 
 $dist = Join-Path $repo "dist"
-$out = Join-Path $dist "Shimeji"
+$out = Join-Path $dist "bundle"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
 
@@ -53,7 +53,7 @@ function Copy-Tree($src, $dst, [string[]]$xf = @(), [string[]]$xd = @()) {
 $scrubFiles = @("memory.json", "memory.json.bak", "*.bak", "*.log", "*.log.*", "chat.log", "relationship_journal.txt", "driveindex.txt", "driveembed.txt", "claude history.txt", "api.properties", "agent-*.tsv", "*- Copy*", "Thumbs.db", "desktop.ini")
 
 # --- allowlist: top-level files ------------------------------------------------------------------
-$required = @("Shimeji.exe", "Shimeji-ee.jar")
+$required = @("koaibo.exe", "koaibo.jar")
 $optional = @("TempSensor.exe", "whisper_server.py", "whisper_prompt.txt", "Setup.bat", "Admin.bat", "Debug.bat", "shimeji-video-tracker.xpi", "README.txt")
 foreach ($f in $required) { if (-not (Test-Path (Join-Path $InstallDir $f))) { throw "Missing required file in install folder: $f (run Build.bat -> [1] Release first)" } Copy-Item (Join-Path $InstallDir $f) $out }
 foreach ($f in $optional) {
@@ -80,7 +80,7 @@ $waves = New-Object System.Collections.Generic.HashSet[string]
 foreach ($s in $sets) {
     $src = Join-Path $ImgSource $s
     if (-not (Test-Path $src)) { Write-Warning "Mascot set not found (skipped): $s  (put a clean copy in $src)"; continue }
-    Copy-Tree $src (Join-Path $imgOut $s) $scrubFiles
+    & (Join-Path $here "copy-mascots.ps1") -Source $src -Dest (Join-Path $imgOut $s) -Single
     Get-ChildItem $src -Recurse -Filter *.xml -File | ForEach-Object {
         [regex]::Matches((Get-Content $_.FullName -Raw), '/([^"/\\<>]+\.wav)') | ForEach-Object { [void]$waves.Add($_.Groups[1].Value) }
     }
@@ -114,7 +114,7 @@ Write-Host "Default settings: $sp (ActiveShimeji: $(if ($activeLine) { $activeLi
 $bad = Get-ChildItem $out -Recurse -File | Where-Object {
     $n = $_.Name
     $n -in @("memory.json", "chat.log", "relationship_journal.txt", "driveindex.txt", "driveembed.txt", "claude history.txt", "api.properties") -or
-    $n -like "agent-*.tsv" -or $n -like "*.bak" -or $n -like "*.log" -or $n -like "*- Copy*" -or $n -like "ShimejieeLog*"
+    $n -like "agent-*.tsv" -or $n -like "*.bak" -or $n -like "*.log" -or $n -like "*- Copy*" -or $n -like "koaiboLog*" -or $n -like "ShimejieeLog*"
 }
 if ($bad) { $bad | ForEach-Object { Write-Host "  PERSONAL FILE: $($_.FullName)" }; throw "Scrub check failed: personal files in the bundle." }
 $mb = [math]::Round(((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB)

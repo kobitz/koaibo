@@ -34,7 +34,7 @@ koaibo stands on a lot of other people's work. Thank you to all of them.
 
 Every mascot's artwork belongs to its artist, and every character belongs to its rights holder. The only bundled mascot is **koaibo**.
 
-**Sprite artist: TODO (Ko to fill in).** Name the artist of the koaibo sprites here before the next release. Only mascots you are allowed to redistribute should ship (`installer/mascots.txt`).
+**koaibo sprites:** made by Ko (kobitz) with ChatGPT (OpenAI); the art is AI-generated. Only mascots you are allowed to redistribute should ship (`installer/mascots.txt`).
 
 **Get Mascots** never re-hosts anything: mascots listed from Cachomon and other creators open the creator's own page. Each entry shows its creator; please support them there (many are on Patreon).
 

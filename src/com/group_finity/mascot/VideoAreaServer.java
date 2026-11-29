@@ -116,11 +116,11 @@ public class VideoAreaServer
             }));
             server.start();
             log.info( "VideoAreaServer listening on http://127.0.0.1:" + PORT );
-            System.out.println( "[Shimeji] VideoAreaServer started on port " + PORT );
+            System.out.println( "[koaibo] VideoAreaServer started on port " + PORT );
         }
         catch( Exception e )
         {
-            System.err.println( "[Shimeji] VideoAreaServer failed to start: " + e.getMessage() );
+            System.err.println( "[koaibo] VideoAreaServer failed to start: " + e.getMessage() );
             log.warning( "VideoAreaServer failed to start: " + e.getMessage() );
         }
     }
@@ -178,12 +178,12 @@ public class VideoAreaServer
                 if( !idOk( id, areas ) ) throw new IllegalArgumentException( "bad id" );
                 areas.put( id, new Rectangle( x, y, w, h ) );
                 rebuildSnapshot();
-                System.out.println( "[Shimeji] Video area registered: " + id + " " + x + "," + y + " " + w + "x" + h );
+                System.out.println( "[koaibo] Video area registered: " + id + " " + x + "," + y + " " + w + "x" + h );
                 ex.sendResponseHeaders( 200, 0 );
             }
             catch( Exception e )
             {
-                System.err.println( "[Shimeji] Bad POST body: " + body );
+                System.err.println( "[koaibo] Bad POST body: " + body );
                 ex.sendResponseHeaders( 400, 0 );
             }
         }
@@ -195,7 +195,7 @@ public class VideoAreaServer
             areas.remove( id );
             areaExpiry.remove( id );
             rebuildSnapshot();
-            System.out.println( "[Shimeji] Video area removed: " + id );
+            System.out.println( "[koaibo] Video area removed: " + id );
             ex.sendResponseHeaders( 200, 0 );
         }
         else
@@ -245,12 +245,12 @@ public class VideoAreaServer
                 fullscreenAreas.put( id, new Rectangle( x, y, w, h ) );
                 stamp( fullscreenExpiry, id, "1".equals( p.get( "hb" ) ) );
                 rebuildFullscreenSnapshot();
-                System.out.println( "[Shimeji] Browser fullscreen registered: " + id + " " + x + "," + y + " " + w + "x" + h );
+                System.out.println( "[koaibo] Browser fullscreen registered: " + id + " " + x + "," + y + " " + w + "x" + h );
                 ex.sendResponseHeaders( 200, 0 );
             }
             catch( Exception e )
             {
-                System.err.println( "[Shimeji] Bad fullscreen POST body: " + body );
+                System.err.println( "[koaibo] Bad fullscreen POST body: " + body );
                 ex.sendResponseHeaders( 400, 0 );
             }
         }
@@ -262,7 +262,7 @@ public class VideoAreaServer
             fullscreenAreas.remove( id );
             fullscreenExpiry.remove( id );
             rebuildFullscreenSnapshot();
-            System.out.println( "[Shimeji] Browser fullscreen cleared: " + id );
+            System.out.println( "[koaibo] Browser fullscreen cleared: " + id );
             ex.sendResponseHeaders( 200, 0 );
         }
         else
@@ -356,7 +356,7 @@ public class VideoAreaServer
     private boolean checkOrigin( HttpExchange ex ) throws IOException
     {
         if( originAllowed( ex.getRequestHeaders().getFirst( "Origin" ) ) ) return true;
-        System.err.println( "[Shimeji] VideoAreaServer rejected origin: " + ex.getRequestHeaders().getFirst( "Origin" ) );
+        System.err.println( "[koaibo] VideoAreaServer rejected origin: " + ex.getRequestHeaders().getFirst( "Origin" ) );
         ex.sendResponseHeaders( 403, -1 );
         ex.getResponseBody().close();
         return false;

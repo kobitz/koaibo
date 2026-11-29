@@ -26,7 +26,7 @@ public final class InstallFiles
         {
             final File code = new File( InstallFiles.class.getProtectionDomain()
                 .getCodeSource( ).getLocation( ).toURI( ) );
-            packaged = code.isFile( );          // Shimeji-ee.jar or the Launch4j exe
+            packaged = code.isFile( );          // koaibo.jar or the Launch4j exe
             final File dir = packaged ? code.getParentFile( ) : null;
             if( dir != null )
             {

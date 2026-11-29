@@ -136,17 +136,17 @@ public class Main
             // already out of memory; carry on and show the dialog
         }
         log.log( Level.SEVERE, "Out of Memory Exception.  There are probably too many "
-                + "Shimeji mascots in the image folder, or a scaling value set too high "
+                + "mascots in the image folder, or a scaling value set too high "
                 + "for your computer to handle.  Select fewer image sets or move some "
                 + "to the img/unused folder and try again.  Your scaling setting has "
-                + "been reset to default.  Memory currently available to Shimeji: " + memory, err );
+                + "been reset to default.  Memory currently available to koaibo: " + memory, err );
         Main.showError( "Out of Memory.  There are probably too many \n"
-                + "Shimeji mascots in the image folder, or a scaling \n"
+                + "mascots in the image folder, or a scaling \n"
                 + "value set too high for your computer to handle.\n\n"
                 + "Select fewer image sets or move some to the \n"
                 + "img/unused folder and try again. Your scaling \n"
                 + "setting has been reset to default.\n\n"
-                + "Memory currently available to Shimeji: " + memory );
+                + "Memory currently available to koaibo: " + memory );
         System.exit( 0 );
     }
 
@@ -240,7 +240,7 @@ public class Main
         }
         catch( Exception ex )
         {
-            Main.showError( "The default language file could not be loaded. Ensure that you have the latest shimeji language.properties in your conf directory." );
+            Main.showError( "The default language file could not be loaded. Ensure that you have the latest language.properties in your conf directory." );
             exit( );
         }
         
@@ -1848,7 +1848,7 @@ public class Main
             FileOutputStream output = new FileOutputStream( Paths.get( ".", "conf", "settings.properties" ).toFile( ) );
             try
             {
-                toStore.store( output, "Shimeji-ee Configuration Options" );
+                toStore.store( output, "koaibo Configuration Options" );
             }
             finally
             {

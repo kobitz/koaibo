@@ -27,7 +27,7 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.
 - …plus this fork's extras: a tooltip toggle, a per-character sound-effects volume slider, and the AI **assistant mode** toggle with its personal-behaviour checkboxes.
 
-**The system-tray icon** manages all active mascots: add mascots, choose which image sets are active, *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open **Get Mascots**, open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the chooser or get picked by *Call Shimeji*.
+**The system-tray icon** manages all active mascots: add mascots, choose which image sets are active, *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open **Get Mascots**, open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the chooser or get picked by *Call Mascot*.
 
 **Settings** cover global scale, always-on-top, multi-monitor mode, which apps' windows are interactive, and all of the assistant options below.
 
@@ -104,7 +104,7 @@ img/
     └── *.png                 ← sprite sheets
 ```
 
-**Helper sets:** drop an empty file named `hidden.txt` into a mascot's `conf` folder and it won't appear in *Choose Shimeji* or be picked by *Call Shimeji* or a tray click. It still loads, and other mascots can still spawn it, which suits sidekick or effect sets.
+**Helper sets:** drop an empty file named `hidden.txt` into a mascot's `conf` folder and it won't appear in *Choose Mascot* or be picked by *Call Mascot* or a tray click. It still loads, and other mascots can still spawn it, which suits sidekick or effect sets.
 
 Sprites are referenced by filename from within `actions.xml`. The engine handles rendering, physics, and window interaction — you only describe what the mascot does and when.
 
@@ -142,7 +142,7 @@ Optional tags (all must be present in `loadInformation()`'s whitelist in `Config
 
 ### Enabling assistant mode
 
-Once your mascot folder is in place, launch Shimeji, right-click the mascot, and toggle **Assistant Mode** on. Per-character checkboxes let you enable or disable individual reaction types (spontaneous comments, audio reactions, peer reactions, screen glances, voice triggers) independently.
+Once your mascot folder is in place, launch koaibo, right-click the mascot, and toggle **Assistant Mode** on. Per-character checkboxes let you enable or disable individual reaction types (spontaneous comments, audio reactions, peer reactions, screen glances, voice triggers) independently.
 
 Memory is stored per-mascot in `img/<name>/conf/memory.json` and accumulates automatically. If speech quality degrades over time, wipe `peerExchanges` (→ `[]`) in that file — the `memory_auditor.pyw` dev tool in the repo root automates this audit and prune loop.
 
@@ -165,7 +165,7 @@ A 6 GB VRAM / 16 GB RAM laptop is the reference hardware; the engine is tuned to
 
 `Build.bat` at the repo root (needs a JDK 17+ and Apache Ant) offers:
 
-- **`[4]` Portable build** — works on any machine: builds the jar, finds or downloads Launch4j into `tools\`, and produces a runnable `dist\koaibo\Shimeji.exe` with `conf\` and `img\` beside it.
+- **`[4]` Portable build** — works on any machine: builds the jar, finds or downloads Launch4j into `tools\`, and produces a runnable `dist\koaibo\koaibo.exe` with `conf\` and `img\` beside it.
 - **`[1]` Release / `[2]` Test** — use your own Launch4j configs and install folder, set in a gitignored `Build.local.bat` (copy `Build.local.bat.example`).
 - **`[3]` Ant only** — the fat JAR in `target\`.
 

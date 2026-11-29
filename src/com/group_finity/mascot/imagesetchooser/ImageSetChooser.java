@@ -275,7 +275,7 @@ public class ImageSetChooser extends javax.swing.JFrame
             try
             {
                 Main.getInstance( ).getProperties( ).setProperty( "ActiveShimeji", imageSets.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" ) );
-                Main.getInstance( ).getProperties( ).store( output, "Shimeji-ee Configuration Options" );
+                Main.getInstance( ).getProperties( ).store( output, "koaibo Configuration Options" );
             }
             finally
             {
@@ -312,7 +312,7 @@ public class ImageSetChooser extends javax.swing.JFrame
         selectAllLabel = new javax.swing.JLabel();
 
         setDefaultCloseOperation( javax.swing.WindowConstants.DISPOSE_ON_CLOSE );
-        setTitle( "Shimeji-ee Image Set Chooser" );
+        setTitle( "Choose Mascot" );
         setMinimumSize( new java.awt.Dimension( 670, 495 ) );
 
         jScrollPane1.setPreferredSize( new java.awt.Dimension( 518, 100 ) );

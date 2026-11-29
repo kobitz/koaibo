@@ -334,7 +334,7 @@ public final class AgentTools
         if( media == null ) { reporter.say( "I can't reach your video player here." ); return; }
         if( !media.hasVideo() )
         {
-            reporter.say( "I don't see a video playing in your browser. The Shimeji Video Tracker extension has to be installed." );
+            reporter.say( "I don't see a video playing in your browser. The koaibo video tracker extension has to be installed." );
             return;
         }
         final String say;

@@ -89,7 +89,7 @@ public final class ShopWindow extends JFrame
         top.add( refresh );
         top.add( imp );
         final JButton more = new JButton( "More sources..." );
-        more.setToolTipText( "Search other places that host Shimeji (opens your browser)" );
+        more.setToolTipText( "Search other places that host mascots (opens your browser)" );
         more.addActionListener( e ->
         {
             final javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();

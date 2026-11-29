@@ -2,14 +2,14 @@
 setlocal EnableExtensions
 
 :: ---------------------------------------------------------------------------
-:: Shimeji fork build.
+:: koaibo build.
 ::
 ::   [4] Portable build (works on any machine): builds the jar with Ant, finds or
-::       downloads Launch4j, and produces a runnable dist\koaibo\Shimeji.exe
+::       downloads Launch4j, and produces a runnable dist\koaibo\koaibo.exe
 ::       (with conf\ and img\ beside it). Needs only JDK 17+ and Apache Ant.
 ::   [1][2] Release / Test builds: your own Launch4j configs and install folder,
 ::       set in Build.local.bat (gitignored; template: Build.local.bat.example).
-::   [3] Ant only (target\Shimeji-ee.jar).
+::   [3] Ant only (target\koaibo.jar).
 ::
 :: Build.local.bat is optional. WORKSPACE defaults to the folder this script is in.
 :: ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ set "DEFAULT=4"
 if defined HAVE_LOCAL set "DEFAULT=2"
 
 echo ================================
-echo  Shimeji Fork Build
+echo  koaibo Build
 echo ================================
 echo  [1] Release build  (your Launch4j config)
 echo  [2] Test build     (your Launch4j config)
@@ -69,11 +69,11 @@ goto :your_launch4j
 :your_launch4j
 if "%CHOICE%"=="1" (
     set "CONFIG=%CONFIG_RELEASE%"
-    set "EXE_NAME=Shimeji.exe"
+    set "EXE_NAME=koaibo.exe"
     echo Running launch4j with RELEASE config...
 ) else (
     set "CONFIG=%CONFIG_TEST%"
-    set "EXE_NAME=ShimejiTest.exe"
+    set "EXE_NAME=koaiboTest.exe"
     echo Running launch4j with TEST config...
 )
 "%LAUNCH4J%" "%CONFIG%"
@@ -94,7 +94,7 @@ exit /b 0
 
 :: ---- [3] ----------------------------------------------------------------------------
 :ant_only
-echo Skipping launch4j. The jar is target\Shimeji-ee.jar
+echo Skipping launch4j. The jar is target\koaibo.jar
 pause
 exit /b 0
 
@@ -113,9 +113,10 @@ echo Using Launch4j: %L4J%
 if exist "%DIST%" rmdir /s /q "%DIST%"
 mkdir "%DIST%"
 if errorlevel 1 goto :dist_failed
-copy /y "%ROOT%\target\Shimeji-ee.jar" "%DIST%\Shimeji-ee.jar" >nul
+copy /y "%ROOT%\target\koaibo.jar" "%DIST%\koaibo.jar" >nul
 xcopy "%ROOT%\conf" "%DIST%\conf\" /e /i /y /q >nul
-if exist "%ROOT%\img" xcopy "%ROOT%\img" "%DIST%\img\" /e /i /y /q >nul
+if exist "%ROOT%\img" powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\installer\copy-mascots.ps1" -Source "%ROOT%\img" -Dest "%DIST%\img"
+if errorlevel 1 goto :dist_failed
 if exist "%ROOT%\sound" xcopy "%ROOT%\sound" "%DIST%\sound\" /e /i /y /q >nul
 if exist "%ROOT%\whisper_server.py" copy /y "%ROOT%\whisper_server.py" "%DIST%\" >nul
 if exist "%ROOT%\whisper_prompt.txt" copy /y "%ROOT%\whisper_prompt.txt" "%DIST%\" >nul
@@ -132,9 +133,9 @@ set "L4JXML=%ROOT%\dist\launch4j-portable.xml"
 > "%L4JXML%" echo ^<launch4jConfig^>
 >> "%L4JXML%" echo   ^<dontWrapJar^>false^</dontWrapJar^>
 >> "%L4JXML%" echo   ^<headerType^>gui^</headerType^>
->> "%L4JXML%" echo   ^<jar^>%ROOT%\target\Shimeji-ee.jar^</jar^>
->> "%L4JXML%" echo   ^<outfile^>%DIST%\Shimeji.exe^</outfile^>
->> "%L4JXML%" echo   ^<errTitle^>Shimeji^</errTitle^>
+>> "%L4JXML%" echo   ^<jar^>%ROOT%\target\koaibo.jar^</jar^>
+>> "%L4JXML%" echo   ^<outfile^>%DIST%\koaibo.exe^</outfile^>
+>> "%L4JXML%" echo   ^<errTitle^>koaibo^</errTitle^>
 >> "%L4JXML%" echo   ^<chdir^>.^</chdir^>
 >> "%L4JXML%" echo   ^<priority^>normal^</priority^>
 >> "%L4JXML%" echo   ^<downloadUrl^>https://adoptium.net/temurin/releases/?version=17^</downloadUrl^>
@@ -150,17 +151,17 @@ if exist "%ROOT%\img\icon.ico" >> "%L4JXML%" echo   ^<icon^>%ROOT%\img\icon.ico^
 
 "%L4J%" "%L4JXML%"
 if errorlevel 1 goto :l4j_failed
-if not exist "%DIST%\Shimeji.exe" goto :l4j_failed
+if not exist "%DIST%\koaibo.exe" goto :l4j_failed
 
 echo.
 echo ================================
 echo  Build complete!
-echo  %DIST%\Shimeji.exe
+echo  %DIST%\koaibo.exe
 echo ================================
 echo  The whole dist\koaibo folder is the app: zip it or copy it anywhere.
 set "RUNCHOICE="
 set /p RUNCHOICE=Press 1 to launch it, or Enter to close:
-if "%RUNCHOICE%"=="1" start "" /d "%DIST%" "%DIST%\Shimeji.exe"
+if "%RUNCHOICE%"=="1" start "" /d "%DIST%" "%DIST%\koaibo.exe"
 exit /b 0
 
 :get_launch4j
@@ -181,7 +182,7 @@ if exist "%ROOT%\tools\launch4j\launch4jc.exe" (
 echo.
 echo Could not get Launch4j automatically. Install it from https://launch4j.sourceforge.net
 echo (or unzip it to tools\launch4j so tools\launch4j\launch4jc.exe exists) and run this again.
-echo The jar is already built: target\Shimeji-ee.jar  (run it with: java -jar target\Shimeji-ee.jar)
+echo The jar is already built: target\koaibo.jar  (run it with: java -jar target\koaibo.jar)
 pause
 exit /b 1
 

@@ -1,6 +1,6 @@
 ; Inno Setup 6.3+ script for the koaibo installer. Build with installer\build-installer.bat
 ; (it assembles a clean bundle first), or by hand:
-;   ISCC.exe /DAppVersion=2.0 /DSourceDir=..\dist\Shimeji /DJreUrl=<zip url> /DJreSha256=<sha256> installer\koaibo.iss
+;   ISCC.exe /DAppVersion=2.0 /DSourceDir=..\dist\bundle /DJreUrl=<zip url> /DJreSha256=<sha256> installer\koaibo.iss
 ; With /DJreUrl the installer downloads the Java runtime (SHA-256 verified) into {app}\jre instead of
 ; the bundle carrying it. Without /DJreUrl the bundle must already contain jre\ (offline installer).
 
@@ -30,7 +30,7 @@
   #define DefaultDir "{autopf}\koaibo"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\dist\Shimeji"
+  #define SourceDir "..\dist\bundle"
 #endif
 
 [Setup]
@@ -62,13 +62,18 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 LicenseFile=..\LICENSE
 SetupIconFile={#SourceDir}\img\icon.ico
-UninstallDisplayIcon={app}\Shimeji.exe
+UninstallDisplayIcon={app}\koaibo.exe
 UninstallDisplayName={#DisplayName}
 CloseApplications=yes
 RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[InstallDelete]
+; Program files from before the rename to koaibo.
+Type: files; Name: "{app}\Shimeji.exe"
+Type: files; Name: "{app}\Shimeji-ee.jar"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -82,15 +87,15 @@ Source: "{#SourceDir}\settings.default.properties"; DestDir: "{app}\conf"; DestN
 
 [Icons]
 ; WorkingDir matters: the app resolves img/, conf/ and settings relative to its working directory.
-Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\Shimeji.exe"; WorkingDir: "{app}"
-Name: "{autoprograms}\{#DisplayName} (Administrator - hardware sensors)"; Filename: "{app}\Admin.bat"; WorkingDir: "{app}"; IconFilename: "{app}\Shimeji.exe"
-Name: "{autoprograms}\Set up AI features (Ollama, voice)"; Filename: "{app}\Setup.bat"; WorkingDir: "{app}"; IconFilename: "{app}\Shimeji.exe"
+Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#DisplayName} (Administrator - hardware sensors)"; Filename: "{app}\Admin.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
+Name: "{autoprograms}\Set up AI features (Ollama, voice)"; Filename: "{app}\Setup.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
 Name: "{autoprograms}\Uninstall {#DisplayName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\Shimeji.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userstartup}\{#DisplayName}"; Filename: "{app}\Shimeji.exe"; WorkingDir: "{app}"; Tasks: startupicon
+Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userstartup}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: startupicon
 
 [Run]
-Filename: "{app}\Shimeji.exe"; Description: "Launch koaibo"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\koaibo.exe"; Description: "Launch koaibo"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Setup.bat"; Description: "Set up AI features now (downloads Ollama + a ~4 GB model; optional, needs internet)"; WorkingDir: "{app}"; Flags: shellexec postinstall skipifsilent unchecked skipifdoesntexist
 
 [UninstallDelete]
@@ -99,7 +104,7 @@ Type: filesandordirs; Name: "{app}\jre"
 Type: filesandordirs; Name: "{app}\jre-tmp"
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM Shimeji.exe"; Flags: runhidden; RunOnceId: "KillShimeji"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM koaibo.exe"; Flags: runhidden; RunOnceId: "KillKoaibo"
 
 [Code]
 

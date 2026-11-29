@@ -4,6 +4,9 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **The program is now koaibo:** `koaibo.exe` / `koaibo.jar`, tray tooltip, log file `koaiboLog0.log`. *Choose Shimeji* is now *Choose Mascot* and *Call Shimeji* is *Call Mascot* (English). Settings and mascots are unaffected.
+- **Follow-up animations work again** (koaibo and the default `conf/behaviors.xml`): the 7 `<NextBehavior>` blocks were being ignored. *Chase Mouse* now appears under Set Behaviour, and a mascot facing the cursor sometimes jumps to it.
+- **Smaller download:** builds include only the images each mascot's XML uses and its `conf` files.
 - **New default mascot: koaibo.** The previous bundled mascots (the original Shimeji, Hornet and her needle, Holo, Paimon, 2B, the campfires, Mosscreeps and Mossflies) are no longer included, and a fresh install starts with koaibo.
 - **Movie Mode settings** on the General tab: Strength and Brightness sliders and a profile list with *Save* / *Save as...*. The built-in profile is **Ambient** (0.50 / 0.90); the defaults change from strength 0.45, brightness 1.00. Slider and profile changes show live (mascots stay on screen, frozen, while Settings is open); *Cancel* or closing the window puts the old values back. Saving or deleting a profile (red X in the dropdown, not on Ambient or the selected one) takes effect at once.
 - **Clones start tinted** under Movie Mode instead of appearing untinted and fading in.

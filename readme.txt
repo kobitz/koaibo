@@ -38,7 +38,7 @@ First-time setup:
   You only need to do this once.
 
 To run:
-  Double-click Shimeji.exe  (or ShimejiTest.exe for the debug build).
+  Double-click koaibo.exe  (or koaiboTest.exe for the debug build).
 
 Right-click the tray icon for general options.
 
@@ -52,7 +52,7 @@ For example, if you want to add, say, a new Batman Shimeji:
 
 1. Create an img/Batman folder.
 2. Create shime1.png - shime46.png in the img/Batman folder, following the classic Shimeji pose layout.  A set without its own conf folder uses conf/actions.xml and conf/behaviors.xml, which expect those filenames.
-3. Start Shimeji-ee.  Now koaibo and Batman will drop.  Right click Batman to perform Batman specific options.  Adding "Call Shimeji" from the tray icon will randomly create add either koaibo or Batman.
+3. Start koaibo.  Now koaibo and Batman will drop.  Right click Batman to perform Batman specific options.  Adding "Call Mascot" from the tray icon will randomly create add either koaibo or Batman.
 
 When Shimeji-ee starts, one Shimeji for every image set in the img folder will be created.  If you have too many image sets, a lot of your computer's memory will be used... so be careful.  Shimeji-ee can eat up to 60% of your system's free memory.  
 
@@ -124,7 +124,7 @@ Lines starting with # are comments.  Blank lines are ignored.
 
 ==== How to Quit ==== 
 
-Right-click the tray icon of Shimeji, Select "Dismiss All"
+Right-click the koaibo tray icon, Select "Dismiss All"
 
 ==== How to Uninstall ==== 
 
@@ -143,13 +143,13 @@ lib / AbsoluteLayout.jar from Netbeans.
 
 ==== Trouble Shooting ====
 
-Shimeji takes a LOT of time to start if you have a lot of image sets, so give it some time.  Try moving all but one image set from the img folder to the img/unused folder to see if you have a memory problem.
+koaibo takes a LOT of time to start if you have a lot of image sets, so give it some time.  Try moving all but one image set from the img folder to the img/unused folder to see if you have a memory problem.
 
 If the tray icon appears but no Shimeji appear:
 
 1. Make sure you only have image set folders in your img directory.
 2. Run Debug.bat for console output -- it will show any startup errors.
-3. Check ShimejieeLog0.log for errors.
+3. Check koaiboLog0.log for errors.
 
 If the AI assistant isn't responding:
 1. Make sure Setup.bat was run and completed successfully.
@@ -171,7 +171,7 @@ The following changes have been made from the base Shimeji-ee source.
 
 The interactive window detection system has been overhauled.  Previously, each mascot performed its own full EnumWindows scan every tick, meaning 12 mascots would trigger 12 separate scans per tick.  Now, WindowsEnvironment.beginTick() runs a single shared EnumWindows scan once per tick, and all mascots read from that shared snapshot.  This significantly reduces CPU overhead when many mascots are running.
 
-Multi-monitor awareness has also been improved.  The work area is now calculated per-monitor using MonitorFromPoint and GetMonitorInfo, allowing Shimeji to correctly respect taskbar positions and work area boundaries on each individual screen in a multi-monitor setup.
+Multi-monitor awareness has also been improved.  The work area is now calculated per-monitor using MonitorFromPoint and GetMonitorInfo, allowing koaibo to correctly respect taskbar positions and work area boundaries on each individual screen in a multi-monitor setup.
 
 ---- Global Hotkeys ----
 
@@ -205,7 +205,7 @@ CpuTempMonitor exposes hardware sensor data to XML scripting via mascot.environm
 All values return -1 if unavailable.  CPU temperature is read by TempSensor.exe, a
 self-contained companion process that loads LibreHardwareMonitor once at startup and
 streams readings every second -- this avoids the overhead of spawning a new process
-each tick.  TempSensor.exe requires Shimeji to be running as administrator.  GPU metrics
+each tick.  TempSensor.exe requires koaibo to be running as administrator.  GPU metrics
 (including free/total memory, which the AI layer uses to decide how a model fits in VRAM)
 come from a single persistent nvidia-smi stream (no admin required).  RAM and battery are
 read inline with no external process.
@@ -381,9 +381,9 @@ clears immediately; when checked, the behavior starts even if its Frequency is 0
 
 ==== Browser Extension ====
 
-A browser extension is available that allows Shimeji to treat video players on YouTube and Twitch as interactive windows, so mascots can walk along the edges of the video just as they do with normal application windows.
+A browser extension is available that allows koaibo to treat video players on YouTube and Twitch as interactive windows, so mascots can walk along the edges of the video just as they do with normal application windows.
 
-The extension works by detecting the video player element on the page and sending its screen coordinates to a local HTTP server that Shimeji listens on (http://127.0.0.1:41221/video).  Four thin strips are reported along the top, bottom, left, and right edges of the player, which Shimeji registers as window borders.  The strips are automatically removed when the tab is no longer active or when the page is unloaded.
+The extension works by detecting the video player element on the page and sending its screen coordinates to a local HTTP server that koaibo listens on (http://127.0.0.1:41221/video).  Four thin strips are reported along the top, bottom, left, and right edges of the player, which Shimeji registers as window borders.  The strips are automatically removed when the tab is no longer active or when the page is unloaded.
 
 Supported sites: YouTube, Twitch.
 
@@ -409,7 +409,7 @@ chrome://extensions with Developer Mode enabled, using the Load Unpacked button.
 ---- Behavior ----
 
 The extension only reports the video player while its tab is the active tab in the browser.
-Switching to a different tab removes the fake window from Shimeji immediately.
+Switching to a different tab removes the fake window from koaibo immediately.
 Switching to a different application (without changing tabs) keeps the window active,
 so mascots remain on the video player even when you are using another program.
 Pausing or buffering a video does not remove the window; the position continues to be reported.
@@ -552,7 +552,7 @@ DriveIndexEnabled=false in settings.properties.
 ---- Staying Out of the Way ----
 
 The AI layer is tuned to run on modest hardware (a 6 GB VRAM / 16 GB RAM laptop is the
-reference) without making the desktop stutter.  At startup Shimeji raises its own process
+reference) without making the desktop stutter.  At startup koaibo raises its own process
 priority and demotes the Ollama and Whisper helper processes, so inference bursts yield to
 the animation loop.  Requests are spaced out, the chat model's CPU thread count is capped
 (OllamaResourceCap), and the model is unloaded after a short idle window (OllamaKeepAliveSec)

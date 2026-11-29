@@ -51,7 +51,7 @@ public class DebugWindow extends javax.swing.JFrame
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
 
-        lblShimejiX.setText("Shimeji X");
+        lblShimejiX.setText("Mascot X");
 
         lblShimejiXValue.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         lblShimejiXValue.setText("N/A");
@@ -59,7 +59,7 @@ public class DebugWindow extends javax.swing.JFrame
         lblShimejiYValue.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         lblShimejiYValue.setText("N/A");
 
-        lblShimejiY.setText("Shimeji Y");
+        lblShimejiY.setText("Mascot Y");
 
         lblWindowX.setText("Window X");
 

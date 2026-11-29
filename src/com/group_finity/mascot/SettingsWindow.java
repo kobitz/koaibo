@@ -1293,7 +1293,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
 
-        chkAlwaysShowShimejiChooser.setText("Always Show Shimeji Chooser");
+        chkAlwaysShowShimejiChooser.setText("Always Show Choose Mascot");
         chkAlwaysShowShimejiChooser.addItemListener(new java.awt.event.ItemListener()
         {
             public void itemStateChanged(java.awt.event.ItemEvent evt)
@@ -2730,7 +2730,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 // Apply to all live bubbles immediately
                 for( com.group_finity.mascot.Mascot m : Main.getInstance().getManager().getMascotList() )
                     m.applyBubbleSettings();
-                properties.store( output, "Shimeji-ee Configuration Options" );
+                properties.store( output, "koaibo Configuration Options" );
             }
             finally
             {

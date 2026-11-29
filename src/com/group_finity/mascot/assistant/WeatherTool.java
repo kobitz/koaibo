@@ -167,7 +167,7 @@ public class WeatherTool
         final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setConnectTimeout( CONNECT_MS );
         conn.setReadTimeout( READ_MS );
-        conn.setRequestProperty( "User-Agent", "Shimeji/1.0" );
+        conn.setRequestProperty( "User-Agent", "koaibo/1.0" );
         conn.connect();
         if( conn.getResponseCode() != 200 ) return null;
         final InputStream in = conn.getInputStream();
