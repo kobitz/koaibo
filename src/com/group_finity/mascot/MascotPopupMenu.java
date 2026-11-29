@@ -37,6 +37,7 @@ import java.util.ResourceBundle;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.SwingUtilities;
@@ -108,16 +109,6 @@ final class MascotPopupMenu
             public void popupMenuWillBecomeVisible( final PopupMenuEvent e )
             {
                 m.setAnimating( false );
-            }
-        } );
-
-        // "Another One!" menu item
-        final JMenuItem increaseMenu = new JMenuItem( languageBundle.getString( "CallAnother" ) );
-        increaseMenu.addActionListener( new ActionListener( )
-        {
-            public void actionPerformed( final ActionEvent event )
-            {
-                Main.getInstance( ).createMascot( m.imageSet );
             }
         } );
 
@@ -556,12 +547,13 @@ final class MascotPopupMenu
         final JMenu toolsMenu = new JMenu( "Desktop & Tools" );
         toolsMenu.add( restoreMenu );
         toolsMenu.add( debugMenu );
+        toolsMenu.addSeparator();
+        toolsMenu.add( tooltipMenu );
+        toolsMenu.add( saveLocationMenu );
+        toolsMenu.add( manualOnlyMenu );
 
-        popup.add( increaseMenu );
-        popup.add( new JSeparator( ) );
         popup.add( toolsMenu );
-        popup.add( tooltipMenu );
-        // Per-image-set sound-effect volume (0-100%) in the main menu, under the tooltip toggle.
+        // Per-image-set sound-effect volume (0-100%) stays in the main menu.
         // Persisted as Volume.imageset.<name>. Uses MenuSlider so dragging it does not dismiss the
         // popup. Applied live at playback; written to disk only when the drag settles.
         int initVolPct;
@@ -600,8 +592,6 @@ final class MascotPopupMenu
             popup.add( allowedSubmenu );
         popup.add( personalFilterSubmenu );
         popup.add( new JSeparator( ) );
-        popup.add( saveLocationMenu );
-        popup.add( manualOnlyMenu );
         // Assistant mode toggle — lets the mascot respond to left-clicks via local LLM
         final JCheckBoxMenuItem assistantModeMenu = new JCheckBoxMenuItem( "Assistant Mode", m.assistantMode );
         assistantModeMenu.addItemListener( new ItemListener( )
@@ -654,7 +644,7 @@ final class MascotPopupMenu
                 }
             }
         } );
-        popup.add( assistantModeMenu );
+        toolsMenu.add( assistantModeMenu );
         popup.add( pauseMenu );
 
         final boolean currentAlwaysOnTop = Boolean.parseBoolean(
@@ -671,7 +661,7 @@ final class MascotPopupMenu
                 m.applyAlwaysOnTop( );
             }
         } );
-        popup.add( alwaysOnTopMenu );
+        toolsMenu.add( alwaysOnTopMenu );
         popup.add( new JSeparator( ) );
         popup.add( disposeMenu );
         final JMenu dismissOptions = new JMenu( "More Dismiss Options" );
@@ -681,11 +671,17 @@ final class MascotPopupMenu
         dismissOptions.add( closeMenu );
         popup.add( dismissOptions );
 
-        // A compact, non-interactive companion card anchors the menu without
-        // changing the command order, submenus, or custom volume slider.
+        // The identity card doubles as Call Another; make its entire surface
+        // clickable so both the portrait and name work as the same shortcut.
         final String mascotName = m.getImageSet();
-        popup.insert( MenuStyle.mascotHeader( mascotName, mascotName,
-                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36 ), 0 );
+        final JPanel identityCard = MenuStyle.mascotHeader( mascotName, mascotName,
+                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36 );
+        MenuStyle.makeHeaderClickable( identityCard, languageBundle.getString( "CallAnother" ), () ->
+        {
+            popup.setVisible( false );
+            Main.getInstance().createMascot( m.imageSet );
+        } );
+        popup.insert( identityCard, 0 );
         MenuStyle.popup( popup );
 
         m.getWindow( ).asComponent( ).requestFocus( );

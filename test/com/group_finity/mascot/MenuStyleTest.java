@@ -1,8 +1,12 @@
 package com.group_finity.mascot;
 
+import java.awt.BorderLayout;
+import java.awt.Cursor;
 import java.awt.Graphics2D;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -74,7 +78,46 @@ public final class MenuStyleTest
                     "off-center sprite art is centered without its empty canvas" );
             action.doClick();
             check( invoked[0] == 1, "restyling preserves action handlers" );
+
+            final JPanel identity = MenuStyle.mascotHeader( "__missing_test_sprite__",
+                    "koaibo", "MASCOT 2 | ACTIVE", 36 );
+            final int[] spawned = { 0 };
+            MenuStyle.makeHeaderClickable( identity, "Call Another", () -> spawned[0]++ );
+            final BorderLayout identityLayout = (BorderLayout) identity.getLayout();
+            final JLabel thumbnail = (JLabel) identityLayout.getLayoutComponent( BorderLayout.WEST );
+            final JPanel identityLabels = (JPanel) identityLayout.getLayoutComponent( BorderLayout.CENTER );
+            final JLabel identityName = (JLabel) identityLabels.getComponent( 1 );
+            final JLabel identityDetail = (JLabel) identityLabels.getComponent( 2 );
+            check( identity.getCursor().getType() == Cursor.HAND_CURSOR
+                    && thumbnail.getCursor().getType() == Cursor.HAND_CURSOR
+                    && identityName.getCursor().getType() == Cursor.HAND_CURSOR
+                    && identityDetail.getCursor().getType() == Cursor.HAND_CURSOR,
+                    "the whole identity card advertises a clickable link" );
+            check( "Call Another".equals( thumbnail.getToolTipText() )
+                    && "Call Another".equals( identityName.getToolTipText() ),
+                    "portrait and name share the localized action hint" );
+            identityName.dispatchEvent( mouse( identityName, MouseEvent.MOUSE_ENTERED, MouseEvent.NOBUTTON ) );
+            check( identityName.getForeground().equals( SettingsLook.ACCENT )
+                    && identity.getBackground().equals( SettingsLook.SELECTED ),
+                    "hover highlights the name and card" );
+            identityName.dispatchEvent( mouse( identityName, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1 ) );
+            thumbnail.dispatchEvent( mouse( thumbnail, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON1 ) );
+            check( spawned[0] == 2, "name and thumbnail trigger the same spawn action" );
+            identityDetail.dispatchEvent( mouse( identityDetail, MouseEvent.MOUSE_CLICKED, MouseEvent.BUTTON3 ) );
+            check( spawned[0] == 2, "right-clicking the identity card does not spawn" );
+            identity.dispatchEvent( new MouseEvent( identity, MouseEvent.MOUSE_EXITED,
+                    System.currentTimeMillis(), 0, -10, -10, 0, false ) );
+            check( identityName.getForeground().equals( SettingsLook.TEXT )
+                    && identity.getBackground().equals( SettingsLook.RAIL ),
+                    "the hover style resets on exit" );
         } );
         System.out.println( "MenuStyleTest: " + checks + "/" + checks + " passed" );
+    }
+
+
+    private static MouseEvent mouse( final java.awt.Component source, final int type, final int button )
+    {
+        return new MouseEvent( source, type, System.currentTimeMillis(), 0, 2, 2,
+                type == MouseEvent.MOUSE_CLICKED ? 1 : 0, false, button );
     }
 }

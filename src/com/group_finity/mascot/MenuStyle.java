@@ -3,6 +3,8 @@ package com.group_finity.mascot;
 import java.awt.BorderLayout;
 import java.awt.BasicStroke;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -14,6 +16,8 @@ import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -59,6 +63,8 @@ public final class MenuStyle
     private static final Image BRAND_SOURCE = findBrandSource();
     private static final int CORNER_RADIUS = 14;
     private static final String ROUNDED_POPUP_KEY = "koaibo.roundedPopup";
+    private static final String HEADER_TITLE_KEY = "koaibo.header.title";
+    private static final String HEADER_SUBTITLE_KEY = "koaibo.header.subtitle";
     private static final Map<String, Icon> MASCOT_THUMBNAILS = new ConcurrentHashMap<>();
     private static final Set<String> THUMBNAILS_LOADING = ConcurrentHashMap.newKeySet();
     private static final ExecutorService THUMBNAIL_WORKER = Executors.newSingleThreadExecutor( task ->
@@ -101,8 +107,61 @@ public final class MenuStyle
         labels.add( subtitle );
         labels.add( Box.createVerticalGlue() );
         result.add( labels, BorderLayout.CENTER );
+        result.putClientProperty( HEADER_TITLE_KEY, title );
+        result.putClientProperty( HEADER_SUBTITLE_KEY, subtitle );
         result.setFocusable( false );
         return result;
+    }
+
+    /** Make the whole companion identity card a spawn shortcut, including its child labels and art. */
+    static void makeHeaderClickable( final JPanel header, final String actionLabel, final Runnable onClick )
+    {
+        final JLabel title = (JLabel) header.getClientProperty( HEADER_TITLE_KEY );
+        final JLabel subtitle = (JLabel) header.getClientProperty( HEADER_SUBTITLE_KEY );
+        final MouseAdapter clickHandler = new MouseAdapter()
+        {
+            private void setHovered( final boolean hovered )
+            {
+                header.setBackground( hovered ? SettingsLook.SELECTED : SettingsLook.RAIL );
+                title.setForeground( hovered ? SettingsLook.ACCENT : SettingsLook.TEXT );
+                subtitle.setForeground( hovered ? SettingsLook.TEXT : SettingsLook.MUTED );
+                header.repaint();
+            }
+
+            @Override public void mouseEntered( final MouseEvent event )
+            {
+                setHovered( true );
+            }
+
+            @Override public void mouseExited( final MouseEvent event )
+            {
+                // Moving between the thumbnail, labels and surrounding panel must
+                // not flicker the hover treatment off between child components.
+                final Component source = (Component) event.getSource();
+                final java.awt.Point withinHeader = SwingUtilities.convertPoint(
+                        source, event.getPoint(), header );
+                if( !header.contains( withinHeader ) ) setHovered( false );
+            }
+
+            @Override public void mouseClicked( final MouseEvent event )
+            {
+                if( SwingUtilities.isLeftMouseButton( event ) ) onClick.run();
+            }
+        };
+        installHeaderClickTarget( header, clickHandler, actionLabel );
+        header.getAccessibleContext().setAccessibleDescription( actionLabel );
+    }
+
+    private static void installHeaderClickTarget( final Component component,
+                                                  final MouseAdapter clickHandler,
+                                                  final String tooltip )
+    {
+        component.setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) );
+        component.addMouseListener( clickHandler );
+        if( component instanceof JComponent view ) view.setToolTipText( tooltip );
+        if( component instanceof Container container )
+            for( final Component child : container.getComponents() )
+                installHeaderClickTarget( child, clickHandler, tooltip );
     }
 
     /** Swap the brand mark for the actual character art once its thumbnail is ready. */

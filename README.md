@@ -20,12 +20,12 @@ Mascots are animated sprites rendered as borderless, always-on-top windows, move
 
 **Right-click any mascot** for its menu:
 
-- **Call Another** — spawn another of that character.
+- **Mascot name or portrait** — click the identity card at the top to call another of that character; the name highlights on hover.
 - **Set Behaviour** — directly trigger any animation/behavior (sit, climb, jump, and so on).
-- **Desktop & Tools** — restore windows moved by mascots or reveal statistics.
+- **Desktop & Tools** — restore windows, reveal statistics, and toggle Tooltip, Save Location, Manual Only, Assistant Mode, or Always On Top for this mascot.
 - **Dismiss** — remove that one. Clicking anywhere else closes the menu.
 - **More Dismiss Options** — remove others of the same set, everyone except this mascot, or all mascots.
-- …plus this fork's extras: a tooltip toggle, a per-character sound-effects volume slider, and the AI **assistant mode** toggle with its personal-behaviour checkboxes.
+- …plus a per-character sound-effects volume slider and personal-behaviour checkboxes; less-used toggles live under Desktop & Tools.
 
 **The system-tray icon** manages all active mascots: add mascots, open the **Mascot Library** (choose installed mascots or discover/import new ones), *Reduce to One*, *Restore Windows*, *Allowed Behaviours* (globally enable or disable individual behaviors), open *Settings*, and quit (the classic "Bye bye"). Sets that carry a `hidden.txt` marker (see *Making your own*) don't appear in the library's Installed list or get picked by *Call Mascot*.
 
