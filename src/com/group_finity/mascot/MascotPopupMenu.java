@@ -608,6 +608,12 @@ final class MascotPopupMenu
             }
             faceMenu.add(expressionMenu);
             faceMenu.add(colorMenu);
+            javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
+                "Automatic reactions (all Koaibos)",m.isFaceReactionsEnabled());
+            reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(
+                reactionsMenu.isSelected()));
+            faceMenu.addSeparator();
+            faceMenu.add(reactionsMenu);
             toolsMenu.addSeparator();
             toolsMenu.add(faceMenu);
         }

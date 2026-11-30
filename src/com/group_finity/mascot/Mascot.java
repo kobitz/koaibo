@@ -145,6 +145,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
     volatile String faceExpression = "ORIGINAL";
     volatile FaceColorSource faceColorSource = FaceColorSource.CPU_TEMP;
+    private final com.group_finity.mascot.image.FaceReactionEngine faceReactionEngine;
+    private String faceReactionExpression;
+    private static final java.util.concurrent.ConcurrentHashMap<String,
+        com.group_finity.mascot.image.FaceReactionEngine.Config> FACE_REACTION_CONFIGS =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private double smoothedFaceSensor = Double.NaN;
     private long nextFaceSensorSample;
     private FaceColorSource lastFaceColorSource = FaceColorSource.CPU_TEMP;
@@ -534,6 +539,21 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+
+        if("koaibo".equalsIgnoreCase(imageSet)) {
+            var config=FACE_REACTION_CONFIGS.computeIfAbsent(imageSet, set -> {
+                try { return com.group_finity.mascot.image.FaceReactionEngine.load(
+                    java.nio.file.Path.of("img",set,"conf","face-reactions.xml")); }
+                catch(Exception e) {
+                    log.log(Level.WARNING,"Could not load Koaibo face reactions",e);
+                    return new com.group_finity.mascot.image.FaceReactionEngine.Config(
+                        1000,8500,1800,3600,java.util.List.of());
+                }
+            });
+            faceReactionEngine=new com.group_finity.mascot.image.FaceReactionEngine(
+                config,new java.util.Random());
+        } else faceReactionEngine=null;
+
 
         // Restore the image-set default. Pinned mascots may override this with
         // their stable saved slot when Main calls setPinnedKey() after spawn.
@@ -1095,6 +1115,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( )
     {
+        if(isAnimating() && faceReactionEngine!=null && isFaceReactionsEnabled()) {
+            faceReactionExpression=faceReactionEngine.tick(System.currentTimeMillis(),()->
+                com.group_finity.mascot.image.FaceReactionEngine.sharedSensors(
+                    System.currentTimeMillis(),()->new com.group_finity.mascot.image.FaceReactionEngine.Sensors(
+                        environment.getCpuTemp(),environment.getCpuLoad(),
+                        environment.getGpuLoad(),environment.getRamLoad())));
+        } else faceReactionExpression=null;
         if( isPreviewFrozen( ) && getBehavior( ) != null )
         {
             tickMovieMode( );
@@ -2094,7 +2121,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * Nested actions inherit an outer Expression unless they specify another. */
     private String getEffectiveFaceExpression( )
     {
-        String result = faceExpression;
+        String result = faceReactionExpression!=null ? faceReactionExpression : faceExpression;
         if( !( behavior instanceof com.group_finity.mascot.behavior.UserBehavior user ) )
             return result;
         com.group_finity.mascot.action.Action active = user.getAction();
@@ -2525,6 +2552,20 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if(source==null) return;
         faceColorSource=source;
         persistFacePreferences();
+    }
+
+    void selectFaceReactionsEnabled(boolean enabled)
+    {
+        if(!enabled) faceReactionExpression=null;
+        Main.getInstance().getProperties().setProperty(
+            "FaceReactions.imageset."+imageSet,Boolean.toString(enabled));
+        Main.getInstance().updateConfigFile();
+    }
+
+    boolean isFaceReactionsEnabled()
+    {
+        return Boolean.parseBoolean(Main.getInstance().getProperties().getProperty(
+            "FaceReactions.imageset."+imageSet,"true"));
     }
 
     /** Returns the name of the current UserBehavior, or null if unavailable. */

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Frequencies are expected events/minute before cooldown; Boost is added
+     only while Sensor exceeds Above, or while every available sensor is calm.
+     Rules affect LED expressions only, never movement or saved selections. -->
+<FaceReactions CheckMs="1000" CooldownMs="8500"
+               MinDurationMs="1800" MaxDurationMs="3600">
+    <Reaction Expression="NEUTRAL"   Frequency="0.15" />
+    <Reaction Expression="RELAXED"   Frequency="0.55" />
+    <Reaction Expression="SAD"       Frequency="0.10" />
+    <Reaction Expression="HAPPY"     Frequency="0.55" Sensor="CALM" Boost="2.8" />
+    <Reaction Expression="ANGRY"     Frequency="0.15" Sensor="CPU_TEMP" Above="75" Boost="7.0" />
+    <Reaction Expression="SQUINT"    Frequency="0.20" Sensor="GPU_USAGE" Above="50" Boost="6.0" />
+    <Reaction Expression="SLEEPY"    Frequency="0.20" Sensor="RAM_USAGE" Above="80" Boost="5.5" />
+    <Reaction Expression="SURPRISED" Frequency="0.20" Sensor="CPU_USAGE" Above="60" Boost="6.0" />
+    <Reaction Expression="WARNING"   Frequency="0.03" Sensor="CPU_TEMP" Above="82" Boost="4.0" />
+</FaceReactions>
