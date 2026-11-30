@@ -146,15 +146,24 @@ public final class DynamicFace {
                 float centerX = (lo + hi) * .5f;
                 float eyeHeight = maxY - minY;
                 if( expression == Expression.HAPPY ) {
-                    // Narrow separate closed-eye arcs, rather than a connected
-                    // wave across both eyes. Retain spacing even when squashed.
-                    float inset = Math.max(1.2f, (hi-lo)*.18f);
-                    float width = Math.max(1.2f, (hi-lo)*.19f);
+                    // Match the wider, rounded ^-shaped eyes in shime86.png.
+                    // A soft glow and a thicker stroke read better at native
+                    // mascot size while the detected centers keep them separate.
+                    float spread = Math.max(1.5f, (hi-lo+1)*.22f);
+                    float width = Math.max(1.8f, (hi-lo+1)*.30f);
+                    QuadCurve2D.Float arc = new QuadCurve2D.Float(
+                        lo - spread, minY + eyeHeight*.79f,
+                        centerX, minY - eyeHeight*.18f,
+                        hi + spread, minY + eyeHeight*.79f);
+                    g.setColor(new Color(target.getRed(), target.getGreen(),
+                        target.getBlue(), 75));
+                    g.setStroke(new BasicStroke(width+2.0f, BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND));
+                    g.draw(arc);
+                    g.setColor(target);
                     g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND,
                         BasicStroke.JOIN_ROUND));
-                    g.draw(new QuadCurve2D.Float(lo + inset, minY + eyeHeight*.68f,
-                        centerX, minY + eyeHeight*.07f,
-                        hi - inset, minY + eyeHeight*.68f));
+                    g.draw(arc);
                 } else if( expression == Expression.WARNING && eye == 0 ) {
                     float width = Math.max(1.5f, (hi-lo)*.24f);
                     g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND,
