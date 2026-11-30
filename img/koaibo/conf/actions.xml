@@ -26,7 +26,7 @@
 
 		<Action Name="Run" Type="Move" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-2,0" Duration="4"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-6,0" Duration="3"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-9,0" Duration="4"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-11,0" Duration="4"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-2,0" Duration="3"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-9,0" Duration="5"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-6,0" Duration="5"/></Animation>
+                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-2,0" Duration="4"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-6,0" Duration="3"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-9,0" Duration="4"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-11,0" Duration="4"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-2,0" Duration="3"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-7,0" Duration="5"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-6,0" Duration="5"/></Animation>
 		</Action>
 
 		<Action Name="Dash" Type="Move" BorderType="Floor">
