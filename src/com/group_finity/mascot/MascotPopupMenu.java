@@ -551,6 +551,29 @@ final class MascotPopupMenu
         toolsMenu.add( saveLocationMenu );
         toolsMenu.add( manualOnlyMenu );
 
+        // Per-mascot prototype controls: independent facial expression while
+        // standing, walking or running. Kept inside Desktop & Tools for now.
+        if( "koaibo".equalsIgnoreCase( m.getImageSet() ) )
+        {
+            final JMenu faceMenu = new JMenu( "LED Face (experimental)" );
+            final javax.swing.ButtonGroup faceGroup = new javax.swing.ButtonGroup();
+            for( Mascot.FaceMode mode : Mascot.FaceMode.values() )
+            {
+                String label = switch(mode) {
+                    case CPU_HEAT -> "CPU temperature (automatic)";
+                    case NEUTRAL -> "Neutral blue";
+                    case HAPPY -> "Happy eyes";
+                };
+                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
+                    label, m.faceMode == mode );
+                option.addActionListener(e -> m.faceMode = mode);
+                faceGroup.add(option);
+                faceMenu.add(option);
+            }
+            toolsMenu.addSeparator();
+            toolsMenu.add(faceMenu);
+        }
+
         popup.add( toolsMenu );
         // Per-image-set sound-effect volume (0-100%) stays in the main menu.
         // Persisted as Volume.imageset.<name>. Uses MenuSlider so dragging it does not dismiss the

@@ -65,6 +65,7 @@ import com.group_finity.mascot.environment.MascotEnvironment;
 import com.group_finity.mascot.exception.CantBeAliveException;
 import com.group_finity.mascot.hotspot.Hotspot;
 import com.group_finity.mascot.image.ImagePairs;
+import com.group_finity.mascot.image.DynamicFace;
 import com.group_finity.mascot.image.MascotImage;
 import com.group_finity.mascot.image.NativeImage;
 import com.group_finity.mascot.image.TranslucentWindow;
@@ -138,6 +139,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * Image to display.
      */
     private MascotImage image = null;
+
+    // Koaibo face prototype: the body animation remains authoritative.
+    // The mode belongs to this mascot, so clones can show different expressions.
+    enum FaceMode { CPU_HEAT, NEUTRAL, HAPPY }
+    volatile FaceMode faceMode = FaceMode.CPU_HEAT;
+    private double smoothedFaceTemp = Double.NaN;
+    private long nextFaceTempSample;
 
     private double currentScale = 1.0;
     private MascotImage lastScaledImage = null;
@@ -1622,6 +1630,33 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastBaseImageHeight = -1;
                     lastBaseImageWidth  = -1;
                     lastDisplayScale = 0.0;
+                }
+
+                // Eye variants are prepared once for each frame/expression/temperature
+                // bucket and shared across clones. Apply AFTER scaling to preserve
+                // existing anchor positions and support dynamic resize.
+                if( DynamicFace.supports( getImageSet(), getImage() ) )
+                {
+                    DynamicFace.Expression face = DynamicFace.Expression.NEUTRAL;
+                    int colorStep = 0;
+                    if( faceMode == FaceMode.HAPPY )
+                        face = DynamicFace.Expression.HAPPY;
+                    else if( faceMode == FaceMode.CPU_HEAT )
+                    {
+                        long now = System.currentTimeMillis();
+                        if( now >= nextFaceTempSample )
+                        {
+                            double observed = getEnvironment().getCpuTemp();
+                            if( observed >= 0 && Double.isFinite(observed) )
+                                smoothedFaceTemp = Double.isNaN(smoothedFaceTemp) ? observed
+                                    : smoothedFaceTemp * .8 + observed * .2;
+                            else smoothedFaceTemp = Double.NaN;
+                            nextFaceTempSample = now + 500;
+                        }
+                        colorStep = DynamicFace.heatStep(smoothedFaceTemp);
+                        face = DynamicFace.heatExpression(smoothedFaceTemp);
+                    }
+                    displayImage = DynamicFace.variant(displayImage, face, colorStep);
                 }
 
                 publishCollision( displayImage, bounds );
