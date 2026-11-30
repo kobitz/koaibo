@@ -53,8 +53,11 @@ public final class DynamicFace {
         return Math.max(0, Math.min(HEAT_STEPS, (int) Math.round(celsius - 50)));
     }
 
-    public static Expression heatExpression(double celsius) {
-        return celsius >= 90 ? Expression.WARNING : Expression.NEUTRAL;
+    /** Generic percentage tracking: the same five-color ramp over 0..100%. */
+    public static int usageStep(double percentage) {
+        if( !Double.isFinite(percentage) || percentage < 0 ) return 0;
+        return Math.max(0, Math.min(HEAT_STEPS,
+            (int) Math.round(percentage * HEAT_STEPS / 100.0)));
     }
 
     public static Color heatColor(int step) {

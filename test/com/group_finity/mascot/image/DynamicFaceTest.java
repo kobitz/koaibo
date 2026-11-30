@@ -32,10 +32,10 @@ public final class DynamicFaceTest {
         check(DynamicFace.heatStep(71) == 21, "71C is orange");
         check(DynamicFace.heatStep(78) == 28, "78C is red");
         check(DynamicFace.heatStep(150) == 28, "heat is clamped");
-        check(DynamicFace.heatExpression(89) == DynamicFace.Expression.NEUTRAL,
-            "below warning threshold");
-        check(DynamicFace.heatExpression(90) == DynamicFace.Expression.WARNING,
-            "warning threshold");
+        check(DynamicFace.usageStep(0) == 0, "idle usage is blue");
+        check(DynamicFace.usageStep(50) == 14, "midrange usage is yellow");
+        check(DynamicFace.usageStep(100) == 28, "full usage is red");
+        check(DynamicFace.usageStep(-1) == 0, "unavailable sensor stays blue");
 
         for(int frame : new int[] {1, 2, 3, 4, 25, 26, 27, 28, 29, 30, 31}) {
             BufferedImage original = ImageIO.read(new File("img/koaibo/shime" + frame + ".png"));

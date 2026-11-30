@@ -140,12 +140,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     private MascotImage image = null;
 
-    // Koaibo face prototype: the body animation remains authoritative.
-    // The mode belongs to this mascot, so clones can show different expressions.
-    enum FaceMode { CPU_HEAT, NEUTRAL, HAPPY }
-    volatile FaceMode faceMode = FaceMode.CPU_HEAT;
-    private double smoothedFaceTemp = Double.NaN;
-    private long nextFaceTempSample;
+    // Face shape and LED color are independent per mascot. The body animation
+    // remains authoritative; clones can have distinct faces and sensor colors.
+    enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
+    volatile DynamicFace.Expression faceExpression = DynamicFace.Expression.NEUTRAL;
+    volatile FaceColorSource faceColorSource = FaceColorSource.CPU_TEMP;
+    private double smoothedFaceSensor = Double.NaN;
+    private long nextFaceSensorSample;
+    private FaceColorSource lastFaceColorSource = FaceColorSource.CPU_TEMP;
 
     private double currentScale = 1.0;
     private MascotImage lastScaledImage = null;
@@ -1632,31 +1634,42 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastDisplayScale = 0.0;
                 }
 
-                // Eye variants are prepared once for each frame/expression/temperature
+                // Eye variants are prepared once for each frame/expression/color
                 // bucket and shared across clones. Apply AFTER scaling to preserve
                 // existing anchor positions and support dynamic resize.
                 if( DynamicFace.supports( getImageSet(), getImage() ) )
                 {
-                    DynamicFace.Expression face = DynamicFace.Expression.NEUTRAL;
                     int colorStep = 0;
-                    if( faceMode == FaceMode.HAPPY )
-                        face = DynamicFace.Expression.HAPPY;
-                    else if( faceMode == FaceMode.CPU_HEAT )
+                    FaceColorSource source = faceColorSource;
+                    if( source != lastFaceColorSource )
+                    {
+                        lastFaceColorSource = source;
+                        smoothedFaceSensor = Double.NaN;
+                        nextFaceSensorSample = 0;
+                    }
+                    if( source != FaceColorSource.BLUE )
                     {
                         long now = System.currentTimeMillis();
-                        if( now >= nextFaceTempSample )
+                        if( now >= nextFaceSensorSample )
                         {
-                            double observed = getEnvironment().getCpuTemp();
+                            double observed = switch(source) {
+                                case CPU_TEMP -> getEnvironment().getCpuTemp();
+                                case CPU_LOAD -> getEnvironment().getCpuLoad();
+                                case RAM_LOAD -> getEnvironment().getRamLoad();
+                                case GPU_LOAD -> getEnvironment().getGpuLoad();
+                                case BLUE -> -1;
+                            };
                             if( observed >= 0 && Double.isFinite(observed) )
-                                smoothedFaceTemp = Double.isNaN(smoothedFaceTemp) ? observed
-                                    : smoothedFaceTemp * .8 + observed * .2;
-                            else smoothedFaceTemp = Double.NaN;
-                            nextFaceTempSample = now + 500;
+                                smoothedFaceSensor = Double.isNaN(smoothedFaceSensor) ? observed
+                                    : smoothedFaceSensor * .8 + observed * .2;
+                            else smoothedFaceSensor = Double.NaN;
+                            nextFaceSensorSample = now + 500;
                         }
-                        colorStep = DynamicFace.heatStep(smoothedFaceTemp);
-                        face = DynamicFace.heatExpression(smoothedFaceTemp);
+                        colorStep = source == FaceColorSource.CPU_TEMP
+                            ? DynamicFace.heatStep(smoothedFaceSensor)
+                            : DynamicFace.usageStep(smoothedFaceSensor);
                     }
-                    displayImage = DynamicFace.variant(displayImage, face, colorStep);
+                    displayImage = DynamicFace.variant(displayImage, faceExpression, colorStep);
                 }
 
                 publishCollision( displayImage, bounds );

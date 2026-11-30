@@ -551,25 +551,45 @@ final class MascotPopupMenu
         toolsMenu.add( saveLocationMenu );
         toolsMenu.add( manualOnlyMenu );
 
-        // Per-mascot prototype controls: independent facial expression while
-        // standing, walking or running. Kept inside Desktop & Tools for now.
+        // Face shape and sensor-driven eye color are independent per mascot.
         if( "koaibo".equalsIgnoreCase( m.getImageSet() ) )
         {
             final JMenu faceMenu = new JMenu( "LED Face (experimental)" );
-            final javax.swing.ButtonGroup faceGroup = new javax.swing.ButtonGroup();
-            for( Mascot.FaceMode mode : Mascot.FaceMode.values() )
+            final JMenu expressionMenu = new JMenu( "Expression" );
+            final javax.swing.ButtonGroup expressionGroup = new javax.swing.ButtonGroup();
+            for( com.group_finity.mascot.image.DynamicFace.Expression expression
+                : com.group_finity.mascot.image.DynamicFace.Expression.values() )
             {
-                String label = switch(mode) {
-                    case CPU_HEAT -> "CPU temperature (automatic)";
-                    case NEUTRAL -> "Neutral blue";
+                String label = switch(expression) {
+                    case NEUTRAL -> "Neutral";
                     case HAPPY -> "Happy eyes";
+                    case WARNING -> "Exclamation (!)";
                 };
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
-                    label, m.faceMode == mode );
-                option.addActionListener(e -> m.faceMode = mode);
-                faceGroup.add(option);
-                faceMenu.add(option);
+                    label, m.faceExpression == expression );
+                option.addActionListener(e -> m.faceExpression = expression);
+                expressionGroup.add(option);
+                expressionMenu.add(option);
             }
+            final JMenu colorMenu = new JMenu( "Eye Color" );
+            final javax.swing.ButtonGroup colorGroup = new javax.swing.ButtonGroup();
+            for( Mascot.FaceColorSource source : Mascot.FaceColorSource.values() )
+            {
+                String label = switch(source) {
+                    case BLUE -> "Default blue";
+                    case CPU_TEMP -> "CPU temperature (50–78°C)";
+                    case CPU_LOAD -> "CPU usage (0–100%)";
+                    case RAM_LOAD -> "RAM usage (0–100%)";
+                    case GPU_LOAD -> "GPU usage (0–100%)";
+                };
+                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
+                    label, m.faceColorSource == source );
+                option.addActionListener(e -> m.faceColorSource = source);
+                colorGroup.add(option);
+                colorMenu.add(option);
+            }
+            faceMenu.add(expressionMenu);
+            faceMenu.add(colorMenu);
             toolsMenu.addSeparator();
             toolsMenu.add(faceMenu);
         }
