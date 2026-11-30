@@ -222,7 +222,7 @@ public final class SettingsNavigation extends JPanel
         return new RobotIcon(); // portable fallback if img/ is unavailable
     }
 
-    private static final class CategoryRenderer extends DefaultListCellRenderer
+    private final class CategoryRenderer extends DefaultListCellRenderer
     {
         private boolean selected;
 
@@ -235,7 +235,8 @@ public final class SettingsNavigation extends JPanel
             setOpaque( false );
             setForeground( isSelected ? SettingsLook.ACCENT : SettingsLook.TEXT );
             setFont( list.getFont().deriveFont( isSelected ? Font.BOLD : Font.PLAIN ) );
-            setIcon( new NavigationIcon( index, isSelected ) );
+            setIcon( pageIcon( index >= 0 && index < pageKeys.size()
+                    ? pageKeys.get( index ) : "", isSelected ) );
             setIconTextGap( 14 );
             setBorder( BorderFactory.createEmptyBorder( 0, 15, 0, 6 ) );
             return this;
@@ -258,14 +259,20 @@ public final class SettingsNavigation extends JPanel
         }
     }
 
+    /** Stable page keys, not row positions: the library shares this navigation shell. */
+    static Icon pageIcon( final String key, final boolean selected )
+    {
+        return new NavigationIcon( key, selected );
+    }
+
     private static final class NavigationIcon implements Icon
     {
-        private final int index;
-        private final Color color;
-        NavigationIcon( final int index, final boolean selected )
+        private final String key;
+        private final boolean selected;
+        NavigationIcon( final String key, final boolean selected )
         {
-            this.index = index;
-            color = selected ? SettingsLook.ACCENT : SettingsLook.MUTED;
+            this.key = key;
+            this.selected = selected;
         }
         @Override public int getIconWidth() { return 17; }
         @Override public int getIconHeight() { return 17; }
@@ -275,33 +282,78 @@ public final class SettingsNavigation extends JPanel
             g2.translate( x, y );
             g2.setRenderingHint( RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON );
-            g2.setColor( color );
-            g2.setStroke( new java.awt.BasicStroke( 1.8f ) );
-            if( index == 3 )
+            g2.setColor( selected ? SettingsLook.ACCENT : SettingsLook.MUTED );
+            g2.setStroke( new java.awt.BasicStroke( 1.6f,
+                    java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND ) );
+            switch( key )
             {
-                g2.drawRoundRect( 1, 2, 15, 11, 3, 3 );
-                g2.drawLine( 4, 13, 7, 16 );
-                g2.drawLine( 7, 16, 9, 13 );
-            }
-            else if( index == 5 )
-            {
-                g2.drawRoundRect( 1, 1, 15, 14, 3, 3 );
-                g2.drawLine( 1, 5, 16, 5 );
-            }
-            else
-            {
-                g2.drawOval( 1, 1, 14, 14 );
-                if( index == 0 || index == 6 )
-                {
-                    g2.drawLine( 8, 4, 8, 12 );
-                    g2.drawLine( 4, 8, 12, 8 );
+                case "general" -> { // three adjustable controls
+                    for( final int row : new int[]{ 4, 8, 12 } ) g2.drawLine( 2, row, 15, row );
+                    for( final int[] knob : new int[][]{ { 6, 4 }, { 12, 8 }, { 8, 12 } } )
+                    {
+                        g2.setColor( SettingsLook.RAIL );
+                        g2.fillOval( knob[0] - 2, knob[1] - 2, 4, 4 );
+                        g2.setColor( selected ? SettingsLook.ACCENT : SettingsLook.MUTED );
+                        g2.drawOval( knob[0] - 2, knob[1] - 2, 4, 4 );
+                    }
                 }
-                else if( index == 7 )
-                {
-                    g2.drawLine( 8, 7, 8, 12 );
+                case "mascots" -> { // cat ears and LED visor
+                    g2.drawLine( 2, 7, 4, 2 );
+                    g2.drawLine( 4, 2, 7, 5 );
+                    g2.drawLine( 10, 5, 13, 2 );
+                    g2.drawLine( 13, 2, 15, 7 );
+                    g2.drawRoundRect( 2, 5, 13, 10, 5, 5 );
+                    g2.fillOval( 5, 9, 2, 4 );
+                    g2.fillOval( 10, 9, 2, 4 );
+                }
+                case "appearance" -> { // painter's palette
+                    g2.drawOval( 1, 1, 15, 15 );
+                    g2.drawArc( 9, 9, 6, 6, 5, 245 );
+                    g2.fillOval( 5, 3, 3, 3 );
+                    g2.fillOval( 10, 4, 3, 3 );
+                    g2.fillOval( 3, 9, 3, 3 );
+                }
+                case "chat" -> {
+                    g2.drawRoundRect( 1, 2, 15, 11, 4, 4 );
+                    g2.drawLine( 4, 13, 4, 16 );
+                    g2.drawLine( 4, 16, 8, 13 );
+                    g2.fillOval( 5, 7, 2, 2 );
+                    g2.fillOval( 10, 7, 2, 2 );
+                }
+                case "voice" -> { // microphone and stand
+                    g2.drawRoundRect( 6, 1, 5, 9, 5, 5 );
+                    g2.drawArc( 3, 3, 11, 11, 180, 180 );
+                    g2.drawLine( 8, 14, 8, 16 );
+                    g2.drawLine( 5, 16, 11, 16 );
+                }
+                case "desktop" -> {
+                    g2.drawRoundRect( 1, 2, 15, 11, 2, 2 );
+                    g2.drawLine( 8, 13, 8, 16 );
+                    g2.drawLine( 5, 16, 11, 16 );
+                }
+                case "advanced" -> { // wrench
+                    g2.drawArc( 8, 1, 8, 8, 75, 230 );
+                    g2.drawLine( 10, 8, 4, 14 );
+                    g2.drawLine( 7, 11, 13, 5 );
+                    g2.drawArc( 2, 12, 4, 4, 0, 360 );
+                }
+                case "about" -> {
+                    g2.drawOval( 1, 1, 15, 15 );
                     g2.fillOval( 7, 4, 2, 2 );
+                    g2.drawLine( 8, 8, 8, 12 );
                 }
-                else g2.drawArc( 4, 4, 8, 8, 30, 250 );
+                case "installed" -> { // installed library grid
+                    for( int row = 0; row < 2; row++ )
+                        for( int col = 0; col < 2; col++ )
+                            g2.drawRoundRect( 2 + col * 8, 2 + row * 8, 6, 6, 2, 2 );
+                }
+                case "discover" -> { // browse/search
+                    g2.drawOval( 2, 2, 10, 10 );
+                    g2.drawLine( 10, 11, 15, 16 );
+                    g2.drawLine( 7, 4, 7, 9 );
+                    g2.drawLine( 5, 6, 9, 6 );
+                }
+                default -> g2.drawOval( 2, 2, 13, 13 );
             }
             g2.dispose();
         }

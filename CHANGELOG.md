@@ -4,6 +4,8 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Clearer navigation:** Each Settings section and both Mascot Library pages have their own theme-aware icon.
+- **Readable disabled buttons:** Inactive *Call Another* labels remain legible across all four color themes.
 - **Redesigned interface:** Settings, the tray menu, mascot menus, dialogs and controls share one modern style. The NimROD theme library and its Theme Editor are gone. Redesign by Codex.
 - **Color themes** (Settings -> Appearance -> Color Themes): Koaibo Dark, Midnight Violet, Arctic Blue, Light or your own colors. Previews live; *Done* saves, *Cancel* restores.
 - **Settings has a sidebar** with eight pages, including a language selector and an Advanced page (bubble window reuse, Ollama keep-alive and CPU cap, log folder). Opening Settings no longer pauses the mascots.

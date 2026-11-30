@@ -2,12 +2,17 @@ package com.group_finity.mascot;
 
 import java.awt.Color;
 import java.awt.Image;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.HashSet;
+import java.util.Set;
 import javax.swing.JButton;
 import javax.swing.JEditorPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.JTabbedPane;
+import javax.swing.Icon;
 
 /** Headless smoke test for the settings sidebar's navigation and page ownership. */
 public final class SettingsNavigationTest
@@ -24,6 +29,30 @@ public final class SettingsNavigationTest
     {
         SwingUtilities.invokeAndWait( () ->
         {
+            // Icons belong to page identifiers (also used by the two-page Mascot Library),
+            // not their list positions. Shapes must stay distinct with every palette.
+            final String[] pageIds = { "general", "mascots", "appearance", "chat", "voice",
+                    "desktop", "advanced", "about", "installed", "discover" };
+            for( final AppearancePalettes.Palette palette : AppearancePalettes.PRESETS )
+            {
+                SettingsLook.applyPalette( palette );
+                final Set<Integer> silhouettes = new HashSet<>();
+                for( final String pageId : pageIds )
+                {
+                    final Icon icon = SettingsNavigation.pageIcon( pageId, false );
+                    check( icon.getIconWidth() == 17 && icon.getIconHeight() == 17,
+                            "navigation icons retain 17px layout for " + pageId );
+                    final BufferedImage pixels = new BufferedImage( 17, 17, BufferedImage.TYPE_INT_ARGB );
+                    final Graphics2D paint = pixels.createGraphics();
+                    icon.paintIcon( null, paint, 0, 0 );
+                    paint.dispose();
+                    final int fingerprint = java.util.Arrays.hashCode(
+                            pixels.getRGB( 0, 0, 17, 17, null, 0, 17 ) );
+                    check( silhouettes.add( fingerprint ), "distinct icon silhouette for " + pageId );
+                }
+            }
+            SettingsLook.applyPalette( AppearancePalettes.DARK );
+
             final Image brand = WindowSupport.brandImage();
             check( brand != null, "the cat-bot logo is available to settings and About" );
             check( brand.getWidth( null ) == 112 && brand.getHeight( null ) == 112,

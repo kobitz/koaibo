@@ -126,6 +126,34 @@ public final class MenuStyleTest
             buttonPaint.dispose();
             check( buttonPixels.getRGB( 10, 8 ) == SettingsLook.RAIL.getRGB(),
                     "dialog button uses a dark, non-gradient surface" );
+            for( final AppearancePalettes.Palette palette : AppearancePalettes.PRESETS )
+            {
+                SettingsLook.applyPalette( palette );
+                final JButton disabledCall = new JButton( "Call Another" );
+                disabledCall.setEnabled( false );
+                SettingsLook.styleButton( disabledCall, false );
+                disabledCall.setSize( 160, 34 );
+                final BufferedImage disabledPixels = new BufferedImage( 160, 34,
+                        BufferedImage.TYPE_INT_ARGB );
+                final Graphics2D disabledPaint = disabledPixels.createGraphics();
+                disabledCall.paint( disabledPaint );
+                disabledPaint.dispose();
+                final int visibleText = SettingsLook.disabledButtonTextColor().getRGB();
+                boolean paintedText = false;
+                for( int y = 5; y < 29 && !paintedText; y++ )
+                    for( int x = 10; x < 150; x++ )
+                        if( disabledPixels.getRGB( x, y ) == visibleText )
+                        {
+                            paintedText = true;
+                            break;
+                        }
+                check( paintedText, "disabled Call Another text uses legible theme color: " + palette.id() );
+                check( textContrast( SettingsLook.disabledButtonTextColor(), SettingsLook.OUTLINE ) >= 4.5,
+                        "disabled button text contrasts with its fill: " + palette.id() );
+                check( !disabledCall.isEnabled(), "disabled Call Another stays noninteractive" );
+            }
+            SettingsLook.applyPalette( AppearancePalettes.DARK );
+            AppLookAndFeel.applyPalette();
             check( SettingsLook.TEXT.equals( javax.swing.UIManager.getColor( "Label.foreground" ) ),
                     "standard dialogs inherit the modern palette" );
             SettingsLook.applyPalette( AppearancePalettes.LIGHT );
@@ -296,6 +324,26 @@ public final class MenuStyleTest
                     "the themed volume control preserves its value without a white frame" );
         } );
         System.out.println( "MenuStyleTest: " + checks + "/" + checks + " passed" );
+    }
+
+    private static double textContrast( final java.awt.Color a, final java.awt.Color b )
+    {
+        final double first = luminance( a ), second = luminance( b );
+        return ( Math.max( first, second ) + 0.05 ) / ( Math.min( first, second ) + 0.05 );
+    }
+
+    private static double luminance( final java.awt.Color color )
+    {
+        final int[] channels = { color.getRed(), color.getGreen(), color.getBlue() };
+        final double[] weights = { 0.2126, 0.7152, 0.0722 };
+        double sum = 0;
+        for( int i = 0; i < channels.length; i++ )
+        {
+            final double component = channels[i] / 255.0;
+            sum += weights[i] * ( component <= 0.04045 ? component / 12.92
+                    : Math.pow( ( component + 0.055 ) / 1.055, 2.4 ) );
+        }
+        return sum;
     }
 
 

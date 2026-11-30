@@ -8,6 +8,8 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -25,6 +27,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicGraphicsUtils;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import javax.swing.text.JTextComponent;
 
@@ -208,6 +211,14 @@ public final class SettingsLook
         if( size.height < 34 ) button.setPreferredSize( new Dimension( size.width, 34 ) );
     }
 
+    /** Slightly dimmer than regular text, but legible against the disabled outline fill. */
+    static Color disabledButtonTextColor()
+    {
+        return new Color( ( TEXT.getRed() * 4 + MUTED.getRed() ) / 5,
+                ( TEXT.getGreen() * 4 + MUTED.getGreen() ) / 5,
+                ( TEXT.getBlue() * 4 + MUTED.getBlue() ) / 5 );
+    }
+
     private static void minimumFont( final Component c, final float size )
     {
         final Font font = c.getFont();
@@ -259,6 +270,28 @@ public final class SettingsLook
             }
             g2.dispose();
             super.paint( g, c );
+        }
+
+        @Override protected void paintText( final Graphics graphics, final AbstractButton button,
+                                            final Rectangle textRect, final String text )
+        {
+            if( button.isEnabled() )
+            {
+                super.paintText( graphics, button, textRect, text );
+                return;
+            }
+            // BasicButtonUI otherwise uses Metal's low-contrast disabledText color.
+            final Graphics2D g2 = (Graphics2D)graphics.create();
+            try
+            {
+                g2.setFont( button.getFont() );
+                g2.setColor( disabledButtonTextColor() );
+                final FontMetrics metrics = g2.getFontMetrics();
+                BasicGraphicsUtils.drawStringUnderlineCharAt( g2, text,
+                        button.getDisplayedMnemonicIndex(), textRect.x,
+                        textRect.y + metrics.getAscent() );
+            }
+            finally { g2.dispose(); }
         }
     }
 
