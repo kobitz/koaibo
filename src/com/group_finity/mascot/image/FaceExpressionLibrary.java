@@ -26,7 +26,7 @@ public final class FaceExpressionLibrary {
     public static String idFor(String name) {
         String id=name.toLowerCase(Locale.ROOT).replaceAll("\\.png$", "");
         return id.matches("[a-z][a-z0-9_-]{0,47}") && !id.startsWith("_")
-            && DynamicFace.parseExpression(id)==null ? id : null;
+            && !id.equals("original") ? id : null;
     }
 
     public static List<Template> discover(String imageSet) {

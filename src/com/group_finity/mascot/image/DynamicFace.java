@@ -107,8 +107,11 @@ public final class DynamicFace {
         String id=normalizeExpressionId(expressionId);
         if(id==null) id="ORIGINAL";
         Expression builtin=parseExpression(id);
-        FaceExpressionLibrary.Template template=builtin==null
-            ? FaceExpressionLibrary.find(original==null ? null : original.getSourcePath(),id) : null;
+        // Prefer editable PNGs for both built-in and user-defined expressions.
+        // Missing built-in PNGs still fall back to their original Java drawing.
+        FaceExpressionLibrary.Template template=builtin==Expression.ORIGINAL ? null
+            : FaceExpressionLibrary.find(original==null ? null : original.getSourcePath(),
+                id.toLowerCase(java.util.Locale.ROOT));
         if(builtin==null && template==null) builtin=Expression.ORIGINAL;
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
         Key key = new Key(source, id, step, orientationDegrees,
@@ -473,6 +476,19 @@ public final class DynamicFace {
             case ORIGINAL, NEUTRAL -> g.fill(new RoundRectangle2D.Float(u-width*.5f,v-height*.5f,
                 width,height,width,width));
         }
+    }
+
+    /** One-time asset generator: bake the current Java expressions into 128x64
+     * PNG masks, keeping a procedural fallback for missing/corrupt assets. */
+    static BufferedImage builtInTemplate(Expression expression) {
+        BufferedImage image=new BufferedImage(128,64,BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g=image.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            for(int i=0;i<2;i++)
+                drawExpression(g,expression,Color.WHITE,i,i==0?40:88,32,20,40,48);
+        } finally {g.dispose();}
+        return image;
     }
 
     private static void paintGlow(Graphics2D g,java.awt.Shape shape,Color color,float stroke) {

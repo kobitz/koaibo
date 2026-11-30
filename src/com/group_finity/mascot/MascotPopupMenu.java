@@ -582,6 +582,7 @@ final class MascotPopupMenu
                 : com.group_finity.mascot.image.FaceExpressionLibrary.discover(m.getImageSet()) )
             {
                 String id=template.id();
+                if(com.group_finity.mascot.image.DynamicFace.parseExpression(id)!=null) continue;
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
                     template.label(), m.faceExpression.equalsIgnoreCase(id));
                 option.addActionListener(e -> m.faceExpression = id);
