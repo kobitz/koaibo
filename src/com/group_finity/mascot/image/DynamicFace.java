@@ -284,9 +284,6 @@ public final class DynamicFace {
         finally { copy.dispose(); }
         for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
 
-        // Retain the reconstructed glass as a mask. The sprite silhouette
-        // alone also includes the bright shell above the tilted visor.
-        int[] glassBase = out.getRGB(0,0,out.getWidth(),out.getHeight(),null,0,out.getWidth());
         Graphics2D g = out.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -308,15 +305,15 @@ public final class DynamicFace {
         for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
             int original=src.getRGB(x,y),originalAlpha=original>>>24;
             int painted=out.getRGB(x,y),paintedAlpha=painted>>>24;
-            int base=glassBase[y*src.getWidth()+x];
-            int brightness=Math.max((base>>>16)&255,
-                Math.max((base>>>8)&255,base&255));
             int r=(original>>>16)&255,gr=(original>>>8)&255,b=original&255;
-            // LEDs belong on the near-black visor, never on the lavender
-            // shell. Keep the pre-painted color in bright border pixels.
-            if(originalAlpha>0 && r>130 && gr>110 && b>130)
+            // Preserve the pale, relatively neutral shell/rim, but never
+            // restore cyan LED pixels that overlap that brightness range.
+            // In particular, the prepainted 'glass' can still contain some
+            // original glow, so its brightness is not a reliable mask.
+            boolean shell=originalAlpha>0 && r>130 && gr>110 && b>130
+                && gr-r<65 && b-gr<80;
+            if(shell)
                 out.setRGB(x,y,original);
-            else if(brightness>105) out.setRGB(x,y,base);
             else if(paintedAlpha>originalAlpha)
                 out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
         }
