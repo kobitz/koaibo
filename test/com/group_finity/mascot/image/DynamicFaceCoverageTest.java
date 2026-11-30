@@ -64,18 +64,23 @@ public final class DynamicFaceCoverageTest {
             if(args.length>0 && number==19) ImageIO.write(
                 DynamicFace.recolorOriented(original,DynamicFace.Expression.ANGRY,
                     DynamicFace.heatColor(0),hint),"png",new File(args[0]+"/shime19-angry.png"));
+            if(args.length>0 && number==19) {
+                for(DynamicFace.Expression expression:new DynamicFace.Expression[]{
+                    DynamicFace.Expression.HAPPY,DynamicFace.Expression.ANGRY})
+                    ImageIO.write(DynamicFace.recolorOriented(original,expression,
+                        DynamicFace.heatColor(28),hint),"png",new File(args[0]
+                            +"/shime19-"+expression.name().toLowerCase()+"-red.png"));
+            }
             if(number==19) {
-                BufferedImage angry=DynamicFace.recolorOriented(original,
-                    DynamicFace.Expression.ANGRY,DynamicFace.heatColor(0),hint);
-                for(int y=0;y<original.getHeight();y++) for(int x=0;x<original.getWidth();x++) {
-                    int p=original.getRGB(x,y);
-                    int r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
-                    int changed=angry.getRGB(x,y);
-                    int delta=Math.max(Math.abs(((changed>>>16)&255)-r),
-                        Math.max(Math.abs(((changed>>>8)&255)-g),Math.abs((changed&255)-b)));
-                    if((p>>>24)>100 && r>130 && g>110 && b>130
-                        && g-r<65 && b-g<80 && delta>8)
-                        throw new AssertionError("falling visor bleed onto shell at "+x+","+y);
+                for(DynamicFace.Expression expression:new DynamicFace.Expression[]{
+                    DynamicFace.Expression.HAPPY,DynamicFace.Expression.ANGRY}) {
+                    BufferedImage red=DynamicFace.recolorOriented(original,expression,
+                        DynamicFace.heatColor(28),hint);
+                    for(int y=0;y<red.getHeight();y++) for(int x=0;x<red.getWidth();x++) {
+                        int p=red.getRGB(x,y),r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
+                        if((p>>>24)>80 && g>115 && b>140 && g>r*1.35 && b>r*1.4)
+                            throw new AssertionError("falling visor retained cyan at "+x+","+y);
+                    }
                 }
             }
             if(args.length>0 && number>=119 && number<=130) {

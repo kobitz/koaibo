@@ -312,7 +312,15 @@ public final class DynamicFace {
             // original glow, so its brightness is not a reliable mask.
             boolean shell=originalAlpha>0 && r>130 && gr>110 && b>130
                 && gr-r<65 && b-gr<80;
-            if(shell)
+            double dx=x-layout.cx,dy=y-layout.cy;
+            double u=dx*layout.cos+dy*layout.sin;
+            double v=-dx*layout.sin+dy*layout.cos;
+            boolean originalEye=false;
+            for(EyeBounds eye:layout.eyes)
+                if(u>=eye.minU-1.5 && u<=eye.maxU+1.5
+                    && v>=eye.minV-1.5 && v<=eye.maxV+1.5)
+                    originalEye=true;
+            if(shell && !originalEye)
                 out.setRGB(x,y,original);
             else if(paintedAlpha>originalAlpha)
                 out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
@@ -419,6 +427,7 @@ public final class DynamicFace {
     private static void eraseOrientedEye(BufferedImage src, BufferedImage out,
                                          EyeLayout layout, EyeBounds eye) {
         final double margin = 4;
+        int darkGlass=sample(src,layout,0,0);
         for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
             double dx = x-layout.cx, dy = y-layout.cy;
             double u = dx*layout.cos + dy*layout.sin;
@@ -429,6 +438,10 @@ public final class DynamicFace {
             if(alpha == 0) continue;
             int l = sample(src,layout,eye.minU-margin,v);
             int r = sample(src,layout,eye.maxU+margin,v);
+            // Near the falling visor's rim the edge samples can hit the white
+            // bezel; importing those colors leaves bright isolated flecks.
+            if(Math.max((l>>>16)&255,Math.max((l>>>8)&255,l&255))>95) l=darkGlass;
+            if(Math.max((r>>>16)&255,Math.max((r>>>8)&255,r&255))>95) r=darkGlass;
             double t = (u-eye.minU+margin)/(eye.maxU-eye.minU+2*margin);
             double fade = Math.max(0, Math.min(1,
                 Math.min((v-eye.minV+margin)/3, (eye.maxV+margin-v)/3)));
