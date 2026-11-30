@@ -756,9 +756,60 @@ public class SettingsWindow extends javax.swing.JFrame
         return panel;
     }
 
+    /**
+     * Read-only text that wraps to the width it is given and never takes spare
+     * height (a plain JTextArea in a BoxLayout column absorbs all of it).
+     */
+    private static javax.swing.JTextArea wrappingNote( final String text )
+    {
+        final javax.swing.JTextArea note = new javax.swing.JTextArea( text )
+        {
+            // Let GridBagLayout shrink it; its default minimum is its current width.
+            @Override public Dimension getMinimumSize()
+            {
+                return new Dimension( 40, getPreferredSize().height );
+            }
+
+            @Override public Dimension getMaximumSize()
+            {
+                return new Dimension( Integer.MAX_VALUE, getPreferredSize().height );
+            }
+        };
+        note.setEditable( false );
+        note.setOpaque( false );
+        note.setBorder( null );
+        note.setLineWrap( true );
+        note.setWrapStyleWord( true );
+        note.setFocusable( false );
+        note.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        return note;
+    }
+
+    /** Scroll view that follows the viewport's width, so page text wraps instead of being cut off. */
+    private static final class FitWidthPage extends javax.swing.JPanel implements javax.swing.Scrollable
+    {
+        FitWidthPage( final javax.swing.JComponent page )
+        {
+            super( new java.awt.BorderLayout() );
+            setOpaque( false );
+            add( page );
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement( final java.awt.Rectangle r, final int o, final int d ) { return 16; }
+        @Override public int getScrollableBlockIncrement( final java.awt.Rectangle r, final int o, final int d ) { return r.height; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight()
+        {
+            return getParent() != null && getParent().getHeight() > getPreferredSize().height;
+        }
+    }
+
     private static javax.swing.JScrollPane columnScroll( final javax.swing.JPanel panel )
     {
-        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( panel );
+        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( new FitWidthPage( panel ),
+                javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER );
         scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder() );
         scroll.getVerticalScrollBar().setUnitIncrement( 16 );
         return scroll;
@@ -942,15 +993,9 @@ public class SettingsWindow extends javax.swing.JFrame
         advancedTitle.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
         advanced.add( advancedTitle );
         advanced.add( javax.swing.Box.createVerticalStrut( 12 ) );
-        final javax.swing.JTextArea advancedHelp = new javax.swing.JTextArea(
+        final javax.swing.JTextArea advancedHelp = wrappingNote(
                 "These options are read live by koaibo. Lower CPU limits may reduce contention, "
                 + "while longer model keep-alive avoids repeated model reloads at the cost of memory." );
-        advancedHelp.setEditable( false );
-        advancedHelp.setOpaque( false );
-        advancedHelp.setLineWrap( true );
-        advancedHelp.setWrapStyleWord( true );
-        advancedHelp.setFocusable( false );
-        advancedHelp.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
         advanced.add( advancedHelp );
         advanced.add( javax.swing.Box.createVerticalStrut( 16 ) );
         final Properties appSettings = Main.getInstance().getProperties();
@@ -1057,10 +1102,10 @@ public class SettingsWindow extends javax.swing.JFrame
                 javax.swing.BorderFactory.createMatteBorder( 1, 0, 0, 0, SettingsLook.OUTLINE ),
                 javax.swing.BorderFactory.createEmptyBorder( 6, 22, 6, 18 ) ) );
         final javax.swing.JLabel hint = new javax.swing.JLabel(
-                "Your changes are saved when you choose Done." );
+                "<html>Your changes are saved when you choose Done.</html>" ); // wraps
         settingsFooterHint = hint;
         hint.setForeground( SettingsLook.MUTED );
-        footer.add( hint, java.awt.BorderLayout.WEST );
+        footer.add( hint, java.awt.BorderLayout.CENTER ); // takes what the buttons leave
         footer.add( pnlFooter, java.awt.BorderLayout.EAST );
         getContentPane().add( footer, java.awt.BorderLayout.SOUTH );
         getContentPane().revalidate();
@@ -1083,7 +1128,7 @@ public class SettingsWindow extends javax.swing.JFrame
             languageControl.addItem( selectedLanguage );
         languageControl.setSelectedItem( selectedLanguage );
         addRow( general, languageControl, 5 );
-        addRow( general, new javax.swing.JLabel(
+        addRow( general, wrappingNote(
                 "Language changes take effect when you choose Done." ), 6 );
         addRow( general, settingsSection( "Application windows" ), 18 );
         addRow( general, chkAlwaysOnTop, 6 );
@@ -1266,7 +1311,7 @@ public class SettingsWindow extends javax.swing.JFrame
         filler.gridx = 0;
         filler.weighty = 1;
         page.add( javax.swing.Box.createGlue(), filler );
-        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( page,
+        final javax.swing.JScrollPane scroll = new javax.swing.JScrollPane( new FitWidthPage( page ),
                 javax.swing.JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER );
         scroll.setBorder( javax.swing.BorderFactory.createEmptyBorder() );
@@ -1280,7 +1325,8 @@ public class SettingsWindow extends javax.swing.JFrame
         g.gridx = 0;
         g.weightx = 1;
         g.anchor = java.awt.GridBagConstraints.NORTHWEST;
-        if( c instanceof javax.swing.JSlider || c instanceof javax.swing.JPanel )
+        if( c instanceof javax.swing.JSlider || c instanceof javax.swing.JPanel
+                || c instanceof javax.swing.JTextArea )
             g.fill = java.awt.GridBagConstraints.HORIZONTAL;
         g.insets = new java.awt.Insets( gapAbove, 0, 0, 0 );
         page.add( c, g );
@@ -2944,7 +2990,7 @@ public class SettingsWindow extends javax.swing.JFrame
                                                                         lblDevelopedBy.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblDevelopedBy);
 
-                                                                        lblKilkakon.setText("kobitz and Claude");
+                                                                        lblKilkakon.setText("kobitz, Claude and Codex");
                                                                         lblKilkakon.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblKilkakon);
                                                                         lblBasedOn.setText("based on Shimeji-ee 1.0.23 by Kilkakon");

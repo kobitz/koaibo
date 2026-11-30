@@ -7,7 +7,7 @@ koaibo stands on a lot of other people's work. Thank you to all of them.
 - **Yuki Yamada / Group Finity** - created the original *Shimeji* desktop mascot engine.
 - **Shimeji-ee Group** - the English-language *Shimeji-ee* fork this project started from.
 - **Kilkakon** ([kilkakon.com](https://kilkakon.com)) - maintained Shimeji-ee and wrote many of the engine features this fork builds on (the 1.0.23 actions, multipage splash, and more). Their licence asks that Kilkakon and the original authors be credited; see `licence.txt` and `originallicence.txt`.
-- **Ko** ([github.com/kobitz](https://github.com/kobitz)) - this fork: the AI assistant layer, voice, sensors, situational awareness, agent tools, shop and installer. Code written with help from Claude (Anthropic).
+- **Ko** ([github.com/kobitz](https://github.com/kobitz)) - this fork: the AI assistant layer, voice, sensors, situational awareness, agent tools, shop and installer. Code written with help from Claude (Anthropic) and Codex (OpenAI); the interface redesign is Codex's work.
 
 ## Libraries bundled in the jar
 
