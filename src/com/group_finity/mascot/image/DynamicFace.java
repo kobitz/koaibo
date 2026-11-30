@@ -42,6 +42,14 @@ public final class DynamicFace {
 
     private DynamicFace() { }
 
+    /** Case-insensitive XML name; null/blank/default inherits the menu choice. */
+    public static Expression parseExpression(String value) {
+        if(value == null || value.isBlank() || value.equalsIgnoreCase("DEFAULT")) return null;
+        if(value.equalsIgnoreCase("EXCLAMATION")) return Expression.WARNING;
+        try { return Expression.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch(IllegalArgumentException ignored) { return null; }
+    }
+
     public static boolean supports(String set, MascotImage source) {
         if( !"koaibo".equalsIgnoreCase(set) || source == null ) return false;
         Path path = source.getSourcePath();

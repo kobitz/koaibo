@@ -25,6 +25,23 @@ public final class DynamicFaceTest {
     }
 
     public static void main(String[] args) throws Exception {
+        com.group_finity.mascot.script.VariableMap actionParams =
+            new com.group_finity.mascot.script.VariableMap();
+        com.group_finity.mascot.action.ActionBase xmlAction =
+            new com.group_finity.mascot.action.ActionBase(null, java.util.List.of(), actionParams) {
+                @Override protected void tick() { }
+            };
+        check(xmlAction.getFaceExpressionOverride()==null, "action without expression inherits");
+        actionParams.put("Expression", "hApPy");
+        check(xmlAction.getFaceExpressionOverride()==DynamicFace.Expression.HAPPY,
+            "action expression is case-insensitive");
+        actionParams.put("Expression", "Exclamation");
+        check(xmlAction.getFaceExpressionOverride()==DynamicFace.Expression.WARNING,
+            "exclamation alias");
+        actionParams.put("Expression", "DEFAULT");
+        check(xmlAction.getFaceExpressionOverride()==null, "explicit default inherits");
+        actionParams.put("Expression", "invalid");
+        check(xmlAction.getFaceExpressionOverride()==null, "invalid expression inherits");
         check(DynamicFace.heatStep(Double.NaN) == 0, "missing sensor stays blue");
         check(DynamicFace.heatStep(50) == 0, "50C is blue");
         check(DynamicFace.heatStep(57) == 7, "57C is green");

@@ -12,6 +12,7 @@ import com.group_finity.mascot.environment.MascotEnvironment;
 import com.group_finity.mascot.exception.LostGroundException;
 import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.hotspot.Hotspot;
+import com.group_finity.mascot.image.DynamicFace;
 import com.group_finity.mascot.script.Variable;
 import com.group_finity.mascot.script.VariableMap;
 
@@ -228,6 +229,20 @@ public abstract class ActionBase implements Action
     protected VariableMap getVariables( )
     {
         return variables;
+    }
+
+    /** Optional XML Expression="HAPPY" override, active only while this
+     * action is selected. Null means use its parent's or mascot's expression. */
+    public DynamicFace.Expression getFaceExpressionOverride( )
+    {
+        try
+        {
+            return DynamicFace.parseExpression( eval( "Expression", String.class, null ) );
+        }
+        catch( VariableException | ClassCastException ignored )
+        {
+            return null;
+        }
     }
 
     protected void putVariable( final String key, final Object value )

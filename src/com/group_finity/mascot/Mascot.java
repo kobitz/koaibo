@@ -1669,7 +1669,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             ? DynamicFace.heatStep(smoothedFaceSensor)
                             : DynamicFace.usageStep(smoothedFaceSensor);
                     }
-                    displayImage = DynamicFace.variant(displayImage, faceExpression, colorStep,
+                    displayImage = DynamicFace.variant(displayImage, getEffectiveFaceExpression(), colorStep,
                         DynamicFace.orientationHint(getImage()));
                 }
 
@@ -2083,6 +2083,27 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public Behavior getBehavior( )
     {
         return behavior;
+    }
+
+    /** Active XML action overrides take priority only for their lifetime.
+     * Nested actions inherit an outer Expression unless they specify another. */
+    private DynamicFace.Expression getEffectiveFaceExpression( )
+    {
+        DynamicFace.Expression result = faceExpression;
+        if( !( behavior instanceof com.group_finity.mascot.behavior.UserBehavior user ) )
+            return result;
+        com.group_finity.mascot.action.Action active = user.getAction();
+        while( active != null )
+        {
+            if( active instanceof com.group_finity.mascot.action.ActionBase base )
+            {
+                DynamicFace.Expression override = base.getFaceExpressionOverride();
+                if( override != null ) result = override;
+            }
+            active = active instanceof com.group_finity.mascot.action.ComplexAction complex
+                ? complex.getCurrentChildAction() : null;
+        }
+        return result;
     }
 
     /**
