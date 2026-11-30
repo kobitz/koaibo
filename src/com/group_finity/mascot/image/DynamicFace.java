@@ -338,14 +338,20 @@ public final class DynamicFace {
                 paintGlow(g,slit,color,Math.max(2f,stroke));
             }
             case ANGRY -> {
-                // Tapered, slightly bowed wedges: broad at the outside and
-                // pointed down toward the nose, like the authored angry eyes.
+                // Rounded crescent wedges, broad at the outside and narrowing
+                // toward the nose. Curve both ends rather than using points.
                 float direction=eye==0 ? 1 : -1;
                 float outside=u-direction*half,inside=u+direction*half;
+                float radius=Math.min(half*.30f,height*.20f);
                 Path2D.Float wedge=new Path2D.Float();
-                wedge.moveTo(outside,v-height*.48f);
-                wedge.quadTo(u,v-height*.20f,inside,v+height*.32f);
-                wedge.quadTo(u,v+height*.24f,outside,v+height*.08f);
+                wedge.moveTo(outside+direction*radius,v-height*.42f);
+                wedge.quadTo(outside,v-height*.43f,outside,v-height*.30f);
+                wedge.lineTo(outside,v-height*.04f);
+                wedge.quadTo(outside,v+height*.08f,outside+direction*radius,v+height*.10f);
+                wedge.quadTo(u,v+height*.22f,inside-direction*radius,v+height*.28f);
+                wedge.quadTo(inside,v+height*.30f,inside,v+height*.21f);
+                wedge.quadTo(inside,v+height*.13f,inside-direction*radius,v+height*.08f);
+                wedge.quadTo(u,v-height*.25f,outside+direction*radius,v-height*.42f);
                 wedge.closePath();
                 g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),75));
                 g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
