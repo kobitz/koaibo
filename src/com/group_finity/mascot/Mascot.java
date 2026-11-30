@@ -535,6 +535,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
 
+        // Restore the image-set default. Pinned mascots may override this with
+        // their stable saved slot when Main calls setPinnedKey() after spawn.
+        restoreFacePreferences(null);
+
         // Restore persisted dynamic scale for this image set, if any.
         try
         {
@@ -2486,7 +2490,42 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public boolean isPinnedLocation( )         { return pinnedLocation; }
     public void setPinnedLocation( boolean v ) { pinnedLocation = v; }
-    public void setPinnedKey( String key )     { pinnedKey = key; }
+    public void setPinnedKey( String key )
+    {
+        pinnedKey = key;
+        if(key!=null) restoreFacePreferences(key);
+    }
+
+    private void restoreFacePreferences(String slot)
+    {
+        var saved=com.group_finity.mascot.image.FacePreferences.read(
+            Main.getInstance().getProperties(),imageSet,slot);
+        faceExpression=saved.expression();
+        faceColorSource=FaceColorSource.valueOf(saved.colorSource());
+    }
+
+    private void persistFacePreferences()
+    {
+        com.group_finity.mascot.image.FacePreferences.write(
+            Main.getInstance().getProperties(),imageSet,pinnedKey,
+            faceExpression,faceColorSource.name());
+        Main.getInstance().updateConfigFile();
+    }
+
+    void selectFaceExpression(String expression)
+    {
+        String normalized=com.group_finity.mascot.image.DynamicFace.normalizeExpressionId(expression);
+        if(normalized==null) return;
+        faceExpression=normalized;
+        persistFacePreferences();
+    }
+
+    void selectFaceColorSource(FaceColorSource source)
+    {
+        if(source==null) return;
+        faceColorSource=source;
+        persistFacePreferences();
+    }
 
     /** Returns the name of the current UserBehavior, or null if unavailable. */
     public String getCurrentBehaviorName( )
@@ -2516,6 +2555,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         // multiple pinned mascots (even of the same imageSet) coexist cleanly.
         pinnedKey = "PinnedMascot." + id;
         Main.getInstance( ).getProperties( ).setProperty( pinnedKey, entry );
+        // Save independent face preferences with the stable pin identity.
+        com.group_finity.mascot.image.FacePreferences.write(
+            Main.getInstance().getProperties(),imageSet,pinnedKey,
+            faceExpression,faceColorSource.name());
         Main.getInstance( ).updateConfigFile( );
     }
 
@@ -2528,6 +2571,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         // current runtime id, which changes between sessions.
         final String key = pinnedKey != null ? pinnedKey : "PinnedMascot." + id;
         Main.getInstance( ).getProperties( ).remove( key );
+        com.group_finity.mascot.image.FacePreferences.removePinned(
+            Main.getInstance().getProperties(),key);
         pinnedKey = null;
         Main.getInstance( ).updateConfigFile( );
     }

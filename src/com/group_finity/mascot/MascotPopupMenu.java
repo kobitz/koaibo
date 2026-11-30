@@ -574,7 +574,7 @@ final class MascotPopupMenu
                 };
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
                     label, m.faceExpression.equalsIgnoreCase(expression.name()) );
-                option.addActionListener(e -> m.faceExpression = expression.name());
+                option.addActionListener(e -> m.selectFaceExpression(expression.name()));
                 expressionGroup.add(option);
                 expressionMenu.add(option);
             }
@@ -585,7 +585,7 @@ final class MascotPopupMenu
                 if(com.group_finity.mascot.image.DynamicFace.parseExpression(id)!=null) continue;
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
                     template.label(), m.faceExpression.equalsIgnoreCase(id));
-                option.addActionListener(e -> m.faceExpression = id);
+                option.addActionListener(e -> m.selectFaceExpression(id));
                 expressionGroup.add(option);
                 expressionMenu.add(option);
             }
@@ -602,7 +602,7 @@ final class MascotPopupMenu
                 };
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
                     label, m.faceColorSource == source );
-                option.addActionListener(e -> m.faceColorSource = source);
+                option.addActionListener(e -> m.selectFaceColorSource(source));
                 colorGroup.add(option);
                 colorMenu.add(option);
             }

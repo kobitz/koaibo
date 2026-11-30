@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Remember LED faces:** Mascots restore the last selected expression and sensor-driven eye color after restart; pinned mascots keep individual saved choices, while ordinary mascots inherit their image-set's last selection. Temporary XML action expressions are never saved.
 - **Editable Koaibo LED expressions:** All nine non-original built-in expressions are now 128×64 PNG masks that users can edit, and custom PNGs under `expressions/custom/` appear automatically in the mascot menu and work in XML actions. Includes a positioning guide and sample heart eyes; Java drawings remain as fallback if built-in files are missing.
 - **XML-driven LED expressions:** An action or action reference can set `Expression="HAPPY"` (or another LED expression) temporarily; when it ends or is interrupted the mascot's selected expression returns automatically. Eye-color tracking continues independently.
 - **Experimental dynamic Koaibo face:** All 131 frames support independent expressions (original, neutral, happy, squint, sleepy, angry, sad, relaxed, surprised and exclamation) and eye colors, including climbing, ceiling and rolling poses. The original setting retains authored eye shapes; the other expressions draw over a clean visor. Eye colors can remain blue or track CPU temperature (50–78°C), CPU usage, RAM usage or GPU usage (0–100%) along a blue → green → yellow → orange → red gradient. Options are under *Desktop & Tools → LED Face*.

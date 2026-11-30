@@ -98,7 +98,7 @@ foreach ($w in $waves) {
 # Shipped as settings.default.properties; the installer puts it at {app}\conf\settings.properties only if none exists yet.
 $sp = Join-Path $repo "conf\settings.properties"
 if (-not (Test-Path $sp)) { throw "Default settings not found: $sp" }
-$lines = Get-Content $sp | Where-Object { $_ -notmatch '^\s*(PinnedMascot\.|AiApiKey\s*=|AiRemoteAcknowledged\s*=|[^#=]*\.mascot\d+\s*=)' }
+$lines = Get-Content $sp | Where-Object { $_ -notmatch '^\s*(PinnedMascot\.|FaceExpression\.PinnedMascot\.|FaceColorSource\.PinnedMascot\.|AiApiKey\s*=|AiRemoteAcknowledged\s*=|[^#=]*\.mascot\d+\s*=)' }
 $lines = $lines | ForEach-Object { if ($_ -match '^\s*WeatherLocation\s*=') { 'WeatherLocation=auto' } else { $_ } }
 [IO.File]::WriteAllLines((Join-Path $out "settings.default.properties"), $lines, (New-Object Text.UTF8Encoding $false))
 $activeLine = $lines | Where-Object { $_ -match '^\s*ActiveShimeji\s*=' } | Select-Object -First 1
