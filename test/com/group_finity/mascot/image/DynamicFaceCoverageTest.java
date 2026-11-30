@@ -11,7 +11,8 @@ public final class DynamicFaceCoverageTest {
             || DynamicFace.orientationHintForFrame(8,true)!=-180
             || DynamicFace.orientationHintForFrame(49,false)!=90
             || DynamicFace.orientationHintForFrame(49,true)!=-90
-            || DynamicFace.orientationHintForFrame(123,false)!=Integer.MIN_VALUE)
+            || DynamicFace.orientationHintForFrame(123,false)!=-120
+            || DynamicFace.orientationHintForFrame(123,true)!=120)
             throw new AssertionError("unexpected ceiling/wall/roll orientation hint");
         int checked=0,failed=0,spill=0,untinted=0;
         for(int number=1;number<=131;number++) {
@@ -39,6 +40,15 @@ public final class DynamicFaceCoverageTest {
                 }
             }
             if(args.length>0) ImageIO.write(happy,"png",new File(args[0]+"/shime"+number+".png"));
+            if(args.length>0 && number>=119 && number<=130) {
+                for(DynamicFace.Expression expression:new DynamicFace.Expression[]{
+                    DynamicFace.Expression.SAD,DynamicFace.Expression.ANGRY}) {
+                    BufferedImage preview=DynamicFace.recolorOriented(original,expression,
+                        DynamicFace.heatColor(0),hint);
+                    ImageIO.write(preview,"png",new File(args[0]+"/shime"+number
+                        +"-"+expression.name().toLowerCase()+".png"));
+                }
+            }
             checked++;
         }
         if(failed>0 || spill>0 || untinted>0)

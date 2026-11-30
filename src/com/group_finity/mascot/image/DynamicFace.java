@@ -113,8 +113,10 @@ public final class DynamicFace {
             || number==38 || number==67 || number==68) angle=180;
         else if(number==47 || number==48 || number==49 || number==50
             || number==71 || number==72) angle=90;
-        // Rolling art rotates in uneven increments. Infer the eye axis from
-        // each frame rather than assuming the nominal animation phase.
+        // Rolling art turns clockwise in 30-degree steps. A full orientation
+        // hint keeps curved expressions upright relative to the rotating head;
+        // the two-eye principal axis alone is ambiguous by 180 degrees.
+        else if(number>=119 && number<=130) angle=-(number-119)*30;
         return angle==Integer.MIN_VALUE ? angle
             : flipped ? -angle : angle;
     }
@@ -336,11 +338,20 @@ public final class DynamicFace {
                 paintGlow(g,slit,color,Math.max(2f,stroke));
             }
             case ANGRY -> {
-                Path2D.Float slant=new Path2D.Float();
+                // Tapered, slightly bowed wedges: broad at the outside and
+                // pointed down toward the nose, like the authored angry eyes.
                 float direction=eye==0 ? 1 : -1;
-                slant.moveTo(u-half,v-direction*height*.32f);
-                slant.lineTo(u+half,v+direction*height*.32f);
-                paintGlow(g,slant,color,Math.max(2.3f,stroke*1.2f));
+                float outside=u-direction*half,inside=u+direction*half;
+                Path2D.Float wedge=new Path2D.Float();
+                wedge.moveTo(outside,v-height*.48f);
+                wedge.quadTo(u,v-height*.20f,inside,v+height*.32f);
+                wedge.quadTo(u,v+height*.24f,outside,v+height*.08f);
+                wedge.closePath();
+                g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),75));
+                g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.draw(wedge);
+                g.setColor(color);
+                g.fill(wedge);
             }
             case SAD -> {
                 paintGlow(g,new QuadCurve2D.Float(u-half,v-height*.31f,
