@@ -561,6 +561,7 @@ final class MascotPopupMenu
                 : com.group_finity.mascot.image.DynamicFace.Expression.values() )
             {
                 String label = switch(expression) {
+                    case ORIGINAL -> "Original animation expression";
                     case NEUTRAL -> "Neutral";
                     case HAPPY -> "Happy eyes";
                     case WARNING -> "Exclamation (!)";

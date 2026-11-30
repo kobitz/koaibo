@@ -9,6 +9,7 @@ import java.awt.geom.QuadCurve2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -18,9 +19,8 @@ import java.util.Map;
  * No extra windows or per-tick bitmap creation: variants are shared by clones.
  */
 public final class DynamicFace {
-    public enum Expression { NEUTRAL, HAPPY, WARNING }
+    public enum Expression { ORIGINAL, NEUTRAL, HAPPY, WARNING }
 
-    private static final int[] FRAMES = { 1, 2, 3, 4, 25, 26, 27, 28, 29, 30, 31 };
     private static final Color[] HEAT_STOPS = {
         new Color( 96, 237, 255 ), new Color( 77, 225, 122 ),
         new Color( 245, 222, 71 ), new Color( 255, 142, 51 ),
@@ -42,9 +42,7 @@ public final class DynamicFace {
         if( !"koaibo".equalsIgnoreCase(set) || source == null ) return false;
         Path path = source.getSourcePath();
         if( path == null ) return false;
-        String name = path.getFileName().toString();
-        for( int number : FRAMES ) if( name.equalsIgnoreCase("shime" + number + ".png") ) return true;
-        return false;
+        return path.getFileName().toString().matches("(?i)shime[0-9]+\\.png");
     }
 
     /** 0..28 gives approximately 1°C steps between 50 and 78°C. */
@@ -79,7 +77,9 @@ public final class DynamicFace {
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
-            BufferedImage changed = recolor(source.getBufferedImage(), expression, heatColor(step));
+            BufferedImage changed = expression == Expression.ORIGINAL
+                ? recolorOriginal(source.getBufferedImage(), heatColor(step))
+                : recolorOriented(source.getBufferedImage(), expression, heatColor(step));
             if( changed == null ) return source;
             MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
             CACHE.put(key, result);
@@ -215,4 +215,183 @@ public final class DynamicFace {
     }
 
     private static int blend(int a, int b, double t) { return lerp(a, b, t); }
+
+    /** Preserve the source frame's expression (blinks, smiles, slits, etc.)
+     * while recoloring both the bright LEDs and their dim antialiased glow. */
+    static BufferedImage recolorOriginal(BufferedImage src, Color target) {
+        BufferedImage result = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
+        for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
+            int p = src.getRGB(x, y);
+            int a = p >>> 24, r = (p >>> 16)&255, g = (p >>> 8)&255, b = p&255;
+            if(a > 40 && g > 25 && b > 40 && g > r*1.12 && b > r*1.18) {
+                double brightness = Math.min(1, Math.max(g,b)/255.0);
+                p = (a << 24) | ((int)(target.getRed()*brightness) << 16)
+                    | ((int)(target.getGreen()*brightness) << 8)
+                    | (int)(target.getBlue()*brightness);
+            }
+            result.setRGB(x, y, p);
+        }
+        return result;
+    }
+
+    /** General face mapping for climbing, rolling and tilted sprites. The two
+     * LED clusters define a local face coordinate system which follows the art. */
+    static BufferedImage recolorOriented(BufferedImage src, Expression expression, Color target) {
+        EyeLayout layout = EyeLayout.detect(src);
+        if(layout == null) return recolorOriginal(src, target);
+        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D copy = out.createGraphics();
+        try { copy.drawImage(src, 0, 0, null); }
+        finally { copy.dispose(); }
+        for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
+
+        Graphics2D g = out.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(layout.cx, layout.cy);
+            g.rotate(layout.theta);
+            for(int i = 0; i < 2; i++) {
+                EyeBounds eye = layout.eyes[i];
+                float u = (float)((eye.minU+eye.maxU)*.5);
+                float v = (float)((eye.minV+eye.maxV)*.5);
+                float height = (float)Math.max(2, eye.maxV-eye.minV+1);
+                float width = (float)Math.max(2, eye.maxU-eye.minU+1);
+                g.setColor(target);
+                if(expression == Expression.HAPPY) {
+                    float gapBetweenEyes=(float)Math.abs((layout.eyes[1].minU+layout.eyes[1].maxU
+                        -layout.eyes[0].minU-layout.eyes[0].maxU)*.5);
+                    float halfArc=Math.min(width*.72f, gapBetweenEyes*.36f);
+                    float stroke=Math.max(1.4f,Math.min(width*.30f,gapBetweenEyes*.13f));
+                    QuadCurve2D.Float arc = new QuadCurve2D.Float(
+                        u-halfArc, v+height*.27f,
+                        u, v-height*.69f,
+                        u+halfArc, v+height*.27f);
+                    g.setColor(new Color(target.getRed(),target.getGreen(),target.getBlue(),75));
+                    g.setStroke(new BasicStroke(stroke+2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(arc);
+                    g.setColor(target);
+                    g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(arc);
+                } else if(expression == Expression.WARNING && i == 0) {
+                    g.setStroke(new BasicStroke(Math.max(1.6f,width*.27f),
+                        BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                    g.drawLine(Math.round(u), Math.round(v-height*.48f),
+                        Math.round(u), Math.round(v+height*.12f));
+                    g.drawLine(Math.round(u), Math.round(v+height*.42f),
+                        Math.round(u), Math.round(v+height*.42f));
+                } else {
+                    g.fill(new RoundRectangle2D.Float(u-width*.5f,v-height*.5f,
+                        width,height,width,width));
+                }
+            }
+        } finally { g.dispose(); }
+        // Tilted visors can place LED arcs near the silhouette. Do not create
+        // any pixel outside the original sprite's alpha outline.
+        for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
+            int originalAlpha=src.getRGB(x,y)>>>24;
+            int painted=out.getRGB(x,y),paintedAlpha=painted>>>24;
+            if(paintedAlpha>originalAlpha)
+                out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
+        }
+        return out;
+    }
+
+    private static void eraseOrientedEye(BufferedImage src, BufferedImage out,
+                                         EyeLayout layout, EyeBounds eye) {
+        final double margin = 4;
+        for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
+            double dx = x-layout.cx, dy = y-layout.cy;
+            double u = dx*layout.cos + dy*layout.sin;
+            double v = -dx*layout.sin + dy*layout.cos;
+            if(u < eye.minU-margin || u > eye.maxU+margin
+                || v < eye.minV-margin || v > eye.maxV+margin) continue;
+            int original = src.getRGB(x,y), alpha = original >>> 24;
+            if(alpha == 0) continue;
+            int l = sample(src,layout,eye.minU-margin,v);
+            int r = sample(src,layout,eye.maxU+margin,v);
+            double t = (u-eye.minU+margin)/(eye.maxU-eye.minU+2*margin);
+            double fade = Math.max(0, Math.min(1,
+                Math.min((v-eye.minV+margin)/3, (eye.maxV+margin-v)/3)));
+            int red = blend((original >>> 16)&255, lerp((l >>> 16)&255,(r >>> 16)&255,t),fade);
+            int green = blend((original >>> 8)&255,lerp((l >>> 8)&255,(r >>> 8)&255,t),fade);
+            int blue = blend(original&255,lerp(l&255,r&255,t),fade);
+            out.setRGB(x,y,(alpha<<24)|(red<<16)|(green<<8)|blue);
+        }
+    }
+
+    private static int sample(BufferedImage src,EyeLayout layout,double u,double v) {
+        int x = (int)Math.round(layout.cx+u*layout.cos-v*layout.sin);
+        int y = (int)Math.round(layout.cy+u*layout.sin+v*layout.cos);
+        x = Math.max(0,Math.min(src.getWidth()-1,x));
+        y = Math.max(0,Math.min(src.getHeight()-1,y));
+        return src.getRGB(x,y);
+    }
+
+    private static final class EyeBounds {
+        double minU=Double.POSITIVE_INFINITY,maxU=Double.NEGATIVE_INFINITY;
+        double minV=Double.POSITIVE_INFINITY,maxV=Double.NEGATIVE_INFINITY;
+        void add(double u,double v) {
+            minU=Math.min(minU,u);maxU=Math.max(maxU,u);
+            minV=Math.min(minV,v);maxV=Math.max(maxV,v);
+        }
+        boolean present() { return minU <= maxU && minV <= maxV; }
+    }
+
+    private record LedPixel(int x,int y) { }
+
+    private static final class EyeLayout {
+        final double cx,cy,theta,cos,sin;
+        final EyeBounds[] eyes;
+        EyeLayout(double cx,double cy,double theta,EyeBounds[] eyes) {
+            this.cx=cx;this.cy=cy;this.theta=theta;
+            this.cos=Math.cos(theta);this.sin=Math.sin(theta);this.eyes=eyes;
+        }
+        static EyeLayout detect(BufferedImage src) {
+            ArrayList<LedPixel> leds = new ArrayList<>();
+            double sx=0,sy=0;
+            for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
+                int p=src.getRGB(x,y),a=p>>>24;
+                int r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
+                if(a>80 && g>115 && b>140 && g>r*1.35 && b>r*1.4) {
+                    leds.add(new LedPixel(x,y));sx+=x;sy+=y;
+                }
+            }
+            if(leds.size()<8) return null;
+            double cx=sx/leds.size(),cy=sy/leds.size();
+            double xx=0,xy=0,yy=0;
+            for(LedPixel p:leds) {
+                double dx=p.x-cx,dy=p.y-cy;
+                xx+=dx*dx;xy+=dx*dy;yy+=dy*dy;
+            }
+            double angle=.5*Math.atan2(2*xy,xx-yy);
+            double cos=Math.cos(angle),sin=Math.sin(angle);
+            double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+            for(LedPixel p:leds) {
+                double u=(p.x-cx)*cos+(p.y-cy)*sin;
+                min=Math.min(min,u);max=Math.max(max,u);
+            }
+            if(max-min<4) return null;
+            double left=min,right=max;
+            for(int iteration=0;iteration<8;iteration++) {
+                double s0=0,s1=0,n0=0,n1=0;
+                for(LedPixel p:leds) {
+                    double u=(p.x-cx)*cos+(p.y-cy)*sin;
+                    if(Math.abs(u-left)<=Math.abs(u-right)) {s0+=u;n0++;}
+                    else {s1+=u;n1++;}
+                }
+                if(n0>0) left=s0/n0;
+                if(n1>0) right=s1/n1;
+            }
+            if(right-left<3) return null;
+            double middle=(left+right)*.5;
+            EyeBounds[] eyes={new EyeBounds(),new EyeBounds()};
+            for(LedPixel p:leds) {
+                double dx=p.x-cx,dy=p.y-cy;
+                double u=dx*cos+dy*sin,v=-dx*sin+dy*cos;
+                eyes[u<middle?0:1].add(u,v);
+            }
+            if(!eyes[0].present() || !eyes[1].present()) return null;
+            return new EyeLayout(cx,cy,angle,eyes);
+        }
+    }
 }

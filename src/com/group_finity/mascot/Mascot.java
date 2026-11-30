@@ -143,7 +143,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Face shape and LED color are independent per mascot. The body animation
     // remains authoritative; clones can have distinct faces and sensor colors.
     enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
-    volatile DynamicFace.Expression faceExpression = DynamicFace.Expression.NEUTRAL;
+    volatile DynamicFace.Expression faceExpression = DynamicFace.Expression.ORIGINAL;
     volatile FaceColorSource faceColorSource = FaceColorSource.CPU_TEMP;
     private double smoothedFaceSensor = Double.NaN;
     private long nextFaceSensorSample;
