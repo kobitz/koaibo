@@ -7,6 +7,7 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.QuadCurve2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,7 +20,10 @@ import java.util.Map;
  * No extra windows or per-tick bitmap creation: variants are shared by clones.
  */
 public final class DynamicFace {
-    public enum Expression { ORIGINAL, NEUTRAL, HAPPY, WARNING }
+    public enum Expression {
+        ORIGINAL, NEUTRAL, HAPPY, SQUINT, SLEEPY, ANGRY,
+        SAD, RELAXED, SURPRISED, WARNING
+    }
 
     private static final Color[] HEAT_STOPS = {
         new Color( 96, 237, 255 ), new Color( 77, 225, 122 ),
@@ -34,7 +38,7 @@ public final class DynamicFace {
         }
     };
 
-    private record Key(MascotImage source, Expression expression, int heatStep) { }
+    private record Key(MascotImage source, Expression expression, int heatStep, int orientation) { }
 
     private DynamicFace() { }
 
@@ -70,21 +74,49 @@ public final class DynamicFace {
 
     private static int lerp(int a, int b, double t) { return (int)Math.round(a + (b - a) * t); }
 
-    public static MascotImage variant(MascotImage source, Expression expression, int heatStep) {
+    public static MascotImage variant(MascotImage source, Expression expression, int heatStep,
+                                      int orientationDegrees) {
         if( source == null || source.getBufferedImage() == null ) return source;
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
-        Key key = new Key(source, expression, step);
+        Key key = new Key(source, expression, step, orientationDegrees);
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
             BufferedImage changed = expression == Expression.ORIGINAL
                 ? recolorOriginal(source.getBufferedImage(), heatColor(step))
-                : recolorOriented(source.getBufferedImage(), expression, heatColor(step));
+                : recolorOriented(source.getBufferedImage(), expression, heatColor(step), orientationDegrees);
             if( changed == null ) return source;
             MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
             CACHE.put(key, result);
             return result;
         }
+    }
+
+    public static MascotImage variant(MascotImage source, Expression expression, int heatStep) {
+        return variant(source,expression,heatStep,Integer.MIN_VALUE);
+    }
+
+    /** A line of two eyes cannot distinguish an upright face from its 180°
+     * rotation. Use the known ceiling/wall/roll pose orientation for those
+     * frames; the general detector handles ordinary tilts and other poses. */
+    public static int orientationHint(MascotImage original) {
+        if(original == null || original.getSourcePath() == null) return Integer.MIN_VALUE;
+        String name=original.getSourcePath().getFileName().toString();
+        if(!name.matches("(?i)shime[0-9]+\\.png")) return Integer.MIN_VALUE;
+        int number=Integer.parseInt(name.substring(5,name.length()-4));
+        return orientationHintForFrame(number,original.isSourceFlipped());
+    }
+
+    static int orientationHintForFrame(int number,boolean flipped) {
+        int angle=Integer.MIN_VALUE;
+        if(number==8 || number==13 || number==32 || number==33
+            || number==38 || number==67 || number==68) angle=180;
+        else if(number==47 || number==48 || number==49 || number==50
+            || number==71 || number==72) angle=90;
+        // Rolling art rotates in uneven increments. Infer the eye axis from
+        // each frame rather than assuming the nominal animation phase.
+        return angle==Integer.MIN_VALUE ? angle
+            : flipped ? -angle : angle;
     }
 
     /** Package-visible pixel operation, also testable without a native window. */
@@ -237,7 +269,12 @@ public final class DynamicFace {
     /** General face mapping for climbing, rolling and tilted sprites. The two
      * LED clusters define a local face coordinate system which follows the art. */
     static BufferedImage recolorOriented(BufferedImage src, Expression expression, Color target) {
-        EyeLayout layout = EyeLayout.detect(src);
+        return recolorOriented(src,expression,target,Integer.MIN_VALUE);
+    }
+
+    static BufferedImage recolorOriented(BufferedImage src, Expression expression,
+                                        Color target, int orientationDegrees) {
+        EyeLayout layout = EyeLayout.detect(src,orientationDegrees);
         if(layout == null) return recolorOriginal(src, target);
         BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D copy = out.createGraphics();
@@ -256,33 +293,9 @@ public final class DynamicFace {
                 float v = (float)((eye.minV+eye.maxV)*.5);
                 float height = (float)Math.max(2, eye.maxV-eye.minV+1);
                 float width = (float)Math.max(2, eye.maxU-eye.minU+1);
-                g.setColor(target);
-                if(expression == Expression.HAPPY) {
-                    float gapBetweenEyes=(float)Math.abs((layout.eyes[1].minU+layout.eyes[1].maxU
-                        -layout.eyes[0].minU-layout.eyes[0].maxU)*.5);
-                    float halfArc=Math.min(width*.72f, gapBetweenEyes*.36f);
-                    float stroke=Math.max(1.4f,Math.min(width*.30f,gapBetweenEyes*.13f));
-                    QuadCurve2D.Float arc = new QuadCurve2D.Float(
-                        u-halfArc, v+height*.27f,
-                        u, v-height*.69f,
-                        u+halfArc, v+height*.27f);
-                    g.setColor(new Color(target.getRed(),target.getGreen(),target.getBlue(),75));
-                    g.setStroke(new BasicStroke(stroke+2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.draw(arc);
-                    g.setColor(target);
-                    g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.draw(arc);
-                } else if(expression == Expression.WARNING && i == 0) {
-                    g.setStroke(new BasicStroke(Math.max(1.6f,width*.27f),
-                        BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                    g.drawLine(Math.round(u), Math.round(v-height*.48f),
-                        Math.round(u), Math.round(v+height*.12f));
-                    g.drawLine(Math.round(u), Math.round(v+height*.42f),
-                        Math.round(u), Math.round(v+height*.42f));
-                } else {
-                    g.fill(new RoundRectangle2D.Float(u-width*.5f,v-height*.5f,
-                        width,height,width,width));
-                }
+                float centerSpacing=(float)Math.abs((layout.eyes[1].minU+layout.eyes[1].maxU
+                    -layout.eyes[0].minU-layout.eyes[0].maxU)*.5);
+                drawExpression(g,expression,target,i,u,v,width,height,centerSpacing);
             }
         } finally { g.dispose(); }
         // Tilted visors can place LED arcs near the silhouette. Do not create
@@ -294,6 +307,76 @@ public final class DynamicFace {
                 out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
         }
         return out;
+    }
+
+    private static void drawExpression(Graphics2D g,Expression expression,Color color,
+                                       int eye,float u,float v,float width,float height,
+                                       float spacing) {
+        float half=Math.min(width*.72f,spacing*.36f);
+        float stroke=Math.max(1.4f,Math.min(width*.30f,spacing*.13f));
+        g.setColor(color);
+        switch(expression) {
+            case HAPPY -> {
+                paintGlow(g,new QuadCurve2D.Float(u-half,v+height*.27f,
+                    u,v-height*.69f,u+half,v+height*.27f),color,stroke);
+            }
+            case SQUINT -> {
+                Path2D.Float chevron=new Path2D.Float();
+                float tip=eye==0 ? half*.43f : -half*.43f;
+                float tail=eye==0 ? -half : half;
+                chevron.moveTo(u+tail,v-height*.39f);
+                chevron.lineTo(u+tip,v);
+                chevron.lineTo(u+tail,v+height*.39f);
+                paintGlow(g,chevron,color,Math.max(1.9f,stroke));
+            }
+            case SLEEPY -> {
+                Path2D.Float slit=new Path2D.Float();
+                slit.moveTo(u-half,v+height*.05f);
+                slit.lineTo(u+half,v+height*.05f);
+                paintGlow(g,slit,color,Math.max(2f,stroke));
+            }
+            case ANGRY -> {
+                Path2D.Float slant=new Path2D.Float();
+                float direction=eye==0 ? 1 : -1;
+                slant.moveTo(u-half,v-direction*height*.32f);
+                slant.lineTo(u+half,v+direction*height*.32f);
+                paintGlow(g,slant,color,Math.max(2.3f,stroke*1.2f));
+            }
+            case SAD -> {
+                paintGlow(g,new QuadCurve2D.Float(u-half,v-height*.31f,
+                    u,v+height*.63f,u+half,v-height*.31f),color,stroke);
+            }
+            case RELAXED -> {
+                paintGlow(g,new QuadCurve2D.Float(u-half,v-height*.06f,
+                    u,v+height*.45f,u+half,v-height*.06f),color,Math.max(1.8f,stroke));
+            }
+            case SURPRISED -> {
+                float r=Math.max(2.3f,Math.min(width,height)*.41f);
+                g.fill(new java.awt.geom.Ellipse2D.Float(u-r*.5f,v-r*.5f,r,r));
+            }
+            case WARNING -> {
+                if(eye==0) {
+                    Path2D.Float mark=new Path2D.Float();
+                    mark.moveTo(u,v-height*.48f);
+                    mark.lineTo(u,v+height*.12f);
+                    paintGlow(g,mark,color,Math.max(1.6f,stroke));
+                    g.setColor(color);
+                    g.fill(new java.awt.geom.Ellipse2D.Float(u-1.1f,v+height*.32f,2.2f,2.2f));
+                } else g.fill(new RoundRectangle2D.Float(u-width*.5f,v-height*.5f,
+                    width,height,width,width));
+            }
+            case ORIGINAL, NEUTRAL -> g.fill(new RoundRectangle2D.Float(u-width*.5f,v-height*.5f,
+                width,height,width,width));
+        }
+    }
+
+    private static void paintGlow(Graphics2D g,java.awt.Shape shape,Color color,float stroke) {
+        g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),75));
+        g.setStroke(new BasicStroke(stroke+2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(shape);
+        g.setColor(color);
+        g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(shape);
     }
 
     private static void eraseOrientedEye(BufferedImage src, BufferedImage out,
@@ -346,7 +429,7 @@ public final class DynamicFace {
             this.cx=cx;this.cy=cy;this.theta=theta;
             this.cos=Math.cos(theta);this.sin=Math.sin(theta);this.eyes=eyes;
         }
-        static EyeLayout detect(BufferedImage src) {
+        static EyeLayout detect(BufferedImage src,int orientationDegrees) {
             ArrayList<LedPixel> leds = new ArrayList<>();
             double sx=0,sy=0;
             for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
@@ -363,7 +446,9 @@ public final class DynamicFace {
                 double dx=p.x-cx,dy=p.y-cy;
                 xx+=dx*dx;xy+=dx*dy;yy+=dy*dy;
             }
-            double angle=.5*Math.atan2(2*xy,xx-yy);
+            double angle=orientationDegrees==Integer.MIN_VALUE
+                ? .5*Math.atan2(2*xy,xx-yy)
+                : Math.toRadians(orientationDegrees);
             double cos=Math.cos(angle),sin=Math.sin(angle);
             double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
             for(LedPixel p:leds) {

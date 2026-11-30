@@ -1669,7 +1669,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             ? DynamicFace.heatStep(smoothedFaceSensor)
                             : DynamicFace.usageStep(smoothedFaceSensor);
                     }
-                    displayImage = DynamicFace.variant(displayImage, faceExpression, colorStep);
+                    displayImage = DynamicFace.variant(displayImage, faceExpression, colorStep,
+                        DynamicFace.orientationHint(getImage()));
                 }
 
                 publishCollision( displayImage, bounds );

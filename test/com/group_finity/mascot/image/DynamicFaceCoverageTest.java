@@ -7,15 +7,22 @@ import javax.imageio.ImageIO;
 /** Exercises every bundled Koaibo pose, including rotated and narrow eye shapes. */
 public final class DynamicFaceCoverageTest {
     public static void main(String[] args) throws Exception {
+        if(DynamicFace.orientationHintForFrame(8,false)!=180
+            || DynamicFace.orientationHintForFrame(8,true)!=-180
+            || DynamicFace.orientationHintForFrame(49,false)!=90
+            || DynamicFace.orientationHintForFrame(49,true)!=-90
+            || DynamicFace.orientationHintForFrame(123,false)!=Integer.MIN_VALUE)
+            throw new AssertionError("unexpected ceiling/wall/roll orientation hint");
         int checked=0,failed=0,spill=0,untinted=0;
         for(int number=1;number<=131;number++) {
             BufferedImage original=ImageIO.read(new File("img/koaibo/shime"+number+".png"));
             if(original==null) throw new AssertionError("missing shime"+number);
             BufferedImage tinted=DynamicFace.recolorOriginal(original, DynamicFace.heatColor(28));
+            int hint=DynamicFace.orientationHintForFrame(number,false);
             BufferedImage happy=DynamicFace.recolorOriented(original, DynamicFace.Expression.HAPPY,
-                DynamicFace.heatColor(0));
+                DynamicFace.heatColor(0),hint);
             BufferedImage neutral=DynamicFace.recolorOriented(original, DynamicFace.Expression.NEUTRAL,
-                DynamicFace.heatColor(0));
+                DynamicFace.heatColor(0),hint);
             if(happy==null || neutral==null || tinted==null) {failed++;continue;}
             int changedPixels=0;
             for(int y=0;y<original.getHeight();y++) for(int x=0;x<original.getWidth();x++) {
@@ -23,6 +30,14 @@ public final class DynamicFaceCoverageTest {
                 if(original.getRGB(x,y)!=tinted.getRGB(x,y)) changedPixels++;
             }
             if(changedPixels==0) untinted++;
+            for(DynamicFace.Expression expression: DynamicFace.Expression.values()) {
+                if(expression==DynamicFace.Expression.ORIGINAL) continue;
+                BufferedImage drawn=DynamicFace.recolorOriented(original,expression,
+                    DynamicFace.heatColor(0),hint);
+                for(int y=0;y<original.getHeight();y++) for(int x=0;x<original.getWidth();x++) {
+                    if((original.getRGB(x,y)>>>24)==0 && (drawn.getRGB(x,y)>>>24)>0) spill++;
+                }
+            }
             if(args.length>0) ImageIO.write(happy,"png",new File(args[0]+"/shime"+number+".png"));
             checked++;
         }

@@ -564,6 +564,12 @@ final class MascotPopupMenu
                     case ORIGINAL -> "Original animation expression";
                     case NEUTRAL -> "Neutral";
                     case HAPPY -> "Happy eyes";
+                    case SQUINT -> "Squint (> <)";
+                    case SLEEPY -> "Sleepy slits";
+                    case ANGRY -> "Angry";
+                    case SAD -> "Sad";
+                    case RELAXED -> "Relaxed / closed";
+                    case SURPRISED -> "Surprised";
                     case WARNING -> "Exclamation (!)";
                 };
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
