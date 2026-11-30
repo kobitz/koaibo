@@ -26,9 +26,12 @@ public final class DynamicFaceTest {
 
     public static void main(String[] args) throws Exception {
         check(DynamicFace.heatStep(Double.NaN) == 0, "missing sensor stays blue");
-        check(DynamicFace.heatStep(45) == 0, "cool is blue");
-        check(DynamicFace.heatStep(90) == 12, "hot is red");
-        check(DynamicFace.heatStep(150) == 12, "heat is clamped");
+        check(DynamicFace.heatStep(50) == 0, "50C is blue");
+        check(DynamicFace.heatStep(57) == 7, "57C is green");
+        check(DynamicFace.heatStep(64) == 14, "64C is yellow");
+        check(DynamicFace.heatStep(71) == 21, "71C is orange");
+        check(DynamicFace.heatStep(78) == 28, "78C is red");
+        check(DynamicFace.heatStep(150) == 28, "heat is clamped");
         check(DynamicFace.heatExpression(89) == DynamicFace.Expression.NEUTRAL,
             "below warning threshold");
         check(DynamicFace.heatExpression(90) == DynamicFace.Expression.WARNING,
@@ -39,7 +42,7 @@ public final class DynamicFaceTest {
             BufferedImage cool = DynamicFace.recolor(original, DynamicFace.Expression.NEUTRAL,
                 DynamicFace.heatColor(0));
             BufferedImage hot = DynamicFace.recolor(original, DynamicFace.Expression.WARNING,
-                DynamicFace.heatColor(12));
+                DynamicFace.heatColor(28));
             BufferedImage happy = DynamicFace.recolor(original, DynamicFace.Expression.HAPPY,
                 DynamicFace.heatColor(0));
             check(cool != null && hot != null && happy != null, "eye detection frame " + frame);

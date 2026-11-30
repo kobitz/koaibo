@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.QuadCurve2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -13,7 +14,7 @@ import java.util.Map;
 
 /**
  * Experimental Koaibo LED-face layer. The animation still owns the body, visor,
- * anchors and movement; this replaces only the eye pixels in eligible frames.
+ * anchors and movement; this rebuilds a clean visor beneath independent LEDs.
  * No extra windows or per-tick bitmap creation: variants are shared by clones.
  */
 public final class DynamicFace {
@@ -21,10 +22,12 @@ public final class DynamicFace {
 
     private static final int[] FRAMES = { 1, 2, 3, 4, 25, 26, 27, 28, 29, 30, 31 };
     private static final Color[] HEAT_STOPS = {
-        new Color( 96, 237, 255 ), new Color( 255, 225, 77 ),
-        new Color( 255, 139, 44 ), new Color( 255, 64, 64 )
+        new Color( 96, 237, 255 ), new Color( 77, 225, 122 ),
+        new Color( 245, 222, 71 ), new Color( 255, 142, 51 ),
+        new Color( 255, 64, 64 )
     };
-    private static final int CACHE_LIMIT = 192;
+    private static final int HEAT_STEPS = 28;
+    private static final int CACHE_LIMIT = 320;
     private static final Map<Key, MascotImage> CACHE = new LinkedHashMap<>( 128, .75f, true ) {
         @Override protected boolean removeEldestEntry( Map.Entry<Key, MascotImage> e ) {
             return size() > CACHE_LIMIT;
@@ -44,10 +47,10 @@ public final class DynamicFace {
         return false;
     }
 
-    /** 0..12 quantized for a bounded cache. Sensor-unavailable is the default blue. */
+    /** 0..28 gives approximately 1°C steps between 50 and 78°C. */
     public static int heatStep(double celsius) {
         if( !Double.isFinite(celsius) || celsius < 0 ) return 0;
-        return Math.max(0, Math.min(12, (int) Math.round((celsius - 45) * 12 / 45)));
+        return Math.max(0, Math.min(HEAT_STEPS, (int) Math.round(celsius - 50)));
     }
 
     public static Expression heatExpression(double celsius) {
@@ -55,8 +58,8 @@ public final class DynamicFace {
     }
 
     public static Color heatColor(int step) {
-        double t = Math.max(0, Math.min(12, step)) / 12.0 * 3;
-        int first = Math.min(2, (int)t);
+        double t = Math.max(0, Math.min(HEAT_STEPS, step)) / (double)HEAT_STEPS * 4;
+        int first = Math.min(3, (int)t);
         double f = t - first;
         Color a = HEAT_STOPS[first], b = HEAT_STOPS[first + 1];
         return new Color( lerp(a.getRed(), b.getRed(), f),
@@ -68,7 +71,7 @@ public final class DynamicFace {
 
     public static MascotImage variant(MascotImage source, Expression expression, int heatStep) {
         if( source == null || source.getBufferedImage() == null ) return source;
-        int step = Math.max(0, Math.min(12, heatStep));
+        int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
         Key key = new Key(source, expression, step);
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
@@ -96,65 +99,108 @@ public final class DynamicFace {
                 minY = Math.min(minY, y); maxY = Math.max(maxY, y);
             }
         }
-        int mid = w / 2;
+        // Split at the valley BETWEEN the two detected eyes, not at the
+        // image midpoint: Koaibo's face is off-center in several hop frames.
+        // Weighted 1D k-means is stable even when LED glow bridges columns.
+        double firstCenter = -1, secondCenter = -1;
+        for(int x = 0; x < w; x++) if(columns[x] > 0) {
+            if(firstCenter < 0) firstCenter = x;
+            secondCenter = x;
+        }
+        if(firstCenter < 0 || firstCenter == secondCenter) return null;
+        for(int iteration = 0; iteration < 8; iteration++) {
+            double leftSum = 0, rightSum = 0, leftWeight = 0, rightWeight = 0;
+            for(int x = 0; x < w; x++) if(columns[x] > 0) {
+                if(Math.abs(x-firstCenter) <= Math.abs(x-secondCenter)) {
+                    leftSum += x * columns[x]; leftWeight += columns[x];
+                } else { rightSum += x * columns[x]; rightWeight += columns[x]; }
+            }
+            if(leftWeight > 0) firstCenter = leftSum/leftWeight;
+            if(rightWeight > 0) secondCenter = rightSum/rightWeight;
+        }
+        int mid = (int)Math.round((firstCenter + secondCenter) / 2);
         int leftMin = w, leftMax = -1, rightMin = w, rightMax = -1;
         for( int x = 0; x < w; x++ ) if( columns[x] > 0 ) {
             if( x < mid ) { leftMin = Math.min(leftMin, x); leftMax = x; }
             else { rightMin = Math.min(rightMin, x); rightMax = x; }
         }
         if( leftMax < leftMin || rightMax < rightMin || maxY < minY ) return null;
+        // Reconstruct the visor FIRST. Recoloring only saturated cyan leaves a
+        // turquoise antialias halo; replacing a whole eye region removes that
+        // halo and restores an uninterrupted dark glass surface.
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
-        for( int y = 0; y < h; y++ ) for( int x = 0; x < w; x++ ) {
-            int rgb = source.getRGB(x, y);
-            int alpha = rgb >>> 24;
-            int r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
-            if( alpha > 80 && g > 115 && b > 140 && g > r * 1.35 && b > r * 1.4 ) {
-                double light = Math.max(g, b) / 255.0;
-                if( expression == Expression.HAPPY || expression == Expression.WARNING ) {
-                    boolean lit;
-                    if( expression == Expression.HAPPY ) lit = false;
-                    else if( x < mid ) lit = false; // Draw a crisp ! in its place below.
-                    else lit = true;
-                    if( !lit ) {
-                        out.setRGB(x, y, (alpha << 24) | 0x080f1e);
-                        continue;
-                    }
-                }
-                int tr = (int)Math.round(target.getRed() * light);
-                int tg = (int)Math.round(target.getGreen() * light);
-                int tb = (int)Math.round(target.getBlue() * light);
-                rgb = (alpha << 24) | (Math.min(255,tr) << 16)
-                    | (Math.min(255,tg) << 8) | Math.min(255,tb);
-            }
-            out.setRGB(x, y, rgb);
-        }
-        if( expression == Expression.HAPPY || expression == Expression.WARNING ) {
-            Graphics2D g = out.createGraphics();
-            try {
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setColor(target);
-                for( int eye = 0; eye < 2; eye++ ) {
-                    int lo = eye == 0 ? leftMin : rightMin;
-                    int hi = eye == 0 ? leftMax : rightMax;
-                    float size = Math.max(1.5f, (hi - lo + 1) * .22f);
-                    g.setStroke(new BasicStroke(size, BasicStroke.CAP_ROUND,
+        Graphics2D copy = out.createGraphics();
+        try { copy.drawImage(source, 0, 0, null); }
+        finally { copy.dispose(); }
+        eraseEye(source, out, leftMin, leftMax, minY, maxY);
+        eraseEye(source, out, rightMin, rightMax, minY, maxY);
+
+        Graphics2D g = out.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(target);
+            for( int eye = 0; eye < 2; eye++ ) {
+                int lo = eye == 0 ? leftMin : rightMin;
+                int hi = eye == 0 ? leftMax : rightMax;
+                float centerX = (lo + hi) * .5f;
+                float eyeHeight = maxY - minY;
+                if( expression == Expression.HAPPY ) {
+                    // Narrow separate closed-eye arcs, rather than a connected
+                    // wave across both eyes. Retain spacing even when squashed.
+                    float inset = Math.max(1.2f, (hi-lo)*.18f);
+                    float width = Math.max(1.2f, (hi-lo)*.19f);
+                    g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND,
                         BasicStroke.JOIN_ROUND));
-                    float centerX = (lo + hi) * .5f;
-                    if( expression == Expression.HAPPY ) {
-                        // Two closed-eye smiles (inverted U), one on each side.
-                        g.draw(new QuadCurve2D.Float(lo, minY + (maxY-minY)*.70f,
-                            centerX, minY - (maxY-minY)*.12f,
-                            hi, minY + (maxY-minY)*.70f));
-                    } else if( eye == 0 ) {
-                        g.drawLine(Math.round(centerX), minY + 1,
-                            Math.round(centerX), minY + Math.round((maxY-minY)*.57f));
-                        g.drawLine(Math.round(centerX), maxY - 1,
-                            Math.round(centerX), maxY - 1);
-                    }
+                    g.draw(new QuadCurve2D.Float(lo + inset, minY + eyeHeight*.68f,
+                        centerX, minY + eyeHeight*.07f,
+                        hi - inset, minY + eyeHeight*.68f));
+                } else if( expression == Expression.WARNING && eye == 0 ) {
+                    float width = Math.max(1.5f, (hi-lo)*.24f);
+                    g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND));
+                    g.drawLine(Math.round(centerX), minY+1,
+                        Math.round(centerX), minY + Math.round(eyeHeight*.55f));
+                    g.drawLine(Math.round(centerX), maxY-1,
+                        Math.round(centerX), maxY-1);
+                } else {
+                    // Normal pill LEDs are composed independently of the body.
+                    float width = Math.max(2.0f, hi - lo + 1f);
+                    float height = Math.max(3.0f, maxY - minY + 1f);
+                    g.fill(new RoundRectangle2D.Float(centerX-width*.5f, minY,
+                        width, height, width, width));
                 }
-            } finally { g.dispose(); }
-        }
+            }
+        } finally { g.dispose(); }
         return out;
     }
+
+    private static void eraseEye(BufferedImage src, BufferedImage dest,
+                                 int eyeMinX, int eyeMaxX, int eyeMinY, int eyeMaxY) {
+        int left = Math.max(0, eyeMinX - 4);
+        int right = Math.min(src.getWidth()-1, eyeMaxX + 4);
+        int top = Math.max(0, eyeMinY - 4);
+        int bottom = Math.min(src.getHeight()-1, eyeMaxY + 4);
+        for(int y = top; y <= bottom; y++) {
+            int lc = src.getRGB(left, y), rc = src.getRGB(right, y);
+            double fy = Math.min(1, Math.min((y-top)/3.0, (bottom-y)/3.0));
+            for(int x = left; x <= right; x++) {
+                double t = (x-left)/(double)Math.max(1, right-left);
+                int original = src.getRGB(x, y);
+                int a = original >>> 24;
+                if(a == 0) continue;
+                // Horizontal inpainting follows the visor's own shading and
+                // feathers into untouched pixels at the top/bottom boundaries.
+                double opacity = fy;
+                int red = blend((original >>> 16)&255,
+                    lerp((lc >>> 16)&255, (rc >>> 16)&255, t), opacity);
+                int green = blend((original >>> 8)&255,
+                    lerp((lc >>> 8)&255, (rc >>> 8)&255, t), opacity);
+                int blue = blend(original&255, lerp(lc&255, rc&255, t), opacity);
+                dest.setRGB(x, y, (a << 24) | (red << 16) | (green << 8) | blue);
+            }
+        }
+    }
+
+    private static int blend(int a, int b, double t) { return lerp(a, b, t); }
 }

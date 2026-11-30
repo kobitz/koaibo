@@ -4,7 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
-- **Experimental dynamic Koaibo face:** Stand, Walk, and Run keep their original body frames while the eyes independently show neutral, happy, or CPU-temperature colors (blue through yellow/orange to red, with a hot warning icon). Test modes under the mascot's *Desktop & Tools → LED Face* menu.
+- **Experimental dynamic Koaibo face:** Stand, Walk, and Run keep their original body frames while the eyes independently show neutral, happy, or CPU-temperature colors (blue → green → yellow → orange → red, from 50 to 78°C, with a 90°C warning icon). The visor stays clean beneath the expressions. Test modes under the mascot's *Desktop & Tools → LED Face* menu.
 - **Clearer navigation:** Each Settings section and both Mascot Library pages have their own theme-aware icon.
 - **Readable disabled buttons:** Inactive *Call Another* labels remain legible across all four color themes.
 - **Redesigned interface:** Settings, the tray menu, mascot menus, dialogs and controls share one modern style. The NimROD theme library and its Theme Editor are gone. Redesign by Codex.
