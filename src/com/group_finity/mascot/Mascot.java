@@ -143,7 +143,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Face shape and LED color are independent per mascot. The body animation
     // remains authoritative; clones can have distinct faces and sensor colors.
     enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
-    volatile DynamicFace.Expression faceExpression = DynamicFace.Expression.ORIGINAL;
+    volatile String faceExpression = "ORIGINAL";
     volatile FaceColorSource faceColorSource = FaceColorSource.CPU_TEMP;
     private double smoothedFaceSensor = Double.NaN;
     private long nextFaceSensorSample;
@@ -1669,7 +1669,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             ? DynamicFace.heatStep(smoothedFaceSensor)
                             : DynamicFace.usageStep(smoothedFaceSensor);
                     }
-                    displayImage = DynamicFace.variant(displayImage, getEffectiveFaceExpression(), colorStep,
+                    displayImage = DynamicFace.variant(displayImage, getImage(),
+                        getEffectiveFaceExpression(), colorStep,
                         DynamicFace.orientationHint(getImage()));
                 }
 
@@ -2087,9 +2088,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     /** Active XML action overrides take priority only for their lifetime.
      * Nested actions inherit an outer Expression unless they specify another. */
-    private DynamicFace.Expression getEffectiveFaceExpression( )
+    private String getEffectiveFaceExpression( )
     {
-        DynamicFace.Expression result = faceExpression;
+        String result = faceExpression;
         if( !( behavior instanceof com.group_finity.mascot.behavior.UserBehavior user ) )
             return result;
         com.group_finity.mascot.action.Action active = user.getAction();
@@ -2097,7 +2098,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             if( active instanceof com.group_finity.mascot.action.ActionBase base )
             {
-                DynamicFace.Expression override = base.getFaceExpressionOverride();
+                String override = base.getFaceExpressionOverride();
                 if( override != null ) result = override;
             }
             active = active instanceof com.group_finity.mascot.action.ComplexAction complex

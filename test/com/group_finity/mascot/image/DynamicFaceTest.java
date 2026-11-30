@@ -33,15 +33,18 @@ public final class DynamicFaceTest {
             };
         check(xmlAction.getFaceExpressionOverride()==null, "action without expression inherits");
         actionParams.put("Expression", "hApPy");
-        check(xmlAction.getFaceExpressionOverride()==DynamicFace.Expression.HAPPY,
+        check("HAPPY".equals(xmlAction.getFaceExpressionOverride()),
             "action expression is case-insensitive");
         actionParams.put("Expression", "Exclamation");
-        check(xmlAction.getFaceExpressionOverride()==DynamicFace.Expression.WARNING,
+        check("WARNING".equals(xmlAction.getFaceExpressionOverride()),
             "exclamation alias");
         actionParams.put("Expression", "DEFAULT");
         check(xmlAction.getFaceExpressionOverride()==null, "explicit default inherits");
-        actionParams.put("Expression", "invalid");
+        actionParams.put("Expression", "bad.name");
         check(xmlAction.getFaceExpressionOverride()==null, "invalid expression inherits");
+        actionParams.put("Expression", "heart_eyes");
+        check("heart_eyes".equals(xmlAction.getFaceExpressionOverride()),
+            "custom expression names survive XML parsing");
         check(DynamicFace.heatStep(Double.NaN) == 0, "missing sensor stays blue");
         check(DynamicFace.heatStep(50) == 0, "50C is blue");
         check(DynamicFace.heatStep(57) == 7, "57C is green");

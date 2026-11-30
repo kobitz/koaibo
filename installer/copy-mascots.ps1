@@ -24,6 +24,16 @@ function Copy-Set($src, $dst) {
     }
     $hasActions = @($xml | Where-Object { $_.Name -eq "actions.xml" }).Count -gt 0
     Get-ChildItem -LiteralPath $root -Filter *.png -File | Where-Object { -not $hasActions -or $wanted.ContainsKey($_.Name) } | ForEach-Object { Copy-Into $_ $root $dst }
+    # Dynamic LED expressions are referenced by ID, not by sprite filenames in
+    # XML, so preserve their PNG templates even when unused sprites are pruned.
+    $expressions = Join-Path $root "expressions"
+    if (Test-Path -LiteralPath $expressions) {
+        Get-ChildItem -LiteralPath $expressions -Filter *.png -File | ForEach-Object { Copy-Into $_ $root $dst }
+        $customExpressions = Join-Path $expressions "custom"
+        if (Test-Path -LiteralPath $customExpressions) {
+            Get-ChildItem -LiteralPath $customExpressions -Filter *.png -File | ForEach-Object { Copy-Into $_ $root $dst }
+        }
+    }
     foreach ($f in $xml) { Copy-Into $f $root $dst }
     foreach ($n in @("hidden.txt", "hotkeys.properties")) {
         $p = Join-Path $conf $n

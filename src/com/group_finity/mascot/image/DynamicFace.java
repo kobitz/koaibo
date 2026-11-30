@@ -2,12 +2,14 @@ package com.group_finity.mascot.image;
 
 import java.awt.Color;
 import java.awt.BasicStroke;
+import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.geom.QuadCurve2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -38,7 +40,8 @@ public final class DynamicFace {
         }
     };
 
-    private record Key(MascotImage source, Expression expression, int heatStep, int orientation) { }
+    private record Key(MascotImage source, String expression, int heatStep,
+                       int orientation, long templateVersion) { }
 
     private DynamicFace() { }
 
@@ -48,6 +51,16 @@ public final class DynamicFace {
         if(value.equalsIgnoreCase("EXCLAMATION")) return Expression.WARNING;
         try { return Expression.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
         catch(IllegalArgumentException ignored) { return null; }
+    }
+
+    /** Normalize an XML/menu expression name; unknown custom names are valid IDs. */
+    public static String normalizeExpressionId(String value) {
+        if(value==null || value.isBlank() || "DEFAULT".equalsIgnoreCase(value.trim())) return null;
+        String id=value.trim().toLowerCase(java.util.Locale.ROOT);
+        if(id.equals("exclamation")) return "WARNING";
+        Expression builtin=parseExpression(id);
+        if(builtin!=null) return builtin.name();
+        return FaceExpressionLibrary.idFor(id+".png")==null ? null : id;
     }
 
     public static boolean supports(String set, MascotImage source) {
@@ -84,15 +97,29 @@ public final class DynamicFace {
 
     public static MascotImage variant(MascotImage source, Expression expression, int heatStep,
                                       int orientationDegrees) {
+        return variant(source,source,expression.name(),heatStep,orientationDegrees);
+    }
+
+    public static MascotImage variant(MascotImage source, MascotImage original,
+                                      String expressionId, int heatStep,
+                                      int orientationDegrees) {
         if( source == null || source.getBufferedImage() == null ) return source;
+        String id=normalizeExpressionId(expressionId);
+        if(id==null) id="ORIGINAL";
+        Expression builtin=parseExpression(id);
+        FaceExpressionLibrary.Template template=builtin==null
+            ? FaceExpressionLibrary.find(original==null ? null : original.getSourcePath(),id) : null;
+        if(builtin==null && template==null) builtin=Expression.ORIGINAL;
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
-        Key key = new Key(source, expression, step, orientationDegrees);
+        Key key = new Key(source, id, step, orientationDegrees,
+            template==null ? 0 : template.version());
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
-            BufferedImage changed = expression == Expression.ORIGINAL
+            BufferedImage changed = builtin == Expression.ORIGINAL
                 ? recolorOriginal(source.getBufferedImage(), heatColor(step))
-                : recolorOriented(source.getBufferedImage(), expression, heatColor(step), orientationDegrees);
+                : recolorOriented(source.getBufferedImage(), builtin, template,
+                    heatColor(step), orientationDegrees);
             if( changed == null ) return source;
             MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
             CACHE.put(key, result);
@@ -284,6 +311,12 @@ public final class DynamicFace {
 
     static BufferedImage recolorOriented(BufferedImage src, Expression expression,
                                         Color target, int orientationDegrees) {
+        return recolorOriented(src,expression,null,target,orientationDegrees);
+    }
+
+    static BufferedImage recolorOriented(BufferedImage src, Expression expression,
+                                        FaceExpressionLibrary.Template template,
+                                        Color target, int orientationDegrees) {
         EyeLayout layout = EyeLayout.detect(src,orientationDegrees);
         if(layout == null) return recolorOriginal(src, target);
         BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
@@ -297,7 +330,9 @@ public final class DynamicFace {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.translate(layout.cx, layout.cy);
             g.rotate(layout.theta);
+            if(template!=null) drawTemplate(g,template,target,layout);
             for(int i = 0; i < 2; i++) {
+                if(template!=null) break;
                 EyeBounds eye = layout.eyes[i];
                 float u = (float)((eye.minU+eye.maxU)*.5);
                 float v = (float)((eye.minV+eye.maxV)*.5);
@@ -334,6 +369,35 @@ public final class DynamicFace {
                 out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
         }
         return out;
+    }
+
+    /** 128x64 face-space PNG; its eye centers are (40,32) and (88,32).
+     * White/gray RGB controls LED brightness; transparency controls coverage. */
+    private static void drawTemplate(Graphics2D g,FaceExpressionLibrary.Template template,
+                                     Color color,EyeLayout layout) {
+        BufferedImage mask=template.image();
+        BufferedImage tinted=new BufferedImage(128,64,BufferedImage.TYPE_INT_ARGB);
+        for(int y=0;y<64;y++) for(int x=0;x<128;x++) {
+            int p=mask.getRGB(x,y),a=p>>>24;
+            int brightness=(((p>>>16)&255)+((p>>>8)&255)+(p&255))/3;
+            tinted.setRGB(x,y,((a*brightness/255)<<24)|
+                (color.getRed()<<16)|(color.getGreen()<<8)|color.getBlue());
+        }
+        double spacing=Math.abs((layout.eyes[1].minU+layout.eyes[1].maxU
+            -layout.eyes[0].minU-layout.eyes[0].maxU)*.5);
+        double scale=spacing/48.0;
+        AffineTransform transform=AffineTransform.getScaleInstance(scale,scale);
+        transform.translate(-64,-32);
+        java.awt.Composite prior=g.getComposite();
+        g.setComposite(AlphaComposite.SrcOver.derive(.22f));
+        for(int dx=-2;dx<=2;dx+=2) for(int dy=-2;dy<=2;dy+=2) {
+            if(dx==0 && dy==0) continue;
+            AffineTransform glow=new AffineTransform(transform);
+            glow.translate(dx,dy);
+            g.drawImage(tinted,glow,null);
+        }
+        g.setComposite(prior);
+        g.drawImage(tinted,transform,null);
     }
 
     private static void drawExpression(Graphics2D g,Expression expression,Color color,

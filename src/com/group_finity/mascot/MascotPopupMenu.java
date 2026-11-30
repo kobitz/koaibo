@@ -573,8 +573,18 @@ final class MascotPopupMenu
                     case WARNING -> "Exclamation (!)";
                 };
                 javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
-                    label, m.faceExpression == expression );
-                option.addActionListener(e -> m.faceExpression = expression);
+                    label, m.faceExpression.equalsIgnoreCase(expression.name()) );
+                option.addActionListener(e -> m.faceExpression = expression.name());
+                expressionGroup.add(option);
+                expressionMenu.add(option);
+            }
+            for( com.group_finity.mascot.image.FaceExpressionLibrary.Template template
+                : com.group_finity.mascot.image.FaceExpressionLibrary.discover(m.getImageSet()) )
+            {
+                String id=template.id();
+                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
+                    template.label(), m.faceExpression.equalsIgnoreCase(id));
+                option.addActionListener(e -> m.faceExpression = id);
                 expressionGroup.add(option);
                 expressionMenu.add(option);
             }

@@ -233,11 +233,11 @@ public abstract class ActionBase implements Action
 
     /** Optional XML Expression="HAPPY" override, active only while this
      * action is selected. Null means use its parent's or mascot's expression. */
-    public DynamicFace.Expression getFaceExpressionOverride( )
+    public String getFaceExpressionOverride( )
     {
         try
         {
-            return DynamicFace.parseExpression( eval( "Expression", String.class, null ) );
+            return DynamicFace.normalizeExpressionId( eval( "Expression", String.class, null ) );
         }
         catch( VariableException | ClassCastException ignored )
         {
