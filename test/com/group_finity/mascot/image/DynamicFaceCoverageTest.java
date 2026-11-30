@@ -40,6 +40,22 @@ public final class DynamicFaceCoverageTest {
                 }
             }
             if(args.length>0) ImageIO.write(happy,"png",new File(args[0]+"/shime"+number+".png"));
+            if(args.length>0 && number==19) ImageIO.write(
+                DynamicFace.recolorOriented(original,DynamicFace.Expression.ANGRY,
+                    DynamicFace.heatColor(0),hint),"png",new File(args[0]+"/shime19-angry.png"));
+            if(number==19) {
+                BufferedImage angry=DynamicFace.recolorOriented(original,
+                    DynamicFace.Expression.ANGRY,DynamicFace.heatColor(0),hint);
+                for(int y=0;y<original.getHeight();y++) for(int x=0;x<original.getWidth();x++) {
+                    int p=original.getRGB(x,y);
+                    int r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
+                    int changed=angry.getRGB(x,y);
+                    int delta=Math.max(Math.abs(((changed>>>16)&255)-r),
+                        Math.max(Math.abs(((changed>>>8)&255)-g),Math.abs((changed&255)-b)));
+                    if((p>>>24)>100 && r>130 && g>110 && b>130 && delta>8)
+                        throw new AssertionError("falling visor bleed onto shell at "+x+","+y);
+                }
+            }
             if(args.length>0 && number>=119 && number<=130) {
                 for(DynamicFace.Expression expression:new DynamicFace.Expression[]{
                     DynamicFace.Expression.SAD,DynamicFace.Expression.ANGRY}) {

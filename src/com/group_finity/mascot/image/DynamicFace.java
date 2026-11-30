@@ -284,6 +284,9 @@ public final class DynamicFace {
         finally { copy.dispose(); }
         for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
 
+        // Retain the reconstructed glass as a mask. The sprite silhouette
+        // alone also includes the bright shell above the tilted visor.
+        int[] glassBase = out.getRGB(0,0,out.getWidth(),out.getHeight(),null,0,out.getWidth());
         Graphics2D g = out.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -303,9 +306,18 @@ public final class DynamicFace {
         // Tilted visors can place LED arcs near the silhouette. Do not create
         // any pixel outside the original sprite's alpha outline.
         for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
-            int originalAlpha=src.getRGB(x,y)>>>24;
+            int original=src.getRGB(x,y),originalAlpha=original>>>24;
             int painted=out.getRGB(x,y),paintedAlpha=painted>>>24;
-            if(paintedAlpha>originalAlpha)
+            int base=glassBase[y*src.getWidth()+x];
+            int brightness=Math.max((base>>>16)&255,
+                Math.max((base>>>8)&255,base&255));
+            int r=(original>>>16)&255,gr=(original>>>8)&255,b=original&255;
+            // LEDs belong on the near-black visor, never on the lavender
+            // shell. Keep the pre-painted color in bright border pixels.
+            if(originalAlpha>0 && r>130 && gr>110 && b>130)
+                out.setRGB(x,y,original);
+            else if(brightness>105) out.setRGB(x,y,base);
+            else if(paintedAlpha>originalAlpha)
                 out.setRGB(x,y,(originalAlpha<<24)|(painted&0x00ffffff));
         }
         return out;
@@ -340,6 +352,9 @@ public final class DynamicFace {
             case ANGRY -> {
                 // Rounded crescent wedges, broad at the outside and narrowing
                 // toward the nose. Curve both ends rather than using points.
+                // Fall poses have a tight visor: stay close to the source LEDs.
+                half*=.76f;
+                height*=.82f;
                 float direction=eye==0 ? 1 : -1;
                 float outside=u-direction*half,inside=u+direction*half;
                 float radius=Math.min(half*.30f,height*.20f);
@@ -353,11 +368,7 @@ public final class DynamicFace {
                 wedge.quadTo(inside,v+height*.13f,inside-direction*radius,v+height*.08f);
                 wedge.quadTo(u,v-height*.25f,outside+direction*radius,v-height*.42f);
                 wedge.closePath();
-                g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),75));
-                g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.draw(wedge);
-                g.setColor(color);
-                g.fill(wedge);
+                paintFilledGlow(g,wedge,color);
             }
             case SAD -> {
                 paintGlow(g,new QuadCurve2D.Float(u-half,v-height*.31f,
@@ -394,6 +405,18 @@ public final class DynamicFace {
         g.setColor(color);
         g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         g.draw(shape);
+    }
+
+    private static void paintFilledGlow(Graphics2D g,java.awt.Shape shape,Color color) {
+        for(int layer=0;layer<3;layer++) {
+            float width=layer==0 ? 6f : layer==1 ? 3.8f : 2f;
+            int alpha=layer==0 ? 24 : layer==1 ? 48 : 85;
+            g.setColor(new Color(color.getRed(),color.getGreen(),color.getBlue(),alpha));
+            g.setStroke(new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.draw(shape);
+        }
+        g.setColor(color);
+        g.fill(shape);
     }
 
     private static void eraseOrientedEye(BufferedImage src, BufferedImage out,
