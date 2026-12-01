@@ -65,7 +65,12 @@ public class AssistantInputDialog
 
         field = new JTextField( 18 );
         field.setFont( new Font( Font.SANS_SERIF, Font.PLAIN, 13 ) );
-        field.setForeground( Color.GRAY );
+        // The active Look & Feel can supply a dark text-field background.
+        // Keep typed text (and the caret) legible regardless of the selected palette.
+        final Color inputText = readableTextColor( field.getBackground() );
+        final Color hintText = new Color( inputText.getRed(), inputText.getGreen(), inputText.getBlue(), 160 );
+        field.setForeground( hintText );
+        field.setCaretColor( inputText );
         field.setText( hint );
         field.addFocusListener( new FocusAdapter()
         {
@@ -74,14 +79,14 @@ public class AssistantInputDialog
                 if( field.getText().equals( hint ) )
                 {
                     field.setText( "" );
-                    field.setForeground( Color.BLACK );
+                    field.setForeground( inputText );
                 }
             }
             @Override public void focusLost( final FocusEvent e )
             {
                 if( field.getText().isEmpty() )
                 {
-                    field.setForeground( Color.GRAY );
+                    field.setForeground( hintText );
                     field.setText( hint );
                 }
             }
@@ -159,6 +164,15 @@ public class AssistantInputDialog
                 // If not yet armed, the loss is from the initial show() handoff; ignore it.
             }
         });
+    }
+
+    /** Dark themes need light input text; light themes keep the familiar dark input text. */
+    static Color readableTextColor( final Color background )
+    {
+        if( background == null ) return Color.BLACK;
+        final double luminance = 0.2126 * background.getRed() + 0.7152 * background.getGreen()
+            + 0.0722 * background.getBlue();
+        return luminance < 140 ? Color.WHITE : Color.BLACK;
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
