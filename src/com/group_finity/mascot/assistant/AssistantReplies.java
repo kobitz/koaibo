@@ -235,6 +235,24 @@ public final class AssistantReplies
 
         new Thread( () ->
         {
+            // Voice commands must use the same deterministic executor as typed
+            // commands. A chat reply saying "done" is not an executed action.
+            final String voiceCommand = voiceCommandText( vclTranscript, mascotName,
+                cfg == null ? null : cfg.getInformation( "VoiceTrigger" ) );
+            if( !AgentIntent.parse( voiceCommand ).isEmpty() )
+            {
+                final AgentTools voiceTools = AgentTools.forHost( m );
+                // Unlike click-to-chat, voice activation does not snapshot the
+                // foreground window. Capture it before any bubble takes focus.
+                final WindowControl windowControl = WindowControl.get();
+                final String foreground = windowControl == null ? null : windowControl.foregroundTitle();
+                if( foreground != null && !foreground.isBlank() )
+                    voiceTools.withHost( m::getBounds, () -> foreground );
+                voiceTools.handleCommand( voiceCommand );
+                com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", voiceCommand );
+                return; // The executor reports actual errors; never ask the LLM to claim success.
+            }
+
             // ── Step 1: Dispatch behavior immediately from the mic transcript ──────
             // vclTranscript is already transcribed by VCL — no Whisper call needed.
             // Don't wait for system audio; keyword commands must feel instant.
@@ -351,6 +369,22 @@ public final class AssistantReplies
                 }
             });
         }, "name-trigger" ).start();
+    }
+
+    /** Remove the wake name, not the user's command, before intent parsing. */
+    static String voiceCommandText( final String transcript, final String name, final String alias )
+    {
+        if( transcript == null ) return "";
+        String text = transcript.trim();
+        for( final String wake : new String[] { name, alias } )
+        {
+            if( wake == null || wake.isBlank() ) continue;
+            final String prefix = "(?i)^(?:(?:hey|hi|hello|ok|okay)\\s+)?"
+                + java.util.regex.Pattern.quote( wake.trim() ) + "\\b[\\s,.:!?-]*";
+            final String stripped = text.replaceFirst( prefix, "" ).trim();
+            if( !stripped.equals( text ) ) return stripped;
+        }
+        return text;
     }
 
     /**
