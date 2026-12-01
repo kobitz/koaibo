@@ -17,7 +17,7 @@ public final class FaceReactionEngine {
     public record Sensors(double cpuTemp,double cpuUsage,double gpuUsage,double ramUsage) { }
     public record Rule(String expression,double frequency,String sensor,double above,
                        double boost) {
-        public double weight(Sensors sensors) {
+        public boolean triggered(Sensors sensors) {
             double actual=switch(sensor) {
                 case "CPU_TEMP" -> sensors.cpuTemp;
                 case "CPU_USAGE" -> sensors.cpuUsage;
@@ -25,9 +25,11 @@ public final class FaceReactionEngine {
                 case "RAM_USAGE" -> sensors.ramUsage;
                 default -> -1;
             };
-            boolean matched="CALM".equals(sensor) ? calm(sensors)
+            return "CALM".equals(sensor) ? calm(sensors)
                 : actual>=0 && Double.isFinite(actual) && actual>above;
-            return frequency+(matched?boost:0);
+        }
+        public double weight(Sensors sensors) {
+            return frequency+(triggered(sensors)?boost:0);
         }
     }
     public record Config(long checkMs,long cooldownMs,long minDurationMs,
@@ -40,6 +42,11 @@ public final class FaceReactionEngine {
     private long nextCheck=Long.MIN_VALUE;
     private long activeUntil;
     private String activeExpression;
+    private String activeSensor;
+
+    /** Sensor responsible for this temporary expression, or null for a
+     * baseline/calm reaction. Never changes the saved sensor preference. */
+    public String activeSensor() { return activeSensor; }
 
     public FaceReactionEngine(Config config,Random random) {
         this.config=config;
@@ -123,6 +130,7 @@ public final class FaceReactionEngine {
         if(activeExpression!=null) {
             if(now<activeUntil) return activeExpression;
             activeExpression=null;
+            activeSensor=null;
             nextCheck=now+config.cooldownMs;
         }
         if(nextCheck==Long.MIN_VALUE) nextCheck=now+(long)(random.nextDouble()*config.checkMs);
@@ -138,6 +146,8 @@ public final class FaceReactionEngine {
             pick-=rule.weight(snapshot);
             if(pick<0) {
                 activeExpression=rule.expression;
+                activeSensor=rule.boost>0 && rule.triggered(snapshot) && !"CALM".equals(rule.sensor)
+                    ? rule.sensor : null;
                 activeUntil=now+config.minDurationMs
                     +(long)(random.nextDouble()*(config.maxDurationMs-config.minDurationMs));
                 return activeExpression;

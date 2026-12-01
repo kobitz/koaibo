@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Matching LED sensor colors:** Sensor-triggered facial reactions temporarily track the resource that caused them (CPU temperature, GPU load, RAM load or CPU load), then restore the mascot's selected eye-color source when the reaction ends. Random/calm reactions keep the existing color tracking.
 - **Context-aware LED moods:** Koaibo now occasionally changes expression without interrupting movement. Configurable XML frequencies favor Angry above 75°C CPU temperature, Squint above 50% GPU load, Sleepy above 80% RAM load, Surprised above 60% CPU load, and Happy when the system is calm. Timed reactions return to the saved face, and can be toggled off in the mascot's LED Face menu.
 - **Remember LED faces:** Mascots restore the last selected expression and sensor-driven eye color after restart; pinned mascots keep individual saved choices, while ordinary mascots inherit their image-set's last selection. Temporary XML action expressions are never saved.
 - **Editable Koaibo LED expressions:** All nine non-original built-in expressions are now 128×64 PNG masks that users can edit, and custom PNGs under `expressions/custom/` appear automatically in the mascot menu and work in XML actions. Includes a positioning guide and sample heart eyes; Java drawings remain as fallback if built-in files are missing.

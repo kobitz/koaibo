@@ -1671,7 +1671,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 if( DynamicFace.supports( getImageSet(), getImage() ) )
                 {
                     int colorStep = 0;
-                    FaceColorSource source = faceColorSource;
+                    FaceColorSource source = getEffectiveFaceColorSource();
                     if( source != lastFaceColorSource )
                     {
                         lastFaceColorSource = source;
@@ -2122,6 +2122,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private String getEffectiveFaceExpression( )
     {
         String result = faceReactionExpression!=null ? faceReactionExpression : faceExpression;
+        String xmlOverride=getXmlFaceExpressionOverride();
+        return xmlOverride!=null ? xmlOverride : result;
+    }
+
+    /** Only a visible sensor-triggered mood temporarily changes eye coloring;
+     * XML action expressions retain the user's usual eye-color choice. */
+    private FaceColorSource getEffectiveFaceColorSource()
+    {
+        if(faceReactionExpression==null || faceReactionEngine==null
+            || getXmlFaceExpressionOverride()!=null) return faceColorSource;
+        String sensor=faceReactionEngine.activeSensor();
+        if(sensor==null) return faceColorSource;
+        return switch(sensor) {
+            case "CPU_TEMP" -> FaceColorSource.CPU_TEMP;
+            case "CPU_USAGE" -> FaceColorSource.CPU_LOAD;
+            case "GPU_USAGE" -> FaceColorSource.GPU_LOAD;
+            case "RAM_USAGE" -> FaceColorSource.RAM_LOAD;
+            default -> faceColorSource;
+        };
+    }
+
+    private String getXmlFaceExpressionOverride()
+    {
+        String result=null;
         if( !( behavior instanceof com.group_finity.mascot.behavior.UserBehavior user ) )
             return result;
         com.group_finity.mascot.action.Action active = user.getAction();

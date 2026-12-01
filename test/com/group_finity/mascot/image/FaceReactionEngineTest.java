@@ -50,6 +50,26 @@ public final class FaceReactionEngineTest {
         check(engine.tick(3000,sensors)==null,"reaction ends");
         check(engine.tick(10999,sensors)==null,"cooldown prevents immediate retrigger");
         check("HAPPY".equals(engine.tick(11000,sensors)),"reaction eligible after cooldown");
+        check(engine.activeSensor()==null,"ordinary Happy leaves eye tracking unchanged");
+        for(var triggeredRule:List.of(
+            rule(config,"ANGRY"),rule(config,"SQUINT"),
+            rule(config,"SLEEPY"),rule(config,"SURPRISED"))) {
+            var triggered=new FaceReactionEngine(new FaceReactionEngine.Config(
+                1000,8000,1800,1800,List.of(triggeredRule)),alwaysReact);
+            check(triggeredRule.expression().equals(triggered.tick(1000,()->hot)),
+                "condition-triggered reaction selected: "+triggeredRule.expression());
+            check(triggeredRule.sensor().equals(triggered.activeSensor()),
+                "mood temporarily selects matching metric: "+triggeredRule.expression());
+            check(triggeredRule.expression().equals(triggered.tick(1900,()->low))
+                && triggeredRule.sensor().equals(triggered.activeSensor()),
+                "metric remains selected for entire reaction");
+            check(triggered.tick(3000,()->hot)==null && triggered.activeSensor()==null,
+                "expression and temporary metric expire together");
+        }
+        var baseline=new FaceReactionEngine(new FaceReactionEngine.Config(
+            1000,8000,1800,1800,List.of(rule(config,"ANGRY"))),alwaysReact);
+        check("ANGRY".equals(baseline.tick(1000,()->low))
+            && baseline.activeSensor()==null,"random Angry does not steal the selected metric");
         AtomicInteger sharedReads=new AtomicInteger();
         var shared=(java.util.function.Supplier<FaceReactionEngine.Sensors>) () -> {
             sharedReads.incrementAndGet();return low;

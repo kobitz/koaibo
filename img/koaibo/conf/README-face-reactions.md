@@ -29,6 +29,14 @@ weighted event rates; high sensor readings increase the *chance*, not guarantee
 that the corresponding face appears. Rules are read at startup; restart after
 editing this XML.
 
+**Matching eye-color source:** If a reaction is selected while its CPU/GPU/RAM
+condition is active, the eyes temporarily track that same resource. For example,
+an Angry reaction caused by CPU heat tracks CPU temperature until it ends.
+Baseline random reactions and `CALM` reactions keep the user's chosen color
+source. When a reaction expires, the previous expression **and** tracked
+resource return. Explicit XML action expressions take priority over automatic
+reactions and keep the chosen color source while active.
+
 The **Automatic reactions** checkbox in *Desktop & Tools → LED Face* disables
 this independent mood layer. The menu-selected expression is always the
 baseline, while an active XML action `Expression="..."` has higher priority
