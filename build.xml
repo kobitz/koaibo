@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <project name="koaibo" basedir="." default="jar">
 
-	<property name="version" value="1.9" />
+	<property name="version" value="2.1.0" />
 
 	<target name="clean">
 		<delete dir="target" />

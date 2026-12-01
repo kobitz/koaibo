@@ -1,15 +1,17 @@
 ﻿# Changelog
 
-Per-version release history for the Shimeji AI fork. The runnable app ships as a GitHub Release asset (`Shimeji-Install-Windows.zip`) at **github.com/kobitz/ShimejiSRC**; the README is intentionally version-agnostic, so this file + the GitHub release notes are the changelog of record. Release *mechanics* (how to cut one) live in `CLAUDE.md` → Distribution / Releases.
+Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
 ## Next
+
+## v2.1.0 (Dec 2026)
 
 - **Fullscreen/taskbar recovery:** Mascots now refresh their work-area boundaries from the shared monitor cache even while interacting with a locked window, preventing individual mascots from retaining stale taskbar edges.
 - **Mascot pack safety:** Original faces now recolor only known eye areas; user-selected expressions disable automatic reactions, invalid face XML is throttled, more mascot folder names work, face-authoring guides ship with builds, and voice aliases match whole words. Removed the bundled short `ko` alias.
 - **Persistent LED moods:** Sensor-triggered expressions remain while the triggering system metric stays above its XML threshold. Random expressions remain until another reaction takes over; cooldowns still prevent rapid switching. XML duration settings are now ignored.
 - **Mascot-authored LED faces:** Optional `conf/face.xml` enables independent expressions for any mascot pack, with automatic eye detection or per-frame coordinates and rotations, configurable PNG mask dimensions and optional ambient reactions. Koaibo's pose hints now live in XML.
 - **Matching LED sensor colors:** Sensor-triggered facial reactions temporarily track the resource that caused them (CPU temperature, GPU load, RAM load or CPU load), then restore the mascot's selected eye-color source when the reaction ends. Random/calm reactions keep the existing color tracking.
-- **Context-aware LED moods:** Koaibo now occasionally changes expression without interrupting movement. Configurable XML frequencies favor Angry above 75°C CPU temperature, Squint above 50% GPU load, Sleepy above 80% RAM load, Surprised above 60% CPU load, and Happy when the system is calm. Timed reactions return to the saved face, and can be toggled off in the mascot's LED Face menu.
+- **Context-aware LED moods:** Koaibo changes expression without interrupting movement. Configurable XML frequencies favor Angry above 75°C CPU temperature, Squint above 50% GPU load, Sleepy above 80% RAM load, Surprised above 60% CPU load, and Happy when the system is calm. Sensor-triggered moods persist while their condition remains active, and automatic reactions can be toggled off in the mascot's LED Face menu.
 - **Remember LED faces:** Mascots restore the last selected expression and sensor-driven eye color after restart; pinned mascots keep individual saved choices, while ordinary mascots inherit their image-set's last selection. Temporary XML action expressions are never saved.
 - **Editable Koaibo LED expressions:** All nine non-original built-in expressions are now 128×64 PNG masks that users can edit, and custom PNGs under `expressions/custom/` appear automatically in the mascot menu and work in XML actions. Includes a positioning guide and sample heart eyes; Java drawings remain as fallback if built-in files are missing.
 - **XML-driven LED expressions:** An action or action reference can set `Expression="HAPPY"` (or another LED expression) temporarily; when it ends or is interrupted the mascot's selected expression returns automatically. Eye-color tracking continues independently.
