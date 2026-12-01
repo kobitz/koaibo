@@ -66,6 +66,10 @@ public class WindowErrandTest
 
     public static void main( final String[] args )
     {
+        // A mouse press can switch to Dragged before the action sets isDragging on its next tick.
+        check( WindowErrandStage.preserveUserGrab( false, true ), "grab wins over errand cleanup before drag starts" );
+        check( WindowErrandStage.preserveUserGrab( true, false ), "already dragging wins over cleanup" );
+        check( !WindowErrandStage.preserveUserGrab( false, false ), "normal finish still lands" );
         // caption button geometry: maximize button sits left of close, centre inside the title bar
         final Rectangle r = new Rectangle( 100, 100, 800, 600 );
         final Point max = CaptionButtons.center( r, CaptionButtons.Button.MAXIMIZE, 1.0, false );

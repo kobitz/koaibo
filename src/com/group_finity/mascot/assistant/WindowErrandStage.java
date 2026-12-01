@@ -243,13 +243,22 @@ public final class WindowErrandStage implements WindowErrand.Stage
 
     @Override public boolean taken() { return hold != null && hold.taken; }
 
+    /** The Dragged action sets isDragging on its next tick, not at mouse press time. */
+    static boolean preserveUserGrab( final boolean dragging, final boolean legGrabbed )
+    {
+        return dragging || legGrabbed;
+    }
+
     @Override
     public void finish()
     {
         if( hold != null ) { hold.end(); hold = null; }
         javax.swing.SwingUtilities.invokeLater( () ->
         {
-            if( host.isDragging() || host.isDisposed() ) return;   // never pull the mascot out of the user's hand
+            // ErrandLeg can switch to Dragged before that action has ticked and set the dragging flag.
+            // Preserve the mouse press too, or this cleanup replaces Dragged with Fall mid-grab.
+            final ErrandLeg leg = lastLeg;
+            if( preserveUserGrab( host.isDragging(), leg != null && leg.wasGrabbed() ) || host.isDisposed() ) return;
             try
             {
                 final com.group_finity.mascot.config.Configuration c = host.getConfiguration();
