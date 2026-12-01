@@ -140,18 +140,12 @@ public class WindowsEnvironment extends Environment
         scannerStarted = true;
     }
 
-    /** One monitor: full rect + work area (taskbar excluded). Immutable. */
-    private static final class MonInfo
-    {
-        final Rectangle mon, work;
-        MonInfo( final Rectangle mon, final Rectangle work ) { this.mon = mon; this.work = work; }
-    }
-
     /** Monitor table maintained on the scanner thread so the tick thread never has to call
      *  MonitorFromPoint/GetMonitorInfo/SystemParametersInfo itself: those user32 calls blocked
      *  the tick for ~3 s while the Swing thread held the desktop inside UpdateLayeredWindow
      *  (watchdog dump, Nov 2026). Empty until the first refresh -> callers fall back to native. */
-    private static volatile MonInfo[] monitorTable = new MonInfo[ 0 ];
+    private static volatile com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor[] monitorTable =
+        new com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor[ 0 ];
     private static long lastMonitorRefreshMs = 0;
     private static final long MONITOR_REFRESH_MS = 1000;
 
@@ -160,7 +154,7 @@ public class WindowsEnvironment extends Environment
         final long now = System.currentTimeMillis( );
         if( now - lastMonitorRefreshMs < MONITOR_REFRESH_MS ) return;
         lastMonitorRefreshMs = now;
-        final List<MonInfo> out = new ArrayList<>( 4 );
+        final List<com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor> out = new ArrayList<>( 4 );
         final User32.MONITORENUMPROC cb = ( hMon, hdc, rc, data ) ->
         {
             final com.group_finity.mascot.win.jna.MONITORINFO mi = new com.group_finity.mascot.win.jna.MONITORINFO( );
@@ -169,7 +163,7 @@ public class WindowsEnvironment extends Environment
             if( User32.INSTANCE.GetMonitorInfoW( hMon, mi ) )
             {
                 mi.read( );
-                out.add( new MonInfo(
+                out.add( new com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor(
                     new Rectangle( mi.rcMonitor.left, mi.rcMonitor.top,
                         mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top ),
                     new Rectangle( mi.rcWork.left, mi.rcWork.top,
@@ -178,28 +172,14 @@ public class WindowsEnvironment extends Environment
             return true;
         };
         if( User32.INSTANCE.EnumDisplayMonitors( null, null, cb, null ) && !out.isEmpty( ) )
-            monitorTable = out.toArray( new MonInfo[ 0 ] );
+            monitorTable = out.toArray( new com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor[ 0 ] );
     }
 
     /** Pure-Java work-area lookup from the cached table; null if the table isn't populated. */
     private static Rectangle cachedWorkArea( final Point p )
     {
-        final MonInfo[] t = monitorTable;
-        if( t.length == 0 ) return null;
-        MonInfo best = null;
-        long bestD = Long.MAX_VALUE;
-        for( final MonInfo m : t )
-        {
-            // distance from the point to the monitor rect (0 when inside) = MONITOR_DEFAULTTONEAREST
-            final long dx = p.x < m.mon.x ? m.mon.x - p.x : ( p.x >= m.mon.x + m.mon.width  ? p.x - ( m.mon.x + m.mon.width  - 1 ) : 0 );
-            final long dy = p.y < m.mon.y ? m.mon.y - p.y : ( p.y >= m.mon.y + m.mon.height ? p.y - ( m.mon.y + m.mon.height - 1 ) : 0 );
-            final long d = dx * dx + dy * dy;
-            if( d < bestD ) { bestD = d; best = m; }
-        }
-        if( best == null ) return null;
-        // Fullscreen app on this monitor: floor is the real screen bottom, not the taskbar top.
-        if( fullscreenMonitors.contains( best.mon ) ) return best.mon;
-        return best.work;
+        return com.group_finity.mascot.environment.MonitorWorkAreaSelection.select(
+            monitorTable, fullscreenMonitors, p );
     }
 
     private static void scanLoop( )
@@ -223,11 +203,11 @@ public class WindowsEnvironment extends Environment
      *  With no monitor table yet, conservatively run the original checks. */
     private static boolean couldCoverMonitor( final Rectangle r )
     {
-        final MonInfo[] monitors = monitorTable;
+        final com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor[] monitors = monitorTable;
         if( monitors.length == 0 ) return true;
-        for( final MonInfo info : monitors )
+        for( final com.group_finity.mascot.environment.MonitorWorkAreaSelection.Monitor info : monitors )
         {
-            final Rectangle m = info.mon;
+            final Rectangle m = info.full();
             if( r.x <= m.x + 1 && r.y <= m.y + 1
                     && (long) r.x + r.width >= (long) m.x + m.width - 1
                     && (long) r.y + r.height >= (long) m.y + m.height - 1 )
@@ -840,6 +820,12 @@ public class WindowsEnvironment extends Environment
     {
         super.tick( );
 
+        // The monitor table and fullscreen state are shared by every mascot.
+        // Always refresh this mascot's selected work-area rectangle from that
+        // shared snapshot, including while a carried window is locked. An IE
+        // lock must affect only window selection, never the taskbar boundary.
+        workArea.set( getWorkAreaRect( mascotAnchor ) );
+
         if( activeIELocked )
         {
             if( activeIEobject != null )
@@ -860,7 +846,6 @@ public class WindowsEnvironment extends Environment
         if( ticksSinceIEScan >= IE_SCAN_INTERVAL )
         {
             ticksSinceIEScan = 0;
-            workArea.set( getWorkAreaRect( mascotAnchor ) );
             // Read from the shared snapshot populated by beginTick() this tick
             activeIEobject = findNearestIEFromSnapshot( mascotAnchor );
         }
