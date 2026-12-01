@@ -20,10 +20,11 @@ public final class ScreenLight
 {
     private static final Logger log = Logger.getLogger( ScreenLight.class.getName( ) );
 
-    // Screen capture reads an entire monitor before sampling its 32x18 grid.
-    // Two samples/second are enough for ambient light while avoiding ~30% of
-    // the full-screen readbacks performed at the old 350 ms interval.
-    private static final long   PERIOD_MS = 500;
+    // Respond quickly to lighting changes, but cap screen-capture duty cycle:
+    // Robot reads each full monitor even though we only retain a 32x18 average.
+    // Fast captures update roughly 4-6 times/second; expensive captures back off
+    // so Movie Mode cannot saturate the desktop compositor.
+    private static final long   MIN_PERIOD_MS = 150;
     private static final long   IDLE_MS   = 5000;   // stop sampling when nobody asked for this long
     private static final int    GRID_X = 32, GRID_Y = 18;
 
@@ -69,6 +70,7 @@ public final class ScreenLight
             // forever after Movie Mode is switched off.
             while( System.currentTimeMillis( ) - lastAskMs < IDLE_MS )
             {
+                final long scanStartNs = System.nanoTime( );
                 try { samples = scan( robots ); }
                 catch( Throwable t )
                 {
@@ -78,11 +80,18 @@ public final class ScreenLight
                     log.fine( "[ScreenLight] scan failed: " + t );
                     samples = new Sample[ 0 ];
                 }
-                Thread.sleep( PERIOD_MS );
+                final long captureMs = Math.max( 0L, ( System.nanoTime( ) - scanStartNs ) / 1_000_000L );
+                Thread.sleep( samplePauseMs( captureMs ) );
             }
         }
         catch( InterruptedException e ) { Thread.currentThread( ).interrupt( ); }
         finally { samples = new Sample[ 0 ]; }
+    }
+
+    /** Minimum pause between scans, with at most ~1/3 time spent capturing. */
+    static long samplePauseMs( final long captureMs )
+    {
+        return Math.max( MIN_PERIOD_MS, Math.min( 2000L, Math.max( 0L, captureMs ) * 2L ) );
     }
 
     private static Sample[] scan( final Map<GraphicsDevice, Robot> robots ) throws Exception

@@ -2422,7 +2422,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     tintCurrentOpacity = strength;
                 }
             }
-            tintLerpFactor = 0.06f;
+            // Follow changes in screen lighting within a few animation ticks.
+            // A little easing keeps abrupt scene cuts from looking like a flash.
+            tintLerpFactor = 0.55f;
             tintCurrentR += ( ( ( rgb >> 16 ) & 255 ) - tintCurrentR ) * tintLerpFactor;
             tintCurrentG += ( ( ( rgb >> 8 ) & 255 ) - tintCurrentG ) * tintLerpFactor;
             tintCurrentB += ( ( rgb & 255 ) - tintCurrentB ) * tintLerpFactor;
