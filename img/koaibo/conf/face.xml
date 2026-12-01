@@ -3,7 +3,7 @@
      eye anchors use automatic cyan-LED detection. Rotation hints keep their
      expressions aligned during ceiling, wall and rolling poses. -->
 <DynamicFace Enabled="true" TemplateWidth="128" TemplateHeight="64"
-             TemplateEyeSpacing="48" EraseOriginalEyes="true">
+             TemplateEyeSpacing="48" EraseOriginalEyes="true" DetectOriginalEyes="true">
     <Frame Image="shime8.png" Rotation="180" />
     <Frame Image="shime13.png" Rotation="180" />
     <Frame Image="shime32.png" Rotation="180" />

@@ -2570,6 +2570,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         String normalized=com.group_finity.mascot.image.DynamicFace.normalizeExpressionId(expression);
         if(normalized==null) return;
         faceExpression=normalized;
+        // A deliberate face choice wins until automatic reactions are re-enabled.
+        selectFaceReactionsEnabled(false);
         persistFacePreferences();
     }
 

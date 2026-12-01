@@ -604,11 +604,11 @@ public class VoiceCommandListener
         for( final Map.Entry<String, java.util.function.Consumer<String>> entry : callbacks.entrySet() )
         {
             final String name = entry.getKey(); // already lowercase
-            if( !lower.contains( name ) ) continue;
+            if( !containsWholeName( lower, name ) ) continue;
             nameSeen = true;
 
             // Name also appears in system audio — almost certainly echo, not a user call.
-            if( !sysLower.isEmpty() && sysLower.contains( name ) ) continue;
+            if( !sysLower.isEmpty() && containsWholeName( sysLower, name ) ) continue;
 
             // The periodic poll re-hears audio the endpoint path already holds: leave it to that path.
             synchronized( pendingLock ) { if( pending != null && !allowHold ) continue; }
@@ -659,6 +659,16 @@ public class VoiceCommandListener
             break;
         }
         return nameSeen;
+    }
+
+    /** Unicode-aware word boundaries: 'ko' must not match 'koaibo', 'Nikon' or 'Korea'. */
+    static boolean containsWholeName( String transcript, String name )
+    {
+        if( transcript == null || name == null || name.isBlank() ) return false;
+        return java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote( name )
+                + "(?![\\p{L}\\p{N}])", java.util.regex.Pattern.CASE_INSENSITIVE
+                | java.util.regex.Pattern.UNICODE_CASE ).matcher( transcript ).find();
     }
 
     // ── Name-then-command grace ──────────────────────────────────────────────

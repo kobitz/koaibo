@@ -21,21 +21,26 @@ public final class FaceDefinition {
     private final int templateWidth, templateHeight;
     private final double templateEyeSpacing;
     private final boolean eraseOriginalEyes;
+    private final boolean detectOriginalEyes;
     private final Map<String,Frame> frames;
 
-    private FaceDefinition(int width,int height,double spacing,boolean erase,Map<String,Frame> frames) {
+    private FaceDefinition(int width,int height,double spacing,boolean erase,
+                           boolean detectOriginalEyes,Map<String,Frame> frames) {
         templateWidth=width;templateHeight=height;templateEyeSpacing=spacing;
-        eraseOriginalEyes=erase;this.frames=Map.copyOf(frames);
+        eraseOriginalEyes=erase;this.detectOriginalEyes=detectOriginalEyes;
+        this.frames=Map.copyOf(frames);
     }
 
     public int templateWidth() { return templateWidth; }
     public int templateHeight() { return templateHeight; }
     public double templateEyeSpacing() { return templateEyeSpacing; }
     public boolean eraseOriginalEyes() { return eraseOriginalEyes; }
+    public boolean detectOriginalEyes() { return detectOriginalEyes; }
     public Frame frame(String name) { return frames.get(name.toLowerCase(java.util.Locale.ROOT)); }
 
     public static FaceDefinition forSet(String set) {
-        if(set==null || !set.matches("[a-zA-Z0-9_. -]{1,100}") || set.equals("..")) return null;
+        if(set==null || set.isBlank() || set.equals(".") || set.equals("..")
+            || set.indexOf('/')>=0 || set.indexOf('\\')>=0 || set.indexOf('\0')>=0) return null;
         return load(Path.of("img",set,"conf","face.xml"));
     }
 
@@ -61,7 +66,10 @@ public final class FaceDefinition {
             return result;
         } catch(Exception e) {
             System.err.println("Invalid face definition " + file + ": " + e.getMessage());
-            CACHE.remove(file);
+            long modified=-1;
+            try { modified=Files.getLastModifiedTime(file).toMillis(); }
+            catch(Exception ignored) { }
+            CACHE.put(file,new Snapshot(modified,now,null));
             return null;
         }
     }
@@ -82,6 +90,7 @@ public final class FaceDefinition {
         int height=integer(root,"TemplateHeight",64,8,1024);
         double spacing=number(root,"TemplateEyeSpacing",48,1,1024);
         boolean erase=!"false".equalsIgnoreCase(root.getAttribute("EraseOriginalEyes"));
+        boolean detectOriginal=Boolean.parseBoolean(root.getAttribute("DetectOriginalEyes"));
         Map<String,Frame> frames=new HashMap<>();
         var children=root.getChildNodes();
         for(int i=0;i<children.getLength();i++) {
@@ -103,7 +112,7 @@ public final class FaceDefinition {
             double eyeHeight=number(element,"EyeHeight",9,1,512);
             frames.put(name,new Frame(rotation,lx,ly,rx,ry,eyeWidth,eyeHeight));
         }
-        return new FaceDefinition(width,height,spacing,erase,frames);
+        return new FaceDefinition(width,height,spacing,erase,detectOriginal,frames);
     }
 
     private static int integer(Element e,String attr,int fallback,int min,int max) {

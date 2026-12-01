@@ -35,6 +35,10 @@ function Copy-Set($src, $dst) {
         }
     }
     foreach ($f in $xml) { Copy-Into $f $root $dst }
+    # Keep face-authoring guides alongside their XML definitions in distributed packs.
+    if (Test-Path -LiteralPath $conf) {
+        Get-ChildItem -LiteralPath $conf -Filter *.md -File | ForEach-Object { Copy-Into $_ $root $dst }
+    }
     foreach ($n in @("hidden.txt", "hotkeys.properties")) {
         $p = Join-Path $conf $n
         if (Test-Path -LiteralPath $p) { Copy-Into (Get-Item -LiteralPath $p) $root $dst }

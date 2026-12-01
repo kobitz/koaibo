@@ -21,6 +21,10 @@ A mascot pack opts in to independent expressions by adding
   ceiling and rolling frames. Flipping reverses the angle.
 - `EraseOriginalEyes="true"` inpaints old LEDs; use `false` for art with an
   already empty visor. Koaibo uses `true`.
+- The Original expression only recolors the eyes if the frame has explicit
+  anchors. `DetectOriginalEyes="true"` opts into automatic cyan-eye detection
+  for Original frames without anchors (Koaibo uses this); leave it off if your
+  sprite contains blue clothing or decorations.
 - Add transparent grayscale PNG masks to `expressions/` or
   `expressions/custom/`, exactly `TemplateWidth` × `TemplateHeight` pixels.
   Their center is the midpoint between the eyes; `TemplateEyeSpacing` is the

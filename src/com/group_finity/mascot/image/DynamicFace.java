@@ -121,7 +121,8 @@ public final class DynamicFace {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
             BufferedImage changed = builtin == Expression.ORIGINAL
-                ? recolorOriginal(source.getBufferedImage(), heatColor(step))
+                ? recolorOriginal(source.getBufferedImage(), heatColor(step),
+                    definition,original,orientationDegrees)
                 : recolorOriented(source.getBufferedImage(), builtin, template,
                     heatColor(step), orientationDegrees,definition,original);
             if( changed == null ) return source;
@@ -296,6 +297,32 @@ public final class DynamicFace {
                     | (int)(target.getBlue()*brightness);
             }
             result.setRGB(x, y, p);
+        }
+        return result;
+    }
+
+    /** Pack-safe original recoloring. Never use global cyan detection unless
+     * the author explicitly opted in; clothes and decorations are not eyes. */
+    static BufferedImage recolorOriginal(BufferedImage src,Color target,
+                                         FaceDefinition definition,MascotImage original,
+                                         int orientation) {
+        if(definition==null) return src;
+        EyeLayout layout=EyeLayout.manual(src,definition,original,orientation);
+        if(layout==null && definition.detectOriginalEyes())
+            layout=EyeLayout.detect(src,orientation);
+        if(layout==null) return src;
+        BufferedImage tinted=recolorOriginal(src,target);
+        BufferedImage result=new BufferedImage(src.getWidth(),src.getHeight(),
+            BufferedImage.TYPE_INT_ARGB_PRE);
+        for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
+            double dx=x-layout.cx,dy=y-layout.cy;
+            double u=dx*layout.cos+dy*layout.sin;
+            double v=-dx*layout.sin+dy*layout.cos;
+            boolean inEyes=false;
+            for(EyeBounds eye:layout.eyes)
+                if(u>=eye.minU-2 && u<=eye.maxU+2 && v>=eye.minV-2 && v<=eye.maxV+2)
+                    inEyes=true;
+            result.setRGB(x,y,inEyes ? tinted.getRGB(x,y) : src.getRGB(x,y));
         }
         return result;
     }

@@ -18,6 +18,13 @@ public class VoiceNameGraceTest
         check( "command before name", VoiceCommandListener.needsContinuation( "sit down hornet", "hornet" ), false );
         check( "greeting before only", VoiceCommandListener.needsContinuation( "hey hornet", "hornet" ), true );
         check( "null", VoiceCommandListener.needsContinuation( null, "hornet" ), false );
+        check( "whole alias", VoiceCommandListener.containsWholeName( "hey ko", "ko" ), true );
+        check( "no substring mascot", VoiceCommandListener.containsWholeName( "hey koaibo", "ko" ), false );
+        check( "no substring country", VoiceCommandListener.containsWholeName( "Korea", "ko" ), false );
+        check( "no substring brand", VoiceCommandListener.containsWholeName( "Nikon", "ko" ), false );
+        check( "punctuation", VoiceCommandListener.containsWholeName( "hey, ko!", "ko" ), true );
+        check( "unicode name", VoiceCommandListener.containsWholeName( "ねえ ミク!", "ミク" ), true );
+        check( "unicode substring", VoiceCommandListener.containsWholeName( "初音ミクさん", "ミク" ), false );
         if( fails > 0 ) System.exit( 1 );
         System.out.println( "VoiceNameGraceTest OK" );
     }

@@ -3,7 +3,6 @@
 
 	<BehaviorList>
 	
-		<VoiceTrigger>ko</VoiceTrigger>
 		<!-- ALWAYS REQUIRED -->
 		<Behavior Name="ChaseMouse" Frequency="0">
 			<NextBehaviorList Add="false">

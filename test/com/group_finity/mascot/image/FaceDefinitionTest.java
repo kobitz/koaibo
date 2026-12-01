@@ -29,6 +29,9 @@ public final class FaceDefinitionTest {
             FaceDefinition config=FaceDefinition.load(file);
             check(config!=null && config.templateWidth()==96,"generic template dimensions");
             check(config.frame("walk.png").hasAnchors(),"explicit anchors parsed");
+            check(!config.detectOriginalEyes(),"other packs do not recolor arbitrary cyan art");
+            check(FaceDefinition.forSet("Ko's Cat")==null,"no opt-in file for apostrophe folder");
+            check(FaceDefinition.forSet("../outside")==null,"path traversal disallowed");
             BufferedImage sprite=new BufferedImage(64,40,BufferedImage.TYPE_INT_ARGB);
             for(int y=0;y<40;y++) for(int x=0;x<64;x++)
                 sprite.setRGB(x,y,0xff101820); // No blue LEDs to detect.
@@ -43,6 +46,9 @@ public final class FaceDefinitionTest {
             check(changed(happy,sprite)>10,"manual eyes render without cyan source pixels");
             check(changed(flipped,sprite)>10,"mirrored eye coordinates render");
             check(changed(larger,scaled)>20,"eye coordinates rescale with frames");
+            sprite.setRGB(4,30,0xff00dfff);
+            check(DynamicFace.recolorOriginal(sprite,Color.RED,config,null,0)==sprite,
+                "default Original face never recolors unrelated cyan clothing");
             var invalid=directory.resolve("invalid.xml");
             Files.writeString(invalid,"<!DOCTYPE d [<!ENTITY attack SYSTEM \"file:///etc/passwd\">]>"
                 +"<DynamicFace Enabled=\"true\">&attack;</DynamicFace>");

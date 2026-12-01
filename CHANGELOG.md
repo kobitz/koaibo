@@ -4,6 +4,7 @@ Per-version release history for the Shimeji AI fork. The runnable app ships as a
 
 ## Next
 
+- **Mascot pack safety:** Original faces now recolor only known eye areas; user-selected expressions disable automatic reactions, invalid face XML is throttled, more mascot folder names work, face-authoring guides ship with builds, and voice aliases match whole words. Removed the bundled short `ko` alias.
 - **Persistent LED moods:** Sensor-triggered expressions remain while the triggering system metric stays above its XML threshold. Random expressions remain until another reaction takes over; cooldowns still prevent rapid switching. XML duration settings are now ignored.
 - **Mascot-authored LED faces:** Optional `conf/face.xml` enables independent expressions for any mascot pack, with automatic eye detection or per-frame coordinates and rotations, configurable PNG mask dimensions and optional ambient reactions. Koaibo's pose hints now live in XML.
 - **Matching LED sensor colors:** Sensor-triggered facial reactions temporarily track the resource that caused them (CPU temperature, GPU load, RAM load or CPU load), then restore the mascot's selected eye-color source when the reaction ends. Random/calm reactions keep the existing color tracking.
