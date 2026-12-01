@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Experimental Koaibo LED-face layer. The animation still owns the body, visor,
+ * Optional mascot LED-face layer. The animation still owns the body, visor,
  * anchors and movement; this rebuilds a clean visor beneath independent LEDs.
  * No extra windows or per-tick bitmap creation: variants are shared by clones.
  */
@@ -41,7 +41,7 @@ public final class DynamicFace {
     };
 
     private record Key(MascotImage source, String expression, int heatStep,
-                       int orientation, long templateVersion) { }
+                       int orientation, long templateVersion, FaceDefinition definition) { }
 
     private DynamicFace() { }
 
@@ -64,10 +64,10 @@ public final class DynamicFace {
     }
 
     public static boolean supports(String set, MascotImage source) {
-        if( !"koaibo".equalsIgnoreCase(set) || source == null ) return false;
+        if( source == null || FaceDefinition.forSet(set)==null ) return false;
         Path path = source.getSourcePath();
         if( path == null ) return false;
-        return path.getFileName().toString().matches("(?i)shime[0-9]+\\.png");
+        return path.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
     }
 
     /** 0..28 gives approximately 1°C steps between 50 and 78°C. */
@@ -104,6 +104,7 @@ public final class DynamicFace {
                                       String expressionId, int heatStep,
                                       int orientationDegrees) {
         if( source == null || source.getBufferedImage() == null ) return source;
+        FaceDefinition definition=original==null ? null : FaceDefinition.forImage(original.getSourcePath());
         String id=normalizeExpressionId(expressionId);
         if(id==null) id="ORIGINAL";
         Expression builtin=parseExpression(id);
@@ -115,14 +116,14 @@ public final class DynamicFace {
         if(builtin==null && template==null) builtin=Expression.ORIGINAL;
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
         Key key = new Key(source, id, step, orientationDegrees,
-            template==null ? 0 : template.version());
+            template==null ? 0 : template.version(),definition);
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
             BufferedImage changed = builtin == Expression.ORIGINAL
                 ? recolorOriginal(source.getBufferedImage(), heatColor(step))
                 : recolorOriented(source.getBufferedImage(), builtin, template,
-                    heatColor(step), orientationDegrees);
+                    heatColor(step), orientationDegrees,definition,original);
             if( changed == null ) return source;
             MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
             CACHE.put(key, result);
@@ -134,29 +135,22 @@ public final class DynamicFace {
         return variant(source,expression,heatStep,Integer.MIN_VALUE);
     }
 
-    /** A line of two eyes cannot distinguish an upright face from its 180°
-     * rotation. Use the known ceiling/wall/roll pose orientation for those
-     * frames; the general detector handles ordinary tilts and other poses. */
+    /** Orientation overrides in face.xml disambiguate reversed or rolling poses. */
     public static int orientationHint(MascotImage original) {
         if(original == null || original.getSourcePath() == null) return Integer.MIN_VALUE;
-        String name=original.getSourcePath().getFileName().toString();
-        if(!name.matches("(?i)shime[0-9]+\\.png")) return Integer.MIN_VALUE;
-        int number=Integer.parseInt(name.substring(5,name.length()-4));
-        return orientationHintForFrame(number,original.isSourceFlipped());
+        FaceDefinition definition=FaceDefinition.forImage(original.getSourcePath());
+        FaceDefinition.Frame frame=definition==null ? null
+            : definition.frame(original.getSourcePath().getFileName().toString());
+        if(frame==null || frame.rotation()==Integer.MIN_VALUE) return Integer.MIN_VALUE;
+        return original.isSourceFlipped() ? -frame.rotation() : frame.rotation();
     }
 
     static int orientationHintForFrame(int number,boolean flipped) {
-        int angle=Integer.MIN_VALUE;
-        if(number==8 || number==13 || number==32 || number==33
-            || number==38 || number==67 || number==68) angle=180;
-        else if(number==47 || number==48 || number==49 || number==50
-            || number==71 || number==72) angle=90;
-        // Rolling art turns clockwise in 30-degree steps. A full orientation
-        // hint keeps curved expressions upright relative to the rotating head;
-        // the two-eye principal axis alone is ambiguous by 180 degrees.
-        else if(number>=119 && number<=130) angle=-(number-119)*30;
-        return angle==Integer.MIN_VALUE ? angle
-            : flipped ? -angle : angle;
+        FaceDefinition definition=FaceDefinition.forSet("koaibo");
+        FaceDefinition.Frame frame=definition==null ? null
+            : definition.frame("shime"+number+".png");
+        int angle=frame==null ? Integer.MIN_VALUE : frame.rotation();
+        return angle==Integer.MIN_VALUE ? angle : flipped ? -angle : angle;
     }
 
     /** Package-visible pixel operation, also testable without a native window. */
@@ -320,20 +314,35 @@ public final class DynamicFace {
     static BufferedImage recolorOriented(BufferedImage src, Expression expression,
                                         FaceExpressionLibrary.Template template,
                                         Color target, int orientationDegrees) {
-        EyeLayout layout = EyeLayout.detect(src,orientationDegrees);
+        return recolorOriented(src,expression,template,target,orientationDegrees,null,null);
+    }
+
+    private static BufferedImage recolorOriented(BufferedImage src, Expression expression,
+                                        FaceExpressionLibrary.Template template,Color target,
+                                        int orientationDegrees,FaceDefinition definition,
+                                        MascotImage originalImage) {
+        EyeLayout layout=EyeLayout.manual(src,definition,originalImage,orientationDegrees);
+        if(layout==null) layout=EyeLayout.detect(src,orientationDegrees);
+        return recolorWithLayout(src,expression,template,target,layout,definition);
+    }
+
+    private static BufferedImage recolorWithLayout(BufferedImage src,Expression expression,
+                                        FaceExpressionLibrary.Template template,Color target,
+                                        EyeLayout layout,FaceDefinition definition) {
         if(layout == null) return recolorOriginal(src, target);
         BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D copy = out.createGraphics();
         try { copy.drawImage(src, 0, 0, null); }
         finally { copy.dispose(); }
-        for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
+        if(definition==null || definition.eraseOriginalEyes())
+            for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
 
         Graphics2D g = out.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.translate(layout.cx, layout.cy);
             g.rotate(layout.theta);
-            if(template!=null) drawTemplate(g,template,target,layout);
+            if(template!=null) drawTemplate(g,template,target,layout,definition);
             for(int i = 0; i < 2; i++) {
                 if(template!=null) break;
                 EyeBounds eye = layout.eyes[i];
@@ -374,13 +383,25 @@ public final class DynamicFace {
         return out;
     }
 
-    /** 128x64 face-space PNG; its eye centers are (40,32) and (88,32).
-     * White/gray RGB controls LED brightness; transparency controls coverage. */
+    /** Testable and useful for offscreen pack previews without native windows. */
+    static BufferedImage renderConfigured(BufferedImage src,Expression expression,
+                                         Color target,FaceDefinition definition,
+                                         String frameName,int baseWidth,int baseHeight,
+                                         boolean flipped) {
+        FaceDefinition.Frame frame=definition.frame(frameName);
+        int angle=frame==null ? Integer.MIN_VALUE : frame.rotation();
+        if(angle!=Integer.MIN_VALUE && flipped) angle=-angle;
+        EyeLayout layout=EyeLayout.manual(src,frame,baseWidth,baseHeight,flipped,angle);
+        return recolorWithLayout(src,expression,null,target,layout,definition);
+    }
+
+    /** White/gray template brightness controls LED brightness; alpha controls coverage. */
     private static void drawTemplate(Graphics2D g,FaceExpressionLibrary.Template template,
-                                     Color color,EyeLayout layout) {
+                                     Color color,EyeLayout layout,FaceDefinition definition) {
         BufferedImage mask=template.image();
-        BufferedImage tinted=new BufferedImage(128,64,BufferedImage.TYPE_INT_ARGB);
-        for(int y=0;y<64;y++) for(int x=0;x<128;x++) {
+        int width=mask.getWidth(),height=mask.getHeight();
+        BufferedImage tinted=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        for(int y=0;y<height;y++) for(int x=0;x<width;x++) {
             int p=mask.getRGB(x,y),a=p>>>24;
             int brightness=(((p>>>16)&255)+((p>>>8)&255)+(p&255))/3;
             tinted.setRGB(x,y,((a*brightness/255)<<24)|
@@ -388,9 +409,10 @@ public final class DynamicFace {
         }
         double spacing=Math.abs((layout.eyes[1].minU+layout.eyes[1].maxU
             -layout.eyes[0].minU-layout.eyes[0].maxU)*.5);
-        double scale=spacing/48.0;
+        double referenceSpacing=definition==null ? 48 : definition.templateEyeSpacing();
+        double scale=spacing/referenceSpacing;
         AffineTransform transform=AffineTransform.getScaleInstance(scale,scale);
-        transform.translate(-64,-32);
+        transform.translate(-width/2.0,-height/2.0);
         java.awt.Composite prior=g.getComposite();
         g.setComposite(AlphaComposite.SrcOver.derive(.22f));
         for(int dx=-2;dx<=2;dx+=2) for(int dy=-2;dy<=2;dy+=2) {
@@ -566,6 +588,39 @@ public final class DynamicFace {
         EyeLayout(double cx,double cy,double theta,EyeBounds[] eyes) {
             this.cx=cx;this.cy=cy;this.theta=theta;
             this.cos=Math.cos(theta);this.sin=Math.sin(theta);this.eyes=eyes;
+        }
+        static EyeLayout manual(BufferedImage image,FaceDefinition definition,
+                                MascotImage original,int orientationDegrees) {
+            if(definition==null || original==null || original.getSourcePath()==null
+                || original.getBufferedImage()==null) return null;
+            FaceDefinition.Frame frame=definition.frame(original.getSourcePath().getFileName().toString());
+            return manual(image,frame,original.getBufferedImage().getWidth(),
+                original.getBufferedImage().getHeight(),original.isSourceFlipped(),orientationDegrees);
+        }
+        static EyeLayout manual(BufferedImage image,FaceDefinition.Frame frame,
+                                int baseWidth,int baseHeight,boolean flipped,int orientationDegrees) {
+            if(frame==null || !frame.hasAnchors() || baseWidth<1 || baseHeight<1) return null;
+            double sx=image.getWidth()/(double)baseWidth;
+            double sy=image.getHeight()/(double)baseHeight;
+            double lx=frame.leftX()*sx,rx=frame.rightX()*sx;
+            double ly=frame.leftY()*sy,ry=frame.rightY()*sy;
+            if(flipped) { lx=image.getWidth()-1-lx;rx=image.getWidth()-1-rx; }
+            double cx=(lx+rx)/2,cy=(ly+ry)/2;
+            double theta=orientationDegrees==Integer.MIN_VALUE
+                ? Math.atan2(ry-ly,rx-lx) : Math.toRadians(orientationDegrees);
+            double cos=Math.cos(theta),sin=Math.sin(theta);
+            EyeBounds[] bounds={new EyeBounds(),new EyeBounds()};
+            double[][] centers={{lx,ly},{rx,ry}};
+            for(double[] center:centers) {
+                double dx=center[0]-cx,dy=center[1]-cy;
+                double u=dx*cos+dy*sin,v=-dx*sin+dy*cos;
+                int index=u<0 ? 0 : 1;
+                double width=frame.eyeWidth()*sx,height=frame.eyeHeight()*sy;
+                bounds[index].add(u-width/2,v-height/2);
+                bounds[index].add(u+width/2,v+height/2);
+            }
+            if(!bounds[0].present() || !bounds[1].present()) return null;
+            return new EyeLayout(cx,cy,theta,bounds);
         }
         static EyeLayout detect(BufferedImage src,int orientationDegrees) {
             ArrayList<LedPixel> leds = new ArrayList<>();

@@ -44,6 +44,9 @@ public final class FaceExpressionLibrary {
         if(!fresh && snapshot!=null && now-snapshot.scannedAt<3000)
             return snapshot.templates;
         List<Template> found=new ArrayList<>();
+        FaceDefinition definition=FaceDefinition.load(directory.getParent().resolve("conf/face.xml"));
+        int expectedWidth=definition==null ? 128 : definition.templateWidth();
+        int expectedHeight=definition==null ? 64 : definition.templateHeight();
         if(!Files.isDirectory(directory)) {
             DIRECTORIES.put(directory,new DirectoryCache(now,List.of()));
             return found;
@@ -72,13 +75,16 @@ public final class FaceExpressionLibrary {
                 if(cached!=null && cached.version==version) template=cached.template;
                 else {
                     BufferedImage image=ImageIO.read(path.toFile());
-                    if(image==null || image.getWidth()!=128 || image.getHeight()!=64) continue;
+                    if(image==null || image.getWidth()!=expectedWidth
+                        || image.getHeight()!=expectedHeight) continue;
                     String label=id.replace('_',' ').replace('-',' ');
                     label=Character.toUpperCase(label.charAt(0))+label.substring(1);
                     template=new Template(id,label,image,version);
                     CACHE.put(cacheKey,new Cached(path,version,template));
                 }
-                unique.put(id,template);
+                if(template.image().getWidth()==expectedWidth
+                    && template.image().getHeight()==expectedHeight)
+                    unique.put(id,template);
             } catch(IOException ignored) { }
             if(unique.size()>=64) break;
         }

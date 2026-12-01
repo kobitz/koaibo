@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Enable the optional expression layer for this image set. Frames without
+     eye anchors use automatic cyan-LED detection. Rotation hints keep their
+     expressions aligned during ceiling, wall and rolling poses. -->
+<DynamicFace Enabled="true" TemplateWidth="128" TemplateHeight="64"
+             TemplateEyeSpacing="48" EraseOriginalEyes="true">
+    <Frame Image="shime8.png" Rotation="180" />
+    <Frame Image="shime13.png" Rotation="180" />
+    <Frame Image="shime32.png" Rotation="180" />
+    <Frame Image="shime33.png" Rotation="180" />
+    <Frame Image="shime38.png" Rotation="180" />
+    <Frame Image="shime67.png" Rotation="180" />
+    <Frame Image="shime68.png" Rotation="180" />
+    <Frame Image="shime47.png" Rotation="90" />
+    <Frame Image="shime48.png" Rotation="90" />
+    <Frame Image="shime49.png" Rotation="90" />
+    <Frame Image="shime50.png" Rotation="90" />
+    <Frame Image="shime71.png" Rotation="90" />
+    <Frame Image="shime72.png" Rotation="90" />
+    <Frame Image="shime119.png" Rotation="0" />
+    <Frame Image="shime120.png" Rotation="-30" />
+    <Frame Image="shime121.png" Rotation="-60" />
+    <Frame Image="shime122.png" Rotation="-90" />
+    <Frame Image="shime123.png" Rotation="-120" />
+    <Frame Image="shime124.png" Rotation="-150" />
+    <Frame Image="shime125.png" Rotation="-180" />
+    <Frame Image="shime126.png" Rotation="-210" />
+    <Frame Image="shime127.png" Rotation="-240" />
+    <Frame Image="shime128.png" Rotation="-270" />
+    <Frame Image="shime129.png" Rotation="-300" />
+    <Frame Image="shime130.png" Rotation="-330" />
+</DynamicFace>

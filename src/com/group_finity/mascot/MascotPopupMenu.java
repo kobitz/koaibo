@@ -552,7 +552,7 @@ final class MascotPopupMenu
         toolsMenu.add( manualOnlyMenu );
 
         // Face shape and sensor-driven eye color are independent per mascot.
-        if( "koaibo".equalsIgnoreCase( m.getImageSet() ) )
+        if( com.group_finity.mascot.image.FaceDefinition.forSet(m.getImageSet())!=null )
         {
             final JMenu faceMenu = new JMenu( "LED Face (experimental)" );
             final JMenu expressionMenu = new JMenu( "Expression" );
@@ -608,12 +608,15 @@ final class MascotPopupMenu
             }
             faceMenu.add(expressionMenu);
             faceMenu.add(colorMenu);
-            javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
-                "Automatic reactions (all Koaibos)",m.isFaceReactionsEnabled());
-            reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(
-                reactionsMenu.isSelected()));
-            faceMenu.addSeparator();
-            faceMenu.add(reactionsMenu);
+            if(java.nio.file.Files.isRegularFile(java.nio.file.Path.of(
+                "img",m.getImageSet(),"conf","face-reactions.xml"))) {
+                javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
+                    "Automatic reactions (this mascot type)",m.isFaceReactionsEnabled());
+                reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(
+                    reactionsMenu.isSelected()));
+                faceMenu.addSeparator();
+                faceMenu.add(reactionsMenu);
+            }
             toolsMenu.addSeparator();
             toolsMenu.add(faceMenu);
         }

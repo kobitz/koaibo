@@ -540,12 +540,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
 
-        if("koaibo".equalsIgnoreCase(imageSet)) {
+        if(com.group_finity.mascot.image.FaceDefinition.forSet(imageSet)!=null
+            && java.nio.file.Files.isRegularFile(
+                java.nio.file.Path.of("img",imageSet,"conf","face-reactions.xml"))) {
             var config=FACE_REACTION_CONFIGS.computeIfAbsent(imageSet, set -> {
                 try { return com.group_finity.mascot.image.FaceReactionEngine.load(
                     java.nio.file.Path.of("img",set,"conf","face-reactions.xml")); }
                 catch(Exception e) {
-                    log.log(Level.WARNING,"Could not load Koaibo face reactions",e);
+                    log.log(Level.WARNING,"Could not load face reactions for " + set,e);
                     return new com.group_finity.mascot.image.FaceReactionEngine.Config(
                         1000,8500,1800,3600,java.util.List.of());
                 }
