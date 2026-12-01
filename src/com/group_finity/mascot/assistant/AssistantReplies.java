@@ -267,6 +267,9 @@ public final class AssistantReplies
                     behaviorDispatched[0] = true;
                     javax.swing.SwingUtilities.invokeLater(
                         () -> new AssistantActions( m ).tryRunBehavior( behaviorMatch, trigCfg ) );
+                    com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", vclTranscript );
+                    log.info( "[Voice] Dispatched behavior: " + behaviorMatch );
+                    return; // Don't queue an unrelated LLM reply for a direct movement order.
                 }
             }
 

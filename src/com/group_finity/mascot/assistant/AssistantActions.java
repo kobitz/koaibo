@@ -98,7 +98,8 @@ public final class AssistantActions
     public String findActionByKeyword( final String userText,
                                         final com.group_finity.mascot.config.Configuration cfg )
     {
-        final String[] inputWords = userText.toLowerCase( ).split( "[^a-z0-9]+" );
+        if( userText == null || cfg == null ) return null;
+        final String[] inputWords = userText.toLowerCase( java.util.Locale.ROOT ).split( "[^a-z0-9]+" );
         String bestMatch = null;
         int    bestScore = 0;
 
@@ -107,16 +108,21 @@ public final class AssistantActions
             if( name.contains( "/" ) ) continue;
             if( cfg.isBehaviorHidden( name ) ) continue;
 
-            final String[] nameWords = name.toLowerCase( ).split( "[^a-z0-9]+" );
+            // Mascot XML uses CamelCase names such as JumpToCursor. Split at
+            // capitals so "jump to my cursor" can match BOTH meaningful words.
+            final String[] nameWords = name.replaceAll( "([a-z0-9])([A-Z])", "$1 $2" )
+                .toLowerCase( java.util.Locale.ROOT ).split( "[^a-z0-9]+" );
             int score = 0;
             for( final String iw : inputWords )
             {
                 if( iw.isEmpty( ) ) continue;
+                if( iw.matches( "hey|hi|hello|ok|okay|please|can|could|would|will|you|me|my|the|a|an|to|at|on|in|it|this|that|do|your|for|and|or|is" ) ) continue;
                 for( final String nw : nameWords )
                 {
+                    if( nw.matches( "to|at|on|in|the|a|an|and|or" ) ) continue;
                     if( nw.equals( iw ) )         score += 4; // exact
-                    else if( nw.contains( iw ) )  score += 2; // partial
-                    else if( iw.contains( nw ) )  score += 2; // partial reverse
+                    else if( iw.length( ) >= 4 && nw.length( ) >= 4 && nw.contains( iw ) )  score += 2;
+                    else if( iw.length( ) >= 4 && nw.length( ) >= 4 && iw.contains( nw ) )  score += 2;
                     else if( iw.length( ) >= 4 && nw.length( ) >= 4
                              && editDistance( iw, nw ) <= 2 ) score += 3; // fuzzy
                 }
@@ -127,7 +133,7 @@ public final class AssistantActions
                 bestMatch = name;
             }
         }
-        return bestScore > 0 ? bestMatch : null;
+        return bestScore >= 3 ? bestMatch : null;
     }
 
     /**

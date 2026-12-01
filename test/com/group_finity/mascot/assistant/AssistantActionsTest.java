@@ -58,7 +58,8 @@ public final class AssistantActionsTest
     public static void main( final String[] args )
     {
         final FakeConfig cfg = new FakeConfig( ).add( "Dance" ).add( "SitDown" )
-            .add( "Hidden" ).hide( "Hidden" ).add( "Walk/Sub" );
+            .add( "Hidden" ).hide( "Hidden" ).add( "Walk/Sub" )
+            .add( "JumpToCursor" ).add( "JumpToMouse" ).add( "MoveToEdge" );
         final AssistantActions a = new AssistantActions( new FakeHost( cfg ) );
 
         // extractActionTag
@@ -76,6 +77,8 @@ public final class AssistantActionsTest
         eq( "kw hidden skipped",  null,      a.findActionByKeyword( "hidden", cfg ) );
         eq( "kw sub skipped",     null,      a.findActionByKeyword( "walk sub", cfg ) );
         eq( "kw no overlap",      null,      a.findActionByKeyword( "zzz", cfg ) );
+        eq( "voice jump cursor",  "JumpToCursor", a.findActionByKeyword( "hey hornet jump to my cursor", cfg ) );
+        eq( "voice filler only",  null, a.findActionByKeyword( "hey hornet can you do that", cfg ) );
 
         // tryRunBehavior: builder returns null -> user-facing failure message
         eq( "run unknown",        "I don't know how to do that.", a.tryRunBehavior( "Dance", cfg ) );

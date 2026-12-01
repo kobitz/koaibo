@@ -227,11 +227,12 @@ def main():
             continue
 
         try:
-            # Mic files are short voice commands — beam_size=1 (greedy) is fast
-            # and accurate enough. System audio uses beam_size=5 for translate quality.
+            # Greedy decoding repeatedly misheard short voice commands (notably
+            # "minimize my window"). A small beam improves mic command recognition
+            # without the full cost of beam_size=5 used for system audio.
             transcribe_kwargs = dict(
                 task="transcribe" if mic else "translate",
-                beam_size=1 if mic else 5,
+                beam_size=3 if mic else 5,
                 vad_filter=True,
                 vad_parameters=dict(
                     min_silence_duration_ms=500,
@@ -246,10 +247,15 @@ def main():
             if mic and _initial_prompt:
                 transcribe_kwargs["initial_prompt"] = _initial_prompt
             segments, info = model.transcribe(nr_path, **transcribe_kwargs)
+            # Mic commands with a clear voice but unusual app/mascot names often
+            # score just below -1.0. Preserve those for Java's whole-word wake
+            # match and deterministic intent parser; keep background audio strict.
             _LOGPROB_THRESHOLD = -1.0
             kept, dropped = [], []
             for seg in segments:
-                if seg.avg_logprob >= _LOGPROB_THRESHOLD:
+                if seg.avg_logprob >= _LOGPROB_THRESHOLD or (
+                    mic and seg.avg_logprob >= -1.30 and seg.no_speech_prob < 0.25
+                ):
                     kept.append(seg)
                 else:
                     dropped.append(seg)

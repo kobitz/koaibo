@@ -65,6 +65,11 @@ public class VoiceCommandListener
     private int                 lineConvChannels = 1;
     private Thread              captureThread = null;
     private ScheduledExecutorService pollExecutor = null;
+    /** Only the newest waiting utterance is useful; old commands must never run minutes later. */
+    private ThreadPoolExecutor transcriptionExecutor = null;
+    private volatile long lastEndpointAtMs = 0;
+    private static final long MAX_QUEUE_WAIT_MS = 8_000;
+    private static final long MAX_UTTERANCE_AGE_MS = 30_000;
     private final AtomicBoolean running  = new AtomicBoolean( false );
 
     /** name (lowercase) -> trigger (receives the full mic transcript that fired it) */
@@ -248,10 +253,6 @@ public class VoiceCommandListener
 
         running.set( true );
 
-        captureThread = new Thread( this::captureLoop, "voice-capture" );
-        captureThread.setDaemon( true );
-        captureThread.start();
-
         int pollMs = POLL_MS;
         try
         {
@@ -268,8 +269,26 @@ public class VoiceCommandListener
             t.setDaemon( true );
             return t;
         });
-        pollExecutor.scheduleAtFixedRate( this::poll, pollMsFinal, pollMsFinal,
+        transcriptionExecutor = new ThreadPoolExecutor( 1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>( 1 ), r ->
+            {
+                final Thread t = new Thread( r, "voice-transcribe" );
+                t.setDaemon( true );
+                return t;
+            }, new ThreadPoolExecutor.DiscardOldestPolicy() );
+        pollExecutor.scheduleAtFixedRate( () ->
+        {
+            // The ring-buffer poll is a fallback for speech that endpoint detection
+            // missed. It must never bury finished utterances in a transcription queue.
+            final ThreadPoolExecutor worker = transcriptionExecutor;
+            if( worker != null && worker.getActiveCount() == 0 && worker.getQueue().isEmpty()
+                && System.currentTimeMillis() - lastEndpointAtMs > pollMsFinal )
+                worker.execute( this::poll );
+        }, pollMsFinal, pollMsFinal,
                                           TimeUnit.MILLISECONDS );
+        captureThread = new Thread( this::captureLoop, "voice-capture" );
+        captureThread.setDaemon( true );
+        captureThread.start();
         // Startup info, not events -- FINE keeps them out of the INFO-level log file
         // (still captured by ConsoleTap/Debug.bat at Level.ALL).
         log.fine( "[Voice] Poll interval: " + pollMsFinal + " ms" );
@@ -283,6 +302,7 @@ public class VoiceCommandListener
         running.set( false );
 
         if( pollExecutor != null ) { pollExecutor.shutdownNow(); pollExecutor = null; }
+        if( transcriptionExecutor != null ) { transcriptionExecutor.shutdownNow(); transcriptionExecutor = null; }
         if( captureThread != null ) { captureThread.interrupt(); captureThread = null; }
         if( line != null ) { line.stop(); line.close(); line = null; }
         lineConvRatio = 1.0f; lineConvChannels = 1;
@@ -462,20 +482,40 @@ public class VoiceCommandListener
             + (int)ambientRms + " threshold=" + Math.max( MIN_THRESHOLD, (int)( ambientRms * SPEECH_MULT ) ) );
 
         final ScheduledExecutorService exec = pollExecutor;
-        if( exec == null || exec.isShutdown() ) return;
+        final ThreadPoolExecutor worker = transcriptionExecutor;
+        if( exec == null || exec.isShutdown() || worker == null || worker.isShutdown() ) return;
+        final long capturedAt = System.currentTimeMillis();
+        lastEndpointAtMs = capturedAt;
         try
         {
-            exec.submit( () -> pollEndpoint( segment ) );
+            worker.execute( () ->
+            {
+                if( System.currentTimeMillis() - capturedAt > MAX_QUEUE_WAIT_MS )
+                {
+                    log.info( "[Voice] Skipped stale queued utterance" );
+                    return;
+                }
+                pollEndpoint( segment, capturedAt );
+            } );
         }
         catch( java.util.concurrent.RejectedExecutionException ignored ) {}
     }
 
-    private void pollEndpoint( final byte[] segment )
+    private void pollEndpoint( final byte[] segment, final long capturedAt )
     {
         if( callbacks.isEmpty() ) return;
 
         final String transcript = transcribe( segment );
+        final long ageMs = System.currentTimeMillis() - capturedAt;
+        if( ageMs > MAX_UTTERANCE_AGE_MS )
+        {
+            log.info( "[Voice] Skipped stale transcription (" + ageMs + "ms)" );
+            return;
+        }
         if( transcript == null || transcript.isBlank() ) return;
+
+        log.info( "[Voice] Endpoint transcript ready in " + ageMs + "ms" );
+        lastTranscript = transcript;
 
         log.fine( "[Voice] Endpoint heard: " + transcript );
 
