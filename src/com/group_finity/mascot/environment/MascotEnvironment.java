@@ -114,11 +114,21 @@ public class MascotEnvironment
 
     public Area getActiveIE( )
     {
-        Area activeIE = impl.getActiveIE( );
-        
-        if( currentWorkArea != null && !isMultiscreen( ) && !currentWorkArea.toRectangle( ).intersects( activeIE.toRectangle( ) ) )
-            return new Area( );
-        
+        return usableActiveIE( impl.getActiveIE( ), currentWorkArea, isMultiscreen( ) );
+    }
+
+    /** A missing/off-monitor window must not look visible to legacy IE behaviors.
+     *  Otherwise the window-throw jump targets the empty area's (0, 0 + 64). */
+    static Area usableActiveIE( final Area activeIE, final Area workArea, final boolean multiscreen )
+    {
+        if( activeIE == null || activeIE.getWidth( ) <= 0 || activeIE.getHeight( ) <= 0
+                || ( workArea != null && !multiscreen
+                     && !workArea.toRectangle( ).intersects( activeIE.toRectangle( ) ) ) )
+        {
+            final Area missing = new Area( );
+            missing.setVisible( false );
+            return missing;
+        }
         return activeIE;
     }
 
