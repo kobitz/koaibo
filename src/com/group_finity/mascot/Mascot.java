@@ -1884,9 +1884,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         } );
     }
 
+    private volatile boolean disposed = false;
+
+    @Override
+    public boolean isDisposed( )
+    {
+        return disposed;
+    }
+
     public void dispose( )
     {
         log.log( Level.INFO, "destroy mascot ({0})", this );
+        disposed = true;
         com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
         if( debugWindow != null )

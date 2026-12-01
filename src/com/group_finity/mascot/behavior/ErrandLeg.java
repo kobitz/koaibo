@@ -27,6 +27,7 @@ public final class ErrandLeg implements Behavior
     private Action action;
     private Mascot mascot;
     private boolean finished = false;
+    private volatile boolean grabbed = false;
 
     public ErrandLeg( final String actionName, final Map<String, String> params,
                       final Configuration configuration, final Consumer<Boolean> done )
@@ -38,6 +39,9 @@ public final class ErrandLeg implements Behavior
     }
 
     @Override public String toString() { return "ErrandLeg(" + actionName + ")"; }
+
+    /** True once the user has grabbed the mascot during, or just after, this leg. */
+    public boolean wasGrabbed() { return grabbed; }
 
     private void finish( final boolean ok )
     {
@@ -75,6 +79,7 @@ public final class ErrandLeg implements Behavior
     public synchronized void mousePressed( final MouseEvent event ) throws CantBeAliveException
     {
         if( !SwingUtilities.isLeftMouseButton( event ) ) return;
+        grabbed = true;
         finish( false );
         try
         {

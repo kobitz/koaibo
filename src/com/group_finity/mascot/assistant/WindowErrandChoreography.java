@@ -66,6 +66,26 @@ public final class WindowErrandChoreography
         return loadFile( Path.of( "img", imageSet, "conf", "window-errands.xml" ) );
     }
 
+    /**
+     * Replaces stages that name an action this mascot does not have with the built-in choice, so a
+     * typo only costs the custom animation. An operation-specific stage falls back to the general one.
+     */
+    public WindowErrandChoreography checked( final String imageSet, final java.util.function.Predicate<String> hasAction )
+    {
+        final WindowErrandChoreography base = defaults();
+        final Map<String, Leg> result = new HashMap<>( legs );
+        legs.forEach( ( stage, choice ) ->
+        {
+            final Leg fallback = base.legs.get( stage );
+            if( choice.action.isEmpty() || ( fallback != null && fallback.action.equals( choice.action ) )
+                || hasAction.test( choice.action ) ) return;
+            if( fallback == null ) result.remove( stage ); else result.put( stage, fallback );
+            log.warning( "Window choreography for mascot '" + imageSet + "': stage " + stage + " names action '"
+                + choice.action + "', which is not in its actions.xml; using the default" );
+        } );
+        return new WindowErrandChoreography( result, beforePressMs );
+    }
+
     public static WindowErrandChoreography loadFile( final Path file )
     {
         final WindowErrandChoreography base = defaults();

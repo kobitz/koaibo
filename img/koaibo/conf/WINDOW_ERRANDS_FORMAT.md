@@ -31,6 +31,11 @@ stationary animation; Java runs the native window operation **after that action 
 and the operation. Leg timeouts range from 100 to 120000 ms. Omitted stages retain their
 built-in behavior; `BeforePress` is omitted by default. Invalid XML falls back to defaults.
 
+A stage naming an action that is not in `actions.xml` uses its default instead (an
+operation-specific stage uses the general `Press` or `BeforePress`), and the log names the mascot,
+stage and action. A `Press` or `BeforePress` animation that fails or runs past its timeout never
+stops the window operation. Grabbing or dismissing the mascot before the operation cancels it.
+
 You can also customize the button animation **per operation** by adding `PressMinimize`,
 `PressMaximize`, or `PressRestore` stages, and similarly `BeforePressMinimize`,
 `BeforePressMaximize`, or `BeforePressRestore`. For instance, a mascot can play a different

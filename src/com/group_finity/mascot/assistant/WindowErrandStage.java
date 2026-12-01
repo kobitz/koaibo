@@ -24,11 +24,24 @@ public final class WindowErrandStage implements WindowErrand.Stage
     private final long handle;
     private final WindowErrandChoreography choreography;
     private Hold hold;
+    private volatile ErrandLeg lastLeg;
 
     public WindowErrandStage( final AssistantHost host, final WindowControl windows, final long handle )
     {
+        this( host, windows, handle, choreographyFor( host ) );
+    }
+
+    WindowErrandStage( final AssistantHost host, final WindowControl windows, final long handle, final WindowErrandChoreography choreography )
+    {
         this.host = host; this.windows = windows; this.handle = handle;
-        this.choreography = WindowErrandChoreography.load( host.getImageSet() );
+        this.choreography = choreography;
+    }
+
+    private static WindowErrandChoreography choreographyFor( final AssistantHost host )
+    {
+        final WindowErrandChoreography loaded = WindowErrandChoreography.load( host.getImageSet() );
+        final com.group_finity.mascot.config.Configuration c = host.getConfiguration();
+        return c == null ? loaded : loaded.checked( host.getImageSet(), c.getActionBuilders()::containsKey );
     }
 
     @Override public WindowControl.Info window() { return windows.current( handle ); }
@@ -44,7 +57,9 @@ public final class WindowErrandStage implements WindowErrand.Stage
         {
             try
             {
-                host.setBehavior( new ErrandLeg( action, params, host.getConfiguration(), r -> { ok[ 0 ] = r; latch.countDown(); } ) );
+                final ErrandLeg next = new ErrandLeg( action, params, host.getConfiguration(), r -> { ok[ 0 ] = r; latch.countDown(); } );
+                lastLeg = next;
+                host.setBehavior( next );
             }
             catch( final Throwable t ) { latch.countDown(); }
         } );
@@ -98,23 +113,42 @@ public final class WindowErrandStage implements WindowErrand.Stage
     public boolean press( final WindowErrandPlan.Step step )
     {
         log.info( "[WindowErrand] press " + step.op + ( step.direct ? " (direct)" : " at " + step.at ) );
+        lastLeg = null;
+        if( cancelled() ) return false;
+        // The animations are decoration: one that fails or times out never blocks the operation.
+        // The user stopping the errand does, so that is checked after each of them.
         if( !step.direct && step.at != null )
         {
             final Map<String, String> p = new HashMap<>();
             p.put( "TargetX", Integer.toString( step.at.x ) );
             p.put( "TargetY", Integer.toString( step.at.y ) );
-            pressLeg( "Press", step.op, p ); // if unreachable, the native press still happens
+            pressLeg( "Press", step.op, p );
+            if( cancelled() ) return false;
         }
-        final WindowErrandChoreography.Leg before = choreography.pressLeg( "BeforePress", step.op );
-        if( !before.action.isEmpty() && !pressLeg( "BeforePress", step.op, new HashMap<>() ) ) return false;
+        if( !choreography.pressLeg( "BeforePress", step.op ).action.isEmpty() )
+        {
+            pressLeg( "BeforePress", step.op, new HashMap<>() );
+            if( cancelled() ) return false;
+        }
         if( choreography.beforePressMs() > 0 )
         {
             try { Thread.sleep( choreography.beforePressMs() ); }
             catch( final InterruptedException e ) { Thread.currentThread().interrupt(); return false; }
         }
+        if( cancelled() ) return false;
         final WindowControl.Info cur = windows.current( handle );
         if( cur == null ) return false;
         return windows.apply( cur, step.op );    // the mascot comes back down in land() (errand goes on) or finish() (errand over)
+    }
+
+    /** True when the user has stopped the errand, as opposed to an animation merely not completing. */
+    private boolean cancelled()
+    {
+        final ErrandLeg l = lastLeg;
+        final boolean stop = Thread.currentThread().isInterrupted() || AgentPolicy.isHalted()
+            || host.isDisposed() || host.isDragging() || ( l != null && l.wasGrabbed() );
+        if( stop ) log.info( "[WindowErrand] cancelled before the window operation" );
+        return stop;
     }
 
     @Override
@@ -215,6 +249,7 @@ public final class WindowErrandStage implements WindowErrand.Stage
         if( hold != null ) { hold.end(); hold = null; }
         javax.swing.SwingUtilities.invokeLater( () ->
         {
+            if( host.isDragging() || host.isDisposed() ) return;   // never pull the mascot out of the user's hand
             try
             {
                 final com.group_finity.mascot.config.Configuration c = host.getConfiguration();

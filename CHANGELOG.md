@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Custom window errands:** mascot packs can choose their own errand animations in `conf/window-errands.xml`. A misspelled action falls back to the default, a failed button animation no longer blocks the window command, and grabbing or dismissing the mascot cancels it.
+- **Faster Movie Mode:** mascots follow changes in on-screen lighting much sooner.
+
 ## v2.1.0 (Dec 2026)
 
 - **Fullscreen/taskbar recovery:** Mascots now refresh their work-area boundaries from the shared monitor cache even while interacting with a locked window, preventing individual mascots from retaining stale taskbar edges.
