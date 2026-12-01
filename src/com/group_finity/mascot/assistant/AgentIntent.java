@@ -111,6 +111,9 @@ public final class AgentIntent
     private static final Pattern VOL_SET = Pattern.compile( "^(?:set|put|turn|change|make)\\s+" + VOL + "\\s+(?:to|at)\\s+(\\d{1,3})\\s*(?:%|percent)?$|^" + VOL + "\\s+(?:to|at)\\s+(\\d{1,3})\\s*(?:%|percent)?$" );
     private static final Pattern MUTE = Pattern.compile( "^(?:mute|unmute|toggle mute|silence)(?:\\s+" + VOL + "|\\s+(?:it|this|everything|my computer|the computer|my pc))?$|^(?:turn off|shut off)\\s+" + VOL + "$|^(?:turn|bring)\\s+" + VOL + "\\s+off$" );
     private static final Pattern MEDIA = Pattern.compile( "^(?:(pause|stop|resume|unpause|play|continue)(?:\\s+(?:the|my|this|that))?\\s+(?:music|song|songs|video|media|track|playback|audio|podcast|youtube|spotify)|(?:skip|next)(?:\\s+(?:to|the))?(?:\\s+(?:this|that|the next|next))?\\s*(?:song|track|video)?|(?:go\\s+)?(?:back|previous|last)(?:\\s+(?:to the|the))?(?:\\s+(?:previous|last))?\\s*(?:song|track)|(pause|resume)(?:\\s+it)?|(play|pause)\\s+(?:something)?)$" );
+    private static final Pattern MEDIA_TOGGLE = Pattern.compile(
+        "^(?:(?:toggle|switch)\\s+(?:the\\s+)?(?:playback|play[ /-]?pause|pause[ /-]?play)|(?:play[ /-]?(?:or[ /-]?)?pause|pause[ /-]?(?:or[ /-]?)?play))"
+            + "(?:\\s+(?:(?:the|this|that|my|current)\\s+)?(?:video|music|media|song|track|playback|audio|stream|movie|clip|youtube|it))?$" );
     private static final String VID = "(?:the\\s+|this\\s+|that\\s+|my\\s+|current\\s+)*(?:video|stream|movie|show|clip|episode|youtube|twitch|netflix)";
     private static final Pattern VIDEO_PP = Pattern.compile( "^(pause|stop|play|resume|unpause|continue)\\s+" + VID + "$|^(pause|stop|play|resume|unpause)\\s+(?:this|it)$" );
     private static final Pattern VIDEO_FS = Pattern.compile( "^(?:(exit|leave|close|stop)\\s+)?full\\s?-?screen(?:\\s+(?:the\\s+)?(?:" + VID + "|this|it))?$|^(?:make|put|set)\\s+(?:" + VID + "|this|it)\\s+(?:in\\s+|to\\s+)?full\\s?-?screen$|^(?:make|put|set)\\s+(?:" + VID + "|this|it)\\s+(?:back\\s+)?(?:to\\s+)?(?:windowed|normal|small)$|^(?:exit|leave)\\s+(?:" + VID + "\\s+)?full\\s?-?screen$" );
@@ -141,6 +144,7 @@ public final class AgentIntent
             return one( "sys", down ? "volume_down" : "volume_up", amount );
         }
         final String vt = t.replaceAll( "^(.*?)\\s+(?:on|in)\\s+(?:youtube|twitch|netflix|the browser|my browser)$", "$1" );
+        if( MEDIA_TOGGLE.matcher( vt ).matches() ) return one( "sys", "playpause" );
         if( ( m = VIDEO_FS.matcher( vt ) ).matches() && !vt.matches( "^full\\s?-?screen$" ) )
             return one( "media", vt.matches( "^(?:exit|leave|close|stop)\\b.*|.*\\b(?:windowed|normal|small)$" ) ? "exit_fullscreen" : "fullscreen" );
         if( ( m = VIDEO_PP.matcher( vt ) ).matches() )

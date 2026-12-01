@@ -19,8 +19,21 @@ public final class VoiceAgentCommandTest
         command( "Hornet, maximize Chrome!", "Hornet", "ho", "maximize", "chrome" );
         command( "hey ho restore this window", "Hornet", "ho", "restore", "" );
         command( "minimize this window", "Hornet", null, "minimize", "" );
+        mediaToggle( "hey hornet can you play/pause this video" );
+        mediaToggle( "Hornet, play or pause the video" );
+        mediaToggle( "hey hornet toggle playback" );
+        mediaToggle( "hey hornet pause/play it" );
         if( !AgentIntent.parse( AssistantReplies.voiceCommandText( "hey hornet how are you?", "Hornet", null ) ).isEmpty() )
             throw new AssertionError( "Conversation was mistaken for a command" );
         System.out.println( "VoiceAgentCommandTest OK" );
+    }
+
+    private static void mediaToggle( final String spoken )
+    {
+        final java.util.List<String[]> intents = AgentIntent.parse(
+            AssistantReplies.voiceCommandText( spoken, "Hornet", null ) );
+        if( intents.size() != 1 || !"sys".equals( intents.get( 0 )[ 0 ] )
+            || !"playpause".equals( intents.get( 0 )[ 1 ] ) )
+            throw new AssertionError( "Unrecognized voice media toggle: " + spoken );
     }
 }
