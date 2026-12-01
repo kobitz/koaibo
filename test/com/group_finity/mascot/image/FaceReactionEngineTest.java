@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Deterministic threshold, frequency, duration and cooldown checks. */
+/** Deterministic threshold, persistent moods and cooldown checks. */
 public final class FaceReactionEngineTest {
     private static void check(boolean condition,String label) {
         if(!condition) throw new AssertionError(label);
@@ -45,11 +45,11 @@ public final class FaceReactionEngineTest {
             samples.incrementAndGet();return low;
         };
         check("HAPPY".equals(engine.tick(1000,sensors)),"reaction starts");
-        check("HAPPY".equals(engine.tick(1900,sensors)),"reaction persists during duration");
+        check("HAPPY".equals(engine.tick(1900,sensors)),"reaction persists");
         check(samples.get()==1,"sensor sample only on selection check");
-        check(engine.tick(3000,sensors)==null,"reaction ends");
-        check(engine.tick(10999,sensors)==null,"cooldown prevents immediate retrigger");
-        check("HAPPY".equals(engine.tick(11000,sensors)),"reaction eligible after cooldown");
+        check("HAPPY".equals(engine.tick(3000,sensors)),"baseline has no forced expiry");
+        check("HAPPY".equals(engine.tick(8999,sensors)),"cooldown prevents switching");
+        check("HAPPY".equals(engine.tick(9000,sensors)),"reaction eligible after cooldown");
         check(engine.activeSensor()==null,"ordinary Happy leaves eye tracking unchanged");
         for(var triggeredRule:List.of(
             rule(config,"ANGRY"),rule(config,"SQUINT"),
@@ -62,14 +62,34 @@ public final class FaceReactionEngineTest {
                 "mood temporarily selects matching metric: "+triggeredRule.expression());
             check(triggeredRule.expression().equals(triggered.tick(1900,()->low))
                 && triggeredRule.sensor().equals(triggered.activeSensor()),
-                "metric remains selected for entire reaction");
-            check(triggered.tick(3000,()->hot)==null && triggered.activeSensor()==null,
-                "expression and temporary metric expire together");
+                "metric holds until the next sensor check");
+            check(triggeredRule.expression().equals(triggered.tick(3000,()->hot)),
+                "sensor mood persists when condition stays high");
+            check(triggeredRule.expression().equals(triggered.tick(8000,()->hot)),
+                "sensor mood outlasts old duration limit");
+            check(triggered.tick(9000,()->low)==null && triggered.activeSensor()==null,
+                "expression and metric release when condition clears");
+            check(triggered.tick(16999,()->hot)==null,"cooldown after sensor recovery");
+            check(triggeredRule.expression().equals(triggered.tick(17000,()->hot)),
+                "reaction can return after cooldown");
         }
         var baseline=new FaceReactionEngine(new FaceReactionEngine.Config(
             1000,8000,1800,1800,List.of(rule(config,"ANGRY"))),alwaysReact);
         check("ANGRY".equals(baseline.tick(1000,()->low))
             && baseline.activeSensor()==null,"random Angry does not steal the selected metric");
+        Random changeAfterCooldown=new Random() {
+            int calls;
+            @Override public double nextDouble() {return ++calls==5 ? .99 : 0;}
+        };
+        var changing=new FaceReactionEngine(new FaceReactionEngine.Config(
+            1000,8000,1800,1800,List.of(
+                new FaceReactionEngine.Rule("ANGRY",120,"CPU_TEMP",75,120),
+                new FaceReactionEngine.Rule("HAPPY",120,"",0,0))),changeAfterCooldown);
+        check("ANGRY".equals(changing.tick(1000,()->hot)),"hot mood begins");
+        check("ANGRY".equals(changing.tick(8999,()->hot)),"hot mood holds before cooldown");
+        check("HAPPY".equals(changing.tick(9000,()->hot)),
+            "different reaction can replace persistent hot mood after cooldown");
+        check(changing.activeSensor()==null,"new baseline mood restores chosen tracking");
         AtomicInteger sharedReads=new AtomicInteger();
         var shared=(java.util.function.Supplier<FaceReactionEngine.Sensors>) () -> {
             sharedReads.incrementAndGet();return low;

@@ -11,7 +11,7 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 
-/** Independent, short-lived LED reactions; never alters saved face preferences
+/** Independent, persistent LED reactions; never alters saved face preferences
  * or the mascot's normal behavior/action schedule. Frequencies are events/min. */
 public final class FaceReactionEngine {
     public record Sensors(double cpuTemp,double cpuUsage,double gpuUsage,double ramUsage) { }
@@ -40,9 +40,10 @@ public final class FaceReactionEngine {
     private static volatile Sensors sharedSnapshot;
     private static volatile long sharedSampleAt=Long.MIN_VALUE;
     private long nextCheck=Long.MIN_VALUE;
-    private long activeUntil;
     private String activeExpression;
     private String activeSensor;
+    private Rule activeRule;
+    private long nextSensorCheck=Long.MIN_VALUE;
 
     /** Sensor responsible for this temporary expression, or null for a
      * baseline/calm reaction. Never changes the saved sensor preference. */
@@ -81,6 +82,8 @@ public final class FaceReactionEngine {
             throw new IllegalArgumentException("expected FaceReactions root");
         long checkMs=boundedLong(root,"CheckMs",1000,250,60_000);
         long cooldownMs=boundedLong(root,"CooldownMs",8000,0,300_000);
+        // Legacy duration attributes remain readable for third-party packs,
+        // but no longer control expression expiry.
         long minDuration=boundedLong(root,"MinDurationMs",1500,250,60_000);
         long maxDuration=boundedLong(root,"MaxDurationMs",3000,minDuration,60_000);
         List<Rule> rules=new ArrayList<>();
@@ -125,22 +128,28 @@ public final class FaceReactionEngine {
         return known>0;
     }
 
-    /** The caller supplies sensor readings only when a selection check is due. */
+    /** Sensor-triggered moods last while their condition is true. Baseline moods
+     * last until another reaction wins; cooldown limits how often they switch. */
     public String tick(long now,Supplier<Sensors> sensors) {
-        if(activeExpression!=null) {
-            if(now<activeUntil) return activeExpression;
-            activeExpression=null;
-            activeSensor=null;
-            nextCheck=now+config.cooldownMs;
+        Sensors snapshot=null;
+        if(activeSensor!=null && now>=nextSensorCheck) {
+            snapshot=sensors.get();
+            nextSensorCheck=now+config.checkMs;
+            if(!activeRule.triggered(snapshot)) {
+                activeExpression=null;
+                activeSensor=null;
+                activeRule=null;
+                nextCheck=now+config.cooldownMs;
+            }
         }
         if(nextCheck==Long.MIN_VALUE) nextCheck=now+(long)(random.nextDouble()*config.checkMs);
-        if(now<nextCheck || config.rules.isEmpty()) return null;
+        if(now<nextCheck || config.rules.isEmpty()) return activeExpression;
         nextCheck=now+config.checkMs;
-        Sensors snapshot=sensors.get();
+        if(snapshot==null) snapshot=sensors.get();
         double total=0;
         for(Rule rule:config.rules) total+=rule.weight(snapshot);
         if(total<=0 || random.nextDouble()>=1-Math.exp(-total*config.checkMs/60000.0))
-            return null;
+            return activeExpression;
         double pick=random.nextDouble()*total;
         for(Rule rule:config.rules) {
             pick-=rule.weight(snapshot);
@@ -148,11 +157,12 @@ public final class FaceReactionEngine {
                 activeExpression=rule.expression;
                 activeSensor=rule.boost>0 && rule.triggered(snapshot) && !"CALM".equals(rule.sensor)
                     ? rule.sensor : null;
-                activeUntil=now+config.minDurationMs
-                    +(long)(random.nextDouble()*(config.maxDurationMs-config.minDurationMs));
+                activeRule=rule;
+                nextSensorCheck=now+config.checkMs;
+                nextCheck=now+config.cooldownMs;
                 return activeExpression;
             }
         }
-        return null;
+        return activeExpression;
     }
 }

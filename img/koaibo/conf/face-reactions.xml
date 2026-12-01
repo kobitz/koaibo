@@ -2,8 +2,9 @@
 <!-- Frequencies are expected events/minute before cooldown; Boost is added
      only while Sensor exceeds Above, or while every available sensor is calm.
      Rules affect LED expressions only, never movement or saved selections. -->
-<FaceReactions CheckMs="1000" CooldownMs="8500"
-               MinDurationMs="1800" MaxDurationMs="3600">
+<!-- Sensor-triggered moods persist until that sensor falls below Above.
+     Random moods persist until another rule wins. Cooldown limits changes. -->
+<FaceReactions CheckMs="1000" CooldownMs="8500">
     <Reaction Expression="NEUTRAL"   Frequency="0.15" />
     <Reaction Expression="RELAXED"   Frequency="0.55" />
     <Reaction Expression="SAD"       Frequency="0.10" />
