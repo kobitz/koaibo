@@ -16,6 +16,10 @@ public final class VoiceAgentCommandTest
     public static void main( final String[] args )
     {
         command( "hey hornet minimize this window", "Hornet", "ho", "minimize", "" );
+        command( "Hey, Hornet, can you minimize this window?", "Hornet", "ho", "minimize", "" );
+        command( "Um, hey, Hornet! Can you minimize this window?", "Hornet", "ho", "minimize", "" );
+        command( "Hey, Ko, minimize my window.", "Hornet", "ko", "minimize", "" );
+        command( "Hey, Hornet, minimize the window.", "Hornet", "ko", "minimize", "" );
         command( "Hornet, maximize Chrome!", "Hornet", "ho", "maximize", "chrome" );
         command( "hey ho restore this window", "Hornet", "ho", "restore", "" );
         command( "minimize this window", "Hornet", null, "minimize", "" );
@@ -26,6 +30,9 @@ public final class VoiceAgentCommandTest
         videoCommand( "hey hornet play this video", "play" );
         videoCommand( "hey hornet pause the video", "pause" );
         videoCommand( "hornet, resume this video", "play" );
+        if( !AssistantReplies.voiceCommandText( "Hey, Korea, minimize this window", "Hornet", "ko" )
+            .equals( "Hey, Korea, minimize this window" ) )
+            throw new AssertionError( "A wake alias matched inside another word" );
         if( !AgentIntent.parse( AssistantReplies.voiceCommandText( "hey hornet how are you?", "Hornet", null ) ).isEmpty() )
             throw new AssertionError( "Conversation was mistaken for a command" );
         System.out.println( "VoiceAgentCommandTest OK" );

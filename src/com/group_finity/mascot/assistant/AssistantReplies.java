@@ -382,8 +382,10 @@ public final class AssistantReplies
         for( final String wake : new String[] { name, alias } )
         {
             if( wake == null || wake.isBlank() ) continue;
-            final String prefix = "(?i)^(?:(?:hey|hi|hello|ok|okay)\\s+)?"
-                + java.util.regex.Pattern.quote( wake.trim() ) + "\\b[\\s,.:!?-]*";
+            // Whisper punctuates greetings freely: "Hey, Hornet", "Hey Hornet",
+            // and "Um, hey, Hornet!" must all leave the same command text.
+            final String prefix = "(?i)^(?:(?:hey|hi|hello|ok|okay|uh|um)[\\s,.:!?-]+)*"
+                + java.util.regex.Pattern.quote( wake.trim() ) + "(?=$|[^\\p{L}\\p{N}])[\\s,.:!?-]*";
             final String stripped = text.replaceFirst( prefix, "" ).trim();
             if( !stripped.equals( text ) ) return stripped;
         }
