@@ -23,6 +23,9 @@ public final class VoiceAgentCommandTest
         mediaToggle( "Hornet, play or pause the video" );
         mediaToggle( "hey hornet toggle playback" );
         mediaToggle( "hey hornet pause/play it" );
+        videoCommand( "hey hornet play this video", "play" );
+        videoCommand( "hey hornet pause the video", "pause" );
+        videoCommand( "hornet, resume this video", "play" );
         if( !AgentIntent.parse( AssistantReplies.voiceCommandText( "hey hornet how are you?", "Hornet", null ) ).isEmpty() )
             throw new AssertionError( "Conversation was mistaken for a command" );
         System.out.println( "VoiceAgentCommandTest OK" );
@@ -35,5 +38,14 @@ public final class VoiceAgentCommandTest
         if( intents.size() != 1 || !"sys".equals( intents.get( 0 )[ 0 ] )
             || !"playpause".equals( intents.get( 0 )[ 1 ] ) )
             throw new AssertionError( "Unrecognized voice media toggle: " + spoken );
+    }
+
+    private static void videoCommand( final String spoken, final String action )
+    {
+        final java.util.List<String[]> intents = AgentIntent.parse(
+            AssistantReplies.voiceCommandText( spoken, "Hornet", null ) );
+        if( intents.size() != 1 || !"media".equals( intents.get( 0 )[ 0 ] )
+            || !action.equals( intents.get( 0 )[ 1 ] ) )
+            throw new AssertionError( "Unrecognized browser video command: " + spoken );
     }
 }
