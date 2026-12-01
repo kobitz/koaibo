@@ -22,11 +22,13 @@ public final class WindowErrandStage implements WindowErrand.Stage
     private final AssistantHost host;
     private final WindowControl windows;
     private final long handle;
+    private final WindowErrandChoreography choreography;
     private Hold hold;
 
     public WindowErrandStage( final AssistantHost host, final WindowControl windows, final long handle )
     {
         this.host = host; this.windows = windows; this.handle = handle;
+        this.choreography = WindowErrandChoreography.load( host.getImageSet() );
     }
 
     @Override public WindowControl.Info window() { return windows.current( handle ); }
@@ -55,21 +57,33 @@ public final class WindowErrandStage implements WindowErrand.Stage
         catch( final InterruptedException e ) { Thread.currentThread().interrupt(); return false; }
     }
 
-    private boolean jumpTo( final int x, final int y )
+    private boolean jumpTo( final String stage, final int x, final int y )
     {
         final Map<String, String> p = new HashMap<>();
         p.put( "TargetX", Integer.toString( x ) );
         p.put( "TargetY", Integer.toString( y ) );
-        return leg( "Jumping", p, 15_000 );
+        return choreographedLeg( stage, p );
     }
 
-    private boolean walkTo( final int x )
+    private boolean choreographedLeg( final String stage, final Map<String, String> params )
+    {
+        final WindowErrandChoreography.Leg choice = choreography.leg( stage );
+        return leg( choice.action, params, choice.timeoutMs );
+    }
+
+    private boolean pressLeg( final String stage, final WindowControl.Op op, final Map<String, String> params )
+    {
+        final WindowErrandChoreography.Leg choice = choreography.pressLeg( stage, op );
+        return leg( choice.action, params, choice.timeoutMs );
+    }
+
+    private boolean walkTo( final String stage, final int x )
     {
         final Map<String, String> p = new HashMap<>();
         p.put( "TargetX", Integer.toString( x ) );
-        if( leg( "Walk", p, 60_000 ) ) return true;
-        leg( "Fall", new HashMap<>(), 8_000 );            // not on the floor? land first, then retry once
-        return leg( "Walk", p, 60_000 );
+        if( choreographedLeg( stage, p ) ) return true;
+        choreographedLeg( "Recover", new HashMap<>() );  // not on the floor? land first, then retry once
+        return choreographedLeg( stage, p );
     }
 
     private int floorY( final Rectangle near )
@@ -85,7 +99,19 @@ public final class WindowErrandStage implements WindowErrand.Stage
     {
         log.info( "[WindowErrand] press " + step.op + ( step.direct ? " (direct)" : " at " + step.at ) );
         if( !step.direct && step.at != null )
-            jumpTo( step.at.x, step.at.y );      // if the mascot can't get there the press still happens, just without the leap
+        {
+            final Map<String, String> p = new HashMap<>();
+            p.put( "TargetX", Integer.toString( step.at.x ) );
+            p.put( "TargetY", Integer.toString( step.at.y ) );
+            pressLeg( "Press", step.op, p ); // if unreachable, the native press still happens
+        }
+        final WindowErrandChoreography.Leg before = choreography.pressLeg( "BeforePress", step.op );
+        if( !before.action.isEmpty() && !pressLeg( "BeforePress", step.op, new HashMap<>() ) ) return false;
+        if( choreography.beforePressMs() > 0 )
+        {
+            try { Thread.sleep( choreography.beforePressMs() ); }
+            catch( final InterruptedException e ) { Thread.currentThread().interrupt(); return false; }
+        }
         final WindowControl.Info cur = windows.current( handle );
         if( cur == null ) return false;
         return windows.apply( cur, step.op );    // the mascot comes back down in land() (errand goes on) or finish() (errand over)
@@ -94,7 +120,7 @@ public final class WindowErrandStage implements WindowErrand.Stage
     @Override
     public void land()
     {
-        leg( "Fall", new HashMap<>(), 8_000 );   // the button was up in the air
+        choreographedLeg( "Land", new HashMap<>() );   // the button was up in the air
     }
 
     @Override
@@ -102,8 +128,8 @@ public final class WindowErrandStage implements WindowErrand.Stage
     {
         final int cx = step.at.x, cy = step.at.y;
         final Rectangle mb = host.getBounds();
-        if( Math.abs( cy - floorY( mb ) ) <= 48 ) { if( !walkTo( cx ) ) return false; }
-        else jumpTo( cx, cy );
+        if( Math.abs( cy - floorY( mb ) ) <= 48 ) { if( !walkTo( "GrabFloor", cx ) ) return false; }
+        else jumpTo( "GrabAir", cx, cy );
         hold = new Hold( windows, handle, host.getId(), step.left, host::getBounds );
         hold.start();
         return true;
@@ -117,7 +143,7 @@ public final class WindowErrandStage implements WindowErrand.Stage
         // mascot to come to rest, land it, and resume the walk from wherever it ended up.
         for( int attempt = 0; attempt < 4; attempt++ )
         {
-            if( walkTo( step.walkX ) ) return !taken();
+            if( walkTo( "Carry", step.walkX ) ) return !taken();
             if( taken() || !settle() ) return false;
         }
         return false;
@@ -142,7 +168,7 @@ public final class WindowErrandStage implements WindowErrand.Stage
                 still = ( b != null && b.equals( last ) ) ? still + 1 : 0;
                 last = b;
             }
-            leg( "Fall", new HashMap<>(), 8_000 );
+            choreographedLeg( "Recover", new HashMap<>() );
             return !taken();
         }
         catch( final InterruptedException e ) { Thread.currentThread().interrupt(); return false; }

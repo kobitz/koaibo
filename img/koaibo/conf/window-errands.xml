@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional window-errand choreography for this mascot; omit this file to use built-in defaults.
+     Actions are names from this image set's conf/actions.xml. See WINDOW_ERRANDS_FORMAT.md. -->
+<WindowErrands>
+    <Leg Stage="Press" Action="Jumping" TimeoutMs="15000"/>
+    <Leg Stage="GrabFloor" Action="Walk" TimeoutMs="60000"/>
+    <Leg Stage="GrabAir" Action="Jumping" TimeoutMs="15000"/>
+    <Leg Stage="Carry" Action="Walk" TimeoutMs="60000"/>
+    <Leg Stage="Land" Action="Fall" TimeoutMs="8000"/>
+    <Leg Stage="Recover" Action="Fall" TimeoutMs="8000"/>
+    <!-- Optionally define BeforePress with a custom action, e.g. a brief hand-press animation.
+         <Leg Stage="BeforePress" Action="PressButton" TimeoutMs="5000"/> -->
+    <PressTiming BeforeMs="0"/>
+</WindowErrands>
