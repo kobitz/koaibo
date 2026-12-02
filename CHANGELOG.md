@@ -4,8 +4,10 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Ambient Lighting:** renamed the screen-reactive lighting feature and its built-in Default profile, including configuration keys.
+
 - **Custom window errands:** mascot packs can choose their own errand animations in `conf/window-errands.xml`. A misspelled action falls back to the default, a failed button animation no longer blocks the window command, and grabbing or dismissing the mascot cancels it.
-- **Faster Movie Mode:** mascots follow changes in on-screen lighting much sooner.
+- **Faster Ambient Lighting:** mascots follow changes in on-screen lighting much sooner.
 
 ## v2.1.0 (Dec 2026)
 
@@ -33,17 +35,17 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 - **Follow-up animations work again** (koaibo and the default `conf/behaviors.xml`): the 7 `<NextBehavior>` blocks were being ignored. *Chase Mouse* now appears under Set Behaviour, and a mascot facing the cursor sometimes jumps to it.
 - **Smaller download:** builds include only the images each mascot's XML uses and its `conf` files.
 - **New default mascot: koaibo.** The previous bundled mascots (the original Shimeji, Hornet and her needle, Holo, Paimon, 2B, the campfires, Mosscreeps and Mossflies) are no longer included, and a fresh install starts with koaibo.
-- **Movie Mode settings** on Appearance -> Mascot Display & Effects: Strength and Brightness sliders and a profile list with *Save* / *Save as...*. The built-in profile is **Ambient** (0.50 / 0.90); the defaults change from strength 0.45, brightness 1.00. Slider and profile changes show live; *Cancel* or closing the window puts the old values back. Saving or deleting a profile (red X in the dropdown, not on Ambient or the selected one) takes effect at once.
-- **Clones start tinted** under Movie Mode instead of appearing untinted and fading in.
+- **Ambient Lighting settings** on Appearance -> Mascot Display & Effects: Strength and Brightness sliders and a profile list with *Save* / *Save as...*. The built-in profile is **Default** (0.50 / 0.90); the defaults change from strength 0.45, brightness 1.00. Slider and profile changes show live; *Cancel* or closing the window puts the old values back. Saving or deleting a profile (red X in the dropdown, not on Default or the selected one) takes effect at once.
+- **Clones start tinted** under Ambient Lighting instead of appearing untinted and fading in.
 - **Settings and the mascot windows are normal windows:** taskbar button, minimize and maximize.
 - **Get Mascots remembers the folder** last used by *Import .zip*.
 - **New icon, sharp at every size:** `img/icon.ico` (exe, shortcuts, installer) now holds 16/20/24/32/40/48/64/96 px instead of only 16 px, which Windows stretched.
 - **Video tracker (extension v2.4): leaving or closing a tab clears its video immediately.** The background script now deletes a tab's areas itself on tab switch/close and tells the tab to stop, each tab also re-checks every 0.5 s whether it is still the visible tab, and the page's own leave handler sends its deletes before clearing its state (v2.1 cleared it first, so nothing was sent and Shimeji only noticed when the 4 s expiry ran out).
 - **Fullscreen = any window covering the monitor** (taskbar ignored): browsers in F11 or video fullscreen now behave like any other fullscreen app, with no extension involved. The extension (v2.2) no longer reports fullscreen and gained a toolbar badge (ON / ... / ?) that shows whether a tab is being tracked.
-- **Movie Mode brightness**: `MovieModeBrightness` in `settings.properties` (default 1.0, range 0 to 1.5) scales the sampled screen light; lower values give a darker tint.
+- **Ambient Lighting brightness**: `AmbientLightingBrightness` in `settings.properties` (default 1.0, range 0 to 1.5) scales the sampled screen light; lower values give a darker tint.
 - **Video tracker works on any site you list in `VideoAreaAllowedHosts`**, including players embedded in an iframe from another domain, and recovers by itself after Shimeji restarts or you switch between tabs of the same site (extension v2.1; reinstall `shimeji-video-tracker.xpi`). Areas the browser stops refreshing expire after 4 s.
 - "Full screen this video" now makes the browser window fullscreen (F11 style) and switches YouTube/Twitch to theater mode, because browsers refuse scripted video fullscreen. Reinstall `shimeji-video-tracker.xpi` (v2.0).
-- **Movie Mode** (tray -> Allowed Behaviours): every mascot is tinted toward the average colour of the screen it stands on, so dark scenes darken them and bright or coloured ones light them. Off by default; local screen sampling only (about 3x/s, idle when off). The global switch leaves mascots that have their own tint alone; switching it on from a mascot's right-click -> Universal Behaviours overrides that mascot set's tints.
+- **Ambient Lighting** (tray -> Allowed Behaviours): every mascot is tinted toward the average colour of the screen it stands on, so dark scenes darken them and bright or coloured ones light them. Off by default; local screen sampling only (about 3x/s, idle when off). The global switch leaves mascots that have their own tint alone; switching it on from a mascot's right-click -> Universal Behaviours overrides that mascot set's tints.
 - On a fullscreen monitor the video-tracker edges are ignored: the screen's own floor, ceiling and sides are the workspace.
 - Mascots on a browser video's edges follow scrolling smoothly: the extension reports per frame and Shimeji eases the video rect. Reinstall `shimeji-video-tracker.xpi` (v1.8).
 - Video controls: "pause/play this video" (media key) and "full screen this video" (browser extension; YouTube, Twitch, Netflix); volume up/down/to N% unchanged. Reinstall the updated `shimeji-video-tracker.xpi` and add `netflix.com` to `VideoAreaAllowedHosts`.

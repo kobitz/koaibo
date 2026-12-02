@@ -6,16 +6,16 @@ import java.util.Properties;
 import java.util.TreeSet;
 
 /**
- * Named Movie Mode presets (tint strength + scene brightness), kept in settings.properties as
- * MovieModeProfile.&lt;name&gt;=strength,brightness. "Ambient" always exists. Pure: no UI, no state.
+ * Named Ambient Lighting presets (tint strength + scene brightness), kept in settings.properties as
+ * AmbientLightingProfile.&lt;name&gt;=strength,brightness. "Default" always exists. Pure: no UI, no state.
  */
-public final class MovieProfiles
+public final class LightingProfiles
 {
-    public static final String DEFAULT_NAME = "Ambient";
+    public static final String DEFAULT_NAME = "Default";
     public static final double DEFAULT_STRENGTH = 0.5;
     public static final double DEFAULT_BRIGHTNESS = 0.9;
-    public static final String ACTIVE_KEY = "MovieModeProfile";
-    private static final String PREFIX = "MovieModeProfile.";
+    public static final String ACTIVE_KEY = "AmbientLightingProfile";
+    private static final String PREFIX = "AmbientLightingProfile.";
     private static final int MAX_NAME = 40;
 
     public static final class Profile
@@ -29,7 +29,7 @@ public final class MovieProfiles
         }
     }
 
-    private MovieProfiles( ) { }
+    private LightingProfiles( ) { }
 
     private static double clamp( final double v, final double lo, final double hi, final double fallback )
     {
@@ -50,7 +50,7 @@ public final class MovieProfiles
         return n.length( ) > MAX_NAME ? n.substring( 0, MAX_NAME ).trim( ) : n;
     }
 
-    /** "Ambient" first, then the saved profiles alphabetically. */
+    /** "Default" first, then the saved profiles alphabetically. */
     public static List<String> names( final Properties p )
     {
         final TreeSet<String> saved = new TreeSet<>( String.CASE_INSENSITIVE_ORDER );
@@ -76,7 +76,7 @@ public final class MovieProfiles
         p.setProperty( PREFIX + name, String.format( java.util.Locale.ROOT, "%.2f,%.2f", profile.strength, profile.brightness ) );
     }
 
-    /** Deletes a saved profile; "Ambient" cannot be deleted. */
+    /** Deletes a saved profile; "Default" cannot be deleted. */
     public static void remove( final Properties p, final String name )
     {
         if( !DEFAULT_NAME.equals( name ) )
@@ -89,11 +89,11 @@ public final class MovieProfiles
         return names( p ).contains( n ) ? n : DEFAULT_NAME;
     }
 
-    /** The values in force: MovieModeStrength / MovieModeBrightness if set, else the active profile's. */
+    /** The values in force: AmbientLightingStrength / AmbientLightingBrightness if set, else the active profile's. */
     public static Profile current( final Properties p )
     {
         final Profile base = get( p, activeName( p ) );
-        return new Profile( number( p.getProperty( "MovieModeStrength" ), base.strength ),
-                            number( p.getProperty( "MovieModeBrightness" ), base.brightness ) );
+        return new Profile( number( p.getProperty( "AmbientLightingStrength" ), base.strength ),
+                            number( p.getProperty( "AmbientLightingBrightness" ), base.brightness ) );
     }
 }

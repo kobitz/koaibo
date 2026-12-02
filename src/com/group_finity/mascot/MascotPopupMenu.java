@@ -399,15 +399,15 @@ final class MascotPopupMenu
             }
         } );
 
-        // Movie Mode for this image set. Switched on here it OVERRIDES the set's own tints; the
-        // global switch in Allowed Behaviours leaves them alone (see Mascot.tickMovieMode).
-        final JCheckBoxMenuItem movieMenu = new JCheckBoxMenuItem( Main.getInstance( ).getLanguageString( "MovieMode", "Movie Mode" ),
-            Main.getInstance( ).getMovieModeFor( m ) );
-        movieMenu.addItemListener( new ItemListener( )
+        // Ambient Lighting for this image set. Switched on here it OVERRIDES the set's own tints; the
+        // global switch in Allowed Behaviours leaves them alone (see Mascot.tickAmbientLighting).
+        final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( Main.getInstance( ).getLanguageString( "AmbientLighting", "Ambient Lighting" ),
+            Main.getInstance( ).getAmbientLightingFor( m ) );
+        lightingMenu.addItemListener( new ItemListener( )
         {
             public void itemStateChanged( final ItemEvent e )
             {
-                props.setProperty( "MovieMode.imageset." + m.getImageSet( ), String.valueOf( movieMenu.isSelected( ) ) );
+                props.setProperty( "AmbientLighting.imageset." + m.getImageSet( ), String.valueOf( lightingMenu.isSelected( ) ) );
                 Main.getInstance( ).updateConfigFile( );
             }
         } );
@@ -449,7 +449,7 @@ final class MascotPopupMenu
         universalSubmenu.add( screenLoopMenu );
         universalSubmenu.add( floorMenu );
         universalSubmenu.add( collisionMenu );
-        universalSubmenu.add( movieMenu );
+        universalSubmenu.add( lightingMenu );
 
         // Personal Filter submenu — lets users override the global filter for this imageSet
         final String imageSetFilterKey = "Filter.imageset." + m.getImageSet( );

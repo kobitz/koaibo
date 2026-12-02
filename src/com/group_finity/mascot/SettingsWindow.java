@@ -52,12 +52,12 @@ public class SettingsWindow extends javax.swing.JFrame
     private String filter = "nearest";
     private double scaling = 1.0;
     private double opacity = 1.0;
-    private String movieProfile = MovieProfiles.DEFAULT_NAME;
-    private double movieStrength = MovieProfiles.DEFAULT_STRENGTH;
-    private double movieBrightness = MovieProfiles.DEFAULT_BRIGHTNESS;
+    private String lightingProfile = LightingProfiles.DEFAULT_NAME;
+    private double lightingStrength = LightingProfiles.DEFAULT_STRENGTH;
+    private double lightingBrightness = LightingProfiles.DEFAULT_BRIGHTNESS;
     private boolean settingsCommitted = false;   // set by Done
     private boolean openLibraryAfterClose = false;
-    private boolean movieProfilesChanged = false;
+    private boolean lightingProfilesChanged = false;
     private Boolean windowedMode = false;
     private Dimension windowSize = new Dimension( 600, 500 );
     private Color backgroundColour = new Color( 0, 255, 0 );
@@ -328,12 +328,12 @@ public class SettingsWindow extends javax.swing.JFrame
         cmbBackgroundImageMode.setEnabled( windowedMode && backgroundImage != null );
         btnBackgroundImageRemove.setEnabled( windowedMode && backgroundImage != null );
         
-        movieProfile = MovieProfiles.activeName( properties );
-        final MovieProfiles.Profile movie = MovieProfiles.current( properties );
-        movieStrength = movie.strength;
-        movieBrightness = movie.brightness;
+        lightingProfile = LightingProfiles.activeName( properties );
+        final LightingProfiles.Profile lighting = LightingProfiles.current( properties );
+        lightingStrength = lighting.strength;
+        lightingBrightness = lighting.brightness;
         buildGeneralTab( properties );
-        restoreMovieValuesUnlessDone( properties );
+        restoreLightingValuesUnlessDone( properties );
 
         // localisation
         ResourceBundle language = Main.getInstance( ).getLanguageBundle( );
@@ -1072,7 +1072,7 @@ public class SettingsWindow extends javax.swing.JFrame
         navigation.addPage( "mascots", "Mascots",
                 "Mascot selection and information", mascotSettingsPage );
         navigation.addPage( "appearance", "Appearance",
-                "Mascot display, movie effects, and theme", appearance );
+                "Mascot display, ambient lighting, and theme", appearance );
         navigation.addPage( "chat", "Chat & AI",
                 "AI providers, models, and chat bubbles", chat );
         navigation.addPage( "voice", "Voice & Audio",
@@ -1174,13 +1174,13 @@ public class SettingsWindow extends javax.swing.JFrame
                 lblOpacity, sldOpacity, lblScaling, sldScaling } )
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
 
-        final javax.swing.JLabel lblMovie = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "MovieMode", "Movie Mode" ) );
-        addRow( page, lblMovie, 8 );
+        final javax.swing.JLabel lblLighting = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "AmbientLighting", "Ambient Lighting" ) );
+        addRow( page, lblLighting, 8 );
 
         final javax.swing.JComboBox<String> cmbProfile = new javax.swing.JComboBox<>( );
-        for( final String name : MovieProfiles.names( properties ) )
+        for( final String name : LightingProfiles.names( properties ) )
             cmbProfile.addItem( name );
-        cmbProfile.setSelectedItem( movieProfile );
+        cmbProfile.setSelectedItem( lightingProfile );
         final javax.swing.JButton btnSave = new javax.swing.JButton( "Save" );
         btnSave.setToolTipText( "Store these values in the selected profile" );
         final javax.swing.JButton btnSaveAs = new javax.swing.JButton( "Save as..." );
@@ -1196,25 +1196,25 @@ public class SettingsWindow extends javax.swing.JFrame
         addRow( page, profileRow, 2 );
 
         final javax.swing.JLabel lblStrength = new javax.swing.JLabel( );
-        final javax.swing.JSlider sldStrength = new javax.swing.JSlider( 5, 90, (int)Math.round( movieStrength * 100 ) );
+        final javax.swing.JSlider sldStrength = new javax.swing.JSlider( 5, 90, (int)Math.round( lightingStrength * 100 ) );
         final javax.swing.JLabel lblBrightness = new javax.swing.JLabel( );
-        final javax.swing.JSlider sldBrightness = new javax.swing.JSlider( 0, 150, (int)Math.round( movieBrightness * 100 ) );
+        final javax.swing.JSlider sldBrightness = new javax.swing.JSlider( 0, 150, (int)Math.round( lightingBrightness * 100 ) );
         final Runnable showValues = ( ) ->
         {
-            lblStrength.setText( String.format( "Strength: %.2f", movieStrength ) );
-            lblBrightness.setText( String.format( "Brightness: %.2f", movieBrightness ) );
+            lblStrength.setText( String.format( "Strength: %.2f", lightingStrength ) );
+            lblBrightness.setText( String.format( "Brightness: %.2f", lightingBrightness ) );
         };
         // Applied to the running mascots at once; undone on close unless Done was pressed.
         sldStrength.addChangeListener( e ->
         {
-            movieStrength = sldStrength.getValue( ) / 100.0;
-            properties.setProperty( "MovieModeStrength", movieValue( movieStrength ) );
+            lightingStrength = sldStrength.getValue( ) / 100.0;
+            properties.setProperty( "AmbientLightingStrength", lightingValue( lightingStrength ) );
             showValues.run( );
         } );
         sldBrightness.addChangeListener( e ->
         {
-            movieBrightness = sldBrightness.getValue( ) / 100.0;
-            properties.setProperty( "MovieModeBrightness", movieValue( movieBrightness ) );
+            lightingBrightness = sldBrightness.getValue( ) / 100.0;
+            properties.setProperty( "AmbientLightingBrightness", lightingValue( lightingBrightness ) );
             showValues.run( );
         } );
         showValues.run( );
@@ -1225,26 +1225,26 @@ public class SettingsWindow extends javax.swing.JFrame
 
         cmbProfile.addActionListener( e ->
         {
-            movieProfile = (String)cmbProfile.getSelectedItem( );
-            final MovieProfiles.Profile p = MovieProfiles.get( Main.getInstance( ).getProperties( ), movieProfile );
+            lightingProfile = (String)cmbProfile.getSelectedItem( );
+            final LightingProfiles.Profile p = LightingProfiles.get( Main.getInstance( ).getProperties( ), lightingProfile );
             sldStrength.setValue( (int)Math.round( p.strength * 100 ) );
             sldBrightness.setValue( (int)Math.round( p.brightness * 100 ) );
         } );
         installProfileDeleting( cmbProfile );
-        btnSave.addActionListener( e -> saveMovieProfile( movieProfile ) );
+        btnSave.addActionListener( e -> saveLightingProfile( lightingProfile ) );
         btnSaveAs.addActionListener( e ->
         {
-            final String name = MovieProfiles.cleanName( JOptionPane.showInputDialog( this, "New profile name:",
-                    "Save Movie Mode profile", JOptionPane.QUESTION_MESSAGE ) );
+            final String name = LightingProfiles.cleanName( JOptionPane.showInputDialog( this, "New profile name:",
+                    "Save Ambient Lighting profile", JOptionPane.QUESTION_MESSAGE ) );
             if( name.isEmpty( ) ) return;
             String existing = null;
             for( int i = 0; i < cmbProfile.getItemCount( ); i++ )
                 if( cmbProfile.getItemAt( i ).equalsIgnoreCase( name ) ) existing = cmbProfile.getItemAt( i );
             if( existing != null && JOptionPane.showConfirmDialog( this, "Replace the profile \"" + existing + "\"?",
-                    "Save Movie Mode profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
+                    "Save Ambient Lighting profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
                 return;
             final String target = existing != null ? existing : name;
-            saveMovieProfile( target );
+            saveLightingProfile( target );
             if( existing == null ) cmbProfile.addItem( target );
             cmbProfile.setSelectedItem( target );
         } );
@@ -1333,34 +1333,34 @@ public class SettingsWindow extends javax.swing.JFrame
     }
 
     /** Save / Save as act at once, independently of Done and Cancel. */
-    private void saveMovieProfile( final String name )
+    private void saveLightingProfile( final String name )
     {
-        MovieProfiles.put( Main.getInstance( ).getProperties( ), name,
-                           new MovieProfiles.Profile( movieStrength, movieBrightness ) );
-        movieProfilesChanged = true;
+        LightingProfiles.put( Main.getInstance( ).getProperties( ), name,
+                           new LightingProfiles.Profile( lightingStrength, lightingBrightness ) );
+        lightingProfilesChanged = true;
         Main.getInstance( ).updateConfigFile( );
     }
 
-    private static String movieValue( final double value )
+    private static String lightingValue( final double value )
     {
         return String.format( java.util.Locale.ROOT, "%.2f", value );
     }
 
-    /** Cancel and the close button put the previewed Movie Mode values back. */
-    private void restoreMovieValuesUnlessDone( final Properties properties )
+    /** Cancel and the close button put the previewed Ambient Lighting values back. */
+    private void restoreLightingValuesUnlessDone( final Properties properties )
     {
-        final String strength = properties.getProperty( "MovieModeStrength" );
-        final String brightness = properties.getProperty( "MovieModeBrightness" );
+        final String strength = properties.getProperty( "AmbientLightingStrength" );
+        final String brightness = properties.getProperty( "AmbientLightingBrightness" );
         addWindowListener( new java.awt.event.WindowAdapter( )
         {
             @Override
             public void windowClosed( final java.awt.event.WindowEvent e )
             {
                 if( settingsCommitted ) return;
-                restore( "MovieModeStrength", strength );
-                restore( "MovieModeBrightness", brightness );
+                restore( "AmbientLightingStrength", strength );
+                restore( "AmbientLightingBrightness", brightness );
                 // a profile save or delete wrote the previewed values to disk; write the originals back
-                if( movieProfilesChanged ) Main.getInstance( ).updateConfigFile( );
+                if( lightingProfilesChanged ) Main.getInstance( ).updateConfigFile( );
             }
 
             private void restore( final String key, final String value )
@@ -1376,7 +1376,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
     private static boolean deletableProfile( final javax.swing.JComboBox<String> combo, final Object name )
     {
-        return name != null && !MovieProfiles.DEFAULT_NAME.equals( name ) && !name.equals( combo.getSelectedItem( ) );
+        return name != null && !LightingProfiles.DEFAULT_NAME.equals( name ) && !name.equals( combo.getSelectedItem( ) );
     }
 
     private static final class RedCross implements javax.swing.Icon
@@ -1458,7 +1458,7 @@ public class SettingsWindow extends javax.swing.JFrame
                         if( name != null )
                         {
                             combo.hidePopup( );
-                            SwingUtilities.invokeLater( ( ) -> deleteMovieProfile( combo, name ) );
+                            SwingUtilities.invokeLater( ( ) -> deleteLightingProfile( combo, name ) );
                             return;
                         }
                         for( final java.awt.event.MouseListener l : originals ) l.mouseReleased( event );
@@ -1489,13 +1489,13 @@ public class SettingsWindow extends javax.swing.JFrame
         } );
     }
 
-    private void deleteMovieProfile( final javax.swing.JComboBox<String> combo, final String name )
+    private void deleteLightingProfile( final javax.swing.JComboBox<String> combo, final String name )
     {
         if( JOptionPane.showConfirmDialog( this, "Delete the profile \"" + name + "\"?",
-                "Delete Movie Mode profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
+                "Delete Ambient Lighting profile", JOptionPane.YES_NO_OPTION ) != JOptionPane.YES_OPTION )
             return;
-        MovieProfiles.remove( Main.getInstance( ).getProperties( ), name );
-        movieProfilesChanged = true;
+        LightingProfiles.remove( Main.getInstance( ).getProperties( ), name );
+        lightingProfilesChanged = true;
         Main.getInstance( ).updateConfigFile( );
         combo.removeItem( name );
     }
@@ -3174,9 +3174,9 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "Scaling", Double.toString( scaling ) );
                 properties.setProperty( "Filter", filter );
                 settingsCommitted = true;
-                properties.setProperty( MovieProfiles.ACTIVE_KEY, movieProfile );
-                properties.setProperty( "MovieModeStrength", String.format( java.util.Locale.ROOT, "%.2f", movieStrength ) );
-                properties.setProperty( "MovieModeBrightness", String.format( java.util.Locale.ROOT, "%.2f", movieBrightness ) );
+                properties.setProperty( LightingProfiles.ACTIVE_KEY, lightingProfile );
+                properties.setProperty( "AmbientLightingStrength", String.format( java.util.Locale.ROOT, "%.2f", lightingStrength ) );
+                properties.setProperty( "AmbientLightingBrightness", String.format( java.util.Locale.ROOT, "%.2f", lightingBrightness ) );
                 properties.setProperty( "InteractiveWindows", interactiveWindows );
                 properties.setProperty( "InteractiveWindowsBlacklist", interactiveWindowsBlacklist );
                 properties.setProperty( "Environment", windowedMode ? "virtual" : "generic" );

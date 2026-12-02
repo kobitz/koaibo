@@ -1,6 +1,6 @@
 package com.group_finity.mascot.environment;
 
-/** Checks Movie Mode's capture pacing without requiring a desktop display. */
+/** Checks Ambient Lighting's capture pacing without requiring a desktop display. */
 public final class ScreenLightTest
 {
     public static void main( final String[] args )

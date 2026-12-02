@@ -10,7 +10,7 @@ a unified interface, expressive dynamic faces, and expanded desktop interactions
 - **Expressive eyes (experimental):** independent expressions and sensor-driven eye colors that respond to CPU temperature, CPU/GPU usage and RAM usage. Mascot authors can supply expression PNGs and configure frame-specific eye positions and reactions in XML.
 - **Mascot Library:** browse, import, and manage companions in one place.
 - **Window errands:** ask mascots to move, minimize, maximize, restore, or snap windows, and watch them perform the task.
-- **Movie Mode:** mascots adapt to on-screen colors with adjustable strength, brightness, and saved profiles.
+- **Ambient Lighting:** mascots adapt to on-screen colors with adjustable strength, brightness, and saved profiles.
 - **Bring your own AI:** optional OpenAI-compatible APIs or local servers; Ollama remains the default. (Contributed by 26th-Official.)
 
 ## Also improved

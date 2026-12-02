@@ -215,10 +215,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private com.group_finity.mascot.script.Variable  tintTargetVar = null;
     private com.group_finity.mascot.script.Variable  tintColorVar  = null;
     private com.group_finity.mascot.script.VariableMap tintVarMap  = null;
-    // Movie Mode (universal toggle): the tint is driven by the average colour of this mascot's
+    // Ambient Lighting (universal toggle): the tint is driven by the average colour of this mascot's
     // monitor, unless the mascot has a tint of its own (Tint action), which always wins.
-    private boolean movieTintActive = false;
-    private float   movieR = -1f, movieG = -1f, movieB = -1f;   // last movie colour (a Tint action may reset the live one)
+    private boolean lightingTintActive = false;
+    private float   lightingR = -1f, lightingG = -1f, lightingB = -1f;   // last ambient light colour (a Tint action may reset the live one)
     private int     lastTintRgb = 0;
     private float   lastTintOpacity = 0f;
     // Lerped color channels for dynamic color expressions — current lerps toward target each tick.
@@ -1126,7 +1126,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         } else faceReactionExpression=null;
         if( isPreviewFrozen( ) && getBehavior( ) != null )
         {
-            tickMovieMode( );
+            tickAmbientLighting( );
             easeTintOpacity( );
         }
         if( isAnimating( ) )
@@ -1161,8 +1161,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                 // Dynamic tint: re-evaluate expressions each tick so tint tracks sensors
                 // even when the Tint action is no longer the active action.
-                final boolean movieForced = Main.getInstance( ) != null && Main.getInstance( ).isMovieModeForced( this );
-                if( !movieForced && tintVarMap != null && ( tintTargetVar != null || tintColorVar != null ) )
+                final boolean lightingForced = Main.getInstance( ) != null && Main.getInstance( ).isAmbientLightingForced( this );
+                if( !lightingForced && tintVarMap != null && ( tintTargetVar != null || tintColorVar != null ) )
                 {
                     if( tintTargetVar != null )
                     {
@@ -1198,7 +1198,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         tintColor = new java.awt.Color( (int) tintCurrentR, (int) tintCurrentG, (int) tintCurrentB );
                     }
                 }
-                tickMovieMode( );
+                tickAmbientLighting( );
                 easeTintOpacity( );
 
                 // Track last known good on-screen position for recovery.
@@ -2274,7 +2274,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return manager != null ? getManager( ).getCount( ) : 0;
     }
 
-    /** While Settings is open, paused mascots stay on screen, frozen, so Movie Mode changes can be seen. */
+    /** While Settings is open, paused mascots stay on screen, frozen, so Ambient Lighting changes can be seen. */
     private static volatile boolean previewWhilePaused = false;
 
     static void setPreviewWhilePaused( final boolean preview )
@@ -2346,7 +2346,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      *  Lerp toward target is handled in Mascot.tick(), not here. */
     public void setTintTarget( java.awt.Color color, float target, float lerpFactor )
     {
-        this.movieTintActive  = false;
+        this.lightingTintActive  = false;
         this.tintColor        = color;
         this.tintTargetOpacity = Math.max( 0f, Math.min( 1f, target ) );
         this.tintLerpFactor   = Math.max( 0.001f, Math.min( 1f, lerpFactor ) );
@@ -2359,7 +2359,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                              com.group_finity.mascot.script.VariableMap varMap,
                              java.awt.Color initialColor, float lerpFactor )
     {
-        this.movieTintActive = false;
+        this.lightingTintActive = false;
         this.tintTargetVar  = opacityVar;
         this.tintColorVar   = colorVar;
         this.tintVarMap     = varMap;
@@ -2373,7 +2373,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void snapClearTint( )
     {
-        movieTintActive    = false;
+        lightingTintActive    = false;
         tintColor          = null;
         tintCurrentOpacity = 0f;
         tintTargetOpacity  = 0f;
@@ -2386,39 +2386,39 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     /**
-     * Movie Mode: while on, tint toward the average colour of the monitor this mascot is on, so a
+     * Ambient Lighting: while on, tint toward the average colour of the monitor this mascot is on, so a
      * dark scene darkens everyone and a bright/coloured one lights them. Never overrides a tint the
      * mascot owns (Tint action / dynamic expression); fades out when switched off.
      */
-    private void tickMovieMode( )
+    private void tickAmbientLighting( )
     {
         final Main main = Main.getInstance( );
         if( main == null ) return;
         final java.util.Properties pr = main.getProperties( );
-        final boolean on = main.getMovieModeFor( this );
+        final boolean on = main.getAmbientLightingFor( this );
         // The global switch never overrides a tint the mascot owns; the per-mascot/per-set one does.
-        final boolean forced = main.isMovieModeForced( this );
-        final boolean ownTint = !forced && ( tintVarMap != null || ( !movieTintActive && tintTargetOpacity > 0.001f ) );
-        if( ownTint ) { movieTintActive = false; return; }
+        final boolean forced = main.isAmbientLightingForced( this );
+        final boolean ownTint = !forced && ( tintVarMap != null || ( !lightingTintActive && tintTargetOpacity > 0.001f ) );
+        if( ownTint ) { lightingTintActive = false; return; }
         if( on )
         {
             final java.awt.Rectangle bb = getBounds( );
             if( bb == null ) return;
             int rgb = com.group_finity.mascot.environment.ScreenLight.rgbAt( bb.x + bb.width / 2, bb.y + bb.height / 2 );
             if( rgb < 0 ) return;
-            // MovieModeBrightness scales the sampled light (1.0 = as seen; lower = dimmer scene light
+            // AmbientLightingBrightness scales the sampled light (1.0 = as seen; lower = dimmer scene light
             // so the tint is darker; up to 1.5). Applied to the colour, so hue is kept.
-            final MovieProfiles.Profile movie = MovieProfiles.current( pr );
-            final float bright = (float) movie.brightness;
+            final LightingProfiles.Profile lighting = LightingProfiles.current( pr );
+            final float bright = (float) lighting.brightness;
             if( bright != 1.0f )
                 rgb = ( Math.min( 255, Math.round( ( ( rgb >> 16 ) & 255 ) * bright ) ) << 16 )
                     | ( Math.min( 255, Math.round( ( ( rgb >> 8 ) & 255 ) * bright ) ) << 8 )
                     |   Math.min( 255, Math.round( ( rgb & 255 ) * bright ) );
-            final float strength = (float) movie.strength;
-            if( !movieTintActive )
+            final float strength = (float) lighting.strength;
+            if( !lightingTintActive )
             {
-                movieTintActive = true;
-                if( movieR >= 0f ) { tintCurrentR = movieR; tintCurrentG = movieG; tintCurrentB = movieB; }
+                lightingTintActive = true;
+                if( lightingR >= 0f ) { tintCurrentR = lightingR; tintCurrentG = lightingG; tintCurrentB = lightingB; }
                 else
                 {
                     if( tintColor == null ) tintColor = new java.awt.Color( rgb );
@@ -2437,15 +2437,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             tintCurrentR += ( ( ( rgb >> 16 ) & 255 ) - tintCurrentR ) * tintLerpFactor;
             tintCurrentG += ( ( ( rgb >> 8 ) & 255 ) - tintCurrentG ) * tintLerpFactor;
             tintCurrentB += ( ( rgb & 255 ) - tintCurrentB ) * tintLerpFactor;
-            movieR = tintCurrentR; movieG = tintCurrentG; movieB = tintCurrentB;
+            lightingR = tintCurrentR; lightingG = tintCurrentG; lightingB = tintCurrentB;
             tintColor = new java.awt.Color( (int) tintCurrentR, (int) tintCurrentG, (int) tintCurrentB );
             tintTargetOpacity = strength;
         }
-        else if( movieTintActive )
+        else if( lightingTintActive )
         {
             tintTargetOpacity = 0f;
             tintLerpFactor = 0.1f;
-            if( tintCurrentOpacity <= 0.01f ) { tintCurrentOpacity = 0f; tintColor = null; movieTintActive = false; movieR = -1f; }
+            if( tintCurrentOpacity <= 0.01f ) { tintCurrentOpacity = 0f; tintColor = null; lightingTintActive = false; lightingR = -1f; }
         }
     }
 

@@ -11,10 +11,10 @@ import java.util.Map;
 import java.util.logging.Logger;
 
 /**
- * Movie Mode light source: the average colour of each monitor, sampled a few times a second on
+ * Ambient Lighting light source: the average colour of each monitor, sampled a few times a second on
  * one daemon thread. Local only (a screen grab shrunk to a coarse pixel grid; nothing is stored
  * or sent). The thread sleeps while nobody has asked for a colour in the last few seconds, so it
- * costs nothing when Movie Mode is off. Protected (DRM) video usually captures as black.
+ * costs nothing when Ambient Lighting is off. Protected (DRM) video usually captures as black.
  */
 public final class ScreenLight
 {
@@ -23,7 +23,7 @@ public final class ScreenLight
     // Respond quickly to lighting changes, but cap screen-capture duty cycle:
     // Robot reads each full monitor even though we only retain a 32x18 average.
     // Fast captures update roughly 4-6 times/second; expensive captures back off
-    // so Movie Mode cannot saturate the desktop compositor.
+    // so Ambient Lighting cannot saturate the desktop compositor.
     private static final long   MIN_PERIOD_MS = 150;
     private static final long   IDLE_MS   = 5000;   // stop sampling when nobody asked for this long
     private static final int    GRID_X = 32, GRID_Y = 18;
@@ -67,7 +67,7 @@ public final class ScreenLight
         try
         {
             // An unavailable screen capture must not keep this worker alive
-            // forever after Movie Mode is switched off.
+            // forever after Ambient Lighting is switched off.
             while( System.currentTimeMillis( ) - lastAskMs < IDLE_MS )
             {
                 final long scanStartNs = System.nanoTime( );

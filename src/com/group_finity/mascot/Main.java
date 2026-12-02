@@ -775,15 +775,15 @@ public class Main
                                     }
                                 } );
 
-                                // "Movie Mode": mascots are lit by the colour of the screen they stand on (off by default)
-                                final JCheckBoxMenuItem movieMenu = new JCheckBoxMenuItem( getLanguageString( "MovieMode", "Movie Mode" ), Boolean.parseBoolean( properties.getProperty( "MovieMode", "false" ) ) );
-                                movieMenu.addItemListener( new ItemListener( )
+                                // "Ambient Lighting": mascots are lit by the colour of the screen they stand on (off by default)
+                                final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( getLanguageString( "AmbientLighting", "Ambient Lighting" ), Boolean.parseBoolean( properties.getProperty( "AmbientLighting", "false" ) ) );
+                                lightingMenu.addItemListener( new ItemListener( )
                                 {
                                     public void itemStateChanged( final ItemEvent e )
                                     {
-                                        movieMenu.setState( toggleBooleanSetting( "MovieMode", false ) );
+                                        lightingMenu.setState( toggleBooleanSetting( "AmbientLighting", false ) );
                                         // "Toggle for all": drop per-image-set overrides so every mascot follows this
-                                        properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "MovieMode.imageset." ) );
+                                        properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "AmbientLighting.imageset." ) );
                                         updateConfigFile( );
                                         btnAllowedBehaviours.setEnabled( true );
                                     }
@@ -812,7 +812,7 @@ public class Main
                                 behaviourPopup.add( floorCollisionMenu );
                                 behaviourPopup.add( collisionMenu );
                                 behaviourPopup.addSeparator( );
-                                behaviourPopup.add( movieMenu );
+                                behaviourPopup.add( lightingMenu );
                                 behaviourPopup.add( agentMenu );
                                 behaviourPopup.add( weatherMenu );
                                 behaviourPopup.addPopupMenuListener( new PopupMenuListener( )
@@ -870,7 +870,7 @@ public class Main
                                 if( focusSettingsOrChooser( ) )
                                     return;
                                 // Keep mascots running while Settings is open. Only an
-                                // explicitly paused mascot needs the frozen Movie Mode preview.
+                                // explicitly paused mascot needs the frozen Ambient Lighting preview.
                                 Mascot.setPreviewWhilePaused( true );
                                 
                                 SettingsWindow dialog = new SettingsWindow( frame, true );
@@ -1674,22 +1674,22 @@ public class Main
         return Boolean.parseBoolean( v );
     }
 
-    /** Movie Mode (off by default): per-mascot > per-image-set > global, like the other universal toggles. */
-    public boolean getMovieModeFor( final Mascot mascot )
+    /** Ambient Lighting (off by default): per-mascot > per-image-set > global, like the other universal toggles. */
+    public boolean getAmbientLightingFor( final Mascot mascot )
     {
-        String v = properties.getProperty( "MovieMode.mascot" + mascot.getId( ) );
-        if( v == null ) v = properties.getProperty( "MovieMode.imageset." + mascot.getImageSet( ) );
-        if( v == null ) v = properties.getProperty( "MovieMode", "false" );
+        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.getId( ) );
+        if( v == null ) v = properties.getProperty( "AmbientLighting.imageset." + mascot.getImageSet( ) );
+        if( v == null ) v = properties.getProperty( "AmbientLighting", "false" );
         return Boolean.parseBoolean( v );
     }
 
-    /** True when Movie Mode was switched on for this mascot or its image set specifically (right-click
+    /** True when Ambient Lighting was switched on for this mascot or its image set specifically (right-click
      *  menu), as opposed to the global Allowed Behaviours switch. Only then does it override the
      *  mascot's own tint. */
-    public boolean isMovieModeForced( final Mascot mascot )
+    public boolean isAmbientLightingForced( final Mascot mascot )
     {
-        String v = properties.getProperty( "MovieMode.mascot" + mascot.getId( ) );
-        if( v == null ) v = properties.getProperty( "MovieMode.imageset." + mascot.getImageSet( ) );
+        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.getId( ) );
+        if( v == null ) v = properties.getProperty( "AmbientLighting.imageset." + mascot.getImageSet( ) );
         return Boolean.parseBoolean( v );
     }
 
