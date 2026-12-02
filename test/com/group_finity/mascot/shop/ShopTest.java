@@ -107,7 +107,20 @@ public final class ShopTest
         eq( "zip slip", true, refusal( zip( root, "d.zip", "../evil.txt", "x", "Q/conf/actions.xml", A ), img ).contains( "unsafe" ) );
         eq( "absolute path", true, refusal( zip( root, "d2.zip", "/evil.txt", "x" ), img ).contains( "unsafe" ) );
         eq( "drive path", true, refusal( zip( root, "d3.zip", "C:/evil.txt", "x" ), img ).contains( "unsafe" ) );
-        eq( "exe refused", true, refusal( zip( root, "e.zip", "Bad/conf/actions.xml", A, "Bad/run.EXE", "x" ), img ).contains( "program file" ) );
+        eq( "unsafe program path refused", true, refusal( zip( root, "bad-program.zip", "../evil.jar", "x" ), img ).contains( "unsafe" ) );
+        eq( "legacy pack installs", List.of( "Legacy" ), MascotPackage.installZip(
+            zip( root, "legacy.zip", "/", "", "conf/actions.xml", A, "shime1.png", "x",
+                "lib/jna.jar", "x", "Shimeji.exe", "x", "run.BAT", "x", "lib/hidden.DLL. ", "x" ),
+            img, "Legacy" ) );
+        eq( "legacy assets retained", true, Files.exists( img.resolve( "Legacy/conf/actions.xml" ) )
+            && Files.exists( img.resolve( "Legacy/shime1.png" ) ) );
+        eq( "bundled programs skipped", false, Files.exists( img.resolve( "Legacy/lib/jna.jar" ) )
+            || Files.exists( img.resolve( "Legacy/Shimeji.exe" ) ) || Files.exists( img.resolve( "Legacy/run.BAT" ) )
+            || Files.exists( img.resolve( "Legacy/lib/hidden.DLL. " ) ) );
+        eq( "nested mascot installs", List.of( "Nested" ), MascotPackage.installZip(
+            zip( root, "nested.zip", "img/Nested/conf/actions.xml", A, "img/Nested/run.EXE", "x", "lib/jna.jar", "x" ), img, "ignored" ) );
+        eq( "nested executable skipped", false, Files.exists( img.resolve( "Nested/run.EXE" ) ) );
+        eq( "program-only zip refused", true, refusal( zip( root, "e.zip", "run.EXE", "x" ), img ).contains( "doesn't contain a mascot" ) );
         eq( "not a mascot", true, refusal( zip( root, "f.zip", "readme.txt", "hi" ), img ).contains( "doesn't contain a mascot" ) );
         eq( "not a zip", true, refusal( Files.write( root.resolve( "g.zip" ), "nope".getBytes() ), img ).contains( "valid zip" ) );
         eq( "nothing from refused zips", false, Files.exists( img.resolve( "Bad" ) ) || Files.exists( img.resolve( "Q" ) ) || Files.exists( root.resolve( "evil.txt" ) ) );

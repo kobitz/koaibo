@@ -19,7 +19,7 @@ import java.util.zip.ZipFile;
 /**
  * Safely installs a downloaded mascot zip into {@code img/}. A mascot zip is untrusted input, so:
  * paths that escape the extraction folder are refused (zip-slip), executables and scripts are
- * refused, entry count and real (not declared) unpacked size are capped, and nothing lands in
+ * skipped, entry count and real (not declared) unpacked size are capped, and nothing lands in
  * {@code img/} until the whole archive has extracted cleanly and every target name is free.
  * Existing mascots are never overwritten (that would wipe their memory.json).
  */
@@ -131,10 +131,14 @@ public final class MascotPackage
 
                 if( e.isDirectory() ) { Files.createDirectories( out ); continue; }
 
-                final int dot = name.lastIndexOf( '.' );
-                final String ext = dot < 0 ? "" : name.substring( dot + 1 ).toLowerCase( Locale.ROOT );
-                if( BANNED_EXT.contains( ext ) )
-                    throw new IOException( "Refusing program file in a mascot zip: " + name );
+                // Legacy Shimeji distributions bundle their own launcher and libraries.
+                // Never extract these files, but do not reject otherwise usable mascots.
+                // Strip Windows-ignored trailing dots/spaces before checking the extension.
+                final String leaf = name.substring( name.lastIndexOf( '/' ) + 1 )
+                    .replaceFirst( "[. ]+$", "" );
+                final int dot = leaf.lastIndexOf( '.' );
+                final String ext = dot < 0 ? "" : leaf.substring( dot + 1 ).toLowerCase( Locale.ROOT );
+                if( BANNED_EXT.contains( ext ) ) continue;
 
                 Files.createDirectories( out.getParent() );
                 try( InputStream in = zf.getInputStream( e ); OutputStream os = Files.newOutputStream( out ) )
