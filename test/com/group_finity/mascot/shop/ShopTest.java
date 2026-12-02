@@ -99,6 +99,10 @@ public final class ShopTest
         eq( "root layout", List.of( "Rooty" ), MascotPackage.installZip( zip( root, "b.zip", "conf/actions.xml", A, "s.png", "x" ), img, "Rooty" ) );
         eq( "img layout multi", List.of( "P1", "P2" ), MascotPackage.installZip( zip( root, "c.zip", "img/P1/conf/actions.xml", A, "img/P2/conf/actions.xml", A ), img, "z" ) );
 
+        eq( "empty archive root marker", List.of( "RootMarker" ), MascotPackage.installZip( zip( root, "root-marker.zip", "/", "", "conf/actions.xml", A ), img, "RootMarker" ) );
+        eq( "folder with archive root marker", List.of( "Marked" ), MascotPackage.installZip( zip( root, "folder-marker.zip", "/", "", "Marked/conf/actions.xml", A ), img, "ignored" ) );
+        eq( "nonempty root marker refused", true, refusal( zip( root, "bad-marker.zip", "/", "x", "conf/actions.xml", A ), img ).contains( "unsafe" ) );
+
         // refusals
         eq( "zip slip", true, refusal( zip( root, "d.zip", "../evil.txt", "x", "Q/conf/actions.xml", A ), img ).contains( "unsafe" ) );
         eq( "absolute path", true, refusal( zip( root, "d2.zip", "/evil.txt", "x" ), img ).contains( "unsafe" ) );

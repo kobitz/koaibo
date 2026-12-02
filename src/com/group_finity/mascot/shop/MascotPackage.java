@@ -117,6 +117,9 @@ public final class MascotPackage
                 final ZipEntry e = en.nextElement();
                 if( ++count > MAX_ENTRIES ) throw new IOException( "The zip has too many files." );
                 final String name = e.getName().replace( '\\', '/' );
+                // Some ZIP writers include an explicit empty root directory.
+                // Ignore only that marker, never absolute child paths.
+                if( name.equals( "/" ) && e.isDirectory() && e.getSize() == 0 ) continue;
                 if( name.startsWith( "/" ) || name.contains( ":" ) )
                     throw new IOException( "Refusing unsafe path in zip: " + name );
                 for( final String seg : name.split( "/" ) )
