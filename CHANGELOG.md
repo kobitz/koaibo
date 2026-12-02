@@ -4,7 +4,6 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
-- **Squash poses keep koaibo's size:** the two flattened poses (frames 43 and 87) had a shrunken head; they now widen and flatten the normal koaibo instead.
 - **Ambient Lighting:** renamed the screen-reactive lighting feature and its built-in Default profile, including configuration keys.
 
 - **Custom window errands:** mascot packs can choose their own errand animations in `conf/window-errands.xml`. A misspelled action falls back to the default, a failed button animation no longer blocks the window command, and grabbing or dismissing the mascot cancels it.
