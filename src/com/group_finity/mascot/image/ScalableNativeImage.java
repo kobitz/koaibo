@@ -18,10 +18,9 @@ import com.group_finity.mascot.Main;
  */
 public class ScalableNativeImage
 {
-    // The Scale action already lerps continuously, but displaying only 10%
-    // buckets made the visible resize jump. 5% buckets are a useful compromise
-    // between smoothness and the cost of constructing native image surfaces.
-    private static final double ROUND = 20.0;
+    // Finer 2% buckets make the continuous scale lerp visible without
+    // enlarging the bounded worker queue or the two-entry native image cache.
+    private static final double ROUND = 50.0;
     private static final int MAX_PENDING_SCALES = 2;
 
     private static final ExecutorService WORKER =
@@ -87,7 +86,7 @@ public class ScalableNativeImage
             if( entry.scale == rounded ) return entry.image;
 
         if( source.getBufferedImage( ) == null )
-            return cached.length > 0 ? cached[ 0 ].image : null;
+            return closestReady( cached, rounded );
 
         synchronized( buildLock )
         {
@@ -120,7 +119,18 @@ public class ScalableNativeImage
                 WORKER.execute( this::buildNext );
             }
         }
-        return cached.length > 0 ? cached[ 0 ].image : null;
+        // A clone may have requested a different size while our image was
+        // building. Pick the closest completed size, not the newest one.
+        return closestReady( ready, rounded );
+    }
+
+    private static MascotImage closestReady( CachedEntry[] entries, double scale )
+    {
+        CachedEntry best = null;
+        for( CachedEntry entry : entries )
+            if( best == null || Math.abs( entry.scale - scale ) < Math.abs( best.scale - scale ) )
+                best = entry;
+        return best == null ? null : best.image;
     }
 
     private void buildNext( )

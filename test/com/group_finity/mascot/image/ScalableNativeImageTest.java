@@ -31,10 +31,10 @@ public final class ScalableNativeImageTest
 
     public static void main( String[] args ) throws Exception
     {
-        check( ScalableNativeImage.quantizeScale( 1.024 ) == 1.0,
-            "scale stays in the first 5% bucket" );
-        check( ScalableNativeImage.quantizeScale( 1.026 ) == 1.05,
-            "scale advances to the next 5% bucket" );
+        check( ScalableNativeImage.quantizeScale( 1.009 ) == 1.0,
+            "scale stays in the first 2% bucket" );
+        check( ScalableNativeImage.quantizeScale( 1.011 ) == 1.02,
+            "scale advances to the next 2% bucket" );
 
         // Main creates a JFrame during initialization, so real MascotImages
         // need a display even though scaling itself runs on a daemon thread.
