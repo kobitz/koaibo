@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Beam attack:** mascot packs can now cast a spell beam at the cursor, the screen edge or another mascot (Frieren's Zoltraak uses it).
 - **Sleepy blob matches koaibo's size:** the flattened poses (frames 43 and 87) were drawn smaller than the rest; the blob is now scaled up so its head matches.
 - **Ambient Lighting:** renamed the screen-reactive lighting feature and its built-in Default profile, including configuration keys.
 
