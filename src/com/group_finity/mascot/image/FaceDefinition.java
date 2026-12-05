@@ -23,12 +23,14 @@ public final class FaceDefinition {
     private final boolean eraseOriginalEyes;
     private final boolean detectOriginalEyes;
     private final Map<String,Frame> frames;
+    private final FaceColorProfile colorProfile;
 
     private FaceDefinition(int width,int height,double spacing,boolean erase,
-                           boolean detectOriginalEyes,Map<String,Frame> frames) {
+                           boolean detectOriginalEyes,Map<String,Frame> frames,FaceColorProfile colorProfile) {
         templateWidth=width;templateHeight=height;templateEyeSpacing=spacing;
         eraseOriginalEyes=erase;this.detectOriginalEyes=detectOriginalEyes;
         this.frames=Map.copyOf(frames);
+        this.colorProfile=colorProfile;
     }
 
     public int templateWidth() { return templateWidth; }
@@ -36,6 +38,7 @@ public final class FaceDefinition {
     public double templateEyeSpacing() { return templateEyeSpacing; }
     public boolean eraseOriginalEyes() { return eraseOriginalEyes; }
     public boolean detectOriginalEyes() { return detectOriginalEyes; }
+    public FaceColorProfile colorProfile() { return colorProfile; }
     public Frame frame(String name) { return frames.get(name.toLowerCase(java.util.Locale.ROOT)); }
 
     public static FaceDefinition forSet(String set) {
@@ -112,7 +115,7 @@ public final class FaceDefinition {
             double eyeHeight=number(element,"EyeHeight",9,1,512);
             frames.put(name,new Frame(rotation,lx,ly,rx,ry,eyeWidth,eyeHeight));
         }
-        return new FaceDefinition(width,height,spacing,erase,detectOriginal,frames);
+        return new FaceDefinition(width,height,spacing,erase,detectOriginal,frames,FaceColorProfile.read(root));
     }
 
     private static int integer(Element e,String attr,int fallback,int min,int max) {

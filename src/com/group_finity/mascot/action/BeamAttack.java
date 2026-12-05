@@ -4,6 +4,8 @@ import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.effect.BeamEffect;
 import com.group_finity.mascot.effect.BeamOverlay;
+import com.group_finity.mascot.effect.BeamProfile;
+import java.awt.Color;
 import com.group_finity.mascot.environment.Area;
 import com.group_finity.mascot.exception.LostGroundException;
 import com.group_finity.mascot.exception.VariableException;
@@ -26,12 +28,16 @@ public final class BeamAttack extends Animate {
     private boolean visorStyle;
     private boolean visorEdgeTarget;
     private int visorTick=-1, visorColorStep;
+    private BeamProfile profile=BeamProfile.DEFAULT;
+    private Color fixedColor, castFaceColor;
 
     /** A cast owns its expression and its captured palette step only while active. */
     @Override public String getFaceExpressionOverride() {
-        return visorStyle && visorTick>=0
-            ? com.group_finity.mascot.effect.VisorBeamStyle.expression(visorTick)
-            : super.getFaceExpressionOverride();
+        if(visorStyle && visorTick>=0) {
+            String id=com.group_finity.mascot.image.DynamicFace.normalizeExpressionId(profile.expression(visorTick));
+            if(id!=null) return id;
+        }
+        return super.getFaceExpressionOverride();
     }
     public int getVisorColorStepOverride() {
         return visorStyle && visorTick>=0 ? visorColorStep : -1;
@@ -42,6 +48,19 @@ public final class BeamAttack extends Animate {
         visorStyle="Visor".equalsIgnoreCase(eval("BeamStyle",String.class,"Zoltraak"));
         // Latch the exact palette used by the last rendered face, including auto reactions.
         visorColorStep=mascot.getLastRenderedFaceColorStep();
+        castFaceColor=mascot.getLastRenderedFaceColor();
+        profile=new BeamProfile(
+            eval("BeamAperture",Number.class,62).doubleValue(),
+            eval("BeamThickness",Number.class,5).doubleValue(),
+            eval("BeamImpactRadius",Number.class,0).doubleValue(),
+            eval("BeamChargeTicks",Number.class,26).intValue(),
+            eval("BeamFireTicks",Number.class,17).intValue(),
+            eval("BeamFadeTicks",Number.class,5).intValue(),
+            eval("BeamExpressionDim",String.class,"visor_beam_dim"),
+            eval("BeamExpressionCharge",String.class,"visor_beam_charge"),
+            eval("BeamExpressionFire",String.class,"visor_beam_fire"),
+            eval("BeamExpressionRecover",String.class,"NEUTRAL"));
+        fixedColor=BeamProfile.fixedColor(eval("BeamColor",String.class,"Face"));
         originX=eval("BeamOriginX",Number.class,-80).doubleValue();
         originY=eval("BeamOriginY",Number.class,-75).doubleValue();
         String mode=eval("BeamTarget",String.class,"Cursor").toLowerCase(Locale.ROOT);
@@ -78,27 +97,25 @@ public final class BeamAttack extends Animate {
             Mascot m=getMascot();m.setLookRight(right);super.tick();
             int time=getTime();Animation a=getAnimation();
             // Normalize any authored pose durations onto the effect timeline.
-            int fxTick=Math.min(BeamEffect.TOTAL_TICKS-1,(int)((long)time*BeamEffect.TOTAL_TICKS/Math.max(1,a.getDuration())));
+            int fxTick=profile.effectTick(time,a.getDuration());
             if(visorStyle)visorTick=fxTick;
             if(fxTick<(visorStyle?BeamEffect.CHARGE_TICKS:4)||fxTick>=BeamEffect.TOTAL_TICKS-1){if(fxTick>=BeamEffect.TOTAL_TICKS-1)clearEffect();return;}
             if(overlay==null||overlay.isClosed())return;
             Point anchor=m.getAnchor();double s=m.statScale();
             if(!Double.isFinite(s)||s<=0)return;
             double x=anchor.x+(right?-originX:originX)*s,y=anchor.y+originY*s;
-            // A standing visor cast holds the same sprite throughout charge and fire.
-            // Use the last drawn bounds: this matches the actual rounded/cached render scale.
+            // Follow the actual displayed pose and scale, including non-square frames
+            // and non-central anchors. No character-specific source dimensions.
             double targetY=target.y;
             if(visorStyle){
-                Rectangle drawn=m.getLastRenderedBeamBounds();
-                if(drawn.width>0 && drawn.height>0){
-                    java.awt.geom.Point2D.Double muzzle=com.group_finity.mascot.effect.VisorBeamStyle.origin(drawn,right,originX,originY);
-                    x=muzzle.x;y=muzzle.y;s=drawn.width/128.0;
-                }
+                BeamProfile.RenderPose pose=m.getLastRenderedBeamPose();
+                java.awt.geom.Point2D.Double muzzle=pose.origin(right,originX,originY);
+                x=muzzle.x;y=muzzle.y;s=pose.scaleX();
                 if(visorEdgeTarget)targetY=y;
             }
             overlay.offer(visorStyle
                 ? new BeamEffect.Frame(x,y,target.x,targetY,s,fxTick,
-                    com.group_finity.mascot.image.DynamicFace.heatColor(visorColorStep))
+                    fixedColor!=null ? fixedColor : castFaceColor,profile)
                 : new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick));
         }catch(LostGroundException|VariableException|RuntimeException e){visorTick=-1;clearEffect();throw e;}
     }

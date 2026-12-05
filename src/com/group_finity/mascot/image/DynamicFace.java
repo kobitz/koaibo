@@ -27,12 +27,7 @@ public final class DynamicFace {
         SAD, RELAXED, SURPRISED, WARNING
     }
 
-    private static final Color[] HEAT_STOPS = {
-        new Color( 96, 237, 255 ), new Color( 77, 225, 122 ),
-        new Color( 245, 222, 71 ), new Color( 255, 142, 51 ),
-        new Color( 255, 64, 64 )
-    };
-    private static final int HEAT_STEPS = 28;
+    private static final int HEAT_STEPS = FaceColorProfile.STEPS;
     private static final int CACHE_LIMIT = 320;
     private static final Map<Key, MascotImage> CACHE = new LinkedHashMap<>( 128, .75f, true ) {
         @Override protected boolean removeEldestEntry( Map.Entry<Key, MascotImage> e ) {
@@ -84,13 +79,11 @@ public final class DynamicFace {
     }
 
     public static Color heatColor(int step) {
-        double t = Math.max(0, Math.min(HEAT_STEPS, step)) / (double)HEAT_STEPS * 4;
-        int first = Math.min(3, (int)t);
-        double f = t - first;
-        Color a = HEAT_STOPS[first], b = HEAT_STOPS[first + 1];
-        return new Color( lerp(a.getRed(), b.getRed(), f),
-                          lerp(a.getGreen(), b.getGreen(), f),
-                          lerp(a.getBlue(), b.getBlue(), f) );
+        return FaceColorProfile.DEFAULT.colorAt(step);
+    }
+
+    private static FaceColorProfile profile(FaceDefinition definition) {
+        return definition==null ? FaceColorProfile.DEFAULT : definition.colorProfile();
     }
 
     private static int lerp(int a, int b, double t) { return (int)Math.round(a + (b - a) * t); }
@@ -105,6 +98,7 @@ public final class DynamicFace {
                                       int orientationDegrees) {
         if( source == null || source.getBufferedImage() == null ) return source;
         FaceDefinition definition=original==null ? null : FaceDefinition.forImage(original.getSourcePath());
+        if(definition==null) return source;
         String id=normalizeExpressionId(expressionId);
         if(id==null) id="ORIGINAL";
         Expression builtin=parseExpression(id);
@@ -120,12 +114,16 @@ public final class DynamicFace {
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
+            Color color=profile(definition).colorAt(step);
             BufferedImage changed = builtin == Expression.ORIGINAL
-                ? recolorOriginal(source.getBufferedImage(), heatColor(step),
+                ? recolorOriginal(source.getBufferedImage(), color,
                     definition,original,orientationDegrees)
                 : recolorOriented(source.getBufferedImage(), builtin, template,
-                    heatColor(step), orientationDegrees,definition,original);
-            if( changed == null ) return source;
+                    color, orientationDegrees,definition,original);
+            if( changed == null || changed == source.getBufferedImage() ) {
+                CACHE.put(key,source);
+                return source;
+            }
             MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
             CACHE.put(key, result);
             return result;
@@ -140,16 +138,11 @@ public final class DynamicFace {
     public static int orientationHint(MascotImage original) {
         if(original == null || original.getSourcePath() == null) return Integer.MIN_VALUE;
         FaceDefinition definition=FaceDefinition.forImage(original.getSourcePath());
-        FaceDefinition.Frame frame=definition==null ? null
-            : definition.frame(original.getSourcePath().getFileName().toString());
-        if(frame==null || frame.rotation()==Integer.MIN_VALUE) return Integer.MIN_VALUE;
-        return original.isSourceFlipped() ? -frame.rotation() : frame.rotation();
+        return orientationHintForFrame(definition,original.getSourcePath().getFileName().toString(),original.isSourceFlipped());
     }
 
-    static int orientationHintForFrame(int number,boolean flipped) {
-        FaceDefinition definition=FaceDefinition.forSet("koaibo");
-        FaceDefinition.Frame frame=definition==null ? null
-            : definition.frame("shime"+number+".png");
+    static int orientationHintForFrame(FaceDefinition definition,String frameName,boolean flipped) {
+        FaceDefinition.Frame frame=definition==null ? null : definition.frame(frameName);
         int angle=frame==null ? Integer.MIN_VALUE : frame.rotation();
         return angle==Integer.MIN_VALUE ? angle : flipped ? -angle : angle;
     }
@@ -286,12 +279,16 @@ public final class DynamicFace {
     /** Preserve the source frame's expression (blinks, smiles, slits, etc.)
      * while recoloring both the bright LEDs and their dim antialiased glow. */
     static BufferedImage recolorOriginal(BufferedImage src, Color target) {
+        return recolorOriginal(src,target,FaceColorProfile.DEFAULT);
+    }
+
+    private static BufferedImage recolorOriginal(BufferedImage src,Color target,FaceColorProfile colors) {
         BufferedImage result = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
         for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
             int p = src.getRGB(x, y);
             int a = p >>> 24, r = (p >>> 16)&255, g = (p >>> 8)&255, b = p&255;
-            if(a > 40 && g > 25 && b > 40 && g > r*1.12 && b > r*1.18) {
-                double brightness = Math.min(1, Math.max(g,b)/255.0);
+            if(colors.recolors(a,r,g,b)) {
+                double brightness = colors.brightness(r,g,b);
                 p = (a << 24) | ((int)(target.getRed()*brightness) << 16)
                     | ((int)(target.getGreen()*brightness) << 8)
                     | (int)(target.getBlue()*brightness);
@@ -309,9 +306,9 @@ public final class DynamicFace {
         if(definition==null) return src;
         EyeLayout layout=EyeLayout.manual(src,definition,original,orientation);
         if(layout==null && definition.detectOriginalEyes())
-            layout=EyeLayout.detect(src,orientation);
+            layout=EyeLayout.detect(src,orientation,profile(definition));
         if(layout==null) return src;
-        BufferedImage tinted=recolorOriginal(src,target);
+        BufferedImage tinted=recolorOriginal(src,target,profile(definition));
         BufferedImage result=new BufferedImage(src.getWidth(),src.getHeight(),
             BufferedImage.TYPE_INT_ARGB_PRE);
         for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
@@ -349,20 +346,23 @@ public final class DynamicFace {
                                         int orientationDegrees,FaceDefinition definition,
                                         MascotImage originalImage) {
         EyeLayout layout=EyeLayout.manual(src,definition,originalImage,orientationDegrees);
-        if(layout==null) layout=EyeLayout.detect(src,orientationDegrees);
+        if(layout==null && (definition==null || definition.detectOriginalEyes()))
+            layout=EyeLayout.detect(src,orientationDegrees,profile(definition));
         return recolorWithLayout(src,expression,template,target,layout,definition);
     }
 
     private static BufferedImage recolorWithLayout(BufferedImage src,Expression expression,
                                         FaceExpressionLibrary.Template template,Color target,
                                         EyeLayout layout,FaceDefinition definition) {
-        if(layout == null) return recolorOriginal(src, target);
+        // No configured eye region: do not tint unrelated parts of opted-in packs.
+        if(layout == null) return definition==null ? recolorOriginal(src,target) : src;
+        final FaceColorProfile colors=profile(definition);
         BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D copy = out.createGraphics();
         try { copy.drawImage(src, 0, 0, null); }
         finally { copy.dispose(); }
         if(definition==null || definition.eraseOriginalEyes())
-            for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye);
+            for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye,colors);
 
         Graphics2D g = out.createGraphics();
         try {
@@ -392,7 +392,7 @@ public final class DynamicFace {
             // restore cyan LED pixels that overlap that brightness range.
             // In particular, the prepainted 'glass' can still contain some
             // original glow, so its brightness is not a reliable mask.
-            boolean shell=originalAlpha>0 && r>130 && gr>110 && b>130
+            boolean shell=colors.preserveBrightRim() && originalAlpha>0 && r>130 && gr>110 && b>130
                 && gr-r<65 && b-gr<80;
             double dx=x-layout.cx,dy=y-layout.cy;
             double u=dx*layout.cos+dy*layout.sin;
@@ -419,6 +419,8 @@ public final class DynamicFace {
         int angle=frame==null ? Integer.MIN_VALUE : frame.rotation();
         if(angle!=Integer.MIN_VALUE && flipped) angle=-angle;
         EyeLayout layout=EyeLayout.manual(src,frame,baseWidth,baseHeight,flipped,angle);
+        if(layout==null && definition.detectOriginalEyes())
+            layout=EyeLayout.detect(src,angle,profile(definition));
         return recolorWithLayout(src,expression,null,target,layout,definition);
     }
 
@@ -562,7 +564,7 @@ public final class DynamicFace {
     }
 
     private static void eraseOrientedEye(BufferedImage src, BufferedImage out,
-                                         EyeLayout layout, EyeBounds eye) {
+                                         EyeLayout layout, EyeBounds eye,FaceColorProfile colors) {
         final double margin = 4;
         int darkGlass=sample(src,layout,0,0);
         for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
@@ -577,8 +579,8 @@ public final class DynamicFace {
             int r = sample(src,layout,eye.maxU+margin,v);
             // Near the falling visor's rim the edge samples can hit the white
             // bezel; importing those colors leaves bright isolated flecks.
-            if(Math.max((l>>>16)&255,Math.max((l>>>8)&255,l&255))>95) l=darkGlass;
-            if(Math.max((r>>>16)&255,Math.max((r>>>8)&255,r&255))>95) r=darkGlass;
+            if(Math.max((l>>>16)&255,Math.max((l>>>8)&255,l&255))>colors.eraseMaxBrightness()) l=darkGlass;
+            if(Math.max((r>>>16)&255,Math.max((r>>>8)&255,r&255))>colors.eraseMaxBrightness()) r=darkGlass;
             double t = (u-eye.minU+margin)/(eye.maxU-eye.minU+2*margin);
             double fade = Math.max(0, Math.min(1,
                 Math.min((v-eye.minV+margin)/3, (eye.maxV+margin-v)/3)));
@@ -649,13 +651,13 @@ public final class DynamicFace {
             if(!bounds[0].present() || !bounds[1].present()) return null;
             return new EyeLayout(cx,cy,theta,bounds);
         }
-        static EyeLayout detect(BufferedImage src,int orientationDegrees) {
+        static EyeLayout detect(BufferedImage src,int orientationDegrees,FaceColorProfile colors) {
             ArrayList<LedPixel> leds = new ArrayList<>();
             double sx=0,sy=0;
             for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
                 int p=src.getRGB(x,y),a=p>>>24;
                 int r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
-                if(a>80 && g>115 && b>140 && g>r*1.35 && b>r*1.4) {
+                if(colors.detects(a,r,g,b)) {
                     leds.add(new LedPixel(x,y));sx+=x;sy+=y;
                 }
             }

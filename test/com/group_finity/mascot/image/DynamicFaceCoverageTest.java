@@ -6,20 +6,24 @@ import javax.imageio.ImageIO;
 
 /** Exercises every bundled Koaibo pose, including rotated and narrow eye shapes. */
 public final class DynamicFaceCoverageTest {
+    private static final FaceDefinition FIXTURE=FaceDefinition.forSet("koaibo");
+    private static int hint(int number,boolean flipped) {
+        return DynamicFace.orientationHintForFrame(FIXTURE,"shime"+number+".png",flipped);
+    }
     public static void main(String[] args) throws Exception {
-        if(DynamicFace.orientationHintForFrame(8,false)!=180
-            || DynamicFace.orientationHintForFrame(8,true)!=-180
-            || DynamicFace.orientationHintForFrame(49,false)!=90
-            || DynamicFace.orientationHintForFrame(49,true)!=-90
-            || DynamicFace.orientationHintForFrame(123,false)!=-120
-            || DynamicFace.orientationHintForFrame(123,true)!=120)
+        if(hint(8,false)!=180
+            || hint(8,true)!=-180
+            || hint(49,false)!=90
+            || hint(49,true)!=-90
+            || hint(123,false)!=-120
+            || hint(123,true)!=120)
             throw new AssertionError("unexpected ceiling/wall/roll orientation hint");
         int checked=0,failed=0,spill=0,untinted=0;
         for(int number=1;number<=131;number++) {
             BufferedImage original=ImageIO.read(new File("img/koaibo/shime"+number+".png"));
             if(original==null) throw new AssertionError("missing shime"+number);
             BufferedImage tinted=DynamicFace.recolorOriginal(original, DynamicFace.heatColor(28));
-            int hint=DynamicFace.orientationHintForFrame(number,false);
+            int hint=hint(number,false);
             BufferedImage happy=DynamicFace.recolorOriented(original, DynamicFace.Expression.HAPPY,
                 DynamicFace.heatColor(0),hint);
             BufferedImage neutral=DynamicFace.recolorOriented(original, DynamicFace.Expression.NEUTRAL,

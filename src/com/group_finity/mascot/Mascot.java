@@ -153,6 +153,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // The palette step actually selected for the last rendered LED face.
     private volatile int lastRenderedFaceColorStep;
     public int getLastRenderedFaceColorStep() { return lastRenderedFaceColorStep; }
+    private volatile java.awt.Color lastRenderedFaceColor=DynamicFace.heatColor(0);
+    public java.awt.Color getLastRenderedFaceColor() { return lastRenderedFaceColor; }
+
+    /** Last composited anchor and scale, independent of sprite dimensions. */
+    private double beamAnchorX, beamAnchorY, beamScaleX=Double.NaN, beamScaleY=Double.NaN;
+
+    public com.group_finity.mascot.effect.BeamProfile.RenderPose getLastRenderedBeamPose() {
+        if(Double.isFinite(beamScaleX) && beamScaleX>0 && Double.isFinite(beamScaleY) && beamScaleY>0)
+            return new com.group_finity.mascot.effect.BeamProfile.RenderPose(beamAnchorX,beamAnchorY,beamScaleX,beamScaleY);
+        return new com.group_finity.mascot.effect.BeamProfile.RenderPose(getAnchor().x,getAnchor().y,statScale(),statScale());
+    }
 
     /** Snapshot of the actual drawn sprite bounds, including cached render scale. */
     public java.awt.Rectangle getLastRenderedBeamBounds() {
@@ -1717,6 +1728,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 // existing anchor positions and support dynamic resize.
                 if( DynamicFace.supports( getImageSet(), getImage() ) )
                 {
+                    final var faceDefinition=com.group_finity.mascot.image.FaceDefinition.forImage(getImage().getSourcePath());
+                    final var colors=faceDefinition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : faceDefinition.colorProfile();
                     int colorStep = 0;
                     FaceColorSource source = getEffectiveFaceColorSource();
                     if( source != lastFaceColorSource )
@@ -1744,12 +1757,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             nextFaceSensorSample = now + 500;
                         }
                         colorStep = source == FaceColorSource.CPU_TEMP
-                            ? DynamicFace.heatStep(smoothedFaceSensor)
-                            : DynamicFace.usageStep(smoothedFaceSensor);
+                            ? colors.temperatureStep(smoothedFaceSensor)
+                            : colors.usageStep(smoothedFaceSensor);
                     }
                     int castColorStep=getActiveVisorBeamColorStep();
                     if(castColorStep>=0)colorStep=castColorStep;
                     lastRenderedFaceColorStep=colorStep;
+                    lastRenderedFaceColor=colors.colorAt(colorStep);
                     displayImage = DynamicFace.variant(displayImage, getImage(),
                         getEffectiveFaceExpression(), colorStep,
                         DynamicFace.orientationHint(getImage()));
@@ -1829,6 +1843,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastTintRgb       = tintRgbNow;
                     lastTintOpacity   = tintOpNow;
                     lastAppliedBounds = bounds;
+                    // Use the source dimensions of the bitmap that was actually drawn,
+                    // not the next animation pose or a hardcoded 128px sprite.
+                    final int beamBaseW = lastScaledImage != null && lastBaseImageWidth > 0
+                        ? lastBaseImageWidth : getImage().getSize().width;
+                    final int beamBaseH = lastScaledImage != null && lastBaseImageHeight > 0
+                        ? lastBaseImageHeight : getImage().getSize().height;
+                    beamAnchorX=getAnchor().x;
+                    beamAnchorY=getAnchor().y;
+                    beamScaleX=bounds.width*getGlobalScaling()/Math.max(1,beamBaseW);
+                    beamScaleY=bounds.height*getGlobalScaling()/Math.max(1,beamBaseH);
                 }
             }
             else

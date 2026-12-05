@@ -9,10 +9,7 @@ public final class VisorBeamStyle {
     private VisorBeamStyle() { }
 
     public static String expression(int tick) {
-        if (tick >= 46) return "NEUTRAL";
-        if (tick >= 43 || tick < 8) return "visor_beam_dim";
-        if (tick >= 18 && tick < 39) return "visor_beam_fire";
-        return "visor_beam_charge";
+        return BeamProfile.DEFAULT.expression(tick);
     }
 
     private static Color alpha(Color c, double a) {
@@ -24,23 +21,10 @@ public final class VisorBeamStyle {
             (int)Math.round(c.getGreen()+(255-c.getGreen())*t),
             (int)Math.round(c.getBlue()+(255-c.getBlue())*t));
     }
-    // The native slit is about 62 pixels wide on the 128px shime1.png.
-    public static final double APERTURE = 62.0;
-    // Native-pixel thickness, before mascot scaling. The horizontal shot
-    // retains this thickness; oblique shots add the projected aperture.
-    public static final double MIN_THICKNESS = 5.0;
-    private static final double OUTER_STROKE = 10.0;
-    // Cover both cap corners and the outer glow, regardless of aim angle.
-    public static final double IMPACT_RADIUS = APERTURE * .5 + OUTER_STROKE * .5 + 1.0;
-
-    /** Convert native, left-facing anchor offsets to actual drawn screen coordinates.
-     * Koaibo's standing casting pose is 128x128, with a (64,128) anchor. */
-    public static Point2D.Double origin(Rectangle rendered, boolean right, double ox, double oy) {
-        double nativeX = 64 + ox;
-        if (right) nativeX = 128 - nativeX;
-        return new Point2D.Double(rendered.x + nativeX * rendered.width / 128.0,
-            rendered.y + (128 + oy) * rendered.height / 128.0);
-    }
+    // Legacy preset constants remain available to existing callers and tests.
+    public static final double APERTURE = BeamProfile.DEFAULT.aperture();
+    public static final double MIN_THICKNESS = BeamProfile.DEFAULT.thickness();
+    public static final double IMPACT_RADIUS = BeamProfile.DEFAULT.impactRadius();
 
     /** In the ray's local coordinates, a screen-horizontal vector is
      * (cos(angle), -sin(angle)). Both caps stay parallel to the visor. */
@@ -68,10 +52,13 @@ public final class VisorBeamStyle {
      * fixed while the beam exists, then fade it after the beam disappears.
      * In local coordinates the circle is invariant under ray rotation. */
     static void impact(Graphics2D g, double x, int age, Color c) {
+        impact(g,x,age,c,BeamProfile.DEFAULT);
+    }
+    static void impact(Graphics2D g, double x, int age, Color c, BeamProfile profile) {
         int firingTicks = BeamEffect.END_TICKS - BeamEffect.CHARGE_TICKS;
         double a = age < firingTicks ? 1.0 : Math.max(0, (21.0-age)/4.0);
         if (a <= 0) return;
-        double r = IMPACT_RADIUS;
+        double r = profile.impactRadius();
         double pulse = .5 + .5*Math.sin(age*.85);
         double haloRadius = r + 12 + 3*pulse;
         Point2D center = new Point2D.Double(x, 0);
@@ -93,18 +80,21 @@ public final class VisorBeamStyle {
         g.draw(new Ellipse2D.Double(x-ringRadius,-ringRadius,2*ringRadius,2*ringRadius));
     }
     public static void paint(Graphics2D g, double length, int tick, Color c, double angle) {
+        paint(g,length,tick,c,angle,BeamProfile.DEFAULT);
+    }
+    public static void paint(Graphics2D g, double length, int tick, Color c, double angle, BeamProfile profile) {
         if (tick < BeamEffect.CHARGE_TICKS || tick >= 47 || length < .5) return;
         int age = tick - BeamEffect.CHARGE_TICKS;
         if (tick < BeamEffect.END_TICKS) {
             double a = age < 11 ? 1 : Math.max(.12,1-(age-11)*.16);
             // The aperture remains a horizontal line, even on diagonal shots.
             // Width is a projection of the slit, not an independent fat stroke.
-            double width = APERTURE;
-            sweep(g,length,angle,width,OUTER_STROKE,alpha(c,.07*a));
-            sweep(g,length,angle,width,7.0,alpha(c,.13*a));
-            sweep(g,length,angle,width,MIN_THICKNESS,alpha(c,.94*a));
-            sweep(g,length,angle,width*.72,2.6,alpha(mixWhite(c,.58),a));
+            double width = profile.aperture(), thickness = profile.thickness();
+            sweep(g,length,angle,width,Math.max(10,thickness*2),alpha(c,.07*a));
+            sweep(g,length,angle,width,thickness*1.4,alpha(c,.13*a));
+            sweep(g,length,angle,width,thickness,alpha(c,.94*a));
+            sweep(g,length,angle,width*.72,thickness*.52,alpha(mixWhite(c,.58),a));
         }
-        impact(g,length,age,c);
+        impact(g,length,age,c,profile);
     }
 }

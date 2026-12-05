@@ -8,17 +8,21 @@ public final class BeamEffect {
     private BeamEffect() { }
     public static final int CHARGE_TICKS = 26, END_TICKS = 43, TOTAL_TICKS = 48;
 
-    public record Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor) {
+    public record Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor, BeamProfile profile) {
         // Preserve the original Zoltraak API and appearance.
         public Frame(double x, double y, double tx, double ty, double scale, int tick) {
-            this(x, y, tx, ty, scale, tick, null);
+            this(x, y, tx, ty, scale, tick, null, BeamProfile.DEFAULT);
+        }
+        public Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor) {
+            this(x,y,tx,ty,scale,tick,visorColor,BeamProfile.DEFAULT);
         }
         public Frame {
+            if(profile==null) profile=BeamProfile.DEFAULT;
             if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(tx) || !Double.isFinite(ty)
                     || !Double.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("Invalid beam geometry");
         }
         public Rectangle bounds() {
-            int pad = (int)Math.ceil(100 * scale + 8);
+            int pad = (int)Math.ceil((visorColor==null ? 100 : profile.padding()) * scale + 8);
             int left = (int)Math.floor(Math.min(x, tx)) - pad;
             int top = (int)Math.floor(Math.min(y, ty)) - pad;
             return new Rectangle(left, top, (int)Math.ceil(Math.max(x, tx)) + pad - left + 1,
@@ -107,7 +111,7 @@ public final class BeamEffect {
             double len=Math.hypot(dx,dy)/f.scale;
             if(len<.5) return;
             if(f.visorColor()!=null) {
-                VisorBeamStyle.paint(g,len,f.tick(),f.visorColor(),Math.atan2(dy,dx));
+                VisorBeamStyle.paint(g,len,f.tick(),f.visorColor(),Math.atan2(dy,dx),f.profile());
                 return;
             }
             double center=Math.min(36,len*.6), radius;

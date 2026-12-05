@@ -14,7 +14,7 @@ public final class FaceDefinitionTest {
         FaceDefinition koaibo=FaceDefinition.forSet("koaibo");
         check(koaibo!=null,"bundled face.xml exists");
         check(koaibo.frame("shime123.png").rotation()==-120,"rolling hint in XML");
-        check(DynamicFace.orientationHintForFrame(49,true)==-90,"mirrored wall orientation");
+        check(DynamicFace.orientationHintForFrame(koaibo,"shime49.png",true)==-90,"mirrored wall orientation");
 
         var directory=Files.createTempDirectory("face-definition-test-");
         var file=directory.resolve("face.xml");

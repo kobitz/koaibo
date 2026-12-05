@@ -65,8 +65,8 @@ public final class VisorBeamStyleTest {
             BufferedImage im=render(.5,tick,red,1);
             for(int y=0;y<800;y++)for(int x=0;x<800;x++)assert im.getRGB(x,y)==0;
         }
-        Rectangle b=new Rectangle(-100,200,64,64);
-        Point2D.Double left=VisorBeamStyle.origin(b,false,-14,-38),right=VisorBeamStyle.origin(b,true,-14,-38);
+        BeamProfile.RenderPose pose=new BeamProfile.RenderPose(-68,264,.5,.5);
+        Point2D.Double left=pose.origin(false,-14,-38),right=pose.origin(true,-14,-38);
         assert left.x==-75 && right.x==-61 && left.y==245 && right.y==245;
         assert count(render(Math.PI/2,30,red,.5),Math.PI/2)>=29;
         assert VisorBeamStyle.expression(26).equals("visor_beam_fire");

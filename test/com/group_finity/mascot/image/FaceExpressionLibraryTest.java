@@ -22,10 +22,11 @@ public final class FaceExpressionLibraryTest {
         if(FaceExpressionLibrary.find(Path.of("img/koaibo/shime1.png"),"heart_eyes")==null)
             throw new AssertionError("source-relative expression lookup failed");
 
+        final FaceDefinition fixture=FaceDefinition.forSet("koaibo");
         for(int frame:new int[]{1,8,19,49,119,123,126}) {
             BufferedImage src=ImageIO.read(new File("img/koaibo/shime"+frame+".png"));
             BufferedImage rendered=DynamicFace.recolorOriented(src,null,heart,
-                DynamicFace.heatColor(28),DynamicFace.orientationHintForFrame(frame,false));
+                DynamicFace.heatColor(28),DynamicFace.orientationHintForFrame(fixture,"shime"+frame+".png",false));
             int changed=0;
             for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
                 if(src.getRGB(x,y)>>>24==0 && rendered.getRGB(x,y)>>>24!=0)
@@ -45,7 +46,7 @@ public final class FaceExpressionLibraryTest {
             for(int frame=1;frame<=131;frame++) {
                 BufferedImage src=ImageIO.read(new File("img/koaibo/shime"+frame+".png"));
                 BufferedImage result=DynamicFace.recolorOriented(src,expression,template,
-                    DynamicFace.heatColor(0),DynamicFace.orientationHintForFrame(frame,false));
+                    DynamicFace.heatColor(0),DynamicFace.orientationHintForFrame(fixture,"shime"+frame+".png",false));
                 for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++)
                     if(src.getRGB(x,y)>>>24==0 && result.getRGB(x,y)>>>24!=0)
                         throw new AssertionError("built-in PNG escaped sprite: "+expression+" "+frame);
