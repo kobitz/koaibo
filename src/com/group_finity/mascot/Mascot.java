@@ -1614,7 +1614,31 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 MascotImage displayImage = getImage();
                 java.awt.Rectangle bounds = getBounds();
 
-                if( Math.abs( currentScale - 1.0 ) > 0.005 )
+                // Campfire's 128px animation frames need a consistent rendered size
+                // across every pose, including the very first pose after Transform.
+                // Other image sets retain the nonblocking asynchronous renderer.
+                final String imageSet = getImageSet();
+                final boolean campfire = "CampfireReactive".equals( imageSet )
+                    || "CampfireON".equals( imageSet ) || "CampfireON_blue".equals( imageSet );
+                final boolean exactScale = Boolean.parseBoolean( Main.getInstance( ).getProperties( )
+                    .getProperty( "ScaleRenderExact.imageset." + imageSet, Boolean.toString( campfire ) ) );
+                if( exactScale )
+                {
+                    final MascotImage frame = getImage();
+                    final com.group_finity.mascot.image.ScalableNativeImage scalable =
+                        scalables.computeIfAbsent( frame, img -> new com.group_finity.mascot.image.ScalableNativeImage( img, imageSet ) );
+                    displayImage = scalable.getExact( currentScale );
+                    lastScaledImage = displayImage;
+                    lastBaseImageWidth = frame.getSize().width;
+                    lastBaseImageHeight = frame.getSize().height;
+                    final int w = displayImage.getSize().width;
+                    final int h = displayImage.getSize().height;
+                    bounds = new java.awt.Rectangle( getAnchor().x - renderCX( w ), getAnchor().y - renderCY( ), w, h );
+                    pendingScaleBuild = null;
+                    myScaledFrames.clear();
+                    lastDisplayScale = 0.0;
+                }
+                else if( Math.abs( currentScale - 1.0 ) > 0.005 )
                 {
                     // Keep recently displayed animation frames, most recent last.
                     // Warming every frame ever encountered can clog the worker

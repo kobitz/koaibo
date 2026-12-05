@@ -69,6 +69,56 @@ public class ScalableNativeImage
         return Math.round( scale * ROUND ) / ROUND;
     }
 
+    /**
+     * Opt-in foreground resize for small animated sprites. Every pose uses the
+     * same current scale, never a previously cached size or a different pose.
+     * Quantize to the nearest output pixel instead of a 2% scale bucket.
+     * Keep the existing two-entry cache and do not queue speculative work.
+     */
+    public MascotImage getExact( double scale )
+    {
+        final BufferedImage src = source.getBufferedImage( );
+        if( src == null || !Double.isFinite( scale ) ) return source;
+        final int dimension = Math.max( src.getWidth( ), src.getHeight( ) );
+        final double rounded = Math.max( 1, Math.round( scale * dimension ) ) / (double) dimension;
+        if( rounded == 1.0 ) return source;
+        for( CachedEntry entry : ready )
+            if( entry.scale == rounded ) return entry.image;
+
+        final String filterProp = imageSet != null
+            ? Main.getInstance( ).getProperties( ).getProperty( "Filter.imageset." + imageSet,
+                Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" ) )
+            : Main.getInstance( ).getProperties( ).getProperty( "Filter", "false" );
+        final Object interpolation = filterProp.equalsIgnoreCase( "bicubic" )
+            ? RenderingHints.VALUE_INTERPOLATION_BICUBIC
+            : RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR;
+        final int w = Math.max( 1, (int) Math.round( src.getWidth( ) * rounded ) );
+        final int h = Math.max( 1, (int) Math.round( src.getHeight( ) * rounded ) );
+        BufferedImage drawSrc = loadNativeSource( );
+        if( drawSrc == null ) drawSrc = src;
+        final BufferedImage scaled = new BufferedImage( w, h, BufferedImage.TYPE_INT_ARGB_PRE );
+        final Graphics2D g = scaled.createGraphics( );
+        try
+        {
+            g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, interpolation );
+            g.drawImage( drawSrc, 0, 0, w, h, null );
+        }
+        finally { g.dispose( ); }
+        final Point center = source.getCenter( );
+        final MascotImage result = new MascotImage( scaled, new Point(
+            (int) Math.round( center.x * rounded ), (int) Math.round( center.y * rounded ) ) );
+        synchronized( buildLock )
+        {
+            for( CachedEntry entry : ready )
+                if( entry.scale == rounded ) return entry.image;
+            CachedEntry[] old = ready;
+            ready = old.length == 0
+                ? new CachedEntry[] { new CachedEntry( rounded, result ) }
+                : new CachedEntry[] { new CachedEntry( rounded, result ), old[ 0 ] };
+        }
+        return result;
+    }
+
     /** True only when this exact scale bucket has finished building. */
     public boolean hasScale( double scale )
     {
@@ -200,7 +250,7 @@ public class ScalableNativeImage
      * Returns null (and is not retried) when there is no on-disk source or the read fails, in
      * which case the caller falls back to resampling the baked bitmap.
      */
-    private BufferedImage loadNativeSource( )
+    private synchronized BufferedImage loadNativeSource( )
     {
         if( nativeSourceLoaded )
             return nativeSource;

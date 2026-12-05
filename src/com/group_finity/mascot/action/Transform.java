@@ -37,6 +37,17 @@ public class Transform extends Animate
     @Override
     protected void tick( ) throws LostGroundException, VariableException
     {
+        // Optional live scale target: keep the existing mascot scale lerping
+        // while the transformation animation plays. Other transforms are unchanged.
+        final Number target = eval( getSchema( ).getString( Scale.PARAMETER_TARGET ), Number.class, null );
+        if( target != null )
+        {
+            final double speed = Math.max( 0.001, Math.min( 1.0,
+                eval( getSchema( ).getString( Scale.PARAMETER_SPEED ), Number.class, 0.03 ).doubleValue( ) ) );
+            final double boundedTarget = Math.max( 0.1, Math.min( 10.0, target.doubleValue( ) ) );
+            final double current = getMascot( ).getCurrentScale( );
+            getMascot( ).setCurrentScale( Scale.advanceScale( current, boundedTarget, speed, true ) );
+        }
         super.tick( );
 
         if( ( getTime( ) == getAnimation( ).getDuration( ) - 1 || getAnimation( ).getDuration( ) == 1 ) && isTransformationEnabled( ) )
