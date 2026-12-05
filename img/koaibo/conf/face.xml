@@ -33,4 +33,48 @@
     <Frame Image="shime128.png" Rotation="-270" />
     <Frame Image="shime129.png" Rotation="-300" />
     <Frame Image="shime130.png" Rotation="-330" />
+    <Frame Image="corner_wall.png" Rotation="90" />
+    <Frame Image="corner_press.png" Rotation="90" />
+    <Frame Image="corner_roll15.png" Rotation="105" />
+    <Frame Image="corner_roll30.png" Rotation="120" />
+    <Frame Image="corner_roll45.png" Rotation="135" />
+    <Frame Image="corner_roll60.png" Rotation="150" />
+    <Frame Image="corner_roll75.png" Rotation="165" />
+    <Frame Image="corner_settle.png" Rotation="180" />
+    <Frame Image="corner_ceiling_away.png" Rotation="180" />
+    <Frame Image="corner_ceiling_toward.png" Rotation="180" />
+    <Frame Image="corner_settle_toward.png" Rotation="180" />
+    <Frame Image="floorwall_takeoff_squash.png" Rotation="0" />
+    <Frame Image="floorwall_takeoff_lift.png" Rotation="0" />
+    <Frame Image="floorwall_takeoff_roll15.png" Rotation="15" />
+    <Frame Image="floorwall_takeoff_roll30.png" Rotation="30" />
+    <Frame Image="floorwall_takeoff_roll45.png" Rotation="45" />
+    <Frame Image="floorwall_takeoff_roll60.png" Rotation="60" />
+    <Frame Image="floorwall_takeoff_roll75.png" Rotation="75" />
+    <Frame Image="floorwall_wall_press.png" Rotation="90" />
+    <Frame Image="floorwall_wall_climb.png" Rotation="90" />
+    <Frame Image="floorwall_wall_slide.png" Rotation="90" />
+    <Frame Image="floorwall_landing_roll75.png" Rotation="75" />
+    <Frame Image="floorwall_landing_roll60.png" Rotation="60" />
+    <Frame Image="floorwall_landing_roll45.png" Rotation="45" />
+    <Frame Image="floorwall_landing_roll30.png" Rotation="30" />
+    <Frame Image="floorwall_landing_roll15.png" Rotation="15" />
+    <Frame Image="floorwall_landing_press.png" Rotation="0" />
+    <Frame Image="floorwall_landing_rebound.png" Rotation="0" />
+    <Frame Image="floorwall_wall_slide_handoff.png" Rotation="-90" />
+    <Frame Image="surface_ceiling_peel.png" Rotation="180" />
+    <Frame Image="surface_ceiling_roll150.png" Rotation="150" />
+    <Frame Image="surface_ceiling_roll120.png" Rotation="120" />
+    <Frame Image="surface_ceiling_roll90.png" Rotation="90" />
+    <Frame Image="surface_ceiling_roll60.png" Rotation="60" />
+    <Frame Image="surface_ceiling_roll30.png" Rotation="30" />
+    <Frame Image="surface_attach_roll30.png" Rotation="30" />
+    <Frame Image="surface_attach_roll60.png" Rotation="60" />
+    <Frame Image="surface_attach_roll90.png" Rotation="90" />
+    <Frame Image="surface_attach_roll120.png" Rotation="120" />
+    <Frame Image="surface_attach_roll150.png" Rotation="150" />
+    <Frame Image="surface_wall_peel75.png" Rotation="90" />
+    <Frame Image="surface_wall_roll60.png" Rotation="60" />
+    <Frame Image="surface_wall_roll30.png" Rotation="30" />
+    <Frame Image="surface_wall_fall_aligned.png" Rotation="0" />
 </DynamicFace>

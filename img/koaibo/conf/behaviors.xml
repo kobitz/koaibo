@@ -62,6 +62,7 @@
 		<Condition Condition="#{ mascot.lookRight ? (      mascot.environment.workArea.rightBorder.isOn(mascot.anchor) ||       mascot.environment.activeIE.leftBorder.isOn(mascot.anchor) ) : (      mascot.environment.workArea.leftBorder.isOn(mascot.anchor) ||       mascot.environment.activeIE.rightBorder.isOn(mascot.anchor) ) }">
 			<Behavior Name="HoldOntoWall" Frequency="100" Hidden="true"/>
 			<Behavior Name="FallFromWall" Frequency="50" Condition="${!mascot.environment.floor.isOn(mascot.anchor)}" Hidden="true"/>
+			<Behavior Name="KoaiboJumpAwayFromWall" Frequency="20" Condition="${mascot.environment.workArea.bottom-mascot.anchor.y &gt;= Math.max(1,Math.round(54*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(120*mascot.statScale()))}"/>
 		</Condition>
 		
 		<!-- On the Ceiling -->
@@ -88,7 +89,7 @@
 			<Behavior Name="WalkRightAndSit" Frequency="100" Hidden="true"/>
 			<Behavior Name="WalkAndGrabBottomLeftWall" Frequency="100"/>
 			<Behavior Name="WalkAndGrabBottomRightWall" Frequency="100"/>
-			<Behavior Name="JumpFromBottomOfIE" Frequency="50" Condition="#{mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp;     mascot.anchor.x &lt; mascot.environment.activeIE.right}"/>
+			<Behavior Name="JumpFromBottomOfIE" Frequency="50" Condition="#{mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; mascot.anchor.y &gt;= mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale()))}"/>
 				
 			<Behavior Name="PullUpShimeji" Frequency="50" Condition="#{mascot.totalCount &lt; 50}"/>
 		</Condition>
@@ -96,12 +97,16 @@
 		<!-- On Work Area Facing the Wall -->
 		<Condition Condition="#{mascot.lookRight ? mascot.environment.workArea.rightBorder.isOn(mascot.anchor) :      mascot.environment.workArea.leftBorder.isOn(mascot.anchor)}">
 			<Behavior Name="ClimbHalfwayAlongWall" Frequency="100" Hidden="true"/>
-			<Behavior Name="ClimbAlongWall" Frequency="100"/>
+			<Behavior Name="ClimbAlongWall" Frequency="100" Condition="#{mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(128*mascot.statScale()))}"/>
+			<Behavior Name="KoaiboDescendLeftWallToFloor" Frequency="60" Condition="#{mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale())) &amp;&amp; mascot.environment.workArea.leftBorder.isOn(mascot.anchor) &amp;&amp; mascot.anchor.y &lt;= mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}"/>
+			<Behavior Name="KoaiboDescendRightWallToFloor" Frequency="60" Condition="#{mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale())) &amp;&amp; mascot.environment.workArea.rightBorder.isOn(mascot.anchor) &amp;&amp; mascot.anchor.y &lt;= mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}"/>
 		</Condition>
 		
 		<!-- On Work Area Top Facing -->
 		<Condition Condition="#{mascot.environment.ceiling.isOn(mascot.anchor)}">
 			<Behavior Name="ClimbAlongCeiling" Frequency="100"/>
+			<Behavior Name="DescendLeftWallFromCeiling" Frequency="45" Condition="#{mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(128*mascot.statScale()))}"/>
+			<Behavior Name="DescendRightWallFromCeiling" Frequency="45" Condition="#{mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(128*mascot.statScale()))}"/>
 		</Condition>
 		
 		<!-- On Top of IE -->
