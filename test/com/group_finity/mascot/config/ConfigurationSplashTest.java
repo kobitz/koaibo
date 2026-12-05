@@ -33,6 +33,16 @@ public class ConfigurationSplashTest
         Configuration empty = load( "<Information><SplashImages></SplashImages></Information>" );
         check( "empty pages -> no key", !empty.containsInformationKey( "SplashImages" ) );
 
+        org.w3c.dom.Element root = DocumentBuilderFactory.newInstance( ).newDocumentBuilder( )
+            .newDocument( ).createElement( "Mascot" );
+        root.setAttribute( "ScaleRenderExact", "true" );
+        single.load( new Entry( root ), "Test" );
+        check( "Configuration reads exact mode", single.isScaleRenderExact( ) );
+        root.removeAttribute( "ScaleRenderExact" );
+        single.load( new Entry( root ), "Test" );
+        check( "Configuration preserves mode across files", single.isScaleRenderExact( ) );
+        check( "unconfigured Configuration remains asynchronous", !empty.isScaleRenderExact( ) );
+
         // Tags added after 1.0.22 must resolve even if the installed schema file is older than the jar
         check( "schema Arc", "Arc".equals( single.getSchema( ).getString( "Arc" ) ) );
         check( "schema Look", "Look".equals( single.getSchema( ).getString( "Look" ) ) );

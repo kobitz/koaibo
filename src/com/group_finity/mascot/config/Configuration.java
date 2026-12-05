@@ -48,11 +48,22 @@ public class Configuration
     private final Map<String, java.util.List<Entry>> animationTemplates = new LinkedHashMap<String, java.util.List<Entry>>( );
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
+    private final ScaleRenderPolicy scaleRenderPolicy = new ScaleRenderPolicy( );
+
+    /** Pack default; explicit user settings are resolved when a mascot selects this configuration. */
+    public boolean isScaleRenderExact( )
+    {
+        return scaleRenderPolicy.isExact( );
+    }
 
     public void load( final Entry configurationNode, final String imageSet ) throws IOException, ConfigurationException
     {
         log.log( Level.INFO, "Start Reading Configuration File..." );
         
+        // Actions, behaviors and information are loaded into the same configuration.
+        // An omitted root attribute must not erase an earlier explicit setting.
+        scaleRenderPolicy.read( configurationNode );
+
         // prepare schema
         ResourceBundle.Control utf8Control = new Utf8ResourceBundleControl( false );
         Locale locale;

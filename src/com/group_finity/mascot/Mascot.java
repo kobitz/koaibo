@@ -179,6 +179,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private FaceColorSource lastFaceColorSource = FaceColorSource.CPU_TEMP;
 
     private double currentScale = 1.0;
+    private boolean exactScale;
     private MascotImage lastScaledImage = null;
     private double lastDisplayScale = 0.0;
     // SHARED across every mascot instance, not per-clone — a scaled bitmap for a given
@@ -563,6 +564,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+        refreshScaleRenderMode( );
 
         if(com.group_finity.mascot.image.FaceDefinition.forSet(imageSet)!=null
             && java.nio.file.Files.isRegularFile(
@@ -1614,14 +1616,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 MascotImage displayImage = getImage();
                 java.awt.Rectangle bounds = getBounds();
 
-                // Campfire's 128px animation frames need a consistent rendered size
-                // across every pose, including the very first pose after Transform.
-                // Other image sets retain the nonblocking asynchronous renderer.
+                // Exact mode is cached when the image set is selected. All other
+                // mascots retain the nonblocking asynchronous renderer.
                 final String imageSet = getImageSet();
-                final boolean campfire = "CampfireReactive".equals( imageSet )
-                    || "CampfireON".equals( imageSet ) || "CampfireON_blue".equals( imageSet );
-                final boolean exactScale = Boolean.parseBoolean( Main.getInstance( ).getProperties( )
-                    .getProperty( "ScaleRenderExact.imageset." + imageSet, Boolean.toString( campfire ) ) );
                 if( exactScale )
                 {
                     final MascotImage frame = getImage();
@@ -2711,6 +2708,26 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public void setImageSet( final String set )
     {
         imageSet = set;
+        refreshScaleRenderMode( );
+    }
+
+    private void refreshScaleRenderMode( )
+    {
+        final Main main = Main.getInstance( );
+        final com.group_finity.mascot.config.Configuration config = main.getConfiguration( getImageSet( ) );
+        final boolean next = com.group_finity.mascot.config.ScaleRenderPolicy.resolve(
+            main.getProperties( ), getImageSet( ), config != null && config.isScaleRenderExact( ) );
+        if( exactScale != next )
+        {
+            // Never reuse a bitmap from the old rendering mode after a transform.
+            lastScaledImage = null;
+            lastBaseImageWidth = -1;
+            lastBaseImageHeight = -1;
+            lastDisplayScale = 0.0;
+            pendingScaleBuild = null;
+            myScaledFrames.clear( );
+        }
+        exactScale = next;
     }
 
     // AssistantHost: state accessors for the assistant classes (fields stay here; Mascot's own code uses them directly)
