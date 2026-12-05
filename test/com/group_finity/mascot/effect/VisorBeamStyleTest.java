@@ -22,7 +22,7 @@ public final class VisorBeamStyleTest {
         Color red=new Color(255,64,64),green=new Color(77,225,122);
         for(Color c:new Color[]{red,green}) for(double angle:new double[]{0,Math.PI/6,Math.PI/3,Math.PI/2,Math.PI,-Math.PI/4,Math.PI*3/4}){
             BufferedImage shot=render(angle,30,c,1);
-            int width=count(shot,angle);double expected=62*Math.abs(Math.sin(angle));
+            int width=count(shot,angle);double expected=62*Math.abs(Math.sin(angle))+VisorBeamStyle.MIN_THICKNESS;
             assert Math.abs(width-expected)<=4 : "wrong projected width: "+width+" at "+angle;
             Color pixel=new Color(shot.getRGB((int)Math.round(400+150*Math.cos(angle)),(int)Math.round(400+150*Math.sin(angle))),true);
             assert pixel.getAlpha()>200;
@@ -34,6 +34,33 @@ public final class VisorBeamStyleTest {
             it.next();it.currentSegment(coords);double endY=coords[1];it.next();it.currentSegment(coords);
             assert Math.abs(coords[1]-endY)<1e-8;
         }
+        // The round impact is constant-sized and completely masks the cap.
+        // Compare the composite against an impact-only raster in the cap region.
+        for(double scale:new double[]{.5,1,1.5,2}) for(double angle:new double[]{0,Math.PI/6,Math.PI/2,Math.PI,-Math.PI/2,-Math.PI/4}) {
+            for(int tick:new int[]{26,30,42}) {
+                BufferedImage actual=render(angle,tick,red,scale);
+                BufferedImage isolated=new BufferedImage(800,800,BufferedImage.TYPE_INT_ARGB);
+                double tx=400+300*Math.cos(angle),ty=400+300*Math.sin(angle);
+                Graphics2D g=isolated.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                g.translate(tx,ty);g.rotate(angle);g.scale(scale,scale);
+                VisorBeamStyle.impact(g,0,tick-BeamEffect.CHARGE_TICKS,red);g.dispose();
+                // The complete horizontal cap lies inside the opaque sphere.
+                for(double d:new double[]{-31,-15,0,15,31}) {
+                    int x=(int)Math.round(tx+d*scale),y=(int)Math.round(ty);
+                    assert (isolated.getRGB(x,y)>>>24)==255 : "impact cap not opaque";
+                    assert actual.getRGB(x,y)==isolated.getRGB(x,y) : "beam tip visible under impact";
+                }
+                // Check cardinal radius at every firing angle, away from AA edge.
+                for(double phi:new double[]{0,Math.PI/2,Math.PI,3*Math.PI/2}) {
+                    int x=(int)Math.round(tx+34*scale*Math.cos(phi)),y=(int)Math.round(ty+34*scale*Math.sin(phi));
+                    assert (isolated.getRGB(x,y)>>>24)>=250 : "impact too small";
+                }
+            }
+        }
+        assert count(render(0,30,red,1),0)>=5;
+        assert (render(0,44,red,1).getRGB(700,400)>>>24)>0 : "missing impact fade";
+        assert (render(0,44,red,1).getRGB(550,400)>>>24)==0 : "beam outlasted fire";
         for(int tick:new int[]{20,47}){
             BufferedImage im=render(.5,tick,red,1);
             for(int y=0;y<800;y++)for(int x=0;x<800;x++)assert im.getRGB(x,y)==0;
