@@ -154,6 +154,8 @@ public class Main
     private ArrayList<String> imageSets = new ArrayList<String>( );
     private ConcurrentHashMap<String, Configuration> configurations = new ConcurrentHashMap<String, Configuration>( );
     private ConcurrentHashMap<String, ArrayList<String>> childImageSets = new ConcurrentHashMap<String, ArrayList<String>>( );
+    // BornMascot creates a new instance; only TransformMascot links alternate forms.
+    private final ConcurrentHashMap<String, java.util.List<String>> transformImageSets = new ConcurrentHashMap<>();
     private static Main instance = new Main( );
     private Properties properties = new Properties( );
     private Platform platform;
@@ -306,9 +308,7 @@ public class Main
         // Create the tray icon
         createTrayIcon( );
         
-        // Create the first mascot, unless this imageSet has pinned mascots that
-        // will be restored by restorePinnedMascots() — in that case skip the
-        // random spawn so we don't get an extra mascot falling in from the top.
+        // Show pack information before restoring saved instances and default spawns.
         for( String imageSet : imageSets )
         {
             String informationAlreadySeen = properties.getProperty( "InformationDismissed", "" );
@@ -337,6 +337,7 @@ public class Main
 
     public boolean loadConfiguration( final String imageSet )
     {
+        transformImageSets.remove(imageSet);
         try
         {
             // ── Actions ───────────────────────────────────────────────────────
@@ -450,6 +451,7 @@ public class Main
             configurations.put( imageSet, configuration );
             
             ArrayList<String> childMascots = new ArrayList<String>( );
+            ArrayList<String> transformMascots = new ArrayList<String>( );
             
             // born mascot bit goes here...
             for( final Entry list : new Entry( actions.getDocumentElement( ) ).selectChildren( "ActionList" ) )
@@ -467,6 +469,7 @@ public class Main
                     if( node.getAttributes( ).containsKey( "TransformMascot" ) )
                     {
                         String set = node.getAttribute( "TransformMascot" );
+                        if( !transformMascots.contains( set ) ) transformMascots.add( set );
                         if( !childMascots.contains( set ) )
                             childMascots.add( set );
                         if( !configurations.containsKey( set ) )
@@ -476,6 +479,7 @@ public class Main
             }
             
             childImageSets.put( imageSet, childMascots );
+            transformImageSets.put(imageSet,java.util.List.copyOf(transformMascots));
 
             return true;
         }
@@ -909,6 +913,7 @@ public class Main
                                     // Wipe all loaded data
                                     ImagePairs.clear( );
                                     configurations.clear( );
+                                    transformImageSets.clear();
 
                                     // The global Scaling value is cached statically in two places
                                     // (Mascot.cachedGlobalScaling for render-anchor math, and
@@ -1631,23 +1636,17 @@ public class Main
             for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,pinIds))
                 createMascot(set,data);
         }
+        // A pin or saved record may restore an alternate form rather than the selected root.
+        // Count only successfully restored live instances, including queued additions.
+        var restoredForms=getManager().persistenceSnapshot().stream().map(Mascot::getImageSet).toList();
+        var graph=new java.util.HashMap<>(transformImageSets);
+        graph.keySet().retainAll(configurations.keySet());
+        var covered=com.group_finity.mascot.config.SavedMascotData.coveredSelectedSets(imageSets,restoredForms,graph);
         for(String set:imageSets) {
-            if(!isSaveDataEnabled(set) && !hasPinnedMascots(set)) createMascot(set);
+            if(!isSaveDataEnabled(set) && !covered.contains(set)) createMascot(set);
         }
         // The manager exits on an empty population; allow a selected pack to start normally.
         if(getManager().persistenceSnapshot().isEmpty() && !imageSets.isEmpty()) createMascot(imageSets.get(0));
-    }
-
-    /** Returns true if there is at least one saved PinnedMascot entry for the given imageSet. */
-    private boolean hasPinnedMascots( final String imageSet )
-    {
-        for( String key : properties.stringPropertyNames( ) )
-        {
-            if( !key.startsWith( "PinnedMascot." ) ) continue;
-            final String value = properties.getProperty( key );
-            if( value != null && value.startsWith( imageSet + "|" ) ) return true;
-        }
-        return false;
     }
 
     /**

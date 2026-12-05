@@ -98,6 +98,46 @@ public final class SavedMascotData {
             props.remove(oldKey);
         }
     }
+    /** A restored transformed form can satisfy the normal spawn of its selected
+     * parent. Only transformation edges count: BornMascot creates a new instance.
+     * An independently selected form satisfies itself, not another selected pack.
+     * If multiple selected roots could own an older form, do not guess its owner. */
+    public static Set<String> coveredSelectedSets(Collection<String> selected,
+            Collection<String> restored, Map<String,? extends Collection<String>> transforms) {
+        Set<String> roots=new LinkedHashSet<>(selected);
+        Set<String> covered=new HashSet<>();
+        Set<String> restoredForms=new HashSet<>(restored);
+        for(String form:restoredForms) {
+            if(roots.contains(form)) {
+                covered.add(form);
+                continue;
+            }
+            String owner=null;
+            boolean ambiguous=false;
+            for(String root:roots) {
+                if(!canTransformTo(root,form,transforms)) continue;
+                if(owner!=null) { ambiguous=true; break; }
+                owner=root;
+            }
+            if(owner!=null && !ambiguous) covered.add(owner);
+        }
+        return covered;
+    }
+    private static boolean canTransformTo(String start,String target,
+            Map<String,? extends Collection<String>> transforms) {
+        Set<String> visited=new HashSet<>();
+        Deque<String> pending=new ArrayDeque<>();
+        pending.add(start);
+        while(!pending.isEmpty()) {
+            String current=pending.removeFirst();
+            if(!visited.add(current)) continue;
+            if(current.equals(target)) return true;
+            Collection<String> next=transforms.get(current);
+            if(next!=null) pending.addAll(next);
+        }
+        return false;
+    }
+
     /** Only merge a pin with data for the same stable instance and image set. */
     public static Entry forPin(Properties props,String pinKey,String set) {
         Entry e=read(props,idForPin(pinKey));
