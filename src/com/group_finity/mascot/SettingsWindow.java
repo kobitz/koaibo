@@ -2981,7 +2981,7 @@ public class SettingsWindow extends javax.swing.JFrame
                                                                         pnlAbout.add(rigid2);
 
                                                                         lblVersion.setFont(lblVersion.getFont().deriveFont(lblVersion.getFont().getSize()+4f));
-                                                                        lblVersion.setText("2.1.0");
+                                                                        lblVersion.setText("2.1.1");
                                                                         lblVersion.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblVersion);
                                                                         pnlAbout.add(rigid3);

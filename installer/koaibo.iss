@@ -1,11 +1,11 @@
 ; Inno Setup 6.3+ script for the koaibo installer. Build with installer\build-installer.bat
 ; (it assembles a clean bundle first), or by hand:
-;   ISCC.exe /DAppVersion=2.1.0 /DSourceDir=..\dist\bundle /DJreUrl=<zip url> /DJreSha256=<sha256> installer\koaibo.iss
+;   ISCC.exe /DAppVersion=2.1.1 /DSourceDir=..\dist\bundle /DJreUrl=<zip url> /DJreSha256=<sha256> installer\koaibo.iss
 ; With /DJreUrl the installer downloads the Java runtime (SHA-256 verified) into {app}\jre instead of
 ; the bundle carrying it. Without /DJreUrl the bundle must already contain jre\ (offline installer).
 
 #ifndef AppVersion
-  #define AppVersion "2.1.0"
+  #define AppVersion "2.1.1"
 #endif
 #ifndef JreUrl
   #define JreUrl ""

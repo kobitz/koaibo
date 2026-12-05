@@ -2,7 +2,7 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## ## v2.1.1 (Dec 2026)
 
 - **Independent Save Data:** per-image-set saved populations and individual settings are independent of per-mascot location pins. Existing pinned eye-tracking preferences migrate.
 - **Individual face tracking:** choose a baseline sensor per mascot instance under Universal Behaviours; Save Data preserves it independently of other instances and temporary XML/reaction overrides.
@@ -17,6 +17,21 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 - **Custom window errands:** mascot packs can choose their own errand animations in `conf/window-errands.xml`. A misspelled action falls back to the default, a failed button animation no longer blocks the window command, and grabbing or dismissing the mascot cancels it.
 - **Faster Ambient Lighting:** mascots follow changes in on-screen lighting much sooner.
+- **Smoother surface transitions:** new squash, roll,
+  attachment and detachment animations for koaibo's
+  floor, wall and ceiling interactions.
+- **Airborne wall contact:** configurable early wall
+  detection during jumps and falls.
+- **Saved mascot restoration:** fixed duplicate mascot
+  spawning when restoring transformed instances.
+- **Legacy mascot compatibility:** improved importing
+  older Shimeji ZIP packages.
+- **Voice commands:** improved recognition and routing
+  of window and browser playback commands.
+- **Window detection:** fixed invalid jump targets
+  when no active window is available.
+- **Documentation:** redesigned README, official
+  website and expanded mascot creator guides.
 
 ## v2.1.0 (Dec 2026)
 

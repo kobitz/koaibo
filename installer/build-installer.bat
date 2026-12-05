@@ -6,7 +6,7 @@ setlocal
 set "EXTRA="
 if /i "%~2"=="test" set "EXTRA=-Test"
 set "VERSION=%~1"
-if "%VERSION%"=="" set "VERSION=2.1.0"
+if "%VERSION%"=="" set "VERSION=2.1.1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build-installer.ps1" -Version "%VERSION%" %EXTRA%
 if errorlevel 1 ( echo. & echo *** INSTALLER BUILD FAILED *** & pause & exit /b 1 )
 pause
