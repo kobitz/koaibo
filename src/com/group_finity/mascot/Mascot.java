@@ -150,6 +150,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private static final java.util.concurrent.ConcurrentHashMap<String,
         com.group_finity.mascot.image.FaceReactionEngine.Config> FACE_REACTION_CONFIGS =
             new java.util.concurrent.ConcurrentHashMap<>();
+    // The palette step actually selected for the last rendered LED face.
+    private volatile int lastRenderedFaceColorStep;
+    public int getLastRenderedFaceColorStep() { return lastRenderedFaceColorStep; }
+
+    /** Snapshot of the actual drawn sprite bounds, including cached render scale. */
+    public java.awt.Rectangle getLastRenderedBeamBounds() {
+        java.awt.Rectangle b=lastAppliedBounds;
+        return b==null ? getBounds() : new java.awt.Rectangle(b);
+    }
+
+    private int getActiveVisorBeamColorStep() {
+        if (!(behavior instanceof com.group_finity.mascot.behavior.UserBehavior user)) return -1;
+        com.group_finity.mascot.action.Action active=user.getAction();
+        while(active!=null) {
+            if(active instanceof com.group_finity.mascot.action.BeamAttack beam) {
+                int step=beam.getVisorColorStepOverride();
+                if(step>=0)return step;
+            }
+            active=active instanceof com.group_finity.mascot.action.ComplexAction complex
+                ? complex.getCurrentChildAction() : null;
+        }
+        return -1;
+    }
+
     private double smoothedFaceSensor = Double.NaN;
     private long nextFaceSensorSample;
     private FaceColorSource lastFaceColorSource = FaceColorSource.CPU_TEMP;
@@ -1702,6 +1726,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             ? DynamicFace.heatStep(smoothedFaceSensor)
                             : DynamicFace.usageStep(smoothedFaceSensor);
                     }
+                    int castColorStep=getActiveVisorBeamColorStep();
+                    if(castColorStep>=0)colorStep=castColorStep;
+                    lastRenderedFaceColorStep=colorStep;
                     displayImage = DynamicFace.variant(displayImage, getImage(),
                         getEffectiveFaceExpression(), colorStep,
                         DynamicFace.orientationHint(getImage()));

@@ -792,6 +792,16 @@
 		<Action Name="ScaleUp" Type="Embedded" Class="com.group_finity.mascot.action.Scale" Target="#{mascot.currentScale + 0.1}" Speed="0.2" Duration="8"/>
 		<Action Name="ScaleDown" Type="Embedded" Class="com.group_finity.mascot.action.Scale" Target="#{mascot.currentScale - 0.1}" Speed="0.2" Duration="8"/>
 
-	</ActionList>
+	
+        <Action Name="VisorBeamAttack" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Cursor" BeamOriginX="-14" BeamOriginY="-38" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+            <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
+        </Action>
+        <Action Name="VisorBeamEdge" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Edge" BeamOriginX="-14" BeamOriginY="-38" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+            <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
+        </Action>
+        <Action Name="VisorBeamMascot" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Mascot" BeamOriginX="-14" BeamOriginY="-38" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+            <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
+        </Action>
+    </ActionList>
 
 </Mascot>
