@@ -1,178 +1,1216 @@
 {
-  "shime1.png": {
+  "ceiling_climb_00.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 1
+    "legacy_v20_id": 55,
+    "previous_filename": "shime32.png",
+    "actions": [
+      "ClimbCeiling",
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
   },
-  "shime2.png": {
+  "ceiling_climb_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 2
+    "legacy_v20_id": 98,
+    "previous_filename": "shime67.png",
+    "actions": [
+      "ClimbCeiling"
+    ],
+    "face_rotation_hint": true
   },
-  "shime3.png": {
+  "ceiling_climb_02.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 3
+    "legacy_v20_id": 56,
+    "previous_filename": "shime33.png",
+    "actions": [
+      "ClimbCeiling",
+      "KoaiboCeilingPeel",
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
   },
-  "shime4.png": {
+  "ceiling_climb_03.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 4
+    "legacy_v20_id": 99,
+    "previous_filename": "shime68.png",
+    "actions": [
+      "ClimbCeiling"
+    ],
+    "face_rotation_hint": true
   },
-  "shime5.png": {
+  "ceiling_idle_blink.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 6
+    "legacy_v20_id": 30,
+    "previous_filename": "shime13.png",
+    "actions": [
+      "GrabCeiling"
+    ],
+    "face_rotation_hint": true
   },
-  "shime6.png": {
+  "ceiling_idle_center.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 11
+    "legacy_v20_id": 14,
+    "previous_filename": "shime8.png",
+    "actions": [
+      "GrabCeiling",
+      "KoaiboCeilingHandoff",
+      "KoaiboCeilingPeel",
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
   },
-  "shime7.png": {
+  "ceiling_release_00.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_peel.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_release_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_roll150.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_release_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_roll120.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_release_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_roll90.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_release_04.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_roll60.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_release_05.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_ceiling_roll30.png",
+    "actions": [
+      "KoaiboCeilingPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_wall_handoff.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_ceiling_toward.png",
+    "actions": [
+      "KoaiboCeilingWallHandoff",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "ceiling_wall_turn_entry.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_settle_toward.png",
+    "actions": [
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "creep_00.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 13
+    "legacy_v20_id": 72,
+    "previous_filename": "shime45.png",
+    "actions": [
+      "Creep"
+    ],
+    "face_rotation_hint": false
   },
-  "shime8.png": {
+  "creep_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 14
+    "legacy_v20_id": 100,
+    "previous_filename": "shime69.png",
+    "actions": [
+      "Creep"
+    ],
+    "face_rotation_hint": false
   },
-  "shime9.png": {
+  "creep_02.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 15
+    "legacy_v20_id": 73,
+    "previous_filename": "shime46.png",
+    "actions": [
+      "Creep"
+    ],
+    "face_rotation_hint": false
   },
-  "shime10.png": {
+  "creep_03.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 25
+    "legacy_v20_id": 101,
+    "previous_filename": "shime70.png",
+    "actions": [
+      "Creep"
+    ],
+    "face_rotation_hint": false
   },
-  "shime11.png": {
+  "curious_look_up.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime26.png",
+    "target_body_width": 101,
+    "legacy_v20_id": 115,
+    "previous_filename": "shime83.png",
+    "actions": [
+      "Confused",
+      "Curious"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_01.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 2,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 125,
+    "previous_filename": "shime91.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_02.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 4,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 126,
+    "previous_filename": "shime92.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_03.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 6,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 127,
+    "previous_filename": "shime93.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_04.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -2,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 128,
+    "previous_filename": "shime94.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_05.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -4,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 129,
+    "previous_filename": "shime95.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_06.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": -6,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 130,
+    "previous_filename": "shime96.png",
+    "actions": [
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "curious_tilt_idle.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime15.png",
+    "target_body_width": 96,
+    "legacy_v20_id": 112,
+    "previous_filename": "shime81.png",
+    "actions": [
+      "Confused",
+      "Curious"
+    ],
+    "face_rotation_hint": false
+  },
+  "drag_idle.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 26
+    "legacy_v20_id": 93,
+    "previous_filename": "shime62.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime12.png": {
+  "drag_struggle_happy.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 28
+    "legacy_v20_id": 97,
+    "previous_filename": "shime66.png",
+    "actions": [
+      "Resisting"
+    ],
+    "face_rotation_hint": false
   },
-  "shime13.png": {
+  "drag_struggle_idle.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 30
+    "legacy_v20_id": 89,
+    "previous_filename": "shime58.png",
+    "actions": [
+      "Resisting"
+    ],
+    "face_rotation_hint": false
   },
-  "shime14.png": {
+  "drag_struggle_sigh.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 31
+    "legacy_v20_id": 88,
+    "previous_filename": "shime57.png",
+    "actions": [
+      "Resisting"
+    ],
+    "face_rotation_hint": false
   },
-  "shime15.png": {
+  "drag_struggle_squash.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 32
+    "legacy_v20_id": 86,
+    "previous_filename": "shime55.png",
+    "actions": [
+      "Resisting"
+    ],
+    "face_rotation_hint": false
   },
-  "shime16.png": {
+  "drag_struggle_stretch.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 33
+    "legacy_v20_id": 87,
+    "previous_filename": "shime56.png",
+    "actions": [
+      "Resisting"
+    ],
+    "face_rotation_hint": false
   },
-  "shime17.png": {
+  "drag_sway_left_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 34
+    "legacy_v20_id": 92,
+    "previous_filename": "shime61.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime18.png": {
+  "drag_sway_left_02.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 35
+    "legacy_v20_id": 91,
+    "previous_filename": "shime60.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime19.png": {
+  "drag_sway_left_03.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 36
+    "legacy_v20_id": 90,
+    "previous_filename": "shime59.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime20.png": {
+  "drag_sway_right_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 38
+    "legacy_v20_id": 94,
+    "previous_filename": "shime63.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime21.png": {
+  "drag_sway_right_02.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 39
+    "legacy_v20_id": 95,
+    "previous_filename": "shime64.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime22.png": {
+  "drag_sway_right_03.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 41
+    "legacy_v20_id": 96,
+    "previous_filename": "shime65.png",
+    "actions": [
+      "Pinched"
+    ],
+    "face_rotation_hint": false
   },
-  "shime23.png": {
+  "fall_idle.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 42
+    "legacy_v20_id": 36,
+    "previous_filename": "shime19.png",
+    "actions": [
+      "FallWithIe",
+      "Falling",
+      "Tripping",
+      "KoaiboCeilingPeel",
+      "KoaiboCeilingReleaseHandoff"
+    ],
+    "face_rotation_hint": false
   },
-  "shime24.png": {
+  "floor_wall_takeoff_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_squash.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_lift.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_roll15.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_04.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_roll30.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_05.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_roll45.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_06.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_roll60.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_07.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_takeoff_roll75.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_08.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_wall_press.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "floor_wall_takeoff_09.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_wall_climb.png",
+    "actions": [
+      "KoaiboFloorWallTakeoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "happy_bounce_00.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "full-size delighted expression",
+    "legacy_v20_id": null,
+    "previous_filename": "shime114.png",
+    "actions": [
+      "ExcitedHappyBounce"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_bounce_01.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "pre-hop squash",
+    "legacy_v20_id": null,
+    "previous_filename": "shime115.png",
+    "actions": [
+      "ExcitedHappyBounce"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_bounce_02.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "elastic launch",
+    "legacy_v20_id": null,
+    "previous_filename": "shime116.png",
+    "actions": [
+      "ExcitedHappyBounce"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_bounce_03.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "tilted delighted airborne peak",
+    "legacy_v20_id": null,
+    "previous_filename": "shime117.png",
+    "actions": [
+      "ExcitedHappyBounce"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_bounce_04.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "soft landing squash",
+    "legacy_v20_id": null,
+    "previous_filename": "shime118.png",
+    "actions": [
+      "ExcitedHappyBounce"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_idle.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime35.png",
+    "target_body_width": 104,
+    "legacy_v20_id": 118,
+    "previous_filename": "shime86.png",
+    "actions": [
+      "Happy"
+    ],
+    "face_rotation_hint": false
+  },
+  "happy_recover.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime71.png",
+    "target_body_width": 102,
+    "legacy_v20_id": 122,
+    "previous_filename": "shime88.png",
+    "actions": [
+      "Happy"
+    ],
+    "face_rotation_hint": false
+  },
+  "head_tilt.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 44
+    "legacy_v20_id": 15,
+    "previous_filename": "shime9.png",
+    "actions": [
+      "SitAndSpinHeadAction"
+    ],
+    "face_rotation_hint": false
   },
-  "shime25.png": {
+  "legacy_ceiling_sway.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 47
+    "legacy_v20_id": 63,
+    "previous_filename": "shime38.png",
+    "actions": [],
+    "face_rotation_hint": true
   },
-  "shime26.png": {
+  "legacy_crawl_00.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 49
+    "legacy_v20_id": 38,
+    "previous_filename": "shime20.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime27.png": {
+  "legacy_crawl_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 50
+    "legacy_v20_id": 39,
+    "previous_filename": "shime21.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime28.png": {
+  "legacy_crawl_blink.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 51
+    "legacy_v20_id": 41,
+    "previous_filename": "shime22.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime29.png": {
+  "legacy_drag_sway_00.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 52
+    "legacy_v20_id": 82,
+    "previous_filename": "shime51.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime30.png": {
+  "legacy_drag_sway_01.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 53
+    "legacy_v20_id": 83,
+    "previous_filename": "shime52.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime31.png": {
+  "legacy_drag_sway_02.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 54
+    "legacy_v20_id": 84,
+    "previous_filename": "shime53.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime32.png": {
+  "legacy_drag_sway_03.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 55
+    "legacy_v20_id": 85,
+    "previous_filename": "shime54.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime33.png": {
+  "legacy_happy_stretch.png": {
     "source": "v14 unchanged",
-    "legacy_v20_id": 56
+    "legacy_v20_id": 44,
+    "previous_filename": "shime24.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime34.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 58
-  },
-  "shime35.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 59
-  },
-  "shime36.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 61
-  },
-  "shime37.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 62
-  },
-  "shime38.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 63
-  },
-  "shime39.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 64
-  },
-  "shime40.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 66
-  },
-  "shime41.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 67
-  },
-  "shime42.png": {
+  "legacy_happy_tilt.png": {
     "source": "v14 unchanged",
     "legacy_v20_id": 68,
     "v22_proportion_fix": {
       "visible_body_width": 93,
       "visible_body_height": 93,
       "positioning": "bottom center, existing ImageAnchor unchanged"
-    }
+    },
+    "previous_filename": "shime42.png",
+    "actions": [],
+    "face_rotation_hint": false
   },
-  "shime43.png": {
+  "legacy_profile_squat.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 13,
+    "previous_filename": "shime7.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_profile_tall.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 11,
+    "previous_filename": "shime6.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_roll_diagonal.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 64,
+    "previous_filename": "shime39.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_sit_neutral.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 33,
+    "previous_filename": "shime16.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_split_clone_recover.png": {
+    "source": "v15 split atlas",
+    "cell": 8,
+    "legacy_v20_id": 111,
+    "previous_filename": "shime80.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_squash_neutral.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 67,
+    "previous_filename": "shime41.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_squash_split.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 42,
+    "previous_filename": "shime23.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_squash_struggle.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 66,
+    "previous_filename": "shime40.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_stand_stretch.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 6,
+    "previous_filename": "shime5.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_trip_tilt.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 62,
+    "previous_filename": "shime37.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_wall_profile_neutral.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 59,
+    "previous_filename": "shime35.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_wall_profile_squash.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 61,
+    "previous_filename": "shime36.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "legacy_wall_profile_stretch.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 58,
+    "previous_filename": "shime34.png",
+    "actions": [],
+    "face_rotation_hint": false
+  },
+  "peek_around_00.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime33 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime107.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_01.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime6 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime108.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_02.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime11 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime109.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_03.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime58 profile",
+    "legacy_v20_id": null,
+    "v22_proportion_fix": {
+      "visible_body_width": 82,
+      "visible_body_height": 86,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    },
+    "previous_filename": "shime111.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_04.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime59 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime112.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_05.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime61 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime113.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "peek_around_06.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "size-corrected, floor-anchored shime13 profile",
+    "legacy_v20_id": null,
+    "previous_filename": "shime110.png",
+    "actions": [
+      "PeekAround"
+    ],
+    "face_rotation_hint": false
+  },
+  "pull_up_clone_00.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 1,
+    "legacy_v20_id": 104,
+    "previous_filename": "shime73.png",
+    "actions": [
+      "PullUpShimeji1",
+      "PullUpShimeji2"
+    ],
+    "face_rotation_hint": false
+  },
+  "pull_up_clone_01.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 2,
+    "legacy_v20_id": 105,
+    "previous_filename": "shime74.png",
+    "actions": [
+      "PullUpShimeji1"
+    ],
+    "face_rotation_hint": false
+  },
+  "pull_up_clone_02.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 3,
+    "legacy_v20_id": 106,
+    "previous_filename": "shime75.png",
+    "actions": [
+      "PullUpShimeji1"
+    ],
+    "face_rotation_hint": false
+  },
+  "pull_up_clone_03.png": {
+    "source": "v15 pull-up atlas",
+    "cell": 4,
+    "legacy_v20_id": 107,
+    "previous_filename": "shime76.png",
+    "actions": [
+      "PullUpShimeji2"
+    ],
+    "face_rotation_hint": false
+  },
+  "roll_00.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 0 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime119.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_01.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 30 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime120.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_02.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 60 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime121.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_03.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 90 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime122.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_04.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 120 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime123.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_05.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 150 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime124.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_06.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 180 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime125.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_07.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 210 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime126.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_08.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 240 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime127.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_09.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 270 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime128.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_10.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 300 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime129.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "roll_11.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "counterclockwise roll 330 degrees",
+    "legacy_v20_id": null,
+    "previous_filename": "shime130.png",
+    "actions": [
+      "RollMove"
+    ],
+    "face_rotation_hint": true
+  },
+  "shime1.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 1,
+    "previous_filename": "shime1.png",
+    "actions": [
+      "Stand",
+      "SitAndSpinHeadAction",
+      "Bouncing",
+      "Tripping",
+      "Sleep",
+      "Happy",
+      "Surprised",
+      "Confused",
+      "Curious",
+      "SleepyFlatten",
+      "ExcitedHappyBounce",
+      "PeekAround",
+      "PullUpShimeji2",
+      "VisorBeamAttack",
+      "VisorBeamEdge",
+      "VisorBeamMascot",
+      "KoaiboFloorWallTakeoff",
+      "KoaiboWallFloorLanding",
+      "KoaiboWindowRiseAnticipation"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_edge_relaxed.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 32,
+    "previous_filename": "shime15.png",
+    "actions": [
+      "SitWithLegsDown",
+      "SitAndDangleLegs"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_edge_upright.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 31,
+    "previous_filename": "shime14.png",
+    "actions": [
+      "SitAndLookAtMouse",
+      "SitWithLegsUp",
+      "SitAndDangleLegs"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_idle.png": {
+    "source": "v18 sitting-only transformation of relaxed shime3.png",
+    "sway_degrees": 0,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 124,
+    "previous_filename": "shime90.png",
+    "actions": [
+      "Sit",
+      "CuriousTilt"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_look_up.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 26,
+    "previous_filename": "shime11.png",
+    "actions": [
+      "SitAndLookUp",
+      "SitAndLookAtMouse"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_left_01.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -2,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 131,
+    "previous_filename": "shime97.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_left_02.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -4,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 132,
+    "previous_filename": "shime98.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_left_03.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -6,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 133,
+    "previous_filename": "shime99.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_left_04.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -8,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 134,
+    "previous_filename": "shime100.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_left_05.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": -10,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 135,
+    "previous_filename": "shime101.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_right_01.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 2,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 136,
+    "previous_filename": "shime102.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_right_02.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 4,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 137,
+    "previous_filename": "shime103.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_right_03.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 6,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 138,
+    "previous_filename": "shime104.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_right_04.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 8,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 139,
+    "previous_filename": "shime105.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sit_sway_right_05.png": {
+    "source": "v19 elastic body-shear based on existing sit sprite shime124",
+    "top_horizontal_displacement_px": 10,
+    "bottom_lock_rows": 12,
+    "anchor": [
+      64,
+      128
+    ],
+    "legacy_v20_id": 140,
+    "previous_filename": "shime106.png",
+    "actions": [
+      "Sit"
+    ],
+    "face_rotation_hint": false
+  },
+  "sleep_deep.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime69.png",
+    "target_body_width": 114,
+    "legacy_v20_id": 121,
+    "previous_filename": "shime87.png",
+    "actions": [
+      "Sleep"
+    ],
+    "face_rotation_hint": false
+  },
+  "sleep_drowsy.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime32.png",
+    "target_body_width": 103,
+    "legacy_v20_id": 117,
+    "previous_filename": "shime85.png",
+    "actions": [
+      "Sleep",
+      "Confused"
+    ],
+    "face_rotation_hint": false
+  },
+  "sleep_flatten.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime16.png",
+    "target_body_width": 110,
+    "legacy_v20_id": 113,
+    "previous_filename": "shime82.png",
+    "actions": [
+      "Sleep"
+    ],
+    "face_rotation_hint": false
+  },
+  "sleepy_flatten_01.png": {
+    "source": "v21 new generated/normalized art",
+    "description": "slow sleepy squash transition, normalized height",
+    "legacy_v20_id": null,
+    "v22_proportion_fix": {
+      "visible_body_width": 113,
+      "visible_body_height": 82,
+      "positioning": "bottom center, existing ImageAnchor unchanged"
+    },
+    "previous_filename": "shime131.png",
+    "actions": [
+      "SleepyFlatten"
+    ],
+    "face_rotation_hint": false
+  },
+  "sleepy_flatten_02.png": {
     "source": "v14 unchanged",
     "legacy_v20_id": 69,
     "v22_proportion_fix": {
@@ -184,511 +1222,533 @@
       "before_visible_bbox": "120x61",
       "after_visible_bbox": "120x73",
       "note": "vertical fullness only; fixed X center and Y floor"
-    }
+    },
+    "previous_filename": "shime43.png",
+    "actions": [
+      "SleepyFlatten"
+    ],
+    "face_rotation_hint": false
   },
-  "shime44.png": {
+  "sleepy_flatten_03.png": {
     "source": "v14 unchanged",
     "legacy_v20_id": 70,
     "v22_proportion_fix": {
       "visible_body_width": 119,
       "visible_body_height": 50,
       "positioning": "bottom center, existing ImageAnchor unchanged"
-    }
+    },
+    "previous_filename": "shime44.png",
+    "actions": [
+      "SleepyFlatten"
+    ],
+    "face_rotation_hint": false
   },
-  "shime45.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 72
-  },
-  "shime46.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 73
-  },
-  "shime47.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 74
-  },
-  "shime48.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 75
-  },
-  "shime49.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 76
-  },
-  "shime50.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 77
-  },
-  "shime51.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 82
-  },
-  "shime52.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 83
-  },
-  "shime53.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 84
-  },
-  "shime54.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 85
-  },
-  "shime55.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 86
-  },
-  "shime56.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 87
-  },
-  "shime57.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 88
-  },
-  "shime58.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 89
-  },
-  "shime59.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 90
-  },
-  "shime60.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 91
-  },
-  "shime61.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 92
-  },
-  "shime62.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 93
-  },
-  "shime63.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 94
-  },
-  "shime64.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 95
-  },
-  "shime65.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 96
-  },
-  "shime66.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 97
-  },
-  "shime67.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 98
-  },
-  "shime68.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 99
-  },
-  "shime69.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 100
-  },
-  "shime70.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 101
-  },
-  "shime71.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 102
-  },
-  "shime72.png": {
-    "source": "v14 unchanged",
-    "legacy_v20_id": 103
-  },
-  "shime73.png": {
-    "source": "v15 pull-up atlas",
-    "cell": 1,
-    "legacy_v20_id": 104
-  },
-  "shime74.png": {
-    "source": "v15 pull-up atlas",
-    "cell": 2,
-    "legacy_v20_id": 105
-  },
-  "shime75.png": {
-    "source": "v15 pull-up atlas",
-    "cell": 3,
-    "legacy_v20_id": 106
-  },
-  "shime76.png": {
-    "source": "v15 pull-up atlas",
-    "cell": 4,
-    "legacy_v20_id": 107
-  },
-  "shime77.png": {
+  "split_clone_00.png": {
     "source": "v15 split atlas",
     "cell": 5,
-    "legacy_v20_id": 108
+    "legacy_v20_id": 108,
+    "previous_filename": "shime77.png",
+    "actions": [
+      "Divide1"
+    ],
+    "face_rotation_hint": false
   },
-  "shime78.png": {
+  "split_clone_01.png": {
     "source": "v15 split atlas",
     "cell": 6,
-    "legacy_v20_id": 109
+    "legacy_v20_id": 109,
+    "previous_filename": "shime78.png",
+    "actions": [
+      "Divide1"
+    ],
+    "face_rotation_hint": false
   },
-  "shime79.png": {
+  "split_clone_02.png": {
     "source": "v15 split atlas",
     "cell": 7,
-    "legacy_v20_id": 110
+    "legacy_v20_id": 110,
+    "previous_filename": "shime79.png",
+    "actions": [
+      "Divide1"
+    ],
+    "face_rotation_hint": false
   },
-  "shime80.png": {
-    "source": "v15 split atlas",
-    "cell": 8,
-    "legacy_v20_id": 111
-  },
-  "shime81.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime15.png",
-    "target_body_width": 96,
-    "legacy_v20_id": 112
-  },
-  "shime82.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime16.png",
-    "target_body_width": 110,
-    "legacy_v20_id": 113
-  },
-  "shime83.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime26.png",
-    "target_body_width": 101,
-    "legacy_v20_id": 115
-  },
-  "shime84.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime28.png",
-    "target_body_width": 98,
-    "legacy_v20_id": 116
-  },
-  "shime85.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime32.png",
-    "target_body_width": 103,
-    "legacy_v20_id": 117
-  },
-  "shime86.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime35.png",
-    "target_body_width": 104,
-    "legacy_v20_id": 118
-  },
-  "shime87.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime69.png",
-    "target_body_width": 114,
-    "legacy_v20_id": 121
-  },
-  "shime88.png": {
-    "source": "v16 dedicated idle-only scaled copy of shime71.png",
-    "target_body_width": 102,
-    "legacy_v20_id": 122
-  },
-  "shime89.png": {
+  "split_clone_03.png": {
     "source": "v17 generated connected two-lobe division frame",
     "reference": "shime110.png",
     "purpose": "final Breed pose; clone spawns during its last tick",
-    "legacy_v20_id": 123
-  },
-  "shime90.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": 0,
-    "anchor": [
-      64,
-      128
+    "legacy_v20_id": 123,
+    "previous_filename": "shime89.png",
+    "actions": [
+      "Divide1"
     ],
-    "legacy_v20_id": 124
+    "face_rotation_hint": false
   },
-  "shime91.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": 2,
-    "anchor": [
-      64,
-      128
+  "sprawl_idle.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 25,
+    "previous_filename": "shime10.png",
+    "actions": [
+      "Sprawl"
     ],
-    "legacy_v20_id": 125
+    "face_rotation_hint": false
   },
-  "shime92.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": 4,
-    "anchor": [
-      64,
-      128
+  "stand_blink.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 3,
+    "previous_filename": "shime3.png",
+    "actions": [
+      "Stand",
+      "Sleep",
+      "Confused",
+      "SleepyFlatten"
     ],
-    "legacy_v20_id": 126
+    "face_rotation_hint": false
   },
-  "shime93.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": 6,
-    "anchor": [
-      64,
-      128
+  "stand_happy.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 4,
+    "previous_filename": "shime4.png",
+    "actions": [
+      "Stand",
+      "SitAndSpinHeadAction",
+      "Happy",
+      "ExcitedHappyBounce"
     ],
-    "legacy_v20_id": 127
+    "face_rotation_hint": false
   },
-  "shime94.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": -2,
-    "anchor": [
-      64,
-      128
+  "stand_squash.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 2,
+    "previous_filename": "shime2.png",
+    "actions": [
+      "Stand"
     ],
-    "legacy_v20_id": 128
+    "face_rotation_hint": false
   },
-  "shime95.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": -4,
-    "anchor": [
-      64,
-      128
+  "stand_surprised.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 28,
+    "previous_filename": "shime12.png",
+    "actions": [
+      "SitAndSpinHeadAction",
+      "ThrowIe"
     ],
-    "legacy_v20_id": 129
+    "face_rotation_hint": false
   },
-  "shime96.png": {
-    "source": "v18 sitting-only transformation of relaxed shime3.png",
-    "sway_degrees": -6,
-    "anchor": [
-      64,
-      128
+  "surprised_idle.png": {
+    "source": "v16 dedicated idle-only scaled copy of shime28.png",
+    "target_body_width": 98,
+    "legacy_v20_id": 116,
+    "previous_filename": "shime84.png",
+    "actions": [
+      "Surprised",
+      "Curious"
     ],
-    "legacy_v20_id": 130
+    "face_rotation_hint": false
   },
-  "shime97.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": -2,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "trip_00.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 34,
+    "previous_filename": "shime17.png",
+    "actions": [
+      "Tripping"
     ],
-    "legacy_v20_id": 131
+    "face_rotation_hint": false
   },
-  "shime98.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": -4,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "trip_01.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 35,
+    "previous_filename": "shime18.png",
+    "actions": [
+      "Tripping"
     ],
-    "legacy_v20_id": 132
+    "face_rotation_hint": false
   },
-  "shime99.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": -6,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_00.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 47,
+    "previous_filename": "shime25.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "Dash",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "KoaiboWindowRiseAnticipation"
     ],
-    "legacy_v20_id": 133
+    "face_rotation_hint": false
   },
-  "shime100.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": -8,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_01.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 49,
+    "previous_filename": "shime26.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "Dash",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "KoaiboWindowRiseAnticipation"
     ],
-    "legacy_v20_id": 134
+    "face_rotation_hint": false
   },
-  "shime101.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": -10,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_02.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 50,
+    "previous_filename": "shime27.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "Dash",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "KoaiboWindowRise",
+      "KoaiboWindowAttachHandoff",
+      "KoaiboWindowAttach"
     ],
-    "legacy_v20_id": 135
+    "face_rotation_hint": false
   },
-  "shime102.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": 2,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_03.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 51,
+    "previous_filename": "shime28.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "Dash",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping"
     ],
-    "legacy_v20_id": 136
+    "face_rotation_hint": false
   },
-  "shime103.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": 4,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_04.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 52,
+    "previous_filename": "shime29.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "Dash",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "Bouncing"
     ],
-    "legacy_v20_id": 137
+    "face_rotation_hint": false
   },
-  "shime104.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": 6,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_05.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 53,
+    "previous_filename": "shime30.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "Bouncing"
     ],
-    "legacy_v20_id": 138
+    "face_rotation_hint": false
   },
-  "shime105.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": 8,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "walk_run_06.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 54,
+    "previous_filename": "shime31.png",
+    "actions": [
+      "Walk",
+      "Run",
+      "WalkWithIe",
+      "RunWithIe",
+      "Jumping",
+      "Bouncing",
+      "KoaiboWallFloorLanding"
     ],
-    "legacy_v20_id": 139
+    "face_rotation_hint": false
   },
-  "shime106.png": {
-    "source": "v19 elastic body-shear based on existing sit sprite shime124",
-    "top_horizontal_displacement_px": 10,
-    "bottom_lock_rows": 12,
-    "anchor": [
-      64,
-      128
+  "wall_ceiling_turn_00.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_wall.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
     ],
-    "legacy_v20_id": 140
+    "face_rotation_hint": true
   },
-  "shime107.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime33 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_press.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime108.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime6 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_roll15.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime109.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime11 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_roll30.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime110.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime13 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_04.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_roll45.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime111.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime58 profile",
-    "legacy_v20_id": null,
-    "v22_proportion_fix": {
-      "visible_body_width": 82,
-      "visible_body_height": 86,
-      "positioning": "bottom center, existing ImageAnchor unchanged"
-    }
+  "wall_ceiling_turn_05.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_roll60.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime112.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime59 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_06.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_roll75.png",
+    "actions": [
+      "KoaiboWallCeilingCorner",
+      "KoaiboCeilingWallCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime113.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "size-corrected, floor-anchored shime61 profile",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_07.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_settle.png",
+    "actions": [
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime114.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "full-size delighted expression",
-    "legacy_v20_id": null
+  "wall_ceiling_turn_08.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "corner_ceiling_away.png",
+    "actions": [
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
   },
-  "shime115.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "pre-hop squash",
-    "legacy_v20_id": null
+  "wall_climb_00.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 74,
+    "previous_filename": "shime47.png",
+    "actions": [
+      "ClimbWall",
+      "KoaiboFloorWallHandoff"
+    ],
+    "face_rotation_hint": true
   },
-  "shime116.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "elastic launch",
-    "legacy_v20_id": null
+  "wall_climb_01.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 102,
+    "previous_filename": "shime71.png",
+    "actions": [
+      "ClimbWall"
+    ],
+    "face_rotation_hint": true
   },
-  "shime117.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "tilted delighted airborne peak",
-    "legacy_v20_id": null
+  "wall_climb_02.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 75,
+    "previous_filename": "shime48.png",
+    "actions": [
+      "ClimbWall",
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
   },
-  "shime118.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "soft landing squash",
-    "legacy_v20_id": null
+  "wall_climb_03.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 103,
+    "previous_filename": "shime72.png",
+    "actions": [
+      "ClimbWall"
+    ],
+    "face_rotation_hint": true
   },
-  "shime119.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 0 degrees",
-    "legacy_v20_id": null
+  "wall_climb_neutral.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 76,
+    "previous_filename": "shime49.png",
+    "actions": [
+      "GrabWall",
+      "ClimbWall",
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
   },
-  "shime120.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 30 degrees",
-    "legacy_v20_id": null
+  "wall_floor_handoff.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_wall_slide_handoff.png",
+    "actions": [
+      "KoaiboWallFloorHandoff"
+    ],
+    "face_rotation_hint": true
   },
-  "shime121.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 60 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_00.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_wall_slide.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime122.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 90 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_roll75.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime123.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 120 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_roll60.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime124.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 150 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_roll45.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime125.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 180 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_04.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_roll30.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime126.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 210 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_05.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_roll15.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime127.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 240 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_06.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_press.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime128.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 270 degrees",
-    "legacy_v20_id": null
+  "wall_floor_landing_07.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "floorwall_landing_rebound.png",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
   },
-  "shime129.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 300 degrees",
-    "legacy_v20_id": null
+  "wall_idle_blink.png": {
+    "source": "v14 unchanged",
+    "legacy_v20_id": 77,
+    "previous_filename": "shime50.png",
+    "actions": [
+      "GrabWall"
+    ],
+    "face_rotation_hint": true
   },
-  "shime130.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "counterclockwise roll 330 degrees",
-    "legacy_v20_id": null
+  "wall_release_00.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_wall_peel75.png",
+    "actions": [
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
   },
-  "shime131.png": {
-    "source": "v21 new generated/normalized art",
-    "description": "slow sleepy squash transition, normalized height",
-    "legacy_v20_id": null,
-    "v22_proportion_fix": {
-      "visible_body_width": 113,
-      "visible_body_height": 82,
-      "positioning": "bottom center, existing ImageAnchor unchanged"
-    }
+  "wall_release_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_wall_roll60.png",
+    "actions": [
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_release_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_wall_roll30.png",
+    "actions": [
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_release_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_wall_fall_aligned.png",
+    "actions": [
+      "KoaiboWallPeel"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_attach_01.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_attach_roll30.png",
+    "actions": [
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_attach_02.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_attach_roll60.png",
+    "actions": [
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_attach_03.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_attach_roll90.png",
+    "actions": [
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_attach_04.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_attach_roll120.png",
+    "actions": [
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_attach_05.png": {
+    "source": "existing surface-transition artwork",
+    "previous_filename": "surface_attach_roll150.png",
+    "actions": [
+      "KoaiboWindowAttach"
+    ],
+    "face_rotation_hint": true
   }
 }

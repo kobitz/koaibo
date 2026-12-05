@@ -10,29 +10,29 @@
 		<Action Name="Stand" Type="Stay" BorderType="Floor">
 			<Animation>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="70"/>
-                <Pose Image="/shime2.png" ImageAnchor="64,128" Velocity="0,0" Duration="9"/>
+                <Pose Image="/stand_squash.png" ImageAnchor="64,128" Velocity="0,0" Duration="9"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="70"/>
-                <Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="80"/>
-                <Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/>
+                <Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="80"/>
             <Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
 		<Action Name="Walk" Type="Move" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-2,0" Duration="7"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-4,0" Duration="6"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-6,0" Duration="6"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-7,0" Duration="6"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-2,0" Duration="5"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-5,0" Duration="7"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-4,0" Duration="8"/></Animation>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-2,0" Duration="7"/><Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-4,0" Duration="6"/><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-6,0" Duration="6"/><Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-7,0" Duration="6"/><Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-2,0" Duration="5"/><Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="-5,0" Duration="7"/><Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="-4,0" Duration="8"/></Animation>
 		</Action>
 
 		<Action Name="Run" Type="Move" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-2,0" Duration="4"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-6,0" Duration="3"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-9,0" Duration="4"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-11,0" Duration="4"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-2,0" Duration="3"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-7,0" Duration="5"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-6,0" Duration="5"/></Animation>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-2,0" Duration="4"/><Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-6,0" Duration="3"/><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-9,0" Duration="4"/><Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-11,0" Duration="4"/><Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-2,0" Duration="3"/><Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="-7,0" Duration="5"/><Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="-6,0" Duration="5"/></Animation>
 		</Action>
 
 		<Action Name="Dash" Type="Move" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-9,0" Duration="6"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-15,0" Duration="6"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-18,0" Duration="6"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-4,0" Duration="4"/>
-				<!-- <Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-15,0" Duration="4"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-10,0" Duration="3"/>-->
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-9,0" Duration="6"/><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-15,0" Duration="6"/><Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-18,0" Duration="6"/><Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-4,0" Duration="4"/>
+				<!-- <Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="-15,0" Duration="4"/><Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="-10,0" Duration="3"/>-->
 				</Animation> 
 		</Action>
 
@@ -40,51 +40,51 @@
 
 		<Action Name="Sit" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/><Pose Image="/shime97.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime98.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime99.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime100.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime101.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime100.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime99.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime98.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime97.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime102.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime103.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime104.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime105.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime106.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime105.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime104.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime103.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime102.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/><Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
+                <Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/><Pose Image="/sit_sway_left_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_left_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_left_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_left_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_left_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sit_sway_left_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_left_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_left_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_left_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sit_sway_right_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_right_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_right_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_right_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_right_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sit_sway_right_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_right_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_sway_right_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_sway_right_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/><Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 		<Action Name="SitAndLookUp" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime11.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
+                <Pose Image="/sit_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
             <Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
 		<Action Name="SitAndLookAtMouse" Type="Stay" BorderType="Floor">
 			<Animation Condition="#{mascot.environment.cursor.y &lt; mascot.environment.screen.height/2}">
-                <Pose Image="/shime11.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
+                <Pose Image="/sit_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
             <Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
 			<Animation>
-                <Pose Image="/shime14.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
+                <Pose Image="/sit_edge_upright.png" ImageAnchor="64,128" Velocity="0,0" Duration="120"/>
             <Hotspot Shape="Ellipse" Origin="38,44" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
 		<Action Name="SitAndSpinHeadAction" Type="Animate" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/shime9.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/shime12.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/head_tilt.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/stand_surprised.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
             </Animation>
 		</Action>
 
 		<Action Name="SitWithLegsUp" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime14.png" ImageAnchor="64,112" Velocity="0,0" Duration="250"/>
+                <Pose Image="/sit_edge_upright.png" ImageAnchor="64,112" Velocity="0,0" Duration="250"/>
             <Hotspot Shape="Ellipse" Origin="38,28" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
 		<Action Name="SitWithLegsDown" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime15.png" ImageAnchor="64,112" Velocity="0,0" Duration="250"/>
+                <Pose Image="/sit_edge_relaxed.png" ImageAnchor="64,112" Velocity="0,0" Duration="250"/>
             <Hotspot Shape="Ellipse" Origin="38,28" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
 		<Action Name="SitAndDangleLegs" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime14.png" ImageAnchor="64,112" Velocity="0,0" Duration="10"/>
-                <Pose Image="/shime15.png" ImageAnchor="64,112" Velocity="0,0" Duration="18"/>
-                <Pose Image="/shime14.png" ImageAnchor="64,112" Velocity="0,0" Duration="10"/>
-                <Pose Image="/shime15.png" ImageAnchor="64,112" Velocity="0,0" Duration="18"/>
+                <Pose Image="/sit_edge_upright.png" ImageAnchor="64,112" Velocity="0,0" Duration="10"/>
+                <Pose Image="/sit_edge_relaxed.png" ImageAnchor="64,112" Velocity="0,0" Duration="18"/>
+                <Pose Image="/sit_edge_upright.png" ImageAnchor="64,112" Velocity="0,0" Duration="10"/>
+                <Pose Image="/sit_edge_relaxed.png" ImageAnchor="64,112" Velocity="0,0" Duration="18"/>
             <Hotspot Shape="Ellipse" Origin="38,28" Size="52,27" Behavior="HeadPat"/></Animation>
 		</Action>
 
@@ -92,64 +92,64 @@
 
 		<Action Name="Sprawl" Type="Stay" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime10.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
+                <Pose Image="/sprawl_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
             </Animation>
 		</Action>
 
 		<Action Name="Creep" Type="Move" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime45.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/shime69.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/shime46.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/shime70.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/></Animation>
+                <Pose Image="/creep_00.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/creep_01.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/creep_02.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/><Pose Image="/creep_03.png" ImageAnchor="64,128" Velocity="-1,0" Duration="6"/></Animation>
 		</Action>
 
 		
 
 		<Action Name="GrabCeiling" Type="Stay" BorderType="Ceiling" Affordance="KoaiboCeilingPose">
 			<Animation>
-                <Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
-                <Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
-                <Pose Image="/shime13.png" ImageAnchor="64,0" Velocity="0,0" Duration="7"/>
-                <Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
-                <Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="50"/>
+                <Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
+                <Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
+                <Pose Image="/ceiling_idle_blink.png" ImageAnchor="64,0" Velocity="0,0" Duration="7"/>
+                <Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="80"/>
+                <Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="50"/>
             </Animation>
 		</Action>
 		
 		<Action Name="ClimbCeiling" Type="Move" BorderType="Ceiling" Affordance="KoaiboCeilingPose">
 			<Animation>
-                <Pose Image="/shime32.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/shime67.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/shime33.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/shime68.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/></Animation>
+                <Pose Image="/ceiling_climb_00.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/ceiling_climb_01.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/ceiling_climb_02.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/><Pose Image="/ceiling_climb_03.png" ImageAnchor="64,0" Velocity="-1,0" Duration="6"/></Animation>
 		</Action>
 
 		
 
 		<Action Name="GrabWall" Type="Stay" BorderType="Wall">
 			<Animation>
-                <Pose Image="/shime49.png" ImageAnchor="28,64" Velocity="0,0" Duration="110"/><Pose Image="/shime49.png" ImageAnchor="28,64" Velocity="0,0" Duration="85"/><Pose Image="/shime50.png" ImageAnchor="28,64" Velocity="0,0" Duration="7"/><Pose Image="/shime49.png" ImageAnchor="28,64" Velocity="0,0" Duration="110"/></Animation>
+                <Pose Image="/wall_climb_neutral.png" ImageAnchor="28,64" Velocity="0,0" Duration="110"/><Pose Image="/wall_climb_neutral.png" ImageAnchor="28,64" Velocity="0,0" Duration="85"/><Pose Image="/wall_idle_blink.png" ImageAnchor="28,64" Velocity="0,0" Duration="7"/><Pose Image="/wall_climb_neutral.png" ImageAnchor="28,64" Velocity="0,0" Duration="110"/></Animation>
 		</Action>
 		<Action Name="ClimbWall" Type="Move" BorderType="Wall">
 			<Animation Condition="#{TargetY &lt; mascot.anchor.y}">
-                <Pose Image="/shime47.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/shime71.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/shime48.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/shime72.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/></Animation>
+                <Pose Image="/wall_climb_00.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/wall_climb_01.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/wall_climb_02.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/><Pose Image="/wall_climb_03.png" ImageAnchor="28,64" Velocity="0,-1" Duration="6"/></Animation>
 
 			<Animation Condition="#{TargetY &gt;= mascot.anchor.y}">
-                <Pose Image="/shime49.png" ImageAnchor="28,64" Velocity="0,7" Duration="16"/></Animation>
+                <Pose Image="/wall_climb_neutral.png" ImageAnchor="28,64" Velocity="0,7" Duration="16"/></Animation>
 		</Action>
 
 		
 
 		<Action Name="FallWithIe" Type="Embedded" Class="com.group_finity.mascot.action.FallWithIE" IeOffsetX="0" IeOffsetY="-64">
 			<Animation>
-                <Pose Image="/shime19.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
+                <Pose Image="/fall_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
             </Animation>
 		</Action>
 		<Action Name="WalkWithIe" BorderType="Floor" Type="Embedded" Class="com.group_finity.mascot.action.WalkWithIE" IeOffsetX="0" IeOffsetY="-64">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-2,0" Duration="7"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-4,0" Duration="6"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-6,0" Duration="6"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-7,0" Duration="6"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-2,0" Duration="6"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-5,0" Duration="7"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-4,0" Duration="8"/></Animation>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-2,0" Duration="7"/><Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-4,0" Duration="6"/><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-6,0" Duration="6"/><Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-7,0" Duration="6"/><Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-2,0" Duration="6"/><Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="-5,0" Duration="7"/><Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="-4,0" Duration="8"/></Animation>
 		</Action>
 		<Action Name="RunWithIe" BorderType="Floor" Type="Embedded" Class="com.group_finity.mascot.action.WalkWithIE" IeOffsetX="0" IeOffsetY="-64">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="-9,0" Duration="2"/><Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="-15,0" Duration="2"/><Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="-18,0" Duration="2"/><Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="-15,0" Duration="2"/><Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="-10,0" Duration="3"/></Animation>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-9,0" Duration="2"/><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-15,0" Duration="2"/><Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-18,0" Duration="2"/><Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-3,0" Duration="2"/><Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="-15,0" Duration="2"/><Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="-10,0" Duration="3"/></Animation>
 		</Action>
 		<Action Name="ThrowIe" BorderType="Floor" Type="Embedded" Class="com.group_finity.mascot.action.ThrowIE" InitialVX="32" InitialVY="-10" Gravity="0.5">
 			<Animation>
-                <Pose Image="/shime12.png" ImageAnchor="64,128" Velocity="0,0" Duration="40"/>
+                <Pose Image="/stand_surprised.png" ImageAnchor="64,128" Velocity="0,0" Duration="40"/>
             </Animation>
 		</Action>
 
@@ -157,36 +157,36 @@
 
 		<Action Name="Jumping" Type="Embedded" Class="com.group_finity.mascot.action.Jump" VelocityParam="20" AirWallReach="54" AirWallRise="52">
 			<Animation>
-                <Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/shime28.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
+                <Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
+                <Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
+                <Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
             </Animation>
 		</Action>
 
 		<Action Name="Falling" Type="Embedded" Class="com.group_finity.mascot.action.Fall" RegistanceX="0.05" RegistanceY="0.1" Gravity="2" AirWallReach="43" AirWallRise="52">
 			<Animation>
-                <Pose Image="/shime19.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
+                <Pose Image="/fall_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
             </Animation>
 		</Action>
 
 		<Action Name="Bouncing" Type="Animate" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime29.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/shime30.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/>
             </Animation>
 		</Action>
 
 		<Action Name="Tripping" Type="Animate" BorderType="Floor">
 			<Animation>
-                <Pose Image="/shime17.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/shime18.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
-                <Pose Image="/shime19.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/trip_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/trip_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
+                <Pose Image="/fall_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
             </Animation>
 		</Action>
@@ -196,23 +196,23 @@
 
 		<Action Name="Pinched" Type="Embedded" Class="com.group_finity.mascot.action.Dragged">
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x-50}">
-                <Pose Image="/shime59.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_left_03.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x-30}">
-                <Pose Image="/shime60.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_left_02.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x-10}">
-                <Pose Image="/shime61.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_left_01.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x+10}">
-                <Pose Image="/shime62.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_idle.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x+30}">
-                <Pose Image="/shime63.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_right_01.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &lt; mascot.environment.cursor.x+50}">
-                <Pose Image="/shime64.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_right_02.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 			<Animation Condition="#{FootX &gt;= mascot.environment.cursor.x+50}">
-                <Pose Image="/shime65.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
+                <Pose Image="/drag_sway_right_03.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/></Animation>
 		</Action>
 		<Action Name="Resisting" Type="Embedded" Class="com.group_finity.mascot.action.Regist">
 			<Animation>
-                <Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime57.png" ImageAnchor="64,192" Velocity="0,0" Duration="14"/><Pose Image="/shime58.png" ImageAnchor="64,192" Velocity="0,0" Duration="7"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime66.png" ImageAnchor="64,192" Velocity="0,0" Duration="12"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/shime57.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/shime58.png" ImageAnchor="64,192" Velocity="0,0" Duration="12"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/shime56.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/shime55.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/shime66.png" ImageAnchor="64,192" Velocity="0,0" Duration="16"/></Animation>
+                <Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_sigh.png" ImageAnchor="64,192" Velocity="0,0" Duration="14"/><Pose Image="/drag_struggle_idle.png" ImageAnchor="64,192" Velocity="0,0" Duration="7"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_happy.png" ImageAnchor="64,192" Velocity="0,0" Duration="12"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="5"/><Pose Image="/drag_struggle_sigh.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="4"/><Pose Image="/drag_struggle_idle.png" ImageAnchor="64,192" Velocity="0,0" Duration="12"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/drag_struggle_stretch.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/drag_struggle_squash.png" ImageAnchor="64,192" Velocity="0,0" Duration="3"/><Pose Image="/drag_struggle_happy.png" ImageAnchor="64,192" Velocity="0,0" Duration="16"/></Animation>
 		</Action>
 
 	
@@ -318,36 +318,36 @@
                 <ActionReference Name="Bouncing"/>
             </Action>
         </Action>
-	<Action Name="Sleep" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime85.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="25"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/shime87.png" ImageAnchor="80,128" Velocity="0,0" Duration="40"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="100"/><Pose Image="/shime82.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime85.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Happy" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime86.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/shime86.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/shime88.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/></Animation></Action><Action Name="Surprised" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime84.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime84.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime84.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Confused" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime85.png" ImageAnchor="64,128" Velocity="0,0" Duration="19"/><Pose Image="/shime83.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime81.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime85.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Curious" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime83.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime81.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime83.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime84.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="SleepyFlatten" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/shime131.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime43.png" ImageAnchor="80,128" Velocity="0,0" Duration="24"/><Pose Image="/shime44.png" ImageAnchor="64,128" Velocity="0,0" Duration="34"/><Pose Image="/shime43.png" ImageAnchor="80,128" Velocity="0,0" Duration="22"/><Pose Image="/shime131.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/shime3.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="16"/></Animation></Action><Action Name="ExcitedHappyBounce" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime4.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/shime114.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime115.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime116.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime117.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime116.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/shime118.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/shime114.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/></Animation></Action><Action Name="PeekAround" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/shime107.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime108.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime109.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime111.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/shime112.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/shime113.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/shime110.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime109.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime108.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime107.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="CuriousTilt" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/shime91.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime92.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime93.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/shime92.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime91.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/shime94.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime95.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime96.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/shime95.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime94.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/shime90.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/></Animation></Action><Action Name="RollMove" Type="Move" BorderType="Floor"><Animation><Pose Image="/shime119.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime120.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime121.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime122.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime123.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime124.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime125.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime126.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime127.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime128.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime129.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/shime130.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/></Animation></Action><Action Name="RollLeft" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="false"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x - 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="RollRight" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="true"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x + 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="HeadPat" Type="Select"><ActionReference Name="Happy" Expression="HAPPY" Condition="${Math.random() &lt; 0.5}"/><ActionReference Name="ExcitedHappyBounce" Expression="HAPPY"/></Action>		<Action Name="KoaiboWallCeilingCorner" Type="Animate" BorderType="Wall">
+	<Action Name="Sleep" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="25"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/sleep_deep.png" ImageAnchor="80,128" Velocity="0,0" Duration="40"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="100"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Happy" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/happy_recover.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/></Animation></Action><Action Name="Surprised" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Confused" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="19"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Curious" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="SleepyFlatten" Type="Animate" BorderType="Floor"><Animation><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="24"/><Pose Image="/sleepy_flatten_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="34"/><Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="22"/><Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="16"/></Animation></Action><Action Name="ExcitedHappyBounce" Type="Animate" BorderType="Floor"><Animation><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/happy_bounce_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/happy_bounce_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/happy_bounce_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/happy_bounce_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/happy_bounce_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/happy_bounce_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/happy_bounce_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/></Animation></Action><Action Name="PeekAround" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/peek_around_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/peek_around_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/peek_around_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="CuriousTilt" Type="Animate" BorderType="Floor"><Animation><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/curious_tilt_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/curious_tilt_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_tilt_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/curious_tilt_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/></Animation></Action><Action Name="RollMove" Type="Move" BorderType="Floor"><Animation><Pose Image="/roll_00.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_01.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_02.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_03.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_04.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_05.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_06.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_07.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_08.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_09.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_10.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_11.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/></Animation></Action><Action Name="RollLeft" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="false"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x - 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="RollRight" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="true"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x + 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="HeadPat" Type="Select"><ActionReference Name="Happy" Expression="HAPPY" Condition="${Math.random() &lt; 0.5}"/><ActionReference Name="ExcitedHappyBounce" Expression="HAPPY"/></Action>		<Action Name="KoaiboWallCeilingCorner" Type="Animate" BorderType="Wall">
 			<Animation>
-				<Pose Image="/corner_wall.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_press.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/corner_roll15.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll30.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll45.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll60.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll75.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_settle.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/corner_ceiling_away.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_turn_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_07.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_turn_08.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboCeilingHandoff" Type="Move" Affordance="KoaiboCeilingPose">
-			<Animation><Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="-2048,-2048" Duration="2"/></Animation>
+			<Animation><Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="-2048,-2048" Duration="2"/></Animation>
 		</Action>
 		<Action Name="KoaiboCeilingWallHandoff" Type="Move">
-			<Animation><Pose Image="/corner_ceiling_toward.png" ImageAnchor="0,64" Velocity="-2048,2048" Duration="2"/></Animation>
+			<Animation><Pose Image="/ceiling_wall_handoff.png" ImageAnchor="0,64" Velocity="-2048,2048" Duration="2"/></Animation>
 		</Action>
 		<Action Name="KoaiboCeilingWallCorner" Type="Animate" BorderType="Wall">
 			<Animation>
-				<Pose Image="/corner_ceiling_toward.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_settle_toward.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/corner_roll75.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll60.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll45.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll30.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_roll15.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/corner_press.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/corner_wall.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_wall_handoff.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_wall_turn_entry.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_turn_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_turn_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_turn_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="DescendLeftWallFromCeiling" Type="Sequence" Loop="false">
@@ -742,11 +742,11 @@
 
 		<Action Name="PullUpShimeji1" Type="Embedded" Class="com.group_finity.mascot.action.Breed" BornX="-32" BornY="96" BornBehavior="PullUp">
 			<Animation>
-                <Pose Image="/shime73.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/shime74.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime75.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation>
+                <Pose Image="/pull_up_clone_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/pull_up_clone_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/pull_up_clone_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation>
 		</Action>
 		<Action Name="PullUpShimeji2" Type="Animate">
 			<Animation>
-                <Pose Image="/shime76.png" ImageAnchor="32,128" Velocity="0,0" Duration="10"/><Pose Image="/shime73.png" ImageAnchor="32,128" Velocity="0,0" Duration="6"/><Pose Image="/shime1.png" ImageAnchor="32,128" Velocity="0,0" Duration="12"/></Animation>
+                <Pose Image="/pull_up_clone_03.png" ImageAnchor="32,128" Velocity="0,0" Duration="10"/><Pose Image="/pull_up_clone_00.png" ImageAnchor="32,128" Velocity="0,0" Duration="6"/><Pose Image="/shime1.png" ImageAnchor="32,128" Velocity="0,0" Duration="12"/></Animation>
 		</Action>
 		<Action Name="PullUpShimeji" Type="Sequence">
 			<ActionReference Name="PullUpShimeji1"/>
@@ -761,7 +761,7 @@
 		</Action>
 		<Action Name="Divide1" Type="Embedded" Class="com.group_finity.mascot.action.Breed" BornX="-16" BornY="0" BornBehavior="Divided">
 			<Animation>
-                <Pose Image="/shime77.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime78.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/shime79.png" ImageAnchor="64,128" Velocity="0,0" Duration="9"/><Pose Image="/shime89.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/></Animation>
+                <Pose Image="/split_clone_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/split_clone_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/split_clone_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="9"/><Pose Image="/split_clone_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/></Animation>
 		</Action>
 
 		<Action Name="SplitIntoTwo" Type="Sequence">
@@ -827,38 +827,38 @@
 		<Action Name="KoaiboFloorWallTakeoff" Type="Animate" BorderType="Floor">
 			<Animation>
 				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_squash.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/floorwall_takeoff_lift.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_roll15.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_roll30.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_roll45.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_roll60.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_takeoff_roll75.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_wall_press.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/floorwall_wall_climb.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/floor_wall_takeoff_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_07.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/floor_wall_takeoff_08.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/floor_wall_takeoff_09.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboFloorWallHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/shime47.png" ImageAnchor="28,64" Velocity="-2048,-2048" Duration="2"/>
+				<Pose Image="/wall_climb_00.png" ImageAnchor="28,64" Velocity="-2048,-2048" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboWallFloorHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/floorwall_wall_slide_handoff.png" ImageAnchor="64,128" Velocity="-2048,2048" Duration="2"/>
+				<Pose Image="/wall_floor_handoff.png" ImageAnchor="64,128" Velocity="-2048,2048" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboWallFloorLanding" Type="Animate" BorderType="Floor">
 			<Animation>
-				<Pose Image="/floorwall_wall_slide.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_roll75.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_roll60.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_roll45.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_roll30.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_roll15.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floorwall_landing_press.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
-				<Pose Image="/floorwall_landing_rebound.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/shime31.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_floor_landing_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_landing_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
+				<Pose Image="/wall_floor_landing_07.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
 				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
 			</Animation>
 		</Action>
@@ -879,66 +879,66 @@
 
 		<Action Name="KoaiboCeilingPeel" Type="Animate">
 			<Animation>
-				<Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime33.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
-				<Pose Image="/surface_ceiling_peel.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_ceiling_roll150.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_ceiling_roll120.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_ceiling_roll90.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_ceiling_roll60.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_ceiling_roll30.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime19.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_climb_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
+				<Pose Image="/ceiling_release_00.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_release_01.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_release_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_release_03.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_release_04.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_release_05.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/fall_idle.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboCeilingReleaseHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/shime19.png" ImageAnchor="64,128" Velocity="0,2048" Duration="2"/>
+				<Pose Image="/fall_idle.png" ImageAnchor="64,128" Velocity="0,2048" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowRiseAnticipation" Type="Animate" BorderType="Floor">
 			<Animation>
 				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime25.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/shime26.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowRise" Type="Move">
 			<Animation>
-				<Pose Image="/shime27.png" ImageAnchor="64,128" Velocity="0,-16" Duration="2"/>
+				<Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,-16" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowAttachHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/shime27.png" ImageAnchor="64,0" Velocity="0,-2048" Duration="2"/>
+				<Pose Image="/walk_run_02.png" ImageAnchor="64,0" Velocity="0,-2048" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowAttach" Type="Animate" BorderType="Ceiling" Affordance="KoaiboCeilingPose">
 			<Animation>
-				<Pose Image="/shime27.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_attach_roll30.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_attach_roll60.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_attach_roll90.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_attach_roll120.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_attach_roll150.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime33.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
-				<Pose Image="/shime32.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime8.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
+				<Pose Image="/walk_run_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/window_attach_01.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/window_attach_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/window_attach_03.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/window_attach_04.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/window_attach_05.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_climb_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
+				<Pose Image="/ceiling_climb_00.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
+				<Pose Image="/ceiling_idle_center.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWallPeel" Type="Animate">
 			<Animation>
-				<Pose Image="/shime49.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/shime48.png" ImageAnchor="28,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/surface_wall_peel75.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_wall_roll60.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_wall_roll30.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/surface_wall_fall_aligned.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_climb_neutral.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_climb_02.png" ImageAnchor="28,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_release_00.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_release_01.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_release_02.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_release_03.png" ImageAnchor="28,64" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
 
