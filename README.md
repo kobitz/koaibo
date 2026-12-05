@@ -60,7 +60,7 @@ img/YourMascot/
 
 - [Creating your own mascot](TECHNICAL.md#making-your-own)
 - [Adding a personality](TECHNICAL.md#adding-the-ai-layer)
-- [Dynamic face and expression format](img/koaibo/conf/FACE_FORMAT.md)
+- [Dynamic face and expression format](docs/FACE_CONTROL.md)
 - [Global and per-mascot hotkeys](TECHNICAL.md#hotkeys)
 
 ## Privacy & local AI

@@ -2,7 +2,7 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## ## v2.1.1 (Dec 2026)
+## v2.1.1 (Dec 2026)
 
 - **Independent Save Data:** per-image-set saved populations and individual settings are independent of per-mascot location pins. Existing pinned eye-tracking preferences migrate.
 - **Individual face tracking:** choose a baseline sensor per mascot instance under Universal Behaviours; Save Data preserves it independently of other instances and temporary XML/reaction overrides.
@@ -14,7 +14,6 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 - **Customizable visor beams:** any pack can choose aperture, thickness, impact radius, colour and cast expressions; beam phase timing is configurable in either style. Visor origins now follow the actual rendered sprite anchor and scale.
 - **Sleepy blob matches koaibo's size:** the flattened poses (frames 43 and 87) were drawn smaller than the rest; the blob is now scaled up so its head matches.
 - **Ambient Lighting:** renamed the screen-reactive lighting feature and its built-in Default profile, including configuration keys.
-
 - **Custom window errands:** mascot packs can choose their own errand animations in `conf/window-errands.xml`. A misspelled action falls back to the default, a failed button animation no longer blocks the window command, and grabbing or dismissing the mascot cancels it.
 - **Faster Ambient Lighting:** mascots follow changes in on-screen lighting much sooner.
 - **Smoother surface transitions:** new squash, roll,
