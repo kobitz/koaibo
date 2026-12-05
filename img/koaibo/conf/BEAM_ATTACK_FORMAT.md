@@ -14,7 +14,12 @@ A mascot pack can cast a Zoltraak-style spell beam with the embedded `BeamAttack
 
 - `BeamTarget`: `Cursor` (default), `Mascot` (centre of the nearest other visible mascot, or the monitor edge if alone) or `Edge` (edge of the caster's current monitor in its facing direction).
 - `BeamOriginX` / `BeamOriginY`: offset from the unscaled, left-facing image anchor to the staff tip. It mirrors automatically and follows `statScale()`.
+- `BeamStyle`: `Zoltraak` (default; spell circle, white-blue beam, shockwave) or `Visor` (see below).
 - The animation's total pose duration is normalized onto a fixed 48-tick effect timeline (charge, fire, fade), so any pose timing works.
+
+## Visor style (`BeamStyle="Visor"`)
+
+The beam is the face visor's slit swept along the ray: always a horizontal aperture (62 px at 128 px sprite size, so a diagonal shot is a thinner projection), in the colour of the LED face when the cast started. The face expression is driven by the cast (`expressions/visor_beam_dim`, `visor_beam_charge`, `visor_beam_fire`, then back to `NEUTRAL`), and nothing is drawn before the charge ends. The cast holds one standing 128x128 sprite; `BeamOriginX/Y` are measured from that sprite's `64,128` anchor and are applied to the sprite as actually drawn, so dynamic scaling is respected. Koaibo ships `VisorBeamAttack` (cursor), `VisorBeamEdge` and `VisorBeamMascot`, all with Frequency 0 (manual only).
 
 ## Behaviour and limits
 
