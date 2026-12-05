@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Voice recognition recovers from a stuck server:** if speech recognition times out twice in a row, koaibo now restarts it instead of timing out on every later command.
 - **Beam attack:** mascot packs can now cast a spell beam at the cursor, the screen edge or another mascot (Frieren's Zoltraak uses it).
 - **Visor beam:** koaibo can fire a beam from its LED visor, in the colour its face is showing (behaviors VisorBeamAttack, VisorBeamEdge and VisorBeamMascot, manual only).
 - **Sleepy blob matches koaibo's size:** the flattened poses (frames 43 and 87) were drawn smaller than the rest; the blob is now scaled up so its head matches.

@@ -25,7 +25,14 @@ public class WhisperProcess
 
     private static final String  SCRIPT     = "whisper_server.py";
     private static final long    READY_TIMEOUT_MS = 60_000; // model load can take a while
-    private static final long    TRANSCRIBE_TIMEOUT_MS = 30_000;
+    // Overridable (-Dkoaibo.whisper.timeoutMs=...) so the restart path can be tested quickly.
+    private static final long    TRANSCRIBE_TIMEOUT_MS = Long.getLong( "koaibo.whisper.timeoutMs", 30_000L );
+    /** Replace the server after this many timeouts in a row with no answer in between. */
+    private static final int     RESTART_AFTER_TIMEOUTS = 2;
+    /** Answers slower than this are logged with their audio sizes to show what is slow. */
+    private static final long    SLOW_ANSWER_MS = 10_000;
+    /** 16 kHz, 16-bit, mono (VoiceCommandListener / AudioTranscriptBuffer). */
+    private static final double  WAV_BYTES_PER_SEC = 32_000.0;
 
     // ── Singleton ─────────────────────────────────────────────────────────────
     private static WhisperProcess instance = null;
@@ -48,13 +55,19 @@ public class WhisperProcess
     private boolean         ready         = false;
 
     private final ReentrantLock   lock     = new ReentrantLock();
+    private final WhisperTimeoutPolicy timeouts = new WhisperTimeoutPolicy( RESTART_AFTER_TIMEOUTS );
     /** Single reusable thread for stdout reads — avoids spawning a thread per transcription. */
-    private final ExecutorService reader   = Executors.newSingleThreadExecutor( r ->
+    private volatile ExecutorService reader = newReader();
+
+    private static ExecutorService newReader()
     {
-        final Thread t = new Thread( r, "whisper-read" );
-        t.setDaemon( true );
-        return t;
-    });
+        return Executors.newSingleThreadExecutor( r ->
+        {
+            final Thread t = new Thread( r, "whisper-read" );
+            t.setDaemon( true );
+            return t;
+        });
+    }
 
     private WhisperProcess() {}
 
@@ -179,6 +192,7 @@ public class WhisperProcess
                 if( !ensureStarted() ) return null;
             }
 
+            final long startNs = System.nanoTime();
             if( sysRef != null )
                 stdin.write( wav.getAbsolutePath() + "\t" + sysRef.getAbsolutePath() );
             else
@@ -199,8 +213,16 @@ public class WhisperProcess
             }
             catch( java.util.concurrent.TimeoutException e )
             {
+                // readLine() on a process pipe cannot be interrupted, so the reader thread
+                // stays blocked and every later request would queue behind it.
                 future.cancel( true );
-                log.warning( "[Whisper] Transcription timed out." );
+                log.warning( "[Whisper] Transcription timed out. " + describe( wav, sysRef, startNs ) );
+                if( timeouts.onTimeout() )
+                {
+                    log.warning( "[Whisper] Restarting the server after " + RESTART_AFTER_TIMEOUTS
+                        + " timeouts in a row." );
+                    restartServer();
+                }
                 return null;
             }
             catch( Exception e )
@@ -208,6 +230,9 @@ public class WhisperProcess
                 log.log( Level.WARNING, "[Whisper] Read error", e );
                 return null;
             }
+            timeouts.onAnswer();
+            if( ( System.nanoTime() - startNs ) / 1_000_000L >= SLOW_ANSWER_MS )
+                log.warning( "[Whisper] Slow transcription. " + describe( wav, sysRef, startNs ) );
             return ( text == null || text.isBlank() ) ? null : text.trim();
         }
         catch( Exception e )
@@ -220,6 +245,28 @@ public class WhisperProcess
         {
             lock.unlock();
         }
+    }
+
+    /** Kills the server and gives the reader a fresh thread; the next request starts a new one. */
+    private void restartServer()
+    {
+        stop();
+        final ExecutorService old = reader;
+        reader = newReader();
+        old.shutdownNow();
+    }
+
+    /** What the request looked like, so a log shows whether long audio or a hung server is to blame. */
+    private String describe( final File wav, final File sysRef, final long startNs )
+    {
+        final Process p = proc;
+        return String.format( java.util.Locale.ROOT,
+            "waited=%.1fs mic=%.1fs ref=%s serverAlive=%s",
+            ( System.nanoTime() - startNs ) / 1e9,
+            Math.max( 0, wav.length() - 44 ) / WAV_BYTES_PER_SEC,
+            sysRef == null ? "none" : String.format( java.util.Locale.ROOT, "%.1fs",
+                Math.max( 0, sysRef.length() - 44 ) / WAV_BYTES_PER_SEC ),
+            p != null && p.isAlive() );
     }
 
     public synchronized void stop()
