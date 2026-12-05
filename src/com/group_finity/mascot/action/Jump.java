@@ -140,6 +140,14 @@ public class Jump extends ActionBase
             // Store jump exit velocity so Fall can carry momentum from the jump
             getMascot( ).setUserData( "jumpExitVelocityX", velocityX );
 
+            // An opted-in airborne pose grabs when its leading edge reaches a wall.
+            final int airX = getMascot().getAnchor().x, airY = getMascot().getAnchor().y;
+            final int nextX = distance <= velocity ? targetX : airX + velocityX;
+            final int nextY = distance <= velocity ? targetY : airY + velocityY;
+            if (AirWallContact.check(getMascot(), airX, airY, nextX, nextY,
+                    eval("AirWallReach", Number.class, 0).doubleValue(),
+                    eval("AirWallRise", Number.class, 0).doubleValue())) return;
+
             getMascot( ).setAnchor( new Point( getMascot( ).getAnchor( ).x + velocityX,
                                                getMascot( ).getAnchor( ).y + velocityY ) );
             getAnimation( ).next( getMascot( ), getTime( ) );

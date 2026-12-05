@@ -107,6 +107,9 @@ public class Fall extends ActionBase {
         final int startX = getMascot( ).getAnchor( ).x;
         final int startY = getMascot( ).getAnchor( ).y;
 
+        final double airReach = eval("AirWallReach", Number.class, 0).doubleValue();
+        final double airRise = eval("AirWallRise", Number.class, 0).doubleValue();
+        int previousX=startX, previousY=startY;
         OUTER: for( int i = 0; i <= dev; ++i )
         {
             int x = startX + dx * i / dev;
@@ -126,6 +129,8 @@ public class Fall extends ActionBase {
                     }
                 }
             }
+            if (AirWallContact.check(getMascot(), previousX, previousY, x, y, airReach, airRise)) return;
+            previousX=x; previousY=y;
             if( getEnvironment( ).getWall( true ).isOn( getMascot( ).getAnchor( ) ) )
             {
                 break;

@@ -209,6 +209,21 @@ public class UserBehavior implements Behavior
                 getAction( ).next( );
             }
 
+            if (Boolean.TRUE.equals(getMascot().getUserData("airWallContactPending")))
+            {
+                getMascot().setUserData("airWallContactPending", null);
+                try
+                {
+                    getMascot().setBehavior(configuration.buildBehavior("AirWallGrab", getMascot()));
+                    getMascot().getBehavior().next(); // paint the cling on this same tick
+                    return;
+                }
+                catch (final BehaviorInstantiationException e)
+                {
+                    throw new CantBeAliveException(Main.getInstance().getLanguageBundle().getString("FailedInitialiseFollowingActionsErrorMessage"), e);
+                }
+            }
+
             HotspotResult hotspotIsActive = HotspotResult.INACTIVE;
             if( getMascot( ).isHotspotClicked( ) )
             {
