@@ -48,6 +48,7 @@ public final class FaceReactionEngine {
     private long nextCheck=Long.MIN_VALUE;
     private String activeExpression;
     private String activeSensor;
+    private String activeTrigger;
     private Rule activeRule;
     private long nextSensorCheck=Long.MIN_VALUE;
 
@@ -55,12 +56,16 @@ public final class FaceReactionEngine {
      * baseline/calm reaction. Never changes the saved sensor preference. */
     public String activeSensor() { return activeSensor; }
 
+    /** Provenance of the active mood, independent of the eye-color source.
+     * CALM and RANDOM retain the existing non-sensor persistence policy. */
+    public String activeTrigger() { return activeTrigger; }
+
     public FaceControl.ColorChoice activeColor() {
         if(activeRule!=null && activeRule.color()!=null) return activeRule.color();
         return FaceControl.colorChoice(activeSensor,null);
     }
     public void reset() {
-        activeExpression=null;activeSensor=null;activeRule=null;
+        activeExpression=null;activeSensor=null;activeRule=null;activeTrigger=null;
         nextCheck=Long.MIN_VALUE;nextSensorCheck=Long.MIN_VALUE;
     }
 
@@ -172,6 +177,7 @@ public final class FaceReactionEngine {
             if(!activeRule.triggered(snapshot)) {
                 activeExpression=null;
                 activeSensor=null;
+                activeTrigger=null;
                 activeRule=null;
                 nextCheck=now+config.cooldownMs;
             }
@@ -189,8 +195,9 @@ public final class FaceReactionEngine {
             pick-=rule.weight(snapshot);
             if(pick<0) {
                 activeExpression=rule.expression;
-                activeSensor=rule.boost>0 && rule.triggered(snapshot) && !"CALM".equals(rule.sensor)
-                    ? rule.sensor : null;
+                boolean boosted=rule.boost>0 && rule.triggered(snapshot);
+                activeSensor=boosted && !"CALM".equals(rule.sensor) ? rule.sensor : null;
+                activeTrigger=boosted ? rule.sensor : "RANDOM";
                 activeRule=rule;
                 nextSensorCheck=now+config.checkMs;
                 nextCheck=now+config.cooldownMs;

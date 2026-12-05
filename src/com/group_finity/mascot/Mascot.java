@@ -148,6 +148,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private volatile String faceTrackingOverride;
     private volatile com.group_finity.mascot.image.FaceReactionEngine faceReactionEngine;
     private String faceReactionExpression;
+    // Last face policy resolved by apply(); debug UI does not re-evaluate action scripts.
+    private String lastDebugFaceExpression;
+    private String lastDebugFaceTrigger;
     // The palette step actually selected for the last rendered LED face.
     private volatile int lastRenderedFaceColorStep;
     public int getLastRenderedFaceColorStep() { return lastRenderedFaceColorStep; }
@@ -1781,9 +1784,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     }
                     lastRenderedFaceColorStep=colorStep;
                     lastRenderedFaceColor=explicitColor!=null ? explicitColor : colors.colorAt(colorStep);
-                    displayImage = DynamicFace.variant(displayImage, getImage(),
-                        com.group_finity.mascot.image.FaceControl.expression(faceDefaults,faceReactionExpression,actionFace), colorStep,
+                    final String expression=com.group_finity.mascot.image.FaceControl.expression(faceDefaults,faceReactionExpression,actionFace);
+                    displayImage = DynamicFace.variant(displayImage, getImage(), expression, colorStep,
                         DynamicFace.orientationHint(getImage()),explicitColor);
+                    lastDebugFaceExpression=expression;
+                    lastDebugFaceTrigger=com.group_finity.mascot.image.FaceControl.expressionTrigger(
+                        faceReactionExpression,faceReactionEngine==null ? null : faceReactionEngine.activeTrigger(),actionFace);
+                }
+                else
+                {
+                    lastDebugFaceExpression=null;
+                    lastDebugFaceTrigger=null;
                 }
 
                 publishCollision( displayImage, bounds );
@@ -2663,6 +2674,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         // Instance tracking survives a transform; a pack without a face simply does not render it.
         faceReactionEngine=null;
         faceReactionExpression=null;
+        lastDebugFaceExpression=null;
+        lastDebugFaceTrigger=null;
         smoothedFaceSensor=Double.NaN;
         nextFaceSensorSample=0;
         lastFaceColorSource=FaceColorSource.valueOf(faceDefaults.colorSource());
@@ -2922,6 +2935,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             // userData changed mid-copy; show what we have, next tick refreshes
         }
+        out.put( "Expression", com.group_finity.mascot.image.FaceControl.debugExpression(
+            lastDebugFaceExpression,lastDebugFaceTrigger) );
         return out;
     }
 
