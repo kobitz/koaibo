@@ -3,6 +3,9 @@
 A mascot pack opts in to independent expressions by adding
 `img/<your-mascot>/conf/face.xml`. Without it, nothing changes.
 
+For XML defaults, action color overrides, and reaction color rules, see
+[XML-driven face control](../../../docs/FACE_CONTROL.md).
+
 ```xml
 <DynamicFace Enabled="true" TemplateWidth="128" TemplateHeight="64"
              TemplateEyeSpacing="48" EraseOriginalEyes="false">

@@ -245,6 +245,17 @@ public abstract class ActionBase implements Action
         }
     }
 
+    /** Optional action-scoped eye color. Both attributes may be script expressions. */
+    public com.group_finity.mascot.image.FaceControl.ColorChoice getFaceColorOverride( )
+    {
+        String source=null, color=null;
+        try { source=eval("FaceColorSource",String.class,null); }
+        catch( VariableException | ClassCastException ignored ) { }
+        try { color=eval("FaceColor",String.class,null); }
+        catch( VariableException | ClassCastException ignored ) { }
+        return com.group_finity.mascot.image.FaceControl.colorChoice(source,color);
+    }
+
     protected void putVariable( final String key, final Object value )
     {
         synchronized( getVariables( ) )

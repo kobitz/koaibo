@@ -862,6 +862,17 @@ public class Manager {
 
 	public List<Mascot> getMascotList() { return mascotListSnapshot; }
 
+    /** Settings checkpoint, not the per-tick rendering snapshot. */
+    public List<Mascot> persistenceSnapshot() {
+        synchronized(getMascots()) {
+            java.util.LinkedHashSet<Mascot> live=new java.util.LinkedHashSet<>(getMascots());
+            live.addAll(getAdded());
+            live.removeAll(getRemoved());
+            live.removeIf(Mascot::isDisposed);
+            return new java.util.ArrayList<>(live);
+        }
+    }
+
 	private List<Mascot>  getMascots() { return this.mascots; }
 	private Set<Mascot>   getAdded()   { return this.added;   }
 	private Set<Mascot>   getRemoved() { return this.removed; }
@@ -930,10 +941,6 @@ public class Manager {
 	}
 
 	public void disposeAll() {
-		synchronized (this.getMascots()) {
-			for (int i = this.getMascots().size() - 1; i >= 0; --i) {
-				this.getMascots().get(i).dispose();
-			}
-		}
+        for(Mascot mascot:persistenceSnapshot()) mascot.dispose();
 	}
 }

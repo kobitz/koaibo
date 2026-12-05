@@ -35,7 +35,7 @@ public final class DynamicFace {
         }
     };
 
-    private record Key(MascotImage source, String expression, int heatStep,
+    private record Key(MascotImage source, String expression, int rgb,
                        int orientation, long templateVersion, FaceDefinition definition) { }
 
     private DynamicFace() { }
@@ -96,6 +96,13 @@ public final class DynamicFace {
     public static MascotImage variant(MascotImage source, MascotImage original,
                                       String expressionId, int heatStep,
                                       int orientationDegrees) {
+        return variant(source,original,expressionId,heatStep,orientationDegrees,null);
+    }
+
+    /** Explicit colors use the same bounded cache as sensor palette colors. */
+    public static MascotImage variant(MascotImage source, MascotImage original,
+                                      String expressionId, int heatStep,
+                                      int orientationDegrees,Color override) {
         if( source == null || source.getBufferedImage() == null ) return source;
         FaceDefinition definition=original==null ? null : FaceDefinition.forImage(original.getSourcePath());
         if(definition==null) return source;
@@ -109,12 +116,12 @@ public final class DynamicFace {
                 id.toLowerCase(java.util.Locale.ROOT));
         if(builtin==null && template==null) builtin=Expression.ORIGINAL;
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
-        Key key = new Key(source, id, step, orientationDegrees,
+        Color color=override!=null ? override : profile(definition).colorAt(step);
+        Key key = new Key(source, id, color.getRGB(), orientationDegrees,
             template==null ? 0 : template.version(),definition);
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
-            Color color=profile(definition).colorAt(step);
             BufferedImage changed = builtin == Expression.ORIGINAL
                 ? recolorOriginal(source.getBufferedImage(), color,
                     definition,original,orientationDegrees)

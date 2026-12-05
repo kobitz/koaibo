@@ -4,7 +4,8 @@
      Rules affect LED expressions only, never movement or saved selections. -->
 <!-- Sensor-triggered moods persist until that sensor falls below Above.
      Random moods persist until another rule wins. Cooldown limits changes. -->
-<FaceReactions CheckMs="1000" CooldownMs="8500">
+<FaceReactions CheckMs="1000" CooldownMs="8500"
+               CalmCpuTemp="75" CalmCpuUsage="60" CalmGpuUsage="50" CalmRamUsage="80">
     <Reaction Expression="NEUTRAL"   Frequency="0.15" />
     <Reaction Expression="RELAXED"   Frequency="0.55" />
     <Reaction Expression="SAD"       Frequency="0.10" />

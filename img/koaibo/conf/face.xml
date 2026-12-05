@@ -4,6 +4,7 @@
      expressions aligned during ceiling, wall and rolling poses. -->
 <DynamicFace Enabled="true" TemplateWidth="128" TemplateHeight="64"
              TemplateEyeSpacing="48" EraseOriginalEyes="true" DetectOriginalEyes="true"
+             DefaultExpression="ORIGINAL" DefaultColorSource="CPU_TEMP" AutomaticReactions="true"
              SourceEyeColor="LegacyCyan" SensorPalette="#60EDFF,#4DE17A,#F5DE47,#FF8E33,#FF4040"
              TemperatureMin="50" TemperatureMax="78" UsageMin="0" UsageMax="100"
              PreserveBrightRim="true" EyeEraseMaxBrightness="95">

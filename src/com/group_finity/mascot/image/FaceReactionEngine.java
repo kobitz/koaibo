@@ -11,12 +11,18 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 
-/** Independent, persistent LED reactions; never alters saved face preferences
+/** Independent, persistent LED reactions; never alters pack face defaults
  * or the mascot's normal behavior/action schedule. Frequencies are events/min. */
 public final class FaceReactionEngine {
     public record Sensors(double cpuTemp,double cpuUsage,double gpuUsage,double ramUsage) { }
+    public record CalmLimits(double cpuTemp,double cpuUsage,double gpuUsage,double ramUsage) {
+        public static final CalmLimits DEFAULT=new CalmLimits(75,60,50,80);
+    }
     public record Rule(String expression,double frequency,String sensor,double above,
-                       double boost) {
+                       double boost,FaceControl.ColorChoice color,CalmLimits calmLimits) {
+        public Rule(String expression,double frequency,String sensor,double above,double boost) {
+            this(expression,frequency,sensor,above,boost,null,CalmLimits.DEFAULT);
+        }
         public boolean triggered(Sensors sensors) {
             double actual=switch(sensor) {
                 case "CPU_TEMP" -> sensors.cpuTemp;
@@ -25,7 +31,7 @@ public final class FaceReactionEngine {
                 case "RAM_USAGE" -> sensors.ramUsage;
                 default -> -1;
             };
-            return "CALM".equals(sensor) ? calm(sensors)
+            return "CALM".equals(sensor) ? calm(sensors,calmLimits)
                 : actual>=0 && Double.isFinite(actual) && actual>above;
         }
         public double weight(Sensors sensors) {
@@ -48,6 +54,28 @@ public final class FaceReactionEngine {
     /** Sensor responsible for this temporary expression, or null for a
      * baseline/calm reaction. Never changes the saved sensor preference. */
     public String activeSensor() { return activeSensor; }
+
+    public FaceControl.ColorChoice activeColor() {
+        if(activeRule!=null && activeRule.color()!=null) return activeRule.color();
+        return FaceControl.colorChoice(activeSensor,null);
+    }
+    public void reset() {
+        activeExpression=null;activeSensor=null;activeRule=null;
+        nextCheck=Long.MIN_VALUE;nextSensorCheck=Long.MIN_VALUE;
+    }
+
+    private record Cached(java.nio.file.attribute.FileTime modified,long size,Config config) { }
+    private static final java.util.Map<Path,Cached> CACHE=new java.util.HashMap<>();
+    /** Only called at spawn/transform, never on a rendering tick. */
+    public static synchronized Config loadCached(Path file) throws Exception {
+        Path key=file.toAbsolutePath().normalize();
+        var modified=Files.getLastModifiedTime(key);long size=Files.size(key);
+        Cached cached=CACHE.get(key);
+        if(cached!=null && cached.modified().equals(modified) && cached.size()==size) return cached.config();
+        Config config=load(key);
+        CACHE.put(key,new Cached(modified,size,config));
+        return config;
+    }
 
     public FaceReactionEngine(Config config,Random random) {
         this.config=config;
@@ -86,19 +114,25 @@ public final class FaceReactionEngine {
         // but no longer control expression expiry.
         long minDuration=boundedLong(root,"MinDurationMs",1500,250,60_000);
         long maxDuration=boundedLong(root,"MaxDurationMs",3000,minDuration,60_000);
+        CalmLimits calmLimits=new CalmLimits(
+            boundedDouble(root,"CalmCpuTemp",75,0,250),
+            boundedDouble(root,"CalmCpuUsage",60,0,100),
+            boundedDouble(root,"CalmGpuUsage",50,0,100),
+            boundedDouble(root,"CalmRamUsage",80,0,100));
         List<Rule> rules=new ArrayList<>();
         var elements=root.getElementsByTagName("Reaction");
         for(int i=0;i<elements.getLength() && rules.size()<64;i++) {
             Element element=(Element)elements.item(i);
             String name=DynamicFace.normalizeExpressionId(element.getAttribute("Expression"));
-            if(name==null || "ORIGINAL".equals(name)) continue;
+            if(name==null) continue;
             String sensor=element.getAttribute("Sensor").trim().toUpperCase(java.util.Locale.ROOT);
             if(!List.of("","CPU_TEMP","CPU_USAGE","GPU_USAGE","RAM_USAGE","CALM").contains(sensor))
                 continue;
             double base=boundedDouble(element,"Frequency",0,0,120);
             double boost=boundedDouble(element,"Boost",0,0,120);
             double threshold=boundedDouble(element,"Above",0,0,1000);
-            if(base+boost>0) rules.add(new Rule(name,base,sensor,threshold,boost));
+            var color=FaceControl.colorChoice(element.getAttribute("FaceColorSource"),element.getAttribute("FaceColor"));
+            if(base+boost>0) rules.add(new Rule(name,base,sensor,threshold,boost,color,calmLimits));
         }
         return new Config(checkMs,cooldownMs,minDuration,maxDuration,List.copyOf(rules));
     }
@@ -115,15 +149,15 @@ public final class FaceReactionEngine {
         } catch(NumberFormatException ignored) {return fallback;}
     }
 
-    private static boolean calm(Sensors s) {
+    private static boolean calm(Sensors s,CalmLimits limits) {
         // Unknown sensors neither imply calm nor block it; at least one reading
         // must be available, and every available reading must be below its limit.
         double[] data={s.cpuTemp,s.cpuUsage,s.gpuUsage,s.ramUsage};
-        double[] limits={75,60,50,80};
+        double[] thresholds={limits.cpuTemp(),limits.cpuUsage(),limits.gpuUsage(),limits.ramUsage()};
         int known=0;
         for(int i=0;i<data.length;i++) if(data[i]>=0 && Double.isFinite(data[i])) {
             known++;
-            if(data[i]>limits[i]) return false;
+            if(data[i]>thresholds[i]) return false;
         }
         return known>0;
     }

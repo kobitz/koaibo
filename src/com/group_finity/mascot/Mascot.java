@@ -143,18 +143,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Face shape and LED color are independent per mascot. The body animation
     // remains authoritative; clones can have distinct faces and sensor colors.
     enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
-    volatile String faceExpression = "ORIGINAL";
-    volatile FaceColorSource faceColorSource = FaceColorSource.CPU_TEMP;
-    private final com.group_finity.mascot.image.FaceReactionEngine faceReactionEngine;
+    private com.group_finity.mascot.image.FaceControl.Defaults faceDefaults=com.group_finity.mascot.image.FaceControl.DEFAULTS;
+    // Null follows the pack's authored default. This is per mascot, not per set.
+    private volatile String faceTrackingOverride;
+    private volatile com.group_finity.mascot.image.FaceReactionEngine faceReactionEngine;
     private String faceReactionExpression;
-    private static final java.util.concurrent.ConcurrentHashMap<String,
-        com.group_finity.mascot.image.FaceReactionEngine.Config> FACE_REACTION_CONFIGS =
-            new java.util.concurrent.ConcurrentHashMap<>();
     // The palette step actually selected for the last rendered LED face.
     private volatile int lastRenderedFaceColorStep;
     public int getLastRenderedFaceColorStep() { return lastRenderedFaceColorStep; }
     private volatile java.awt.Color lastRenderedFaceColor=DynamicFace.heatColor(0);
     public java.awt.Color getLastRenderedFaceColor() { return lastRenderedFaceColor; }
+
+    /** A cast may explicitly select a source; sample it once before locking its color. */
+    public java.awt.Color resolveFaceColorForCast(com.group_finity.mascot.image.FaceControl.ColorChoice choice) {
+        if(choice.fixed()!=null) return choice.fixed();
+        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(imageSet);
+        var colors=definition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : definition.colorProfile();
+        return switch(FaceColorSource.valueOf(choice.source())) {
+            case CPU_TEMP -> colors.colorAt(colors.temperatureStep(getEnvironment().getCpuTemp()));
+            case CPU_LOAD -> colors.colorAt(colors.usageStep(getEnvironment().getCpuLoad()));
+            case GPU_LOAD -> colors.colorAt(colors.usageStep(getEnvironment().getGpuLoad()));
+            case RAM_LOAD -> colors.colorAt(colors.usageStep(getEnvironment().getRamLoad()));
+            case BLUE -> colors.colorAt(0);
+        };
+    }
 
     /** Last composited anchor and scale, independent of sprite dimensions. */
     private double beamAnchorX, beamAnchorY, beamScaleX=Double.NaN, beamScaleY=Double.NaN;
@@ -171,18 +183,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return b==null ? getBounds() : new java.awt.Rectangle(b);
     }
 
-    private int getActiveVisorBeamColorStep() {
-        if (!(behavior instanceof com.group_finity.mascot.behavior.UserBehavior user)) return -1;
-        com.group_finity.mascot.action.Action active=user.getAction();
+    private com.group_finity.mascot.action.BeamAttack getActiveVisorBeam() {
+        com.group_finity.mascot.action.Action active=activeFaceAction();
         while(active!=null) {
             if(active instanceof com.group_finity.mascot.action.BeamAttack beam) {
-                int step=beam.getVisorColorStepOverride();
-                if(step>=0)return step;
+                if(beam.getVisorFaceColorOverride()!=null) return beam;
             }
             active=active instanceof com.group_finity.mascot.action.ComplexAction complex
                 ? complex.getCurrentChildAction() : null;
         }
-        return -1;
+        return null;
     }
 
     private double smoothedFaceSensor = Double.NaN;
@@ -526,6 +536,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Set at save time and carried across restarts so removePinnedLocation()
     // always deletes the right key regardless of the current runtime id.
     private String pinnedKey = null;
+    private String persistentInstanceId = com.group_finity.mascot.config.SavedMascotData.newId();
 
     /**
      * Increases with each tick of the timer.
@@ -573,38 +584,25 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public Mascot( final String imageSet )
     {
+        this(imageSet,null);
+    }
+
+    public Mascot( final String imageSet, final com.group_finity.mascot.config.SavedMascotData.Entry saved )
+    {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+        if(saved!=null) persistentInstanceId=saved.id();
         refreshScaleRenderMode( );
 
-        if(com.group_finity.mascot.image.FaceDefinition.forSet(imageSet)!=null
-            && java.nio.file.Files.isRegularFile(
-                java.nio.file.Path.of("img",imageSet,"conf","face-reactions.xml"))) {
-            var config=FACE_REACTION_CONFIGS.computeIfAbsent(imageSet, set -> {
-                try { return com.group_finity.mascot.image.FaceReactionEngine.load(
-                    java.nio.file.Path.of("img",set,"conf","face-reactions.xml")); }
-                catch(Exception e) {
-                    log.log(Level.WARNING,"Could not load face reactions for " + set,e);
-                    return new com.group_finity.mascot.image.FaceReactionEngine.Config(
-                        1000,8500,1800,3600,java.util.List.of());
-                }
-            });
-            faceReactionEngine=new com.group_finity.mascot.image.FaceReactionEngine(
-                config,new java.util.Random());
-        } else faceReactionEngine=null;
-
-
-        // Restore the image-set default. Pinned mascots may override this with
-        // their stable saved slot when Main calls setPinnedKey() after spawn.
-        restoreFacePreferences(null);
+        refreshFaceConfiguration();
 
         // Restore persisted dynamic scale for this image set, if any.
         try
         {
-            String saved = Main.getInstance( ).getProperties( )
+            String savedScale = Main.getInstance( ).getProperties( )
                 .getProperty( "Scale." + imageSet );
-            if( saved != null )
-                currentScale = Double.parseDouble( saved );
+            if( savedScale != null )
+                currentScale = Double.parseDouble( savedScale );
         }
         catch( NumberFormatException ignored ) { }
 
@@ -640,6 +638,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             }
         }
 
+        if(saved!=null) {
+            currentScale=saved.scale(currentScale);
+            manualOnly=saved.flag("manual",manualOnly);
+            floorEnabled=saved.flag("floor",floorEnabled);
+            tooltipEnabled=saved.flag("tooltip",tooltipEnabled);
+            assistantMode=saved.flag("assistant",assistantMode);
+            faceTrackingOverride=com.group_finity.mascot.image.FaceControl.source(saved.get("tracking"));
+        }
         log.log( Level.INFO, "Created a mascot ({0})", this );
 
         if( assistantMode ) com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, true );
@@ -1154,13 +1160,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( )
     {
-        if(isAnimating() && faceReactionEngine!=null && isFaceReactionsEnabled()) {
+        if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
+            faceReactionEngine.reset();
+            faceReactionExpression=null;
+        } else if(isAnimating() && faceReactionEngine!=null) {
             faceReactionExpression=faceReactionEngine.tick(System.currentTimeMillis(),()->
                 com.group_finity.mascot.image.FaceReactionEngine.sharedSensors(
                     System.currentTimeMillis(),()->new com.group_finity.mascot.image.FaceReactionEngine.Sensors(
                         environment.getCpuTemp(),environment.getCpuLoad(),
                         environment.getGpuLoad(),environment.getRamLoad())));
-        } else faceReactionExpression=null;
+        }
         if( isPreviewFrozen( ) && getBehavior( ) != null )
         {
             tickAmbientLighting( );
@@ -1731,7 +1740,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     final var faceDefinition=com.group_finity.mascot.image.FaceDefinition.forImage(getImage().getSourcePath());
                     final var colors=faceDefinition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : faceDefinition.colorProfile();
                     int colorStep = 0;
-                    FaceColorSource source = getEffectiveFaceColorSource();
+                    final var actionFace=getXmlFaceOverrides();
+                    final var reactionColor=faceReactionExpression!=null && faceReactionEngine!=null
+                        ? faceReactionEngine.activeColor() : null;
+                    final var choice=com.group_finity.mascot.image.FaceControl.color(faceDefaults,faceTrackingOverride,reactionColor,actionFace);
+                    FaceColorSource source=choice.fixed()!=null ? FaceColorSource.BLUE : FaceColorSource.valueOf(choice.source());
                     if( source != lastFaceColorSource )
                     {
                         lastFaceColorSource = source;
@@ -1760,13 +1773,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             ? colors.temperatureStep(smoothedFaceSensor)
                             : colors.usageStep(smoothedFaceSensor);
                     }
-                    int castColorStep=getActiveVisorBeamColorStep();
-                    if(castColorStep>=0)colorStep=castColorStep;
+                    java.awt.Color explicitColor=choice.fixed();
+                    var cast=getActiveVisorBeam();
+                    if(cast!=null) {
+                        colorStep=cast.getVisorColorStepOverride();
+                        explicitColor=cast.getVisorFaceColorOverride();
+                    }
                     lastRenderedFaceColorStep=colorStep;
-                    lastRenderedFaceColor=colors.colorAt(colorStep);
+                    lastRenderedFaceColor=explicitColor!=null ? explicitColor : colors.colorAt(colorStep);
                     displayImage = DynamicFace.variant(displayImage, getImage(),
-                        getEffectiveFaceExpression(), colorStep,
-                        DynamicFace.orientationHint(getImage()));
+                        com.group_finity.mascot.image.FaceControl.expression(faceDefaults,faceReactionExpression,actionFace), colorStep,
+                        DynamicFace.orientationHint(getImage()),explicitColor);
                 }
 
                 publishCollision( displayImage, bounds );
@@ -1968,6 +1985,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         log.log( Level.INFO, "destroy mascot ({0})", this );
         disposed = true;
+        if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
         com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
         if( debugWindow != null )
@@ -2200,46 +2218,23 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return behavior;
     }
 
-    /** Active XML action overrides take priority only for their lifetime.
-     * Nested actions inherit an outer Expression unless they specify another. */
-    private String getEffectiveFaceExpression( )
+    private com.group_finity.mascot.action.Action activeFaceAction()
     {
-        String result = faceReactionExpression!=null ? faceReactionExpression : faceExpression;
-        String xmlOverride=getXmlFaceExpressionOverride();
-        return xmlOverride!=null ? xmlOverride : result;
+        if(behavior instanceof com.group_finity.mascot.behavior.UserBehavior user) return user.getAction();
+        if(behavior instanceof com.group_finity.mascot.behavior.HoldLastStepBehavior hold) return hold.getAction();
+        if(behavior instanceof com.group_finity.mascot.behavior.TransitionBehavior transition) return transition.getAction();
+        return null;
     }
 
-    /** Only a visible sensor-triggered mood temporarily changes eye coloring;
-     * XML action expressions retain the user's usual eye-color choice. */
-    private FaceColorSource getEffectiveFaceColorSource()
+    /** Independent expression and color channels; deepest active override wins. */
+    private com.group_finity.mascot.image.FaceControl.Overrides getXmlFaceOverrides()
     {
-        if(faceReactionExpression==null || faceReactionEngine==null
-            || getXmlFaceExpressionOverride()!=null) return faceColorSource;
-        String sensor=faceReactionEngine.activeSensor();
-        if(sensor==null) return faceColorSource;
-        return switch(sensor) {
-            case "CPU_TEMP" -> FaceColorSource.CPU_TEMP;
-            case "CPU_USAGE" -> FaceColorSource.CPU_LOAD;
-            case "GPU_USAGE" -> FaceColorSource.GPU_LOAD;
-            case "RAM_USAGE" -> FaceColorSource.RAM_LOAD;
-            default -> faceColorSource;
-        };
-    }
-
-    private String getXmlFaceExpressionOverride()
-    {
-        String result=null;
-        if( !( behavior instanceof com.group_finity.mascot.behavior.UserBehavior user ) )
-            return result;
-        com.group_finity.mascot.action.Action active = user.getAction();
-        while( active != null )
-        {
-            if( active instanceof com.group_finity.mascot.action.ActionBase base )
-            {
-                String override = base.getFaceExpressionOverride();
-                if( override != null ) result = override;
-            }
-            active = active instanceof com.group_finity.mascot.action.ComplexAction complex
+        var result=com.group_finity.mascot.image.FaceControl.Overrides.EMPTY;
+        com.group_finity.mascot.action.Action active=activeFaceAction();
+        while(active!=null) {
+            if(active instanceof com.group_finity.mascot.action.ActionBase base)
+                result=result.with(base.getFaceExpressionOverride(),base.getFaceColorOverride());
+            active=active instanceof com.group_finity.mascot.action.ComplexAction complex
                 ? complex.getCurrentChildAction() : null;
         }
         return result;
@@ -2629,54 +2624,86 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public void setPinnedKey( String key )
     {
         pinnedKey = key;
-        if(key!=null) restoreFacePreferences(key);
+        String restoredId=com.group_finity.mascot.config.SavedMascotData.idForPin(key);
+        if(restoredId!=null) persistentInstanceId=restoredId;
     }
 
-    private void restoreFacePreferences(String slot)
+    com.group_finity.mascot.config.SavedMascotData.Entry savedData()
     {
-        var saved=com.group_finity.mascot.image.FacePreferences.read(
-            Main.getInstance().getProperties(),imageSet,slot);
-        faceExpression=saved.expression();
-        faceColorSource=FaceColorSource.valueOf(saved.colorSource());
+        java.util.Map<String,String> settings=new java.util.HashMap<>();
+        settings.put("scale",Double.toString(currentScale));
+        settings.put("manual",Boolean.toString(manualOnly));
+        settings.put("floor",Boolean.toString(floorEnabled));
+        settings.put("tooltip",Boolean.toString(tooltipEnabled));
+        settings.put("assistant",Boolean.toString(assistantMode));
+        settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
+        var props=Main.getInstance().getProperties();
+        settings.put("disabled",props.getProperty("DisabledBehaviours.mascot"+id,
+            props.getProperty("DisabledBehaviours.imageset."+imageSet,"")));
+        return new com.group_finity.mascot.config.SavedMascotData.Entry(persistentInstanceId,imageSet,settings);
     }
 
-    private void persistFacePreferences()
+    /** Remove only the location record; saved instance settings are independent. */
+    private void clearSavedPin()
     {
-        com.group_finity.mascot.image.FacePreferences.write(
-            Main.getInstance().getProperties(),imageSet,pinnedKey,
-            faceExpression,faceColorSource.name());
-        Main.getInstance().updateConfigFile();
+        if(pinnedKey!=null) {
+            var props=Main.getInstance().getProperties();
+            props.remove(pinnedKey);
+            com.group_finity.mascot.image.FacePreferences.removePinned(props,pinnedKey);
+        }
+        pinnedKey=null;
+        pinnedLocation=false;
     }
 
-    void selectFaceExpression(String expression)
+    /** Reload the destination pack's policy, clearing every previous form's transient state. */
+    private void refreshFaceConfiguration()
     {
-        String normalized=com.group_finity.mascot.image.DynamicFace.normalizeExpressionId(expression);
-        if(normalized==null) return;
-        faceExpression=normalized;
-        // A deliberate face choice wins until automatic reactions are re-enabled.
-        selectFaceReactionsEnabled(false);
-        persistFacePreferences();
+        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(imageSet);
+        faceDefaults=definition==null ? com.group_finity.mascot.image.FaceControl.DEFAULTS : definition.defaults();
+        // Instance tracking survives a transform; a pack without a face simply does not render it.
+        faceReactionEngine=null;
+        faceReactionExpression=null;
+        smoothedFaceSensor=Double.NaN;
+        nextFaceSensorSample=0;
+        lastFaceColorSource=FaceColorSource.valueOf(faceDefaults.colorSource());
+        lastRenderedFaceColorStep=0;
+        lastRenderedFaceColor=definition==null ? DynamicFace.heatColor(0) : definition.colorProfile().colorAt(0);
+        if(definition==null || !faceDefaults.automaticReactions()) return;
+        var file=java.nio.file.Path.of("img",imageSet,"conf","face-reactions.xml");
+        if(!java.nio.file.Files.isRegularFile(file)) return;
+        try {
+            var config=com.group_finity.mascot.image.FaceReactionEngine.loadCached(file);
+            if(!config.rules().isEmpty()) faceReactionEngine=new com.group_finity.mascot.image.FaceReactionEngine(config,new java.util.Random());
+        } catch(Exception e) {
+            log.log(Level.WARNING,"Could not load face reactions for " + imageSet,e);
+        }
     }
 
-    void selectFaceColorSource(FaceColorSource source)
+    boolean hasFaceReactions() { return faceReactionEngine!=null; }
+
+    String getFaceTrackingOverride() { return faceTrackingOverride; }
+
+    void selectFaceTracking(String choice)
     {
-        if(source==null) return;
-        faceColorSource=source;
-        persistFacePreferences();
+        String source=com.group_finity.mascot.image.FaceControl.source(choice);
+        if(choice!=null && source==null) return;
+        faceTrackingOverride=source;
+        // No reaction reset: the active action/reaction retains priority.
+        if(com.group_finity.mascot.config.SavedMascotData.enabled(Main.getInstance().getProperties(),imageSet))
+            Main.getInstance().updateConfigFile();
     }
 
     void selectFaceReactionsEnabled(boolean enabled)
     {
-        if(!enabled) faceReactionExpression=null;
         Main.getInstance().getProperties().setProperty(
-            "FaceReactions.imageset."+imageSet,Boolean.toString(enabled));
+            "AutomaticFaceReactions.imageset."+imageSet,Boolean.toString(enabled));
         Main.getInstance().updateConfigFile();
     }
 
     boolean isFaceReactionsEnabled()
     {
-        return Boolean.parseBoolean(Main.getInstance().getProperties().getProperty(
-            "FaceReactions.imageset."+imageSet,"true"));
+        return hasFaceReactions() && Boolean.parseBoolean(Main.getInstance().getProperties().getProperty(
+            "AutomaticFaceReactions.imageset."+imageSet,"true"));
     }
 
     /** Returns the name of the current UserBehavior, or null if unavailable. */
@@ -2705,12 +2732,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
         // Each mascot gets its own property slot keyed by its unique id so that
         // multiple pinned mascots (even of the same imageSet) coexist cleanly.
-        pinnedKey = "PinnedMascot." + id;
+        pinnedKey = com.group_finity.mascot.config.SavedMascotData.pinKey(persistentInstanceId);
         Main.getInstance( ).getProperties( ).setProperty( pinnedKey, entry );
-        // Save independent face preferences with the stable pin identity.
-        com.group_finity.mascot.image.FacePreferences.write(
-            Main.getInstance().getProperties(),imageSet,pinnedKey,
-            faceExpression,faceColorSource.name());
         Main.getInstance( ).updateConfigFile( );
     }
 
@@ -2719,20 +2742,26 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     public void removePinnedLocation( )
     {
-        // Use pinnedKey (the key that was actually written) rather than the
-        // current runtime id, which changes between sessions.
-        final String key = pinnedKey != null ? pinnedKey : "PinnedMascot." + id;
-        Main.getInstance( ).getProperties( ).remove( key );
-        com.group_finity.mascot.image.FacePreferences.removePinned(
-            Main.getInstance().getProperties(),key);
-        pinnedKey = null;
+        clearSavedPin();
         Main.getInstance( ).updateConfigFile( );
     }
 
     public void setImageSet( final String set )
     {
+        final boolean changed=!java.util.Objects.equals(imageSet,set);
         imageSet = set;
         refreshScaleRenderMode( );
+        if(changed) {
+            refreshFaceConfiguration();
+            if(pinnedKey!=null) {
+                var props=Main.getInstance().getProperties();
+                String previous=props.getProperty(pinnedKey);
+                if(previous!=null) {
+                    String[] pin=previous.split("\\|",-1);
+                    if(pin.length>=5) props.setProperty(pinnedKey,set+"||"+pin[2]+"|"+pin[3]+"|"+pin[4]);
+                }
+            }
+        }
     }
 
     private void refreshScaleRenderMode( )

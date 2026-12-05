@@ -51,6 +51,8 @@ public class TransitionBehavior implements Behavior
         return name;
     }
 
+    public Action getAction() { return action; }
+
     @Override
     public String toString( )
     {

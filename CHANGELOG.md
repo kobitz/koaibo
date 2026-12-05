@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Independent Save Data:** per-image-set saved populations and individual settings are independent of per-mascot location pins. Existing pinned eye-tracking preferences migrate.
+- **Individual face tracking:** choose a baseline sensor per mascot instance under Universal Behaviours; Save Data preserves it independently of other instances and temporary XML/reaction overrides.
+- **XML-driven dynamic faces:** mascot packs define their default expression, tracked sensor, action color overrides and ambient reaction rules. The experimental LED Face menu is replaced by an optional automatic face reactions toggle under Universal Behaviours. Transforms reload the destination face policy.
 - **Custom dynamic face colors:** mascot packs can configure source eye colors, detection thresholds, sensor palettes and ranges in `face.xml`; visor beams inherit the displayed face color. Frames without anchors respect the automatic detection opt-out.
 - **Smoother scaling on animated mascots:** any mascot pack can opt into exact-size rendering with `ScaleRenderExact="true"` on its `<Mascot>` XML root, keeping animated resizing and transformations smooth without hardcoded mascot names. Existing Campfire packs need this attribute in each form or a per-set settings override; other packs keep asynchronous rendering by default.
 - **Voice recognition recovers from a stuck server:** if speech recognition times out twice in a row, koaibo now restarts it instead of timing out on every later command.

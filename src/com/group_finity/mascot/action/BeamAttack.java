@@ -42,6 +42,9 @@ public final class BeamAttack extends Animate {
     public int getVisorColorStepOverride() {
         return visorStyle && visorTick>=0 ? visorColorStep : -1;
     }
+    public Color getVisorFaceColorOverride() {
+        return visorStyle && visorTick>=0 ? castFaceColor : null;
+    }
     public BeamAttack(ResourceBundle schema,List<Animation> animations,VariableMap variables){super(schema,animations,variables);}
     @Override public void init(Mascot mascot)throws VariableException{
         clearEffect();visorTick=-1;super.init(mascot);
@@ -49,6 +52,8 @@ public final class BeamAttack extends Animate {
         // Latch the exact palette used by the last rendered face, including auto reactions.
         visorColorStep=mascot.getLastRenderedFaceColorStep();
         castFaceColor=mascot.getLastRenderedFaceColor();
+        var authored=getFaceColorOverride();
+        if(authored!=null) castFaceColor=mascot.resolveFaceColorForCast(authored);
         profile=new BeamProfile(
             eval("BeamAperture",Number.class,62).doubleValue(),
             eval("BeamThickness",Number.class,5).doubleValue(),

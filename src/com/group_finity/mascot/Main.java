@@ -149,6 +149,8 @@ public class Main
     }
 
     private final Manager manager = new Manager( );
+    private volatile boolean savedInstancesReady;
+    private volatile boolean preservingSavedInstances=true;
     private ArrayList<String> imageSets = new ArrayList<String>( );
     private ConcurrentHashMap<String, Configuration> configurations = new ConcurrentHashMap<String, Configuration>( );
     private ConcurrentHashMap<String, ArrayList<String>> childImageSets = new ConcurrentHashMap<String, ArrayList<String>>( );
@@ -320,14 +322,12 @@ public class Main
                 setMascotInformationDismissed( imageSet );
                 updateConfigFile( );
             }
-            if( !hasPinnedMascots( imageSet ) )
-                createMascot( imageSet );
         }
 
-        // Restore any mascots that had "Save Location" pinned in a previous session.
-        // These spawn at their exact saved positions with their saved behavior.
-        restorePinnedMascots( );
-
+        restoreSavedInstances();
+        savedInstancesReady=true;
+        preservingSavedInstances=false;
+        updateConfigFile();
         getManager( ).start( );
         HotkeyManager.getInstance( ).init( getManager( ) );
         // Start the video area HTTP server so browser extensions can
@@ -902,6 +902,8 @@ public class Main
                                     // need to reload the shimeji as the images have rescaled
                                     boolean isExit = getManager( ).isExitOnLastRemoved( );
                                     getManager( ).setExitOnLastRemoved( false );
+                                    checkpointSavedInstances();
+                                    preservingSavedInstances=true;
                                     getManager( ).disposeAll( );
 
                                     // Wipe all loaded data
@@ -924,12 +926,8 @@ public class Main
                                         loadConfiguration( imageSet );
                                     }
 
-                                    // Create the first mascot
-                                    for( String imageSet : imageSets )
-                                    {
-                                        createMascot( imageSet );
-                                    }
-
+                                    restoreSavedInstances();
+                                    preservingSavedInstances=false;
                                     Main.this.getManager( ).setExitOnLastRemoved( isExit );
                                 }
                                 else
@@ -1400,14 +1398,14 @@ public class Main
                         if( getManager( ).isExitOnLastRemoved( ) )
                         {
                             getManager( ).setExitOnLastRemoved( false );
+                            checkpointSavedInstances();
+                            preservingSavedInstances=true;
                             getManager( ).disposeAll( );
                         }
                         else
                         {
-                            for( String imageSet : imageSets )
-                            {
-                                createMascot( imageSet );
-                            }
+                            restoreSavedInstances();
+                            preservingSavedInstances=false;
                             getManager( ).setExitOnLastRemoved( true );
                         }
                     }
@@ -1456,15 +1454,15 @@ public class Main
      */
     public void createMascot( String imageSet )
     {
+        createMascot(imageSet,null);
+    }
+
+    private void createMascot(String imageSet,com.group_finity.mascot.config.SavedMascotData.Entry saved)
+    {
         log.log( Level.INFO, "create a mascot" );
 
-        // Create one mascot
-        final Mascot mascot = new Mascot( imageSet );
-
-        // Restore saved per-imageSet disabled toggleable behaviours
-        String savedDisabled = properties.getProperty( "DisabledBehaviours.imageset." + imageSet );
-        if( savedDisabled != null && !savedDisabled.isEmpty( ) )
-            properties.setProperty( "DisabledBehaviours.mascot" + mascot.getId( ), savedDisabled );
+        final Mascot mascot = new Mascot( imageSet,saved );
+        restoreDisabledBehaviours(mascot,imageSet,saved);
 
         // Place the mascot at a random x position just above the top of the primary screen.
         final Rectangle primaryBounds = java.awt.GraphicsEnvironment
@@ -1517,14 +1515,17 @@ public class Main
                                   final int x, final int y, final boolean lookRight,
                                   final String pinnedPropertyKey )
     {
+        createMascotAt(imageSet,behaviorName,x,y,lookRight,pinnedPropertyKey,
+            com.group_finity.mascot.config.SavedMascotData.forPin(properties,pinnedPropertyKey,imageSet));
+    }
+
+    private void createMascotAt(String imageSet,String behaviorName,int x,int y,boolean lookRight,
+                                String pinnedPropertyKey,com.group_finity.mascot.config.SavedMascotData.Entry saved)
+    {
         log.log( Level.INFO, "Restoring pinned mascot ({0}) at ({1},{2})", new Object[]{ imageSet, x, y } );
 
-        final Mascot mascot = new Mascot( imageSet );
-
-        // Restore saved per-imageSet disabled toggleable behaviours
-        String savedDisabled = properties.getProperty( "DisabledBehaviours.imageset." + imageSet );
-        if( savedDisabled != null && !savedDisabled.isEmpty( ) )
-            properties.setProperty( "DisabledBehaviours.mascot" + mascot.getId( ), savedDisabled );
+        final Mascot mascot = new Mascot( imageSet,saved );
+        restoreDisabledBehaviours(mascot,imageSet,saved);
 
         mascot.setAnchor( new java.awt.Point( x, y ) );
         mascot.getEnvironment( ).tick( );
@@ -1569,6 +1570,74 @@ public class Main
         }
     }
 
+    /** Personal-filter reload is a replacement, not a dismissal. */
+    void reloadMascotForFilter(Mascot mascot) {
+        var data=mascot.savedData();
+        String key=com.group_finity.mascot.config.SavedMascotData.pinKey(data.id());
+        String pin=properties.getProperty(key);
+        boolean wasPreserving=preservingSavedInstances;
+        preservingSavedInstances=true;
+        try {
+            mascot.dispose();
+            loadConfiguration(data.imageSet());
+            if(pin!=null) {
+                String[] parts=pin.split("\\|",-1);
+                if(parts.length>=5 && parts[0].equals(data.imageSet())) {
+                    try {
+                        createMascotAt(data.imageSet(),parts[1],Integer.parseInt(parts[2]),Integer.parseInt(parts[3]),
+                            Boolean.parseBoolean(parts[4]),key,data);
+                        return;
+                    } catch(NumberFormatException ignored) { }
+                }
+            }
+            createMascot(data.imageSet(),data);
+        } finally {
+            preservingSavedInstances=wasPreserving;
+            updateConfigFile();
+        }
+    }
+
+    private void restoreDisabledBehaviours(Mascot mascot,String set,com.group_finity.mascot.config.SavedMascotData.Entry saved)
+    {
+        String disabled=saved==null?null:saved.get("disabled");
+        if(disabled==null) disabled=properties.getProperty("DisabledBehaviours.imageset."+set);
+        if(disabled!=null) properties.setProperty("DisabledBehaviours.mascot"+mascot.getId(),disabled);
+    }
+
+    public boolean isSaveDataEnabled(String set) {
+        return com.group_finity.mascot.config.SavedMascotData.enabled(properties,set);
+    }
+    public void setSaveDataEnabled(String set,boolean enabled) {
+        com.group_finity.mascot.config.SavedMascotData.setEnabled(properties,set,enabled);
+        updateConfigFile();
+    }
+    boolean preservingSavedInstances() { return preservingSavedInstances; }
+
+    private void checkpointSavedInstances() {
+        if(!savedInstancesReady || preservingSavedInstances) return;
+        java.util.List<com.group_finity.mascot.config.SavedMascotData.Entry> live=new java.util.ArrayList<>();
+        java.util.Set<String> loaded=new java.util.HashSet<>(configurations.keySet());
+        for(Mascot mascot:getManager().persistenceSnapshot()) {
+            loaded.add(mascot.getImageSet());
+            if(isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
+        }
+        com.group_finity.mascot.config.SavedMascotData.checkpoint(properties,loaded,live);
+    }
+
+    private void restoreSavedInstances() {
+        com.group_finity.mascot.config.SavedMascotData.migratePins(properties);
+        java.util.Set<String> pinIds=restorePinnedMascots();
+        for(String set:new java.util.ArrayList<>(configurations.keySet())) {
+            for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,pinIds))
+                createMascot(set,data);
+        }
+        for(String set:imageSets) {
+            if(!isSaveDataEnabled(set) && !hasPinnedMascots(set)) createMascot(set);
+        }
+        // The manager exits on an empty population; allow a selected pack to start normally.
+        if(getManager().persistenceSnapshot().isEmpty() && !imageSets.isEmpty()) createMascot(imageSets.get(0));
+    }
+
     /** Returns true if there is at least one saved PinnedMascot entry for the given imageSet. */
     private boolean hasPinnedMascots( final String imageSet )
     {
@@ -1585,8 +1654,9 @@ public class Main
      * Reads all "PinnedMascot.N" entries from properties and spawns each one at
      * its saved location. Called once at startup after configurations are loaded.
      */
-    private void restorePinnedMascots( )
+    private java.util.Set<String> restorePinnedMascots( )
     {
+        java.util.Set<String> restored=new java.util.HashSet<>();
         for( String key : new java.util.ArrayList<>( properties.stringPropertyNames( ) ) )
         {
             if( !key.startsWith( "PinnedMascot." ) ) continue;
@@ -1612,9 +1682,12 @@ public class Main
 
             // Only restore if we actually have a configuration loaded for this imageSet
             if( !configurations.containsKey( imageSet ) ) continue;
-
+            String stableId=com.group_finity.mascot.config.SavedMascotData.idForPin(key);
+            if(stableId==null) continue;
             createMascotAt( imageSet, behavior, x, y, lookRight, key );
+            restored.add(stableId);
         }
+        return restored;
     }
 
     private void loadLanguageBundle( )
@@ -1629,6 +1702,8 @@ public class Main
 
         boolean isExit = getManager( ).isExitOnLastRemoved( );
         getManager( ).setExitOnLastRemoved( false );
+        checkpointSavedInstances();
+        preservingSavedInstances=true;
         getManager( ).disposeAll( );
 
         // Load settings
@@ -1637,12 +1712,8 @@ public class Main
             loadConfiguration( imageSet );
         }
 
-        // Create the first mascot
-        for( String imageSet : imageSets )
-        {
-            createMascot( imageSet );
-        }
-
+        restoreSavedInstances();
+        preservingSavedInstances=false;
         getManager( ).setExitOnLastRemoved( isExit );
     }
     
@@ -1739,7 +1810,7 @@ public class Main
         if( list.size( ) > 0 )
             properties.setProperty( "DisabledBehaviours.mascot" + mascot.getId( ), list.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" ) );
         else
-            properties.remove( "DisabledBehaviours.mascot" + mascot.getId( ) );
+            properties.setProperty( "DisabledBehaviours.mascot" + mascot.getId( ), "" );
 
         // Re-derive the imageset key immediately so the setting persists on next launch.
         // A behaviour is disabled for the imageset only if ALL mascots of that set have it disabled.
@@ -1811,6 +1882,7 @@ public class Main
     {
         try
         {
+            checkpointSavedInstances();
             // Filter per-mascot runtime keys (e.g. Breeding.mascot3) out of the SAVED copy
             // only — they are transient and should never persist to disk. The live
             // Properties must keep them: DisabledBehaviours.mascotN is read back at
@@ -1873,11 +1945,15 @@ public class Main
         boolean isExit = Main.this.getManager( ).isExitOnLastRemoved( );
         Main.this.getManager( ).setExitOnLastRemoved( false );
 
-        for( String r : toRemove )
-            removeLoadedImageSet( r, toRetain );
-        
-        for( String a : toAdd )
-            addImageSet( a );
+        checkpointSavedInstances();
+        boolean wasPreserving=preservingSavedInstances;
+        preservingSavedInstances=true;
+        try {
+            for( String r : toRemove )
+                removeLoadedImageSet( r, toRetain );
+            for( String a : toAdd )
+                addImageSet( a );
+        } finally { preservingSavedInstances=wasPreserving; }
         
         Main.this.getManager( ).setExitOnLastRemoved( isExit );
     }
@@ -1963,12 +2039,33 @@ public class Main
         }
     }
     
+    private void spawnSelectedSet(String set) {
+        if(getManager().persistenceSnapshot().stream().anyMatch(m->m.getImageSet().equals(set))) return;
+        // A user explicitly selected this set; restore its copies and pins only.
+        java.util.Set<String> restored=new java.util.HashSet<>();
+        for(String key:properties.stringPropertyNames()) {
+            String id=com.group_finity.mascot.config.SavedMascotData.idForPin(key);
+            if(id==null) continue;
+            String[] pin=properties.getProperty(key,"").split("\\|",-1);
+            if(pin.length<5 || !pin[0].equals(set)) continue;
+            try {
+                createMascotAt(set,pin[1],Integer.parseInt(pin[2]),Integer.parseInt(pin[3]),Boolean.parseBoolean(pin[4]),key);
+                restored.add(id);
+            } catch(NumberFormatException ignored) { }
+        }
+        for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,restored)) {
+            createMascot(set,data);
+            restored.add(data.id());
+        }
+        if(restored.isEmpty()) createMascot(set);
+    }
+
     private void addImageSet( String imageSet )
     {
         if( configurations.containsKey( imageSet ) )
         {
             imageSets.add( imageSet );
-            createMascot( imageSet );
+            spawnSelectedSet( imageSet );
         }
         else
         {
@@ -1986,7 +2083,7 @@ public class Main
                     setMascotInformationDismissed( imageSet );
                     updateConfigFile( );
                 }
-                createMascot( imageSet );
+                spawnSelectedSet( imageSet );
             }
             else
             {
@@ -2028,6 +2125,8 @@ public class Main
 
     public void exit( )
     {
+        checkpointSavedInstances();
+        preservingSavedInstances=true;
         try
         {
             HotkeyManager.getInstance( ).shutdown( );

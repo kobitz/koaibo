@@ -118,10 +118,9 @@ final class MascotPopupMenu
             @Override
             public void actionPerformed( final ActionEvent e )
             {
-                // Clear any saved pin so a dismissed mascot doesn't respawn next launch.
-                if( m.pinnedLocation )
-                    m.removePinnedLocation( );
+                // Disposal removes the location; checkpoint excludes the dismissed instance.
                 m.dispose( );
+                Main.getInstance().updateConfigFile();
             }
         } );
 
@@ -450,6 +449,38 @@ final class MascotPopupMenu
         universalSubmenu.add( floorMenu );
         universalSubmenu.add( collisionMenu );
         universalSubmenu.add( lightingMenu );
+        if(com.group_finity.mascot.image.FaceDefinition.forSet(m.getImageSet())!=null) {
+            final JMenu trackingMenu=new JMenu("Default eye tracking");
+            final javax.swing.ButtonGroup trackingGroup=new javax.swing.ButtonGroup();
+            final String selected=m.getFaceTrackingOverride();
+            final javax.swing.JRadioButtonMenuItem authored=new javax.swing.JRadioButtonMenuItem(
+                "Mascot default",selected==null);
+            authored.addActionListener(e -> m.selectFaceTracking(null));
+            trackingGroup.add(authored);
+            trackingMenu.add(authored);
+            trackingMenu.addSeparator();
+            for(Mascot.FaceColorSource source:Mascot.FaceColorSource.values()) {
+                String label=switch(source) {
+                    case BLUE -> "Base palette color";
+                    case CPU_TEMP -> "CPU temperature";
+                    case CPU_LOAD -> "CPU usage";
+                    case GPU_LOAD -> "GPU usage";
+                    case RAM_LOAD -> "RAM usage";
+                };
+                final javax.swing.JRadioButtonMenuItem option=new javax.swing.JRadioButtonMenuItem(
+                    label,source.name().equals(selected));
+                option.addActionListener(e -> m.selectFaceTracking(source.name()));
+                trackingGroup.add(option);
+                trackingMenu.add(option);
+            }
+            universalSubmenu.add(trackingMenu);
+        }
+        if(m.hasFaceReactions()) {
+            javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
+                "Automatic face reactions",m.isFaceReactionsEnabled());
+            reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(reactionsMenu.isSelected()));
+            universalSubmenu.add(reactionsMenu);
+        }
 
         // Personal Filter submenu — lets users override the global filter for this imageSet
         final String imageSetFilterKey = "Filter.imageset." + m.getImageSet( );
@@ -484,14 +515,11 @@ final class MascotPopupMenu
                 // Clear cached images for this imageSet so they reload with the new filter
                 ImagePairs.removeAll( m.getImageSet( ) );
 
-                // Reload configuration and respawn
-                final String imageSet = m.getImageSet( );
+                // Reload configuration and replace this instance without discarding its settings.
                 final boolean isExit = Main.getInstance( ).getManager( ).isExitOnLastRemoved( );
                 Main.getInstance( ).getManager( ).setExitOnLastRemoved( false );
-                m.dispose( );
-                Main.getInstance( ).loadConfiguration( imageSet );
-                Main.getInstance( ).createMascot( imageSet );
-                Main.getInstance( ).getManager( ).setExitOnLastRemoved( isExit );
+                try { Main.getInstance().reloadMascotForFilter(m); }
+                finally { Main.getInstance( ).getManager( ).setExitOnLastRemoved( isExit ); }
             }
         };
 
@@ -549,77 +577,12 @@ final class MascotPopupMenu
         toolsMenu.addSeparator();
         toolsMenu.add( tooltipMenu );
         toolsMenu.add( saveLocationMenu );
+        final JCheckBoxMenuItem saveDataMenu=new JCheckBoxMenuItem("Save Data",
+            Main.getInstance().isSaveDataEnabled(m.getImageSet()));
+        saveDataMenu.setToolTipText("Save the number of copies and their individual settings for this image set");
+        saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
+        toolsMenu.add(saveDataMenu);
         toolsMenu.add( manualOnlyMenu );
-
-        // Face shape and sensor-driven eye color are independent per mascot.
-        if( com.group_finity.mascot.image.FaceDefinition.forSet(m.getImageSet())!=null )
-        {
-            final JMenu faceMenu = new JMenu( "LED Face (experimental)" );
-            final JMenu expressionMenu = new JMenu( "Expression" );
-            final javax.swing.ButtonGroup expressionGroup = new javax.swing.ButtonGroup();
-            for( com.group_finity.mascot.image.DynamicFace.Expression expression
-                : com.group_finity.mascot.image.DynamicFace.Expression.values() )
-            {
-                String label = switch(expression) {
-                    case ORIGINAL -> "Original animation expression";
-                    case NEUTRAL -> "Neutral";
-                    case HAPPY -> "Happy eyes";
-                    case SQUINT -> "Squint (> <)";
-                    case SLEEPY -> "Sleepy slits";
-                    case ANGRY -> "Angry";
-                    case SAD -> "Sad";
-                    case RELAXED -> "Relaxed / closed";
-                    case SURPRISED -> "Surprised";
-                    case WARNING -> "Exclamation (!)";
-                };
-                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
-                    label, m.faceExpression.equalsIgnoreCase(expression.name()) );
-                option.addActionListener(e -> m.selectFaceExpression(expression.name()));
-                expressionGroup.add(option);
-                expressionMenu.add(option);
-            }
-            for( com.group_finity.mascot.image.FaceExpressionLibrary.Template template
-                : com.group_finity.mascot.image.FaceExpressionLibrary.discover(m.getImageSet()) )
-            {
-                String id=template.id();
-                if(com.group_finity.mascot.image.DynamicFace.parseExpression(id)!=null) continue;
-                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
-                    template.label(), m.faceExpression.equalsIgnoreCase(id));
-                option.addActionListener(e -> m.selectFaceExpression(id));
-                expressionGroup.add(option);
-                expressionMenu.add(option);
-            }
-            final JMenu colorMenu = new JMenu( "Eye Color" );
-            final javax.swing.ButtonGroup colorGroup = new javax.swing.ButtonGroup();
-            for( Mascot.FaceColorSource source : Mascot.FaceColorSource.values() )
-            {
-                String label = switch(source) {
-                    case BLUE -> "Default blue";
-                    case CPU_TEMP -> "CPU temperature (50–78°C)";
-                    case CPU_LOAD -> "CPU usage (0–100%)";
-                    case RAM_LOAD -> "RAM usage (0–100%)";
-                    case GPU_LOAD -> "GPU usage (0–100%)";
-                };
-                javax.swing.JRadioButtonMenuItem option = new javax.swing.JRadioButtonMenuItem(
-                    label, m.faceColorSource == source );
-                option.addActionListener(e -> m.selectFaceColorSource(source));
-                colorGroup.add(option);
-                colorMenu.add(option);
-            }
-            faceMenu.add(expressionMenu);
-            faceMenu.add(colorMenu);
-            if(java.nio.file.Files.isRegularFile(java.nio.file.Path.of(
-                "img",m.getImageSet(),"conf","face-reactions.xml"))) {
-                javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
-                    "Automatic reactions (this mascot type)",m.isFaceReactionsEnabled());
-                reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(
-                    reactionsMenu.isSelected()));
-                faceMenu.addSeparator();
-                faceMenu.add(reactionsMenu);
-            }
-            toolsMenu.addSeparator();
-            toolsMenu.add(faceMenu);
-        }
 
         popup.add( toolsMenu );
         // Per-image-set sound-effect volume (0-100%) stays in the main menu.

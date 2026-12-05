@@ -15,7 +15,7 @@
 				<BehaviorReference Name="SitAndFaceMouse" Frequency="100"/>
 				<BehaviorReference Name="SitAndSpinHead" Frequency="1"/>
 				<BehaviorReference Name="SitWhileDanglingLegs" Frequency="1"/>
-				<BehaviorReference Name="JumpToCursor" Frequency="2" Toggleable="true"/>
+				<BehaviorReference Name="JumpToCursor" Frequency="2" />
 			</NextBehaviorList>
 		</Behavior>
 		
@@ -158,34 +158,34 @@
 		<Behavior Name="ScaleDown" Frequency="0"/>
 
 			
-<Behavior Name="JumpToCursor" Frequency="30" Toggleable="true" Condition="#{                 var dx = mascot.environment.cursor.x - mascot.anchor.x;                 var dy = mascot.anchor.y - mascot.environment.cursor.y;                 var dist = Math.sqrt(dx*dx + dy*dy);                 dist &lt;= 400             }"/>
+<Behavior Name="JumpToCursor" Frequency="30" Condition="#{                 var dx = mascot.environment.cursor.x - mascot.anchor.x;                 var dy = mascot.anchor.y - mascot.environment.cursor.y;                 var dist = Math.sqrt(dx*dx + dy*dy);                 dist &lt;= 400             }"/>
 	
-<Behavior Name="MoveLeft" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
+<Behavior Name="MoveLeft" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
 		</Behavior>
-<Behavior Name="MoveRight" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
+<Behavior Name="MoveRight" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
 		</Behavior>
-<Behavior Name="RunLeft" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
+<Behavior Name="RunLeft" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
 		</Behavior>
-<Behavior Name="RunRight" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
+<Behavior Name="RunRight" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
 		</Behavior>
-<Behavior Name="DashLeft" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
+<Behavior Name="DashLeft" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &gt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
 		</Behavior>
-<Behavior Name="DashRight" Frequency="5000" Toggleable="true" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
+<Behavior Name="DashRight" Frequency="5000" Condition="#{(function(){    var others = mascot.manager.getMascotList();    for(var i=0;i &lt; others.size();i++){     var o=others.get(i); if(o===mascot) continue;     var dx=o.anchor.x-mascot.anchor.x;     var dy=o.anchor.y-mascot.anchor.y;     if(Math.sqrt(dx*dx+dy*dy) &lt;= Math.round(64 * mascot.currentScale * scaling) &amp;&amp; dx &lt;=0) return true;    } return false;    })()    }">
 			<NextBehaviorList Add="false">
 				<BehaviorReference Name="ShortStandAfterAction" Frequency="1"/>
 			</NextBehaviorList>
@@ -194,8 +194,8 @@
 	
 		<Behavior Name="ShortStandAfterAction" Frequency="0" Hidden="true"/>
 	<Behavior Name="Sleep" Frequency="8" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="Happy" Frequency="15" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="Surprised" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="Confused" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="Curious" Frequency="12" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="SleepyFlatten" Frequency="7" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="ExcitedHappyBounce" Frequency="8" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="PeekAround" Frequency="8" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="CuriousTilt" Frequency="9" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="RollLeft" Frequency="6" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="RollRight" Frequency="6" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/><Behavior Name="HeadPat" Frequency="0" Hidden="true" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/>
-        <Behavior Name="VisorBeamAttack" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
-        <Behavior Name="VisorBeamEdge" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
-        <Behavior Name="VisorBeamMascot" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
+        <Behavior Name="VisorBeamAttack" Frequency="20" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
+        <Behavior Name="VisorBeamEdge" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
+        <Behavior Name="VisorBeamMascot" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
     </BehaviorList>
 </Mascot>
