@@ -64,6 +64,32 @@ public final class ScalableNativeImageTest
         check( finalSize.getSize( ).height == 53, "latest requested scale built" );
         check( source.getSize( ).width == 32, "source image kept intact" );
 
+        // getExact: the opt-in foreground path (Campfire and ScaleRenderExact image sets).
+        BufferedImage frameA = new BufferedImage( 128, 128, BufferedImage.TYPE_INT_ARGB_PRE );
+        BufferedImage frameB = new BufferedImage( 128, 128, BufferedImage.TYPE_INT_ARGB_PRE );
+        frameB.setRGB( 60, 60, 0xffff8800 );
+        MascotImage poseA = new MascotImage( frameA, new Point( 64, 128 ) );
+        MascotImage poseB = new MascotImage( frameB, new Point( 64, 128 ) );
+        ScalableNativeImage exactA = new ScalableNativeImage( poseA );
+        ScalableNativeImage exactB = new ScalableNativeImage( poseB );
+        check( exactA.getExact( 1.0 ) == poseA, "scale 1 returns the source untouched" );
+        check( exactA.getExact( Double.NaN ) == poseA, "non-finite scale falls back to the source" );
+        MascotImage a = exactA.getExact( 1.337 );
+        MascotImage b = exactB.getExact( 1.337 );
+        check( a.getSize( ).width == 171 && a.getSize( ).height == 171, "rounded to the nearest output pixel" );
+        check( b.getSize( ).equals( a.getSize( ) ) && b.getCenter( ).equals( a.getCenter( ) ),
+            "every pose gets the same size and anchor at the same scale" );
+        check( a.getCenter( ).equals( new Point( 86, 171 ) ), "anchor follows the exact scale" );
+        check( exactA.getExact( 1.337 ) == a, "same scale reuses the cached image" );
+        check( exactA.getExact( 1.3375 ) == a, "scales within the same pixel share one image" );
+        MascotImage second = exactA.getExact( 1.5 );
+        check( second.getSize( ).width == 192, "second scale built" );
+        check( exactA.getExact( 1.337 ) == a, "two entries are kept" );
+        exactA.getExact( 1.8 );
+        check( exactA.getExact( 1.5 ) == second, "the newest earlier scale survives a third scale" );
+        check( exactA.getExact( 1.337 ) != a, "the earliest-built scale is evicted after a third scale" );
+        check( poseA.getSize( ).width == 128, "source image kept intact" );
+
         System.out.println( "ScalableNativeImageTest: " + checks + "/" + checks + " passed" );
     }
 }
