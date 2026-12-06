@@ -1,7 +1,7 @@
 @echo off
 :: Builds dist\koaibo-Setup-<version>.exe. Usage: installer\build-installer.bat [version] [test]   ("test" = throwaway TEST installer, see below)
-:: Prerequisites: a finished Release build in your install folder (run Build.bat -> [1] first, so
-:: koaibo.exe / koaibo.jar are fresh) and Inno Setup 6.3+ (https://jrsoftware.org/isinfo.php).
+:: See TECHNICAL.md (Building) for release support inputs and upgrade testing.
+:: Prerequisites: run stage-binaries.ps1 after a tested Ant build; install Inno Setup 6.3+.
 setlocal
 set "EXTRA="
 if /i "%~2"=="test" set "EXTRA=-Test"

@@ -8,20 +8,15 @@ param(
     [switch]$BundleJre            # old behaviour: ship jre\ inside the installer (big, works offline)
 )
 $ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility') -ErrorAction Stop
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = Split-Path -Parent $here
 if (-not $ImgSource) { $ImgSource = Join-Path $repo "img" }
 if (-not (Test-Path $ImgSource)) { throw "Mascot source folder not found: $ImgSource" }
 
-# --- locate the install folder (INSTALL_DIR in the gitignored Build.local.bat) -------------------
-if (-not $InstallDir) {
-    $local = Join-Path $repo "Build.local.bat"
-    if (Test-Path $local) {
-        $m = Select-String -Path $local -Pattern '^\s*set\s+"?INSTALL_DIR=([^"]+)"?' | Select-Object -First 1
-        if ($m) { $InstallDir = $m.Matches[0].Groups[1].Value.Trim() }
-    }
-}
-if (-not $InstallDir -or -not (Test-Path $InstallDir)) { throw "Install folder not found. Set INSTALL_DIR in Build.local.bat or pass -InstallDir." }
+# Stage a matched release pair independently of any personal installation.
+if (-not $InstallDir) { $InstallDir = Join-Path $repo "dist\release-input" }
+& (Join-Path $here "check-binary-pair.ps1") -Directory $InstallDir
 Write-Host "Build output (exe/jar) from: $InstallDir"
 Write-Host "Clean conf\ and mascot sets from: $repo"
 
@@ -33,9 +28,50 @@ if (-not $Iscc) {
 }
 if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from https://jrsoftware.org/isinfo.php" }
 
+# Resolve every input before touching an existing bundle. Release-owned scripts
+# and native dependencies come from an explicitly prepared distribution stage.
+$required = @('koaibo.exe','koaibo.jar','Setup.bat','Admin.bat','Debug.bat','TempSensor.exe',
+    'whisper_prompt.txt','README.txt','LibreHardwareMonitorLib.dll','sensors.dll',
+    'libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll','JNativeHook.x86_64.dll')
+$inputs = foreach ($f in $required) {
+    $path = Join-Path $InstallDir $f
+    if (!(Test-Path -LiteralPath $path -PathType Leaf) -or !(Get-Item -LiteralPath $path).Length) {
+        throw "Missing required release support file: $f"
+    }
+    $path
+}
+foreach ($f in 'whisper_server.py','shimeji-video-tracker.xpi','conf\settings.properties','img\icon.ico') {
+    if (!(Test-Path -LiteralPath (Join-Path $repo $f) -PathType Leaf)) { throw "Missing required repository input: $f" }
+}
+if ($BundleJre -and !(Test-Path -LiteralPath (Join-Path $InstallDir 'jre\bin\javaw.exe'))) { throw 'Missing bundled Java runtime.' }
+$sets = Get-Content (Join-Path $here "mascots.txt") | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") }
+$waves = New-Object System.Collections.Generic.HashSet[string]
+foreach ($s in $sets) {
+    $src = Join-Path $ImgSource $s
+    if (!(Test-Path -LiteralPath $src -PathType Container)) { throw "Missing release mascot set: $s" }
+    foreach ($xml in Get-ChildItem -LiteralPath $src -Recurse -Filter *.xml -File) {
+        [regex]::Matches([IO.File]::ReadAllText($xml.FullName), '/([^"/\\<>]+\.wav)') | ForEach-Object { [void]$waves.Add($_.Groups[1].Value) }
+    }
+}
+$sounds = foreach ($w in $waves) {
+    $p = Join-Path $repo "sound\$w"
+    if (!(Test-Path -LiteralPath $p -PathType Leaf)) { $p = Join-Path $InstallDir "sound\$w" }
+    if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Missing referenced sound: $w" }
+    $p
+}
+
 $dist = Join-Path $repo "dist"
 $out = Join-Path $dist "bundle"
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+if (Test-Path $out) {
+    $existing = Get-Item -LiteralPath $out
+    $inputPath = (Resolve-Path -LiteralPath $InstallDir).Path.TrimEnd('\') + '\'
+    if ($existing.FullName -ne (Join-Path $repo 'dist\bundle') -or
+        ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $inputPath.StartsWith($existing.FullName + '\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw "Unsafe bundle output or overlapping staging directory: $out"
+    }
+    Remove-Item -LiteralPath $existing.FullName -Recurse -Force
+}
 New-Item -ItemType Directory -Path $out | Out-Null
 
 function Copy-Tree($src, $dst, [string[]]$xf = @(), [string[]]$xd = @()) {
@@ -53,15 +89,9 @@ function Copy-Tree($src, $dst, [string[]]$xf = @(), [string[]]$xd = @()) {
 $scrubFiles = @("memory.json", "memory.json.bak", "*.bak", "*.log", "*.log.*", "chat.log", "relationship_journal.txt", "driveindex.txt", "driveembed.txt", "claude history.txt", "api.properties", "agent-*.tsv", "*- Copy*", "Thumbs.db", "desktop.ini")
 
 # --- allowlist: top-level files ------------------------------------------------------------------
-$required = @("koaibo.exe", "koaibo.jar")
-$optional = @("TempSensor.exe", "whisper_server.py", "whisper_prompt.txt", "Setup.bat", "Admin.bat", "Debug.bat", "shimeji-video-tracker.xpi", "README.txt")
-foreach ($f in $required) { if (-not (Test-Path (Join-Path $InstallDir $f))) { throw "Missing required file in install folder: $f (run Build.bat -> [1] Release first)" } Copy-Item (Join-Path $InstallDir $f) $out }
-foreach ($f in $optional) {
-    $p = Join-Path $repo $f                                # the repo copy wins (source of truth)
-    if (-not (Test-Path $p)) { $p = Join-Path $InstallDir $f }   # support files that only live in the install folder
-    if (Test-Path $p) { Copy-Item $p $out } else { Write-Warning "Not found (skipped): $f" }
-}
-Get-ChildItem $InstallDir -Filter *.dll -File | ForEach-Object { Copy-Item $_.FullName $out }   # MinGW runtime DLLs
+Copy-Item -LiteralPath $inputs -Destination $out
+Copy-Item -LiteralPath (Join-Path $repo 'whisper_server.py'),(Join-Path $repo 'shimeji-video-tracker.xpi') -Destination $out
+& (Join-Path $here "check-binary-pair.ps1") -Directory $out
 
 # --- allowlist: folders ---------------------------------------------------------------------------
 if ($BundleJre) {
@@ -75,24 +105,14 @@ Copy-Tree (Join-Path $repo "conf") (Join-Path $out "conf") ($scrubFiles + @("set
 $imgOut = Join-Path $out "img"; New-Item -ItemType Directory -Path $imgOut | Out-Null
 # loose files in img\: icons only (the personal install keeps zips and scratch files here)
 Get-ChildItem $ImgSource -File | Where-Object { $_.Extension -in @(".ico", ".png") } | ForEach-Object { Copy-Item $_.FullName $imgOut }
-$sets = Get-Content (Join-Path $here "mascots.txt") | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") }
-$waves = New-Object System.Collections.Generic.HashSet[string]
 foreach ($s in $sets) {
     $src = Join-Path $ImgSource $s
-    if (-not (Test-Path $src)) { Write-Warning "Mascot set not found (skipped): $s  (put a clean copy in $src)"; continue }
     & (Join-Path $here "copy-mascots.ps1") -Source $src -Dest (Join-Path $imgOut $s) -Single
-    Get-ChildItem $src -Recurse -Filter *.xml -File | ForEach-Object {
-        [regex]::Matches((Get-Content $_.FullName -Raw), '/([^"/\\<>]+\.wav)') | ForEach-Object { [void]$waves.Add($_.Groups[1].Value) }
-    }
     Write-Host "  + $s"
 }
 # --- sound: only what the included mascots reference -----------------------------------------------
 $soundOut = Join-Path $out "sound"; New-Item -ItemType Directory -Path $soundOut | Out-Null
-foreach ($w in $waves) {
-    $p = Join-Path $repo "sound\$w"
-    if (-not (Test-Path $p)) { $p = Join-Path $InstallDir "sound\$w" }
-    if (Test-Path $p) { Copy-Item $p $soundOut } else { Write-Warning "Sound referenced but missing: $w" }
-}
+foreach ($p in $sounds) { Copy-Item -LiteralPath $p -Destination $soundOut }
 
 # --- settings: the repo's conf\settings.properties is the default; the app reads/writes conf\settings.properties ----
 # Shipped as settings.default.properties; the installer puts it at {app}\conf\settings.properties only if none exists yet.
