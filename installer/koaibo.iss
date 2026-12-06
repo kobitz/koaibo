@@ -1,6 +1,4 @@
-; Inno Setup 6.3+ script for the koaibo installer. Build with installer\build-installer.bat
-; (it assembles a clean bundle first), or by hand:
-;   ISCC.exe /DAppVersion=2.1.1 /DSourceDir=..\dist\bundle /DJreUrl=<zip url> /DJreSha256=<sha256> installer\koaibo.iss
+; Follow TECHNICAL.md (Building) to validate the release stage and generate the file list before compiling.
 ; With /DJreUrl the installer downloads the Java runtime (SHA-256 verified) into {app}\jre instead of
 ; the bundle carrying it. Without /DJreUrl the bundle must already contain jre\ (offline installer).
 
@@ -64,7 +62,9 @@ LicenseFile=..\LICENSE
 SetupIconFile={#SourceDir}\img\icon.ico
 UninstallDisplayIcon={app}\koaibo.exe
 UninstallDisplayName={#DisplayName}
-CloseApplications=yes
+; Replace pre-foundation uninstall logs, which contained a global image-name kill.
+UninstallLogMode=overwrite
+CloseApplications=no
 RestartApplications=no
 
 [Languages]
@@ -81,9 +81,15 @@ Name: "startupicon"; Description: "Start koaibo when I sign in to Windows"; Grou
 
 [Files]
 ; Everything except the default settings: reinstalling/upgrading must never clobber the user's settings.
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "settings.default.properties"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "settings.default.properties,\conf\*,\img\*,\sound\*,shipped.sha256"; Flags: recursesubdirs createallsubdirs ignoreversion
 ; The app reads and writes conf\settings.properties; the bundled default is only installed when none exists.
 Source: "{#SourceDir}\settings.default.properties"; DestDir: "{app}\conf"; DestName: "settings.properties"; Flags: onlyifdoesntexist uninsneveruninstall
+
+Source: "{#SourceDir}\shipped.sha256"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "plan-assets.ps1"; Flags: dontcopy
+#include "..\dist\assets.iss"
+; Written after the managed files. The next upgrade compares against this release.
+Source: "{tmp}\next.sha256"; DestDir: "{app}"; DestName: "shipped.sha256"; Flags: external ignoreversion
 
 [Icons]
 ; WorkingDir matters: the app resolves img/, conf/ and settings relative to its working directory.
@@ -103,10 +109,105 @@ Filename: "{app}\Setup.bat"; Description: "Set up AI features now (downloads Oll
 Type: filesandordirs; Name: "{app}\jre"
 Type: filesandordirs; Name: "{app}\jre-tmp"
 
-[UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM koaibo.exe"; Flags: runhidden; RunOnceId: "KillKoaibo"
-
 [Code]
+var
+  Held: TStringList;
+  ReviewDir: String;
+
+function StopLocalProcess(AppDir: String): Boolean;
+var
+  rc: Integer;
+begin
+  if not DirExists(AppDir) then begin Result := True; Exit; end;
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "$env:PSModulePath=Join-Path $PSHOME ''Modules''; $ErrorActionPreference=''Stop''; ' +
+    '$root=(Get-Location).Path; $native=@((Join-Path $root ''koaibo.exe''),(Join-Path $root ''TempSensor.exe'')); ' +
+    '$jvm=@((Join-Path $root ''jre\bin\java.exe''),(Join-Path $root ''jre\bin\javaw.exe'')); ' +
+    'foreach($p in @(Get-Process -Name koaibo,TempSensor,java,javaw -ErrorAction SilentlyContinue)) {' +
+    '$image=$p.Path; $stop=$image -in $native; if($image -in $jvm){' +
+    '$cmd=(Get-CimInstance Win32_Process -Filter (''ProcessId=''+$p.Id)).CommandLine; ' +
+    'if($cmd -match ''\s-jar\s+(.+)$''){ $jar=$Matches[1].Trim().Trim([char]34); ' +
+    '$stop=$jar -in @(''koaibo.jar'',''koaibo.exe'',(Join-Path $root ''koaibo.jar''),(Join-Path $root ''koaibo.exe'')) }}; ' +
+    'if($stop -and !$p.HasExited){$p.Kill();$p.WaitForExit()} }; exit 0"',
+    AppDir, SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := StopLocalProcess(ExpandConstant('{app}'));
+  if not Result then MsgBox('Close koaibo in this installation and retry.', mbError, MB_OK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  rc, suffix: Integer;
+  base: String;
+  detail: AnsiString;
+begin
+  Result := '';
+  if not StopLocalProcess(ExpandConstant('{app}')) then begin
+    Result := 'Close koaibo in this installation and retry.'; Exit;
+  end;
+  ExtractTemporaryFile('plan-assets.ps1');
+  ExtractTemporaryFile('shipped.sha256');
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{tmp}\plan-assets.ps1') + '" -App "' + ExpandConstant('{app}') +
+    '" -Incoming "' + ExpandConstant('{tmp}\shipped.sha256') + '"',
+    ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, rc) or (rc <> 0) then begin
+    Result := 'Could not verify the existing asset inventory. Upgrade stopped.';
+    if LoadStringFromFile(ExpandConstant('{tmp}\asset-error.txt'), detail) then Result := Result + ' ' + String(detail);
+    Exit;
+  end;
+  Held := TStringList.Create;
+  Held.LoadFromFile(ExpandConstant('{tmp}\held.txt'));
+  Held.Sorted := True;
+  base := ExpandConstant('{app}\koaibo-updates\{#AppVersion}');
+  ReviewDir := base;
+  suffix := 0;
+  while DirExists(ReviewDir) or FileExists(ReviewDir) do begin
+    suffix := suffix + 1;
+    ReviewDir := base + '-' + IntToStr(suffix);
+  end;
+  if Held.Count > 0 then begin
+    Log('Customized files retained. Incoming replacements: ' + ReviewDir);
+    SuppressibleMsgBox('Local changes were found. Customized mascot sets will stay together. ' +
+      'Review complete incoming sets and other replacements in ' + ReviewDir,
+      mbInformation, MB_OK, IDOK);
+  end;
+end;
+
+function AssetRoot(Name: String): String;
+begin
+  Result := ExpandConstant('{app}');
+  if Held <> nil then
+    if Held.IndexOf(Name) >= 0 then Result := ReviewDir;
+end;
+
+procedure RetireUnmodifiedFiles;
+var
+  lines: TStringList;
+  i: Integer;
+  p, line, backup: String;
+begin
+  lines := TStringList.Create;
+  try
+    lines.LoadFromFile(ExpandConstant('{tmp}\retired.txt'));
+    for i := 0 to lines.Count - 1 do begin
+      line := lines[i];
+      p := ExpandConstant('{app}\') + Copy(line, 66, Length(line));
+      if FileExists(p) then
+        if CompareText(GetSHA256OfFile(p), Copy(line, 1, 64)) = 0 then
+          begin
+            backup := ReviewDir + '\retired\' + Copy(line, 66, Length(line));
+            if not ForceDirectories(ExtractFileDir(backup)) or not RenameFile(p, backup) then
+              RaiseException('Unable to archive old shipped file: ' + p);
+          end;
+    end;
+  finally
+    lines.Free;
+  end;
+end;
 
 // ---- Java runtime: downloaded at install time (keeps the installer small) -----------------------------
 // Skipped when {app}\jre\bin\javaw.exe already exists (upgrade, or an offline installer that bundles it).
@@ -146,7 +247,7 @@ begin
     DownloadTemporaryFile('{#JreUrl}', 'jre.zip', '{#JreSha256}', @OnJreProgress);
     zip := ExpandConstant('{tmp}\jre.zip');
     WizardForm.StatusLabel.Caption := 'Unpacking the Java runtime...';
-    cmd := '-NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath ' + PsQuote(zip) +
+    cmd := '-NoProfile -ExecutionPolicy Bypass -Command "$env:PSModulePath=Join-Path $PSHOME ''Modules''; Expand-Archive -LiteralPath ' + PsQuote(zip) +
            ' -DestinationPath ' + PsQuote(tmpDir) + ' -Force; ' +
            '$d = Get-ChildItem -LiteralPath ' + PsQuote(tmpDir) + ' -Directory | Select-Object -First 1; ' +
            'Move-Item -LiteralPath $d.FullName -Destination ' + PsQuote(jreDir) + '; ' +
@@ -165,7 +266,10 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then InstallJre;
+  if CurStep = ssPostInstall then begin
+    RetireUnmodifiedFiles;
+    InstallJre;
+  end;
 end;
 
 // Settings, memories and chat history are the user's data: keep them unless asked.

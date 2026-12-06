@@ -154,6 +154,21 @@ if (-not $BundleJre) {
     $isccArgs += "/DJreSha256=$($pkg.checksum)"
 }
 
+# Inno embeds the same source once, even when a customized file is routed to
+# a separate review directory. Use compiler-generated, literal relative paths.
+$managed = Get-ChildItem (Join-Path $out 'img'),(Join-Path $out 'conf'),(Join-Path $out 'sound') -Recurse -File
+$manifest = foreach ($file in $managed) {
+    $relative = $file.FullName.Substring($out.Length + 1)
+    if ($relative -match '[{}";''\x00-\x1f]') { throw "Unsupported installer asset name: $relative" }
+    "$((Get-FileHash -LiteralPath $file.FullName).Hash) $relative"
+}
+[IO.File]::WriteAllLines((Join-Path $out 'shipped.sha256'),[string[]]$manifest,(New-Object Text.UTF8Encoding($true)))
+$entries = foreach ($file in $managed) {
+    $relative = $file.FullName.Substring($out.Length + 1)
+    $dir = Split-Path -Parent $relative
+    "Source: ""{#SourceDir}\$relative""; DestDir: ""{code:AssetRoot|$relative}\$dir""; Flags: ignoreversion uninsneveruninstall"
+}
+[IO.File]::WriteAllLines((Join-Path $dist 'assets.iss'),[string[]]$entries,(New-Object Text.UTF8Encoding($true)))
 # --- compile -----------------------------------------------------------------------------------------
 & $Iscc @isccArgs (Join-Path $here "koaibo.iss")
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed." }
