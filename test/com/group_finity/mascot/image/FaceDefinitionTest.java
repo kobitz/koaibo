@@ -1,5 +1,7 @@
 package com.group_finity.mascot.image;
 
+import static com.group_finity.mascot.shop.KoaiboFrames.name;
+
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -13,8 +15,8 @@ public final class FaceDefinitionTest {
     public static void main(String[] args) throws Exception {
         FaceDefinition koaibo=FaceDefinition.forSet("koaibo");
         check(koaibo!=null,"bundled face.xml exists");
-        check(koaibo.frame("shime123.png").rotation()==-120,"rolling hint in XML");
-        check(DynamicFace.orientationHintForFrame(koaibo,"shime49.png",true)==-90,"mirrored wall orientation");
+        check(koaibo.frame(name(123)).rotation()==-120,"rolling hint in XML");
+        check(DynamicFace.orientationHintForFrame(koaibo,name(49),true)==-90,"mirrored wall orientation");
 
         var directory=Files.createTempDirectory("face-definition-test-");
         var file=directory.resolve("face.xml");

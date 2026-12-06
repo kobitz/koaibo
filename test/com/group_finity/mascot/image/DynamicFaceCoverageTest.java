@@ -1,5 +1,7 @@
 package com.group_finity.mascot.image;
 
+import static com.group_finity.mascot.shop.KoaiboFrames.name;
+
 import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
@@ -8,7 +10,7 @@ import javax.imageio.ImageIO;
 public final class DynamicFaceCoverageTest {
     private static final FaceDefinition FIXTURE=FaceDefinition.forSet("koaibo");
     private static int hint(int number,boolean flipped) {
-        return DynamicFace.orientationHintForFrame(FIXTURE,"shime"+number+".png",flipped);
+        return DynamicFace.orientationHintForFrame(FIXTURE,name(number),flipped);
     }
     public static void main(String[] args) throws Exception {
         if(hint(8,false)!=180
@@ -20,7 +22,7 @@ public final class DynamicFaceCoverageTest {
             throw new AssertionError("unexpected ceiling/wall/roll orientation hint");
         int checked=0,failed=0,spill=0,untinted=0;
         for(int number=1;number<=131;number++) {
-            BufferedImage original=ImageIO.read(new File("img/koaibo/shime"+number+".png"));
+            BufferedImage original=ImageIO.read(new File("img/koaibo/" + name(number)));
             if(original==null) throw new AssertionError("missing shime"+number);
             BufferedImage tinted=DynamicFace.recolorOriginal(original, DynamicFace.heatColor(28));
             int hint=hint(number,false);

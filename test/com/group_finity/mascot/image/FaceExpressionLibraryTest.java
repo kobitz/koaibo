@@ -1,5 +1,7 @@
 package com.group_finity.mascot.image;
 
+import static com.group_finity.mascot.shop.KoaiboFrames.name;
+
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
@@ -24,9 +26,9 @@ public final class FaceExpressionLibraryTest {
 
         final FaceDefinition fixture=FaceDefinition.forSet("koaibo");
         for(int frame:new int[]{1,8,19,49,119,123,126}) {
-            BufferedImage src=ImageIO.read(new File("img/koaibo/shime"+frame+".png"));
+            BufferedImage src=ImageIO.read(new File("img/koaibo/" + name(frame)));
             BufferedImage rendered=DynamicFace.recolorOriented(src,null,heart,
-                DynamicFace.heatColor(28),DynamicFace.orientationHintForFrame(fixture,"shime"+frame+".png",false));
+                DynamicFace.heatColor(28),DynamicFace.orientationHintForFrame(fixture,name(frame),false));
             int changed=0;
             for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
                 if(src.getRGB(x,y)>>>24==0 && rendered.getRGB(x,y)>>>24!=0)
@@ -44,9 +46,9 @@ public final class FaceExpressionLibraryTest {
                 expression.name().toLowerCase(java.util.Locale.ROOT));
             if(template==null) throw new AssertionError("missing built-in template "+expression);
             for(int frame=1;frame<=131;frame++) {
-                BufferedImage src=ImageIO.read(new File("img/koaibo/shime"+frame+".png"));
+                BufferedImage src=ImageIO.read(new File("img/koaibo/" + name(frame)));
                 BufferedImage result=DynamicFace.recolorOriented(src,expression,template,
-                    DynamicFace.heatColor(0),DynamicFace.orientationHintForFrame(fixture,"shime"+frame+".png",false));
+                    DynamicFace.heatColor(0),DynamicFace.orientationHintForFrame(fixture,name(frame),false));
                 for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++)
                     if(src.getRGB(x,y)>>>24==0 && result.getRGB(x,y)>>>24!=0)
                         throw new AssertionError("built-in PNG escaped sprite: "+expression+" "+frame);

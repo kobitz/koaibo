@@ -1,5 +1,7 @@
 package com.group_finity.mascot.image;
 
+import static com.group_finity.mascot.shop.KoaiboFrames.name;
+
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -58,7 +60,7 @@ public final class DynamicFaceTest {
         check(DynamicFace.usageStep(-1) == 0, "unavailable sensor stays blue");
 
         for(int frame : new int[] {1, 2, 3, 4, 25, 26, 27, 28, 29, 30, 31}) {
-            BufferedImage original = ImageIO.read(new File("img/koaibo/shime" + frame + ".png"));
+            BufferedImage original = ImageIO.read(new File("img/koaibo/" + name(frame)));
             BufferedImage cool = DynamicFace.recolor(original, DynamicFace.Expression.NEUTRAL,
                 DynamicFace.heatColor(0));
             BufferedImage hot = DynamicFace.recolor(original, DynamicFace.Expression.WARNING,
