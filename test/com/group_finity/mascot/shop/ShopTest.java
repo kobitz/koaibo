@@ -82,8 +82,7 @@ public final class ShopTest
         for( final ShopEntry x : all ) allLinkWithThumb &= x.mode == ShopEntry.Mode.LINK && x.previewUrl.startsWith( "https://cachomon.com/thumbnails/" ) && x.pageUrl.startsWith( "https://cachomon.com/" );
         eq( "all link-mode with thumbnails", true, allLinkWithThumb );
         final Path conf = java.nio.file.Paths.get( "conf", "shop_catalog.json" );
-        if( Files.exists( conf ) )
-            eq( "built-in catalog matches conf file", new String( Files.readAllBytes( conf ), "UTF-8" ), ShopDefaults.CATALOG );
+        eq( "built-in catalog matches conf file", Files.readString( conf ).replace( "\r\n", "\n" ), ShopDefaults.CATALOG );
 
         final Path root = Files.createTempDirectory( "shoptest" );
         final Path img = root.resolve( "img" );
@@ -114,9 +113,12 @@ public final class ShopTest
             img, "Legacy" ) );
         eq( "legacy assets retained", true, Files.exists( img.resolve( "Legacy/conf/actions.xml" ) )
             && Files.exists( img.resolve( "Legacy/shime1.png" ) ) );
-        eq( "bundled programs skipped", false, Files.exists( img.resolve( "Legacy/lib/jna.jar" ) )
-            || Files.exists( img.resolve( "Legacy/Shimeji.exe" ) ) || Files.exists( img.resolve( "Legacy/run.BAT" ) )
-            || Files.exists( img.resolve( "Legacy/lib/hidden.DLL. " ) ) );
+        try( var installed = Files.walk( img.resolve( "Legacy" ) ) ) {
+            eq( "only legacy assets retained", List.of( "conf/actions.xml", "shime1.png" ),
+                installed.filter( Files::isRegularFile )
+                    .map( path -> img.resolve( "Legacy" ).relativize( path ).toString().replace( '\\', '/' ) )
+                    .sorted().toList() );
+        }
         eq( "nested mascot installs", List.of( "Nested" ), MascotPackage.installZip(
             zip( root, "nested.zip", "img/Nested/conf/actions.xml", A, "img/Nested/run.EXE", "x", "lib/jna.jar", "x" ), img, "ignored" ) );
         eq( "nested executable skipped", false, Files.exists( img.resolve( "Nested/run.EXE" ) ) );

@@ -126,11 +126,6 @@ public final class MascotPackage
                     if( seg.equals( ".." ) ) throw new IOException( "Refusing unsafe path in zip: " + name );
                 if( name.startsWith( "__MACOSX/" ) ) continue;
 
-                final Path out = base.resolve( name ).normalize();
-                if( !out.startsWith( base ) ) throw new IOException( "Refusing unsafe path in zip: " + name );
-
-                if( e.isDirectory() ) { Files.createDirectories( out ); continue; }
-
                 // Legacy Shimeji distributions bundle their own launcher and libraries.
                 // Never extract these files, but do not reject otherwise usable mascots.
                 // Strip Windows-ignored trailing dots/spaces before checking the extension.
@@ -138,7 +133,12 @@ public final class MascotPackage
                     .replaceFirst( "[. ]+$", "" );
                 final int dot = leaf.lastIndexOf( '.' );
                 final String ext = dot < 0 ? "" : leaf.substring( dot + 1 ).toLowerCase( Locale.ROOT );
-                if( BANNED_EXT.contains( ext ) ) continue;
+                if( !e.isDirectory() && BANNED_EXT.contains( ext ) ) continue;
+
+                final Path out = base.resolve( name ).normalize();
+                if( !out.startsWith( base ) ) throw new IOException( "Refusing unsafe path in zip: " + name );
+
+                if( e.isDirectory() ) { Files.createDirectories( out ); continue; }
 
                 Files.createDirectories( out.getParent() );
                 try( InputStream in = zf.getInputStream( e ); OutputStream os = Files.newOutputStream( out ) )
@@ -156,6 +156,10 @@ public final class MascotPackage
                     }
                 }
             }
+        }
+        catch( final java.nio.file.InvalidPathException ex )
+        {
+            throw new IOException( "Refusing unsafe path in zip.", ex );
         }
         catch( final java.util.zip.ZipException ze )
         {
