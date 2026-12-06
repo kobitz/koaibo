@@ -23,3 +23,6 @@ tools/
 
 # API key for the optional cloud / OpenAI-compatible provider - never commit
 conf/api.properties
+
+# Workstation-specific development notes
+/LOCAL_ENVIRONMENT.md

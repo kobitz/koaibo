@@ -171,7 +171,23 @@ A 6 GB VRAM / 16 GB RAM laptop is the reference hardware; the engine is tuned to
 - **`[1]` Release / `[2]` Test** — use your own Launch4j configs and install folder, set in a gitignored `Build.local.bat` (copy `Build.local.bat.example`).
 - **`[3]` Ant only** — the fat JAR in `target\`.
 
-**Making the installer:** run `Build.bat` → `[1]`, then `installer\build-installer.bat <version>` (needs [Inno Setup 6.3+](https://jrsoftware.org/isinfo.php)). It assembles a clean bundle from this repo's `conf\` and `img\` (the mascot sets listed in `installer\mascots.txt` — put clean copies in `img\`, which is otherwise untracked), scrubs anything personal, and writes `dist\koaibo-Setup-<version>.exe`. Add `test` (`installer\build-installer.bat 2.0 test`) for a throwaway installer with its own name and a `dist\test-install` target that can't touch a real install.
+### Regression tests
+
+From Stable, set JAVA_HOME to the intended JDK and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run-tests.ps1`. Ant rebuilds target/koaibo.jar. The runner compiles every Java test source, launches every *Test class, and checks discovery against test/expected-suites.txt. Add new permanent suites to that list. Use -ListTests on run-tests.ps1 to check suite discovery without building. A missing main, missing expected suite, compilation failure, empty discovery or failing suite fails the command.
+
+Each suite gets its own working copy of conf/ and img/, temporary directory, home directory and JVM. Fixtures come from the working tree, including new nonignored assets before staging. The runner excludes personal credentials and memory files. Use synthetic data inside a suite for stateful tests. A headless pass still requires separate visual checks for movement, expressions, scaling and native windows.
+
+### Windows release procedure
+
+1. Run the regression command, review the diff and identify the exact source revision and toolchain. Align the version in the build, installer and CHANGELOG.md. Keep license notices and include only redistributable packs in installer/mascots.txt.
+2. Run `.\installer\stage-binaries.ps1 -Launch4j <launch4jc.exe>` in PowerShell. It wraps the tested JAR under dist/release-input. Use -Destination with a new directory for a subsequent stage. Supply Setup.bat, Admin.bat, Debug.bat, TempSensor.exe, whisper_prompt.txt, the recipient README.txt and the six named runtime DLLs listed in build-installer.ps1 from a reviewed distribution. Supply referenced sounds in sound/. Keep credentials, logs and personal packs outside staging.
+3. The packager verifies the EXE/JAR pair before and after copying. It hashes the final JAR-length bytes of the **unsigned** Launch4j executable. Signing may append data and invalidate this layout. Verify the unsigned pair before signing and verify the resulting signature separately. Parity proves byte equality; record revision, tool versions and final artifact hashes separately for provenance.
+4. Run `.\installer\test-upgrade.ps1 -Launch4j <launch4jc.exe> -SupportDir <reviewed-support-directory>` with Inno Setup 6.3+ and network access for the verified Temurin runtime. It builds local test versions and exercises clean installation, upgrades and scoped uninstallation. Check native behavior separately in a disposable runtime.
+5. Build the installer with `installer\build-installer.bat <version>` or `installer\build-installer.ps1 -Version <version> -InstallDir <stage>` for a nondefault stage. The batch wrapper also accepts `test` after the version. For offline installs, supply jre/ and use -BundleJre. Inspect dist/bundle, warnings, installer digest and final contents. Commit only reviewed paths when authorized. Verify origin and branch before pushing. Tag the tested commit and attach the verified installer to the matching GitHub Release only on approval.
+
+The installed shipped.sha256 records distribution assets. Setup keeps existing settings and compares managed assets with prior shipped hashes. A customized mascot pack stays active as a unit. Its complete incoming replacement goes under koaibo-updates/<version>/ for manual reconciliation. Preserve the original pack and its memory when merging. Legacy installations without an inventory retain their existing packs. Unmodified retired assets are moved out of the active tree into the versioned review directory. A held pack retains its previous baseline until its files are reconciled. Independently customized configuration files and sounds retain their local contents. Purely additional packs, sounds and memory belong to the user.
+
+**Known issue ? multi-mascot imports.** An I/O failure moving a later mascot can leave an earlier mascot installed. Transactional import recovery is separate from installer upgrades.
 
 ## Configuration
 

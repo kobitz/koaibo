@@ -78,7 +78,7 @@ The complete original README is retained as the [technical reference](TECHNICAL.
 | Resource | Description |
 | --- | --- |
 | [Technical reference](TECHNICAL.md) | Full feature and configuration documentation |
-| [Build instructions](TECHNICAL.md#building) | Portable, development, and installer builds |
+| [Development workflow](TECHNICAL.md#building) | Build, automated tests, release staging and installer verification |
 | [Changelog](CHANGELOG.md) | Project changes and release notes |
 | [Issues](https://github.com/kobitz/koaibo/issues) | Report bugs and suggest improvements |
 | [Credits](CREDITS.md) | Original authors and third-party contributions |
