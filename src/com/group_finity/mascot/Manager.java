@@ -90,6 +90,11 @@ public class Manager {
 	private final List<Mascot> mascots = new ArrayList<Mascot>();
 	private final LocalLighting localLighting = new LocalLighting();
 
+	void setEmissionPreview(LocalLighting.Emission preview)
+	{
+		localLighting.setEmissionPreview(preview);
+	}
+
 	/**
 	 * Lock-free snapshot rebuilt only when mascots are added or removed.
 	 * Safe to read from any thread without holding the mascots lock.

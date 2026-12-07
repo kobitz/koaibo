@@ -3,6 +3,7 @@ package com.group_finity.mascot;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 import com.group_finity.mascot.effect.BeamEffect;
 
@@ -11,6 +12,42 @@ final class LocalLighting
 {
     static final String EMITTER_PREFIX = "EmitLight.imageset.";
     private static final int SPELL_RGB = 0x7CD2FF;
+
+    record Emission(int range, int intensity)
+    {
+        static final int MIN_RANGE = 25;
+        static final int MAX_RANGE = 300;
+        static final int MAX_INTENSITY = 200;
+        static final Emission DEFAULT = new Emission(100, 100);
+        private static final String RANGE_KEY = "EmitLightRange";
+        private static final String INTENSITY_KEY = "EmitLightIntensity";
+
+        Emission
+        {
+            range = Math.max(MIN_RANGE, Math.min(MAX_RANGE, range));
+            intensity = Math.max(0, Math.min(MAX_INTENSITY, intensity));
+        }
+
+        static Emission read(Properties properties)
+        {
+            return new Emission(percent(properties, RANGE_KEY, DEFAULT.range()),
+                percent(properties, INTENSITY_KEY, DEFAULT.intensity()));
+        }
+
+        void save(Properties properties)
+        {
+            properties.setProperty(RANGE_KEY, Integer.toString(range));
+            properties.setProperty(INTENSITY_KEY, Integer.toString(intensity));
+        }
+
+        private static int percent(Properties properties, String key, int fallback)
+        {
+            String text = properties.getProperty(key);
+            if (text == null) return fallback;
+            try { return Integer.parseInt(text.trim()); }
+            catch (NumberFormatException ignored) { return fallback; }
+        }
+    }
 
     record Source(int owner, double x, double y, double endX, double endY,
                   double radius, double intensity, int rgb)
@@ -35,25 +72,44 @@ final class LocalLighting
     }
 
     private final List<Source> sources = new ArrayList<>();
+    private Emission emission = Emission.DEFAULT;
+    private volatile Emission emissionPreview;
+
+    void setEmissionPreview(Emission preview)
+    {
+        emissionPreview = preview;
+    }
+
+    void beginTick(Properties properties)
+    {
+        sources.clear();
+        Emission preview = emissionPreview;
+        emission = preview == null ? Emission.read(properties) : preview;
+    }
 
     void collect(List<Mascot> mascots, Main main)
     {
-        sources.clear();
-        if (main == null) return;
-        for (Mascot mascot : mascots)
+        if (main != null)
         {
-            if (!mascot.isDisposed() && main.getAmbientLightingFor(mascot))
+            for (Mascot mascot : mascots)
             {
-                for (Mascot source : mascots)
-                    source.collectLocalLights(this, main.getProperties());
-                return;
+                if (!mascot.isDisposed() && main.getAmbientLightingFor(mascot))
+                {
+                    Properties properties = main.getProperties();
+                    beginTick(properties);
+                    if (emission.intensity() > 0)
+                        for (Mascot source : mascots) source.collectLocalLights(this, properties);
+                    return;
+                }
             }
         }
+        sources.clear();
     }
 
     void addSprite(int owner, double x, double y, double scale, int rgb)
     {
-        sources.add(Source.point(owner, x, y, 180 * scale, 1, rgb));
+        sources.add(Source.point(owner, x, y, 180 * scale * (emission.range() / 100.0),
+            emission.intensity() / 100.0, rgb));
     }
 
     void addBeam(BeamEffect.Frame frame)
@@ -62,6 +118,8 @@ final class LocalLighting
         if (age < 0 || age >= BeamEffect.TOTAL_TICKS - 1 - BeamEffect.CHARGE_TICKS) return;
         double scale = frame.scale();
         if (Math.hypot(frame.tx() - frame.x(), frame.ty() - frame.y()) < .5 * scale) return;
+        double rangeScale = scale * (emission.range() / 100.0);
+        double intensityScale = emission.intensity() / 100.0;
         Color visor = frame.visorColor();
         int rgb = visor == null ? SPELL_RGB : visor.getRGB() & 0xFFFFFF;
         double shaft = BeamEffect.shaftOpacity(visor != null, age);
@@ -69,14 +127,14 @@ final class LocalLighting
         {
             double radius = visor == null ? 54 : Math.max(54, frame.profile().thickness() * 2);
             sources.add(new Source(-1, frame.x(), frame.y(), frame.tx(), frame.ty(),
-                radius * scale, .65 * shaft, rgb));
+                radius * rangeScale, .65 * shaft * intensityScale, rgb));
         }
 
         double contact = BeamEffect.contactOpacity(visor != null, age);
         if (contact > 0)
         {
             double radius = visor == null ? 125 : frame.profile().impactRadius() + 88;
-            sources.add(Source.point(-1, frame.tx(), frame.ty(), radius * scale, 1.5 * contact, rgb));
+            sources.add(Source.point(-1, frame.tx(), frame.ty(), radius * rangeScale, 1.5 * contact * intensityScale, rgb));
         }
     }
 

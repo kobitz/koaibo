@@ -55,6 +55,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private String lightingProfile = LightingProfiles.DEFAULT_NAME;
     private double lightingStrength = LightingProfiles.DEFAULT_STRENGTH;
     private double lightingBrightness = LightingProfiles.DEFAULT_BRIGHTNESS;
+    private LocalLighting.Emission emission;
     private boolean settingsCommitted = false;   // set by Done
     private boolean openLibraryAfterClose = false;
     private boolean lightingProfilesChanged = false;
@@ -1249,12 +1250,48 @@ public class SettingsWindow extends javax.swing.JFrame
             cmbProfile.setSelectedItem( target );
         } );
 
+        addEmissionControls( page, properties );
         addRow( page, lblFilter, 8 );
         for( final java.awt.Component c : new java.awt.Component[ ] { radFilterNearest, radFilterBicubic, radFilterHqx } )
             addRow( page, c, 2 );
         pnlTabs.setComponentAt( 0, settingsScroll( general ) );
         mascotSettingsPage = settingsScroll( mascots );
         appearanceSettingsPage = settingsScroll( page );
+    }
+
+    private void addEmissionControls( final javax.swing.JPanel page, final Properties properties )
+    {
+        final Main app = Main.getInstance();
+        emission = LocalLighting.Emission.read( properties );
+        addRow( page, settingsSection( app.getLanguageString( "EmitLight", "Emit Light" ) ), 12 );
+        final String rangeLabel = app.getLanguageString( "EmitLightRange", "Range" );
+        final String intensityLabel = app.getLanguageString( "EmitLightIntensity", "Intensity" );
+        final javax.swing.JSlider range = new javax.swing.JSlider(
+                LocalLighting.Emission.MIN_RANGE, LocalLighting.Emission.MAX_RANGE, emission.range() );
+        final javax.swing.JSlider intensity = new javax.swing.JSlider(
+                0, LocalLighting.Emission.MAX_INTENSITY, emission.intensity() );
+        final javax.swing.JLabel rangeValue = new javax.swing.JLabel();
+        final javax.swing.JLabel intensityValue = new javax.swing.JLabel();
+        rangeValue.setLabelFor( range );
+        intensityValue.setLabelFor( intensity );
+        final Runnable showValues = () ->
+        {
+            rangeValue.setText( rangeLabel + " " + emission.range() + "%" );
+            intensityValue.setText( intensityLabel + " " + emission.intensity() + "%" );
+        };
+        final javax.swing.event.ChangeListener preview = e ->
+        {
+            emission = new LocalLighting.Emission( range.getValue(), intensity.getValue() );
+            app.getManager().setEmissionPreview( emission );
+            showValues.run();
+        };
+        range.addChangeListener( preview );
+        intensity.addChangeListener( preview );
+        showValues.run();
+        addRow( page, rangeValue, 4 );
+        addRow( page, range, 0 );
+        addRow( page, intensityValue, 4 );
+        addRow( page, intensity, 0 );
     }
 
     private static javax.swing.JLabel settingsSection( final String text )
@@ -1356,6 +1393,7 @@ public class SettingsWindow extends javax.swing.JFrame
             @Override
             public void windowClosed( final java.awt.event.WindowEvent e )
             {
+                Main.getInstance().getManager().setEmissionPreview( null );
                 if( settingsCommitted ) return;
                 restore( "AmbientLightingStrength", strength );
                 restore( "AmbientLightingBrightness", brightness );
@@ -3174,6 +3212,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "Scaling", Double.toString( scaling ) );
                 properties.setProperty( "Filter", filter );
                 settingsCommitted = true;
+                emission.save( properties );
                 properties.setProperty( LightingProfiles.ACTIVE_KEY, lightingProfile );
                 properties.setProperty( "AmbientLightingStrength", String.format( java.util.Locale.ROOT, "%.2f", lightingStrength ) );
                 properties.setProperty( "AmbientLightingBrightness", String.format( java.util.Locale.ROOT, "%.2f", lightingBrightness ) );

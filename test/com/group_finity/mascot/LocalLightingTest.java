@@ -2,6 +2,7 @@ package com.group_finity.mascot;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.Properties;
 
 import com.group_finity.mascot.effect.BeamEffect;
 
@@ -51,6 +52,44 @@ public final class LocalLightingTest
         faded.addBeam(new BeamEffect.Frame(0, 0, 0, 0, 1, BeamEffect.CHARGE_TICKS, Color.RED));
         check(faded.sample(3, 400, 0, 0), black);
         check(faded.sample(3, 0, 0, 0), black);
+        checkEmissionSettings();
+    }
+
+    private static void checkEmissionSettings()
+    {
+        var properties = new Properties();
+        assert LocalLighting.Emission.read(properties).equals(new LocalLighting.Emission(100, 100));
+        properties.setProperty("EmitLightRange", "999");
+        properties.setProperty("EmitLightIntensity", "invalid");
+        assert LocalLighting.Emission.read(properties).equals(new LocalLighting.Emission(300, 100));
+
+        var saved = new LocalLighting.Emission(200, 50);
+        saved.save(properties);
+        assert LocalLighting.Emission.read(properties).equals(saved);
+        var lights = new LocalLighting();
+        lights.beginTick(properties);
+        lights.addSprite(1, 0, 0, 1, 0x0000FF);
+        check(lights.sample(2, 0, 0, 0), 0xFF000080);
+        check(lights.sample(2, 180, 0, 0), 0xFF000020);
+        check(lights.sample(2, 360, 0, 0), 0xFF000000);
+
+        var beam = new BeamEffect.Frame(0, 500, 600, 500, 1, BeamEffect.CHARGE_TICKS, Color.RED);
+        lights.addBeam(beam);
+        check(lights.sample(2, 200, 500, 0), 0xFF530000);
+        check(lights.sample(2, 600, 625, 0), 0xFF300000);
+
+        lights.setEmissionPreview(new LocalLighting.Emission(25, 0));
+        lights.beginTick(properties);
+        lights.addSprite(1, 0, 0, 1, 0x0000FF);
+        lights.addBeam(beam);
+        check(lights.sample(2, 0, 0, 0x112233), 0xFF112233);
+        check(lights.sample(2, 600, 500, 0x112233), 0xFF112233);
+        assert LocalLighting.Emission.read(properties).equals(saved);
+
+        lights.setEmissionPreview(null);
+        lights.beginTick(properties);
+        lights.addSprite(1, 0, 0, 1, 0x0000FF);
+        check(lights.sample(2, 180, 0, 0), 0xFF000020);
     }
 
     private static void check(int actual, int expected)
