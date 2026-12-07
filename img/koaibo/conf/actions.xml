@@ -849,7 +849,7 @@
 		</Action>
 		<Action Name="KoaiboFloorWallHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="-2048,-2048" Duration="2"/>
+				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="-2048,-2048" Duration="1"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboWallFloorHandoff" Type="Move">
