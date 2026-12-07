@@ -833,10 +833,10 @@
         </Action>
 		<Action Name="KoaiboWallImpact" Type="Animate" BorderType="Wall">
 			<Animation>
-				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_impact_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_impact_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_impact_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
+				<Pose Image="/wall_impact_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
+				<Pose Image="/wall_impact_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
+				<Pose Image="/wall_impact_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
 			</Animation>
 		</Action>
 
