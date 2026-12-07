@@ -5,7 +5,8 @@ param(
     [string]$ImgSource = "",      # clean mascot sets (default: <repo>\img). NOT the personal install folder
     [int]$JreFeature = 21,        # Java version the installer downloads (LTS)
     [switch]$Test,                # throwaway test installer: own app id + dist\test-install, never touches a real install
-    [switch]$BundleJre            # old behaviour: ship jre\ inside the installer (big, works offline)
+    [switch]$BundleJre,           # ship the Java runtime inside the installer
+    [string]$SupportDir = ""      # reviewed distribution inputs, separate from the binary stage
 )
 $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility') -ErrorAction Stop
@@ -16,6 +17,7 @@ if (-not (Test-Path $ImgSource)) { throw "Mascot source folder not found: $ImgSo
 
 # Stage a matched release pair independently of any personal installation.
 if (-not $InstallDir) { $InstallDir = Join-Path $repo "dist\release-input" }
+if (-not $SupportDir) { $SupportDir = Join-Path $repo "dist\release-support" }
 & (Join-Path $here "check-binary-pair.ps1") -Directory $InstallDir
 Write-Host "Build output (exe/jar) from: $InstallDir"
 Write-Host "Clean conf\ and mascot sets from: $repo"
@@ -30,15 +32,25 @@ if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from http
 
 # Resolve every input before touching an existing bundle. Release-owned scripts
 # and native dependencies come from an explicitly prepared distribution stage.
-$required = @('koaibo.exe','koaibo.jar','Setup.bat','Admin.bat','Debug.bat','TempSensor.exe',
+$required = @('Setup.bat','Admin.bat','Debug.bat','TempSensor.exe',
     'whisper_prompt.txt','README.txt','LibreHardwareMonitorLib.dll','sensors.dll',
     'libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll','JNativeHook.x86_64.dll')
-$inputs = foreach ($f in $required) {
-    $path = Join-Path $InstallDir $f
-    if (!(Test-Path -LiteralPath $path -PathType Leaf) -or !(Get-Item -LiteralPath $path).Length) {
-        throw "Missing required release support file: $f"
+function Find-SupportFile([string]$RelativePath) {
+    foreach ($directory in $InstallDir, $SupportDir) {
+        $path = Join-Path $directory $RelativePath
+        if ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-Item -LiteralPath $path).Length) {
+            return $path
+        }
     }
-    $path
+}
+
+$inputs = @(Join-Path $InstallDir 'koaibo.exe'; Join-Path $InstallDir 'koaibo.jar')
+foreach ($f in $required) {
+    $path = Find-SupportFile $f
+    if (!$path) {
+        throw "Missing required release support file: $f. Supply it from a reviewed distribution in '$SupportDir' or '$InstallDir'. See TECHNICAL.md (Building)."
+    }
+    $inputs += $path
 }
 foreach ($f in 'whisper_server.py','shimeji-video-tracker.xpi','conf\settings.properties','img\icon.ico') {
     if (!(Test-Path -LiteralPath (Join-Path $repo $f) -PathType Leaf)) { throw "Missing required repository input: $f" }
@@ -55,8 +67,8 @@ foreach ($s in $sets) {
 }
 $sounds = foreach ($w in $waves) {
     $p = Join-Path $repo "sound\$w"
-    if (!(Test-Path -LiteralPath $p -PathType Leaf)) { $p = Join-Path $InstallDir "sound\$w" }
-    if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw "Missing referenced sound: $w" }
+    if (!(Test-Path -LiteralPath $p -PathType Leaf)) { $p = Find-SupportFile "sound\$w" }
+    if (!$p) { throw "Missing referenced sound: $w. Supply it in the sound folder of the release support directory or binary stage." }
     $p
 }
 
@@ -64,10 +76,15 @@ $dist = Join-Path $repo "dist"
 $out = Join-Path $dist "bundle"
 if (Test-Path $out) {
     $existing = Get-Item -LiteralPath $out
-    $inputPath = (Resolve-Path -LiteralPath $InstallDir).Path.TrimEnd('\') + '\'
+    $overlappingInput = @($inputs + $sounds | Where-Object {
+        (Resolve-Path -LiteralPath $_).Path.StartsWith($existing.FullName + '\',[StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($BundleJre -and (Resolve-Path -LiteralPath (Join-Path $InstallDir 'jre')).Path.StartsWith($existing.FullName + '\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw "Bundled Java input overlaps the bundle output: $out"
+    }
     if ($existing.FullName -ne (Join-Path $repo 'dist\bundle') -or
         ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-        $inputPath.StartsWith($existing.FullName + '\',[StringComparison]::OrdinalIgnoreCase)) {
+        $overlappingInput.Count) {
         throw "Unsafe bundle output or overlapping staging directory: $out"
     }
     Remove-Item -LiteralPath $existing.FullName -Recurse -Force
