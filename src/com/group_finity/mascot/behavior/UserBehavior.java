@@ -209,12 +209,12 @@ public class UserBehavior implements Behavior
                 getAction( ).next( );
             }
 
-            if (Boolean.TRUE.equals(getMascot().getUserData("airWallContactPending")))
+            if (getMascot().getUserData("airWallContactPending") instanceof String wallCatch)
             {
                 getMascot().setUserData("airWallContactPending", null);
                 try
                 {
-                    getMascot().setBehavior(configuration.buildBehavior("AirWallGrab", getMascot()));
+                    getMascot().setBehavior(configuration.buildBehavior(wallCatch, getMascot()));
                     getMascot().getBehavior().next(); // paint the cling on this same tick
                     return;
                 }

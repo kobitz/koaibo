@@ -204,5 +204,6 @@
         <Behavior Name="VisorBeamMascot" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
     
         <Behavior Name="AirWallGrab" Frequency="0" Hidden="true"/>
+        <Behavior Name="AirWallFallGrab" Frequency="0" Hidden="true"/>
     </BehaviorList>
 </Mascot>

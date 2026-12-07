@@ -129,7 +129,12 @@ public class Fall extends ActionBase {
                     }
                 }
             }
-            if (AirWallContact.check(getMascot(), previousX, previousY, x, y, airReach, airRise)) return;
+            if (AirWallContact.check(getMascot(), previousX, previousY, x, y, airReach, airRise))
+            {
+                getMascot().setUserData(AirWallContact.KEY,
+                    eval("AirWallBehavior", String.class, AirWallContact.DEFAULT_BEHAVIOR));
+                return;
+            }
             previousX=x; previousY=y;
             if( getEnvironment( ).getWall( true ).isOn( getMascot( ).getAnchor( ) ) )
             {

@@ -1730,6 +1730,7 @@
   "wall_impact_02.png": {
     "source": "surface transition squash and turn",
     "actions": [
+      "AirWallFallGrab",
       "KoaiboWallImpact"
     ],
     "face_rotation_hint": true
@@ -1737,6 +1738,7 @@
   "wall_impact_03.png": {
     "source": "surface transition squash and turn",
     "actions": [
+      "AirWallFallGrab",
       "KoaiboWallImpact"
     ],
     "face_rotation_hint": true

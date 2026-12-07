@@ -8,6 +8,7 @@ import com.group_finity.mascot.environment.Wall;
 /** Opt-in swept leading-edge contact for airborne poses. No sprite scans. */
 final class AirWallContact {
     static final String KEY = "airWallContactPending";
+    static final String DEFAULT_BEHAVIOR = "AirWallGrab";
     private AirWallContact() {}
 
     // Return fraction of the motion at contact, or NaN for no approaching contact.
@@ -55,7 +56,7 @@ final class AirWallContact {
         m.setUserData("jumpExitVelocityX",0);
         m.setUserData("jumpCurrentTargetX",null);
         m.setUserData("jumpCurrentTargetY",null);
-        m.setUserData(KEY,Boolean.TRUE);
+        m.setUserData(KEY, DEFAULT_BEHAVIOR);
         return true;
     }
 }

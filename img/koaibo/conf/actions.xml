@@ -162,7 +162,7 @@
 			</Animation>
 		</Action>
 
-		<Action Name="Falling" Type="Embedded" Class="com.group_finity.mascot.action.Fall" RegistanceX="0.05" RegistanceY="0.1" Gravity="2" AirWallReach="43" AirWallRise="52">
+		<Action Name="Falling" Type="Embedded" Class="com.group_finity.mascot.action.Fall" RegistanceX="0.05" RegistanceY="0.1" Gravity="2" AirWallReach="43" AirWallRise="52" AirWallBehavior="AirWallFallGrab">
 			<Animation>
                 <Pose Image="/fall_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="250"/>
             </Animation>
@@ -363,6 +363,15 @@
 		</Action>
 
         <Action Name="AirWallGrab" Type="Sequence" Loop="false"><ActionReference Name="KoaiboWallImpact"/><ActionReference Name="GrabWall" Duration="100"/></Action>
+        <Action Name="AirWallFallGrab" Type="Sequence" Loop="false">
+            <Action Type="Animate" BorderType="Wall">
+                <Animation>
+                    <Pose Image="/wall_impact_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
+                    <Pose Image="/wall_impact_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>
+                </Animation>
+            </Action>
+            <ActionReference Name="GrabWall" Duration="100"/>
+        </Action>
     </ActionList>
 
 	
@@ -387,7 +396,7 @@
 					<ActionReference Name="Bouncing"/>
 					<ActionReference Name="Stand" Duration="${100+Math.random()*100}"/>
 				</Action>
-				<ActionReference Name="GrabWall" Duration="100"/>
+				<ActionReference Name="AirWallFallGrab"/>
 			</Action>
 		</Action>
 
@@ -946,7 +955,7 @@
 		</Action>
 
 		<Action Name="KoaiboFinishFall" Type="Sequence" Loop="false">
-			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"><ActionReference Name="Bouncing"/><ActionReference Name="Stand" Duration="${100+Math.random()*100}"/></Action><ActionReference Name="GrabWall" Duration="100"/></Action>
+			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"><ActionReference Name="Bouncing"/><ActionReference Name="Stand" Duration="${100+Math.random()*100}"/></Action><ActionReference Name="AirWallFallGrab"/></Action>
 		</Action>
 
 		<Action Name="KoaiboCeilingRelease" Type="Sequence" Loop="false">
