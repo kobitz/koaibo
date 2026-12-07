@@ -2241,6 +2241,26 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return null;
     }
 
+    boolean isRunningAction(com.group_finity.mascot.action.Action action) {
+        var active = activeFaceAction();
+        while (active != null) {
+            if (active == action) return true;
+            active = active instanceof com.group_finity.mascot.action.ComplexAction complex
+                ? complex.getCurrentChildAction() : null;
+        }
+        return false;
+    }
+
+    /** Screen-space opaque bounds used by opt-in interactions, independently of Collision. */
+    public Rectangle getInteractionBounds() {
+        MascotImage frame = lastAppliedImage;
+        Rectangle bounds = lastAppliedBounds;
+        if (frame == null || bounds == null || !getWindow().asComponent().isVisible()) return null;
+        if (frame.getBufferedImage() == null) return new Rectangle(bounds);
+        Rectangle opaque = com.group_finity.mascot.environment.CollisionRegistry.cachedOpaqueBounds(frame.getBufferedImage());
+        return opaque == null ? null : new Rectangle(bounds.x + opaque.x, bounds.y + opaque.y, opaque.width, opaque.height);
+    }
+
     /** Independent expression and color channels; deepest active override wins. */
     private com.group_finity.mascot.image.FaceControl.Overrides getXmlFaceOverrides()
     {

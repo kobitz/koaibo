@@ -1,0 +1,247 @@
+package com.group_finity.mascot;
+
+import java.awt.Rectangle;
+import java.awt.geom.Line2D;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import com.group_finity.mascot.action.Action;
+import com.group_finity.mascot.effect.BeamEffect;
+import com.group_finity.mascot.exception.BehaviorInstantiationException;
+import com.group_finity.mascot.exception.CantBeAliveException;
+
+/** Queues action requests until all mascots have stepped, so targets are changed outside actor callbacks. */
+public final class ForcedInteractions
+{
+    private static final Logger LOG = Logger.getLogger(ForcedInteractions.class.getName());
+
+    public enum Effect
+    {
+        Hop, Stumble, Behavior, Carry, Dismiss;
+
+        public static Effect parse(String name)
+        {
+            if (name == null || name.isBlank()) return null;
+            for (Effect effect : values())
+                if (effect.name().equalsIgnoreCase(name.trim())) return effect;
+            return null;
+        }
+    }
+
+    public static final class ActionTrigger
+    {
+        private final Effect effect;
+        private final boolean contact;
+        private final String behavior, imageSet;
+        private final int range, carryX, carryY;
+        private Set<Integer> touching = new HashSet<>();
+        private Set<Integer> nextTouches = new HashSet<>();
+        private boolean fired;
+
+        public ActionTrigger(Effect effect, String selection, String behavior, String imageSet,
+                             int range, int carryX, int carryY)
+        {
+            this.effect = effect;
+            this.contact = "Contact".equalsIgnoreCase(selection.trim());
+            this.behavior = behavior.trim();
+            this.imageSet = imageSet.trim().toLowerCase(Locale.ROOT);
+            this.range = Math.max(0, Math.min(512, range));
+            this.carryX = Math.max(-256, Math.min(256, carryX));
+            this.carryY = Math.max(-256, Math.min(256, carryY));
+        }
+    }
+
+    private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }
+    private record Beam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit) { }
+
+    private final List<Contact> contacts = new ArrayList<>();
+    private final List<Beam> beams = new ArrayList<>();
+    private final List<Target> geometry = new ArrayList<>();
+
+    private record Target(Mascot mascot, Rectangle bounds) { }
+
+    public void queue(Mascot actor, Action action, ActionTrigger trigger, boolean dropping)
+    {
+        if (dropping || (!trigger.fired || trigger.contact && trigger.effect != Effect.Carry))
+            contacts.add(new Contact(actor, action, trigger, dropping));
+    }
+
+    public void queueBeam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit)
+    {
+        beams.add(new Beam(actor, frame, effect, behavior, hit));
+    }
+
+    void apply(List<Mascot> mascots)
+    {
+        if (contacts.isEmpty() && beams.isEmpty()) return;
+        try
+        {
+            for (Mascot mascot : mascots)
+            {
+                Rectangle bounds = mascot.isDisposed() ? null : mascot.getInteractionBounds();
+                if (bounds != null) geometry.add(new Target(mascot, bounds));
+            }
+            for (Contact contact : contacts) apply(contact, mascots);
+            for (Beam beam : beams) apply(beam);
+        }
+        finally
+        {
+            contacts.clear();
+            beams.clear();
+            geometry.clear();
+        }
+    }
+
+    private void apply(Contact contact, List<Mascot> mascots)
+    {
+        Mascot actor = contact.actor();
+        if (!canAct(actor) || !actor.isRunningAction(contact.action())) return;
+        ActionTrigger trigger = contact.trigger();
+        if (contact.dropping())
+        {
+            for (Mascot mascot : mascots)
+                if (mascot.getBehavior() instanceof ForcedMotion held && held.carriedBy(actor))
+                    held.release();
+            return;
+        }
+
+        Rectangle origin = actor.getInteractionBounds();
+        if (origin == null) return;
+        double range = trigger.range * actor.statScale();
+        double maxDistance = range * range;
+        Target closest = null;
+        double closestDistance = Double.POSITIVE_INFINITY;
+        for (Target target : geometry)
+        {
+            Mascot mascot = target.mascot();
+            if (mascot == actor || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
+                continue;
+            double distance = gapSquared(origin, target.bounds());
+            if (distance > maxDistance) continue;
+
+            if (trigger.contact && trigger.effect != Effect.Carry)
+            {
+                trigger.nextTouches.add(mascot.getId());
+                if (!trigger.touching.contains(mascot.getId()) && canTarget(mascot, trigger.effect))
+                    applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior, trigger.carryX, trigger.carryY);
+            }
+            else if (canTarget(mascot, trigger.effect) && distance < closestDistance)
+            {
+                closest = target;
+                closestDistance = distance;
+            }
+        }
+        if (closest != null && (trigger.effect != Effect.Carry || canCarry(actor, closest.mascot(), mascots)))
+            trigger.fired |= applyEffect(actor, closest.mascot(), contact.action(), trigger.effect,
+                trigger.behavior, trigger.carryX, trigger.carryY);
+
+        Set<Integer> previous = trigger.touching;
+        trigger.touching = trigger.nextTouches;
+        trigger.nextTouches = previous;
+        trigger.nextTouches.clear();
+    }
+
+    private void apply(Beam beam)
+    {
+        if (!canAct(beam.actor())) return;
+        for (Target target : geometry)
+        {
+            Mascot mascot = target.mascot();
+            if (mascot == beam.actor() || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
+                    || !beamHits(beam.frame(), target.bounds())) continue;
+            if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0))
+                beam.hit().add(mascot.getId());
+        }
+    }
+
+    private static boolean canAct(Mascot actor)
+    {
+        return !actor.isDisposed() && actor.isAnimating() && !actor.isDragging()
+            && !(actor.getBehavior() instanceof ForcedMotion);
+    }
+
+    private static boolean canTarget(Mascot target, Effect effect)
+    {
+        return !target.isDisposed() && target.isAnimating() && !target.isDragging()
+            && target.getBehavior() != null
+            && (effect == Effect.Dismiss || !(target.getBehavior() instanceof ForcedMotion));
+    }
+
+    private static boolean canCarry(Mascot actor, Mascot target, List<Mascot> mascots)
+    {
+        for (Mascot mascot : mascots)
+            if (mascot.getBehavior() instanceof ForcedMotion motion
+                    && (motion.carriedBy(actor) || motion.carriedBy(target)))
+                return false;
+        return true;
+    }
+
+    private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,
+                                       String behavior, int carryX, int carryY)
+    {
+        try
+        {
+            switch (effect)
+            {
+                case Dismiss -> target.dispose();
+                case Behavior ->
+                {
+                    var config = Main.getInstance().getConfiguration(target.getImageSet());
+                    if (config == null || behavior.isEmpty() || !config.isBehaviorEnabled(behavior, target)) return false;
+                    target.setBehavior(config.buildBehavior(behavior));
+                }
+                case Carry ->
+                {
+                    int dx = Integer.compare(target.getAnchor().x, actor.getAnchor().x);
+                    if (dx != 0) actor.setLookRight(dx > 0);
+                    target.setBehavior(new ForcedMotion(target, actor, action, carryX, carryY, 0, 0, 0));
+                }
+                case Hop, Stumble ->
+                {
+                    int away = Integer.compare(target.getAnchor().x, actor.getAnchor().x);
+                    if (away == 0) away = actor.isLookRight() ? 1 : -1;
+                    double scale = Math.max(.5, Math.min(2, target.statScale()));
+                    double speed = (effect == Effect.Hop ? 15 : 8) * scale;
+                    double lift = (effect == Effect.Hop ? -15 : -6) * scale;
+                    target.setBehavior(new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift));
+                }
+            }
+            return true;
+        }
+        catch (CantBeAliveException | BehaviorInstantiationException | RuntimeException e)
+        {
+            LOG.log(Level.FINE, "Could not apply the forced mascot action", e);
+            return false;
+        }
+    }
+
+    static double gapSquared(Rectangle first, Rectangle second)
+    {
+        double x = Math.max(0, Math.max(first.getMinX() - second.getMaxX(), second.getMinX() - first.getMaxX()));
+        double y = Math.max(0, Math.max(first.getMinY() - second.getMaxY(), second.getMinY() - first.getMaxY()));
+        return x * x + y * y;
+    }
+
+    static boolean beamHits(BeamEffect.Frame frame, Rectangle target)
+    {
+        if (frame.tick() < BeamEffect.CHARGE_TICKS || frame.tick() >= BeamEffect.END_TICKS
+                || Math.hypot(frame.tx() - frame.x(), frame.ty() - frame.y()) < .5 * frame.scale())
+            return false;
+        boolean visor = frame.visorColor() != null;
+        int age = frame.tick() - BeamEffect.CHARGE_TICKS;
+        double radius = frame.scale() * (visor ? Math.max(2, frame.profile().thickness() / 2)
+            : age < 2 ? 15 : age < 4 ? 9.5 : age < 8 ? 5.5 : age < 12 ? 3.5 : 1.5);
+        if (new Line2D.Double(frame.x(), frame.y(), frame.tx(), frame.ty()).intersects(
+                target.getMinX() - radius, target.getMinY() - radius,
+                target.getWidth() + radius * 2, target.getHeight() + radius * 2)) return true;
+        double impact = frame.scale() * (visor ? frame.profile().impactRadius() : 25);
+        double dx = Math.max(0, Math.max(target.getMinX() - frame.tx(), frame.tx() - target.getMaxX()));
+        double dy = Math.max(0, Math.max(target.getMinY() - frame.ty(), frame.ty() - target.getMaxY()));
+        return dx * dx + dy * dy <= impact * impact;
+    }
+}

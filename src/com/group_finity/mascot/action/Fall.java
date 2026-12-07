@@ -64,6 +64,12 @@ public class Fall extends ActionBase {
 		this.setVelocityY(getInitialVy());
 	}
 
+    /** Use this pack's fall art independently of its fall physics and statistics. */
+    public Animation prepareFallAnimation(Mascot mascot) throws VariableException {
+        super.init(mascot);
+        return getAnimation();
+    }
+
 	@Override
 	public boolean hasNext() throws VariableException {
 

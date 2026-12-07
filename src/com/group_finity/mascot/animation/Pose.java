@@ -83,9 +83,15 @@ public class Pose
         mascot.setAnchorXY(
             a.x + (int)( ( mascot.isLookRight( ) ? -getDx( ) : getDx( ) ) * scale ),
             a.y + (int)( getDy( ) * scale ) );
+        applyImage( mascot );
+        mascot.setSound( getSoundName( ) );
+    }
+
+    /** Show the pose without applying its velocity or sound. */
+    public void applyImage( final Mascot mascot )
+    {
         mascot.setRenderAnchor( anchorX, anchorY );
         mascot.setImage( ImagePairs.getImage( getImageName( ), mascot.isLookRight( ) ) );
-        mascot.setSound( getSoundName( ) );
     }
 
     public int getDuration( )

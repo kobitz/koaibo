@@ -89,6 +89,12 @@ public class Manager {
 
 	private final List<Mascot> mascots = new ArrayList<Mascot>();
 	private final LocalLighting localLighting = new LocalLighting();
+	private final ForcedInteractions forcedInteractions = new ForcedInteractions();
+	private final List<Mascot> carriedMascots = new ArrayList<>();
+
+	public ForcedInteractions getForcedInteractions() {
+		return forcedInteractions;
+	}
 
 	void setEmissionPreview(LocalLighting.Emission preview)
 	{
@@ -301,6 +307,13 @@ public class Manager {
 		// deadlocked ABBA and the whole program froze (watchdog dump, Nov 2026).
 		{
 			for (final Mascot mascot : tickList) {
+				if (mascot.getBehavior() instanceof ForcedMotion motion && motion.isCarried()) {
+					if (mascot.isAnimating()) {
+						carriedMascots.add(mascot);
+						continue;
+					}
+					motion.release();
+				}
 				mascotCount++;
 				final long mascotStartNs = System.nanoTime();
 				long envPhaseNs = 0, tickPhaseNs = 0, applyPhaseNs = 0;
@@ -451,6 +464,21 @@ public class Manager {
 				}
 			}
 		}
+
+		// Render held mascots after their carriers move, regardless of spawn order.
+		for (Mascot mascot : carriedMascots) {
+			if (mascot.isDisposed()) continue;
+			try {
+				mascot.getEnvironment().tick();
+				mascot.tick(localLighting);
+				mascot.apply();
+			} catch (RuntimeException e) {
+				log.log(java.util.logging.Level.WARNING, "Held mascot tick failed", e);
+				if (mascot.getBehavior() instanceof ForcedMotion motion) motion.release();
+			}
+		}
+		carriedMascots.clear();
+		forcedInteractions.apply(tickList);
 
 		// ── Tick watchdog report ─────────────────────────────────────────────
 		// Every 250ms+ tick is actionable. 120-249ms ticks are sampled at most

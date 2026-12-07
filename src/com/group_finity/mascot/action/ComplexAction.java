@@ -97,6 +97,17 @@ public abstract class ComplexAction extends ActionBase {
 		return this.getActions()[this.getCurrentAction()];
 	}
 
+    public Fall findFallAction() {
+        for (Action action : actions) {
+            if (action instanceof Fall fall) return fall;
+            if (action instanceof ComplexAction complex) {
+                Fall fall = complex.findFallAction();
+                if (fall != null) return fall;
+            }
+        }
+        return null;
+    }
+
 	public Action getCurrentChildAction() {
 		int idx = this.getCurrentAction();
 		Action[] actions = this.getActions();

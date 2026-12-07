@@ -1,0 +1,39 @@
+# Forced mascot actions
+
+Put the attributes on the acting mascot's action or its action reference. Targets use their existing images and configuration. You can use the same action against other packs.
+
+```xml
+<Action Name="Stand" Type="Stay" BorderType="Floor"
+        ForceEffect="Hop" ForceTarget="Contact" ForceRange="3">
+    <Animation>
+        <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="1"/>
+    </Animation>
+</Action>
+```
+
+| Attribute | Meaning |
+| --- | --- |
+| `ForceEffect` | `Hop` sends the target away and up, `Stumble` gives it a smaller lurch, `Behavior` starts an existing enabled target behavior, `Carry` picks up one target, and `Dismiss` removes the current target instance as if dismissed from its menu. |
+| `ForceTarget` | `Nearby` selects the closest eligible mascot once per action. `Contact` acts when each mascot enters range. Carry selects one eligible mascot in either mode. |
+| `ForceRange` | Maximum gap between opaque sprite bounds, in pixels at actor scale 1. Defaults to 100 for Nearby and 2 for Contact. |
+| `ForceTargetSet` | Optional image-set name to select from. |
+| `ForceBehavior` | The exact target behavior name for `ForceEffect="Behavior"`, for example a pack's `Run` or `Trip`. A target without that behavior is skipped. |
+| `ForceTick` | First eligible tick in the actor's action, starting at 0. The action can still wait for a target to come into range. |
+| `ForceCarryX`, `ForceCarryY` | Held mascot anchor relative to the carrier's anchor, in pixels at carrier scale 1. X follows facing and positive Y is down. Defaults to 42 and -54. |
+| `ForceDropTick` | Optional drop tick within the carrying action. Ending or interrupting the carrying action also releases the target. |
+
+During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting.
+
+## Beam hits
+
+On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. The shaft and impact can each reach a target, but each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
+
+```xml
+<Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
+    <ActionReference Name="VisorBeamMascot" BeamHitEffect="Dismiss"/>
+</Action>
+```
+
+Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot** and **VisorBeamDismiss**. The ordinary visor attacks remain visual.
+
+For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the burning idle action. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.

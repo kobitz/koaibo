@@ -840,6 +840,22 @@
         <Action Name="VisorBeamMascot" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Mascot" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
+        <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
+            <ActionReference Name="VisorBeamMascot" BeamHitEffect="Dismiss"/>
+        </Action>
+        <Action Name="CarryMascot" Type="Animate" BorderType="Floor" ForceEffect="Carry"
+                ForceTarget="Nearby" ForceRange="85" ForceTick="4"
+                ForceCarryX="40" ForceCarryY="-34" ForceDropTick="36">
+            <Animation>
+                <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="-3,0" Duration="5"/>
+                <Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="-3,0" Duration="5"/>
+                <Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="-4,0" Duration="5"/>
+                <Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="-4,0" Duration="5"/>
+                <Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="-3,0" Duration="5"/>
+                <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/>
+            </Animation>
+        </Action>
 		<Action Name="KoaiboWallImpact" Type="Animate" BorderType="Wall">
 			<Animation>
 				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="1"/>

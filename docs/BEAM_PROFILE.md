@@ -1,6 +1,6 @@
 # Beam attack action (`BeamAttack`)
 
-Any mascot pack can use the embedded `BeamAttack` action. The caster animation owns the body; an independent click-through overlay draws the beam at screen coordinates. No input events or damage are applied. Windows only; elsewhere the animation plays without the overlay.
+Any mascot pack can use the embedded `BeamAttack` action. The caster animation owns the body; an independent click-through overlay draws the beam at screen coordinates. The action can optionally affect mascots along its path through `BeamHitEffect`. Windows only; elsewhere the animation plays without the overlay. See [Forced mascot actions](FORCED_MASCOT_ACTIONS.md).
 
 ## XML example
 

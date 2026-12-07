@@ -5,6 +5,7 @@ import java.util.logging.Logger;
 import java.util.ResourceBundle;
 
 import com.group_finity.mascot.Main;
+import com.group_finity.mascot.ForcedInteractions;
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.script.Constant;
 import com.group_finity.mascot.animation.Animation;
@@ -69,6 +70,8 @@ public abstract class ActionBase implements Action
     private VariableMap variables;
 
     private ResourceBundle schema;
+    private ForcedInteractions.ActionTrigger forceTrigger;
+    private int forceTick, forceDropTick;
 
     public ActionBase( ResourceBundle schema, final List<Animation> animations, final VariableMap context )
     {
@@ -101,6 +104,21 @@ public abstract class ActionBase implements Action
         getVariables( ).getRawMap( ).put( "scaling", getScalingConstant( ) );
 
         getVariables( ).init( );
+        forceTrigger = null;
+        if (getVariables().getRawMap().containsKey("ForceEffect")) {
+            var effect = ForcedInteractions.Effect.parse(eval("ForceEffect", String.class, ""));
+            if (effect != null) {
+                String selection = eval("ForceTarget", String.class, "Nearby");
+                int range = eval("ForceRange", Number.class, "Contact".equalsIgnoreCase(selection) ? 2 : 100).intValue();
+                forceTrigger = new ForcedInteractions.ActionTrigger(effect, selection,
+                    eval("ForceBehavior", String.class, ""), eval("ForceTargetSet", String.class, ""),
+                    range, eval("ForceCarryX", Number.class, 42).intValue(),
+                    eval("ForceCarryY", Number.class, -54).intValue());
+                forceTick = Math.max(0, eval("ForceTick", Number.class, 0).intValue());
+                forceDropTick = effect == ForcedInteractions.Effect.Carry
+                    ? eval("ForceDropTick", Number.class, Integer.MAX_VALUE).intValue() : Integer.MAX_VALUE;
+            }
+        }
 
         for( final Animation animation : animations )
         {
@@ -123,6 +141,11 @@ public abstract class ActionBase implements Action
         refreshHotspots( );
         
         tick( );
+        if (forceTrigger != null && mascot.getManager() != null) {
+            int time = getTime();
+            if (time >= forceTick && time <= forceDropTick)
+                mascot.getManager().getForcedInteractions().queue(mascot, this, forceTrigger, time == forceDropTick);
+        }
     }
 
     private void initFrame( )

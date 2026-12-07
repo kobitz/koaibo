@@ -1,5 +1,6 @@
 package com.group_finity.mascot.action;
 
+import com.group_finity.mascot.ForcedInteractions;
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.effect.BeamEffect;
@@ -12,7 +13,9 @@ import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.script.VariableMap;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -30,6 +33,9 @@ public final class BeamAttack extends Animate {
     private int visorTick=-1, visorColorStep;
     private BeamProfile profile=BeamProfile.DEFAULT;
     private Color fixedColor, castFaceColor;
+    private ForcedInteractions.Effect hitEffect;
+    private String hitBehavior;
+    private Set<Integer> hitTargets;
 
     /** A cast owns its expression and its captured palette step only while active. */
     @Override public String getFaceExpressionOverride() {
@@ -49,6 +55,10 @@ public final class BeamAttack extends Animate {
     @Override public void init(Mascot mascot)throws VariableException{
         clearEffect();visorTick=-1;super.init(mascot);
         visorStyle="Visor".equalsIgnoreCase(eval("BeamStyle",String.class,"Zoltraak"));
+        hitEffect=ForcedInteractions.Effect.parse(eval("BeamHitEffect",String.class,""));
+        if (hitEffect == ForcedInteractions.Effect.Carry) hitEffect = null;
+        hitBehavior=eval("BeamHitBehavior",String.class,"");
+        hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.
         visorColorStep=mascot.getLastRenderedFaceColorStep();
         castFaceColor=mascot.getLastRenderedFaceColor();
@@ -76,7 +86,9 @@ public final class BeamAttack extends Animate {
             double best=Double.POSITIVE_INFINITY;
             for(Mascot candidate:mascot.getManager().getMascotList()){
                 if(candidate==mascot||candidate.isDisposed()||candidate.getImage()==null)continue;
-                Rectangle b=candidate.getBounds();Point p=new Point((int)b.getCenterX(),(int)b.getCenterY());
+                Rectangle bounds = hitEffect == null ? candidate.getBounds() : candidate.getInteractionBounds();
+                if (bounds == null) continue;
+                Point p = new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
                 double d=p.distanceSq(anchor);if(d<best){best=d;target=p;}
             }
         }
@@ -119,10 +131,14 @@ public final class BeamAttack extends Animate {
                 x=muzzle.x;y=muzzle.y;s=pose.scaleX();
                 if(visorEdgeTarget)targetY=y;
             }
-            overlay.offer(visorStyle
+            BeamEffect.Frame frame = visorStyle
                 ? new BeamEffect.Frame(x,y,target.x,targetY,s,fxTick,
                     fixedColor!=null ? fixedColor : castFaceColor,profile)
-                : new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick));
+                : new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick);
+            overlay.offer(frame);
+            if (hitEffect != null && fxTick >= BeamEffect.CHARGE_TICKS && fxTick < BeamEffect.END_TICKS
+                    && m.getManager() != null)
+                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets);
         }catch(LostGroundException|VariableException|RuntimeException e){visorTick=-1;clearEffect();throw e;}
     }
     private void clearEffect(){if(overlay!=null){overlay.close();overlay=null;}}

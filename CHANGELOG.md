@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **One-way mascot actions:** packs can trigger hops, stumbles, named behaviors, carries and dismissal from their own XML. Beams can opt in to hitting mascots.
 - **Emit Light controls:** adjust the range and intensity of sprite and beam lighting in **Settings → Appearance → Mascot Display & Effects**. The sliders preview live, and Done saves the changes.
 - **Nearby mascot lighting:** enable **Emit Light** under a mascot's **Universal Behaviours** to share the colour of its animated sprite with nearby mascots that have **Ambient Lighting** enabled. Beam attacks light their path by default and glow more strongly at the contact point.
 - **Faster Ambient Lighting response:** nearby lights update with the animation, and monitor colour changes settle faster at the existing screen capture rate.

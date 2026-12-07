@@ -1,0 +1,37 @@
+package com.group_finity.mascot;
+
+import java.awt.Color;
+import java.awt.Rectangle;
+
+import com.group_finity.mascot.effect.BeamEffect;
+
+public final class ForcedInteractionsTest
+{
+    public static void main(String[] args)
+    {
+        Rectangle actor = new Rectangle(0, 0, 30, 30);
+        assert ForcedInteractions.gapSquared(actor, new Rectangle(30, 20, 10, 10)) == 0;
+        assert ForcedInteractions.gapSquared(actor, new Rectangle(33, 34, 10, 10)) == 25;
+        assert ForcedInteractions.gapSquared(actor, new Rectangle(10, 10, 10, 10)) == 0;
+        assert ForcedInteractions.Effect.parse(" dismiss ") == ForcedInteractions.Effect.Dismiss;
+        assert ForcedInteractions.Effect.parse("unknown") == null;
+
+        int fire = BeamEffect.CHARGE_TICKS + 8;
+        var frame = new BeamEffect.Frame(10, 100, 250, 100, 1, fire, Color.CYAN);
+        assert ForcedInteractions.beamHits(frame, new Rectangle(100, 101, 10, 10));
+        assert !ForcedInteractions.beamHits(frame, new Rectangle(100, 110, 10, 10));
+        assert ForcedInteractions.beamHits(frame, new Rectangle(270, 115, 10, 10));
+        assert !ForcedInteractions.beamHits(frame, new Rectangle(290, 115, 10, 10));
+        assert !ForcedInteractions.beamHits(frame, new Rectangle(-30, 95, 10, 10));
+
+        var diagonal = new BeamEffect.Frame(10, 10, 220, 220, 1, fire);
+        assert ForcedInteractions.beamHits(diagonal, new Rectangle(105, 105, 10, 10));
+        assert !ForcedInteractions.beamHits(diagonal, new Rectangle(190, 30, 10, 10));
+        Rectangle end = new Rectangle(211, 211, 15, 15);
+        assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 10, 220, 220, 1,
+            BeamEffect.CHARGE_TICKS - 1), end);
+        assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 10, 220, 220, 1,
+            BeamEffect.END_TICKS), end);
+        assert !ForcedInteractions.beamHits(new BeamEffect.Frame(220, 220, 220, 220, 1, fire), end);
+    }
+}
