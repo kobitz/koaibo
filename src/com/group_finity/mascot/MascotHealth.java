@@ -1,0 +1,38 @@
+package com.group_finity.mascot;
+
+/** Damage belongs to an instance. Its maximum comes from the current image set. */
+final class MascotHealth
+{
+    record Snapshot(int maximum, int damage)
+    {
+        int remaining() { return Math.max(0, maximum - damage); }
+    }
+
+    private int maximum, damage;
+
+    MascotHealth(int maximum, String savedDamage)
+    {
+        this.maximum = maximum;
+        if (savedDamage == null) return;
+        try
+        {
+            // A saved entry represents a live mascot. Pack edits may have lowered its maximum.
+            damage = Math.max(0, Math.min(maximum - 1, Integer.parseInt(savedDamage)));
+        }
+        catch (NumberFormatException ignored) { }
+    }
+
+    synchronized boolean hit()
+    {
+        if (damage < maximum) damage++;
+        return damage >= maximum;
+    }
+
+    synchronized boolean setMaximum(int maximum)
+    {
+        this.maximum = maximum;
+        return damage >= maximum;
+    }
+
+    synchronized Snapshot snapshot() { return new Snapshot(maximum, damage); }
+}

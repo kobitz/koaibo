@@ -105,6 +105,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     final int id;
 
     String imageSet = "";
+    private final MascotHealth health;
     /**
      * A window that displays the mascot.
      */
@@ -598,6 +599,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+        health = new MascotHealth(configuredHitPoints(imageSet), saved == null ? null : saved.get("damage"));
         if(saved!=null) persistentInstanceId=saved.id();
         refreshScaleRenderMode( );
 
@@ -813,7 +815,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             {
                 log.log( Level.SEVERE, "Fatal Error", e );
                 Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "SevereShimejiErrorErrorMessage" ), e );
-                dispose( );
+                recoverFromFatalBehavior();
             }
         }
     }
@@ -892,7 +894,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 {
                     log.log( Level.SEVERE, "Fatal Error", e );
                     Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "SevereShimejiErrorErrorMessage" ), e );
-                    dispose( );
+                    recoverFromFatalBehavior();
                 }
             }
         }
@@ -1200,8 +1202,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 {
                     log.log( Level.SEVERE, "Fatal Error.", e );
                     Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "CouldNotGetNextBehaviourErrorMessage" ), e );
-                    dispose( );
+                    recoverFromFatalBehavior();
                 }
+                if (isDisposed()) return;
                 if( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior
                     && SIT_NAME.matcher( ( (com.group_finity.mascot.behavior.UserBehavior) getBehavior( ) ).getName( ) ).find( )
                     && ++sitTickAcc >= 25 )   // 25 ticks * 40 ms = 1 s
@@ -1996,10 +1999,52 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return disposed;
     }
 
+    private static int configuredHitPoints(String imageSet)
+    {
+        final var config = Main.getInstance().getConfiguration(imageSet);
+        return config == null ? 1 : config.getHitPoints();
+    }
+
+    /** Take one hit and use normal death cleanup on the final hit. */
+    public boolean takeDamage()
+    {
+        if (isDisposed()) return true;
+        if (!health.hit()) return false;
+        dispose();
+        return true;
+    }
+
+    /** A failed live behavior costs a hit. Resume through the pack's normal fallback. */
+    void recoverFromFatalBehavior()
+    {
+        if (takeDamage()) return;
+        var config = Main.getInstance().getConfiguration(getImageSet());
+        try
+        {
+            setCursorPosition(null);
+            setDragging(false);
+            var fallback = config == null ? null : config.buildNextBehavior(null, this);
+            if (fallback != null)
+            {
+                setBehavior(fallback);
+                return;
+            }
+        }
+        catch (com.group_finity.mascot.exception.BehaviorInstantiationException | CantBeAliveException | RuntimeException e)
+        {
+            log.log(Level.WARNING, "Could not recover a damaged mascot", e);
+        }
+        dispose();
+    }
+
     public void dispose( )
     {
+        synchronized (health)
+        {
+            if (disposed) return;
+            disposed = true;
+        }
         log.log( Level.INFO, "destroy mascot ({0})", this );
-        disposed = true;
         if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
         com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
@@ -2698,6 +2743,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("floor",Boolean.toString(floorEnabled));
         settings.put("tooltip",Boolean.toString(tooltipEnabled));
         settings.put("assistant",Boolean.toString(assistantMode));
+        settings.put("damage",Integer.toString(health.snapshot().damage()));
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         var props=Main.getInstance().getProperties();
         settings.put("disabled",props.getProperty("DisabledBehaviours.mascot"+id,
@@ -2816,6 +2862,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         imageSet = set;
         refreshScaleRenderMode( );
         if(changed) {
+            if (health.setMaximum(configuredHitPoints(set))) {
+                dispose();
+                return;
+            }
             refreshFaceConfiguration();
             if(pinnedKey!=null) {
                 var props=Main.getInstance().getProperties();
@@ -2972,20 +3022,23 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     /** What the Variables tab of the debug window shows: script variables plus per-mascot userData (dashStamp, jump state...). */
-    private java.util.Map<String, Object> debugVariables( )
+    java.util.Map<String, Object> debugVariables( )
     {
         final java.util.Map<String, Object> out = new java.util.HashMap<>( );
-        if( variables != null )
-            out.putAll( variables.getRawMap( ) );
         try
         {
+            if( variables != null )
+                out.putAll( variables.getRawMap( ) );
             for( final java.util.Map.Entry<String, Object> e : userData.entrySet( ) )
                 out.put( "userData." + e.getKey( ), e.getValue( ) );
         }
         catch( final java.util.ConcurrentModificationException ex )
         {
-            // userData changed mid-copy; show what we have, next tick refreshes
+            // A variable changed mid-copy; show what we have and refresh next tick.
         }
+        final var hp = health.snapshot();
+        out.put("HP", hp.remaining() + "/" + hp.maximum());
+        out.put("Damage", hp.damage());
         out.put( "Expression", com.group_finity.mascot.image.FaceControl.debugExpression(
             lastDebugFaceExpression,lastDebugFaceTrigger) );
         return out;

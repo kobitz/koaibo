@@ -450,8 +450,11 @@ public class Manager {
 					mascot.apply();
 					applyPhaseNs = System.nanoTime() - pa0;
 				} catch (final Throwable t) {
-					log.log( java.util.logging.Level.SEVERE, "Mascot tick error, disposing: " + mascot, t );
-					try { mascot.dispose(); } catch( Throwable ignored ) {}
+					log.log( java.util.logging.Level.SEVERE, "Mascot tick error: " + mascot, t );
+					try {
+						if (t instanceof Exception) mascot.recoverFromFatalBehavior();
+						else mascot.dispose();
+					} catch (Throwable ignored) {}
 				}
 				final long mascotNs = System.nanoTime() - mascotStartNs;
 				mascotsTotalNs += mascotNs;
@@ -594,11 +597,11 @@ public class Manager {
 				} catch (final BehaviorInstantiationException e) {
 					log.log(Level.SEVERE, "Failed to initialize the following actions", e);
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose();
+					mascot.recoverFromFatalBehavior();
 				} catch (final CantBeAliveException e) {
 					log.log(Level.SEVERE, "Fatal Error", e);
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose();
+					mascot.recoverFromFatalBehavior();
 				}
 			}
 		}
@@ -614,11 +617,11 @@ public class Manager {
 				} catch (final BehaviorInstantiationException e) {
 					log.log(Level.SEVERE, "Failed to initialize the following actions", e);
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose();
+					mascot.recoverFromFatalBehavior();
 				} catch (final CantBeAliveException e) {
 					log.log(Level.SEVERE, "Fatal Error", e);
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose();
+					mascot.recoverFromFatalBehavior();
 				}
 			}
 		}
@@ -642,13 +645,13 @@ public class Manager {
 				{
 					log.log( Level.SEVERE, "Failed to set hotkey behavior", e );
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose( );
+					mascot.recoverFromFatalBehavior();
 				}
 				catch( final com.group_finity.mascot.exception.CantBeAliveException e )
 				{
 					log.log( Level.SEVERE, "Fatal Error", e );
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose( );
+					mascot.recoverFromFatalBehavior();
 				}
 			}
 		}
@@ -675,13 +678,13 @@ public class Manager {
 				{
 					log.log( Level.SEVERE, "Failed to set hotkey behavior", e );
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose( );
+					mascot.recoverFromFatalBehavior();
 				}
 				catch( final com.group_finity.mascot.exception.CantBeAliveException e )
 				{
 					log.log( Level.SEVERE, "Fatal Error", e );
 					Main.showError( Main.getInstance( ).getLanguageBundle( ).getString( "FailedSetBehaviourErrorMessage" ), e );
-					mascot.dispose( );
+					mascot.recoverFromFatalBehavior();
 				}
 			}
 		}
@@ -779,7 +782,7 @@ public class Manager {
 			catch( final com.group_finity.mascot.exception.CantBeAliveException e )
 			{
 				log.log( Level.SEVERE, "Fatal Error in held hotkey re-fire", e );
-				mascot.dispose( );
+				mascot.recoverFromFatalBehavior();
 			}
 			catch( final com.group_finity.mascot.exception.VariableException e )
 			{

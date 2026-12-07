@@ -9,6 +9,7 @@
     		<element name="BehaviorList" type="tns:BehaviorList" maxOccurs="unbounded" minOccurs="0" />
     	</sequence>
         <attribute name="ScaleRenderExact" type="boolean" />
+        <attribute name="HP" type="positiveInteger" />
     </complexType>
     
     <complexType name="ActionList">

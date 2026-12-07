@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<Mascot xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
+<Mascot HP="3" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
 
 	<ActionList>
 		<Action Name="Look" Type="Embedded" Class="com.group_finity.mascot.action.Look"/>
@@ -841,7 +841,7 @@
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
         <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
-            <ActionReference Name="VisorBeamMascot" BeamHitEffect="Dismiss"/>
+            <ActionReference Name="VisorBeamMascot" BeamHitEffect="Damage"/>
         </Action>
         <Action Name="CarryMascot" Type="Animate" BorderType="Floor" ForceEffect="Carry"
                 ForceTarget="Nearby" ForceRange="85" ForceTick="4"

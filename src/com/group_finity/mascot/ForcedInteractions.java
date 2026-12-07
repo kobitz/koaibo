@@ -22,7 +22,7 @@ public final class ForcedInteractions
 
     public enum Effect
     {
-        Hop, Stumble, Behavior, Carry, Dismiss;
+        Hop, Stumble, Behavior, Carry, Damage, Dismiss;
 
         public static Effect parse(String name)
         {
@@ -172,7 +172,7 @@ public final class ForcedInteractions
     {
         return !target.isDisposed() && target.isAnimating() && !target.isDragging()
             && target.getBehavior() != null
-            && (effect == Effect.Dismiss || !(target.getBehavior() instanceof ForcedMotion));
+            && (effect == Effect.Dismiss || effect == Effect.Damage || !(target.getBehavior() instanceof ForcedMotion));
     }
 
     private static boolean canCarry(Mascot actor, Mascot target, List<Mascot> mascots)
@@ -192,6 +192,7 @@ public final class ForcedInteractions
             switch (effect)
             {
                 case Dismiss -> target.dispose();
+                case Damage -> target.takeDamage();
                 case Behavior ->
                 {
                     var config = Main.getInstance().getConfiguration(target.getImageSet());

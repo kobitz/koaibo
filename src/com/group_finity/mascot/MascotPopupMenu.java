@@ -166,6 +166,7 @@ final class MascotPopupMenu
                     //debugWindow.setIcon
                 }
                 m.debugWindow.setAlwaysOnTop( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "AlwaysOnTopDebugWindow", "false" ) ) );
+                m.debugWindow.setVariables( m.debugVariables() );
                 m.debugWindow.setVisible( true );
             }
         } );

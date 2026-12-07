@@ -13,7 +13,7 @@ Put the attributes on the acting mascot's action or its action reference. Target
 
 | Attribute | Meaning |
 | --- | --- |
-| `ForceEffect` | `Hop` sends the target away and up, `Stumble` gives it a smaller lurch, `Behavior` starts an existing enabled target behavior, `Carry` picks up one target, and `Dismiss` removes the current target instance as if dismissed from its menu. |
+| `ForceEffect` | `Hop` sends the target away and up, `Stumble` gives it a smaller lurch, `Behavior` starts an existing enabled target behavior, `Carry` picks up one target, `Damage` takes one hit point, and `Dismiss` immediately removes the target instance. |
 | `ForceTarget` | `Nearby` selects the closest eligible mascot once per action. `Contact` acts when each mascot enters range. Carry selects one eligible mascot in either mode. |
 | `ForceRange` | Positive values allow a gap between opaque sprite bounds. Zero allows edge contact. Negative values require at least that many pixels of overlap on both axes. All values are at actor scale 1. Defaults to 100 for Nearby and 2 for Contact. |
 | `ForceTargetSet` | Optional image-set name to select from. |
@@ -24,16 +24,22 @@ Put the attributes on the acting mascot's action or its action reference. Target
 
 During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
 
+## Hit points
+
+Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 1. A damage hit or a self-destruct attempt costs one point. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
+
+Damage belongs to the instance. A new clone starts at full HP, and a transformation carries the damage into the new form's maximum. **Save Data** preserves accumulated damage per copy. **Reveal Statistics → Variables** shows **HP** as remaining/maximum and **Damage** as the count of hits taken.
+
 ## Beam hits
 
-On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. The shaft and impact can each reach a target, but each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
+On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. The shaft and impact can each reach a target, but each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
 
 ```xml
 <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
-    <ActionReference Name="VisorBeamMascot" BeamHitEffect="Dismiss"/>
+    <ActionReference Name="VisorBeamMascot" BeamHitEffect="Damage"/>
 </Action>
 ```
 
-Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot** and **VisorBeamDismiss**. The ordinary visor attacks remain visual.
+Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot** and **VisorBeamDismiss**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
 
 For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the action that actually animates the fire. For the temperature-reactive packs, the regular idle goes through `ScaleWithLoad`. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.

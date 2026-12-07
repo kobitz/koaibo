@@ -109,6 +109,7 @@ public class HoldLastStepBehavior implements Behavior
             if( action.hasNext() )
             {
                 action.next();
+                if (mascot.isDisposed()) return;
             }
 
             if( !action.hasNext() )

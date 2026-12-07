@@ -1,6 +1,6 @@
 # Save Data and Save Location
 
-**Desktop & Tools → Save Data** is an image-set option. Enable it from any copy to save all current copies of that set, including per-instance scale, manual-only mode, floor collision, tooltip, assistant mode, disabled toggleable behaviors and default eye tracking. Shared image-set/global options continue to use their existing settings. This is not a backup of AI memory, transient script state, or current animation frames.
+**Desktop & Tools → Save Data** is an image-set option. Enable it from any copy to save all current copies of that set, including per-instance scale, manual-only mode, floor collision, tooltip, assistant mode, disabled toggleable behaviors, default eye tracking and damage taken. Shared image-set/global options continue to use their existing settings. This is not a backup of AI memory, transient script state, or current animation frames.
 
 **Save Location** is per instance and captures position, facing and behavior at the time it is checked. Turn it off to clear that location without discarding the instance's settings. On restart, pinned copies are placed at their saved locations; other saved copies use normal spawning. A selected set with Save Data disabled uses normal spawning unless it has pins. An entirely empty saved population falls back to one mascot so the engine does not immediately exit. The saved behavior is restarted, not resumed partway through a frame.
 

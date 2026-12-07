@@ -48,6 +48,9 @@ public class Configuration
     private final Map<String, java.util.List<Entry>> animationTemplates = new LinkedHashMap<String, java.util.List<Entry>>( );
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
+    private int hitPoints = 1;
+
+    public int getHitPoints() { return hitPoints; }
     private final ScaleRenderPolicy scaleRenderPolicy = new ScaleRenderPolicy( );
 
     /** Pack default; explicit user settings are resolved when a mascot selects this configuration. */
@@ -82,6 +85,20 @@ public class Configuration
         }
         
         schema = new SchemaBundle( ResourceBundle.getBundle( "schema", locale, utf8Control ) );
+        final String hp = configurationNode.getAttribute( schema.getString( "HP" ) );
+        if (hp != null)
+        {
+            try
+            {
+                final int value = Integer.parseInt(hp.trim());
+                if (value < 1) throw new NumberFormatException("HP must be positive");
+                hitPoints = value;
+            }
+            catch (NumberFormatException e)
+            {
+                log.log(Level.WARNING, "Invalid HP on {0}; expected a positive integer", imageSet);
+            }
+        }
         
         for( Entry constant : configurationNode.selectChildren( schema.getString( "Constant" ) ) )
         {

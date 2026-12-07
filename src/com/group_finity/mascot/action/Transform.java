@@ -63,6 +63,7 @@ public class Transform extends Animate
         try
         {
             getMascot( ).setImageSet( childType );
+            if (getMascot().isDisposed()) return;
             getMascot( ).setBehavior( Main.getInstance( ).getConfiguration( childType ).buildBehavior( getTransformBehavior( ), getMascot( ) ) );
         }
         catch( final BehaviorInstantiationException e )

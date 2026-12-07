@@ -81,7 +81,10 @@ public class TransitionBehavior implements Behavior
         try
         {
             if( action.hasNext( ) )
+            {
                 action.next( );
+                if (mascot.isDisposed()) return;
+            }
 
             if( !action.hasNext( ) )
                 advanceToTarget( );

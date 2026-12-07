@@ -17,7 +17,7 @@ final class SchemaBundle extends ResourceBundle
 {
     /** Keys added after 1.0.22 whose schema value is the same as the key. */
     static final Set<String> IDENTITY_DEFAULTS = Collections.unmodifiableSet(
-        new HashSet<String>( java.util.Arrays.asList( "Look", "Arc", "SplashImages" ) ) );
+        new HashSet<String>( java.util.Arrays.asList( "Look", "Arc", "SplashImages", "HP" ) ) );
 
     private final ResourceBundle delegate;
 

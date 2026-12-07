@@ -208,6 +208,7 @@ public class UserBehavior implements Behavior
             {
                 getAction( ).next( );
             }
+            if (getMascot().isDisposed()) return;
 
             if (getMascot().getUserData("airWallContactPending") instanceof String wallCatch)
             {
