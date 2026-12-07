@@ -68,6 +68,29 @@
     <Frame Image="ceiling_release_03.png" Rotation="90" />
     <Frame Image="ceiling_release_04.png" Rotation="60" />
     <Frame Image="ceiling_release_05.png" Rotation="30" />
+    <Frame Image="wall_impact_00.png" Rotation="30" />
+    <Frame Image="wall_impact_01.png" Rotation="52" />
+    <Frame Image="wall_impact_02.png" Rotation="73" />
+    <Frame Image="wall_impact_03.png" Rotation="90" />
+    <Frame Image="wall_floor_squish_00.png" Rotation="90" />
+    <Frame Image="wall_floor_squish_handoff.png" Rotation="-90" />
+    <Frame Image="wall_floor_squish_01.png" Rotation="70" />
+    <Frame Image="wall_floor_squish_02.png" Rotation="49" />
+    <Frame Image="wall_floor_squish_03.png" Rotation="27" />
+    <Frame Image="wall_floor_squish_04.png" Rotation="12" />
+    <Frame Image="wall_ceiling_squish_01.png" Rotation="90" />
+    <Frame Image="wall_ceiling_squish_02.png" Rotation="105" />
+    <Frame Image="wall_ceiling_squish_03.png" Rotation="120" />
+    <Frame Image="wall_ceiling_squish_04.png" Rotation="135" />
+    <Frame Image="wall_ceiling_squish_05.png" Rotation="150" />
+    <Frame Image="wall_ceiling_squish_06.png" Rotation="165" />
+    <Frame Image="wall_ceiling_squish_07.png" Rotation="180" />
+    <Frame Image="window_rise_turn_00.png" Rotation="0" />
+    <Frame Image="window_rise_turn_01.png" Rotation="30" />
+    <Frame Image="window_rise_turn_02.png" Rotation="60" />
+    <Frame Image="window_rise_turn_03.png" Rotation="90" />
+    <Frame Image="window_rise_turn_04.png" Rotation="120" />
+    <Frame Image="window_rise_turn_05.png" Rotation="150" />
     <Frame Image="window_attach_01.png" Rotation="30" />
     <Frame Image="window_attach_02.png" Rotation="60" />
     <Frame Image="window_attach_03.png" Rotation="90" />

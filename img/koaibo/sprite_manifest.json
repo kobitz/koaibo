@@ -119,9 +119,7 @@
   "ceiling_wall_turn_entry.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_settle_toward.png",
-    "actions": [
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "creep_00.png": {
@@ -390,73 +388,55 @@
   "floor_wall_takeoff_01.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_squash.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_02.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_lift.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_03.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_roll15.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_04.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_roll30.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_05.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_roll45.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_06.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_roll60.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_07.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_takeoff_roll75.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_08.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_wall_press.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "floor_wall_takeoff_09.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_wall_climb.png",
-    "actions": [
-      "KoaiboFloorWallTakeoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "happy_bounce_00.png": {
@@ -961,10 +941,7 @@
       "PullUpShimeji2",
       "VisorBeamAttack",
       "VisorBeamEdge",
-      "VisorBeamMascot",
-      "KoaiboFloorWallTakeoff",
-      "KoaiboWallFloorLanding",
-      "KoaiboWindowRiseAnticipation"
+      "VisorBeamMascot"
     ],
     "face_rotation_hint": false
   },
@@ -1375,8 +1352,10 @@
       "Dash",
       "WalkWithIe",
       "RunWithIe",
-      "Jumping",
-      "KoaiboWindowRiseAnticipation"
+      "KoaiboWindowRiseAnticipation",
+      "KoaiboFloorWallTakeoff",
+      "KoaiboWallFloorLanding",
+      "ManualJump"
     ],
     "face_rotation_hint": false
   },
@@ -1391,7 +1370,8 @@
       "WalkWithIe",
       "RunWithIe",
       "Jumping",
-      "KoaiboWindowRiseAnticipation"
+      "KoaiboWindowRiseAnticipation",
+      "KoaiboFloorWallTakeoff"
     ],
     "face_rotation_hint": false
   },
@@ -1406,9 +1386,8 @@
       "WalkWithIe",
       "RunWithIe",
       "Jumping",
-      "KoaiboWindowRise",
-      "KoaiboWindowAttachHandoff",
-      "KoaiboWindowAttach"
+      "KoaiboFloorWallTakeoff",
+      "KoaiboWindowRise"
     ],
     "face_rotation_hint": false
   },
@@ -1421,8 +1400,7 @@
       "Run",
       "Dash",
       "WalkWithIe",
-      "RunWithIe",
-      "Jumping"
+      "RunWithIe"
     ],
     "face_rotation_hint": false
   },
@@ -1436,7 +1414,6 @@
       "Dash",
       "WalkWithIe",
       "RunWithIe",
-      "Jumping",
       "Bouncing"
     ],
     "face_rotation_hint": false
@@ -1450,7 +1427,6 @@
       "Run",
       "WalkWithIe",
       "RunWithIe",
-      "Jumping",
       "Bouncing"
     ],
     "face_rotation_hint": false
@@ -1464,11 +1440,65 @@
       "Run",
       "WalkWithIe",
       "RunWithIe",
-      "Jumping",
-      "Bouncing",
-      "KoaiboWallFloorLanding"
+      "Bouncing"
     ],
     "face_rotation_hint": false
+  },
+  "wall_ceiling_squish_01.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_02.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_03.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_04.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_05.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_06.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_ceiling_squish_07.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboCeilingWallCorner",
+      "KoaiboWallCeilingCorner"
+    ],
+    "face_rotation_hint": true
   },
   "wall_ceiling_turn_00.png": {
     "source": "existing surface-transition artwork",
@@ -1482,63 +1512,43 @@
   "wall_ceiling_turn_01.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_press.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_02.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_roll15.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_03.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_roll30.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_04.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_roll45.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_05.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_roll60.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_06.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_roll75.png",
-    "actions": [
-      "KoaiboWallCeilingCorner",
-      "KoaiboCeilingWallCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_07.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "corner_settle.png",
-    "actions": [
-      "KoaiboWallCeilingCorner"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_ceiling_turn_08.png": {
@@ -1554,8 +1564,7 @@
     "legacy_v20_id": 74,
     "previous_filename": "shime47.png",
     "actions": [
-      "ClimbWall",
-      "KoaiboFloorWallHandoff"
+      "ClimbWall"
     ],
     "face_rotation_hint": true
   },
@@ -1601,72 +1610,96 @@
   "wall_floor_handoff.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_wall_slide_handoff.png",
-    "actions": [
-      "KoaiboWallFloorHandoff"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_00.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_wall_slide.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_01.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_roll75.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_02.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_roll60.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_03.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_roll45.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_04.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_roll30.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_05.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_roll15.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_06.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_press.png",
-    "actions": [
-      "KoaiboWallFloorLanding"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "wall_floor_landing_07.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "floorwall_landing_rebound.png",
+    "actions": [],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_00.png": {
+    "source": "surface transition squash and turn",
     "actions": [
       "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_01.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_02.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_03.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_04.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallFloorLanding"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_floor_squish_handoff.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallFloorHandoff"
     ],
     "face_rotation_hint": true
   },
@@ -1676,6 +1709,35 @@
     "previous_filename": "shime50.png",
     "actions": [
       "GrabWall"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_impact_00.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboFloorWallHandoff",
+      "KoaiboWallImpact"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_impact_01.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallImpact"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_impact_02.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallImpact"
+    ],
+    "face_rotation_hint": true
+  },
+  "wall_impact_03.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWallImpact"
     ],
     "face_rotation_hint": true
   },
@@ -1714,40 +1776,73 @@
   "window_attach_01.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "surface_attach_roll30.png",
-    "actions": [
-      "KoaiboWindowAttach"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "window_attach_02.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "surface_attach_roll60.png",
-    "actions": [
-      "KoaiboWindowAttach"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "window_attach_03.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "surface_attach_roll90.png",
-    "actions": [
-      "KoaiboWindowAttach"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "window_attach_04.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "surface_attach_roll120.png",
-    "actions": [
-      "KoaiboWindowAttach"
-    ],
+    "actions": [],
     "face_rotation_hint": true
   },
   "window_attach_05.png": {
     "source": "existing surface-transition artwork",
     "previous_filename": "surface_attach_roll150.png",
     "actions": [
-      "KoaiboWindowAttach"
+      "KoaiboWindowAttach",
+      "KoaiboWindowAttachHandoff"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_00.png": {
+    "source": "surface transition squash and turn",
+    "actions": [],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_01.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWindowRise"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_02.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWindowRise"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_03.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWindowRise"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_04.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWindowRise"
+    ],
+    "face_rotation_hint": true
+  },
+  "window_rise_turn_05.png": {
+    "source": "surface transition squash and turn",
+    "actions": [
+      "KoaiboWindowRise"
     ],
     "face_rotation_hint": true
   }

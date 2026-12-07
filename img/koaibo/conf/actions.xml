@@ -157,14 +157,9 @@
 
 		<Action Name="Jumping" Type="Embedded" Class="com.group_finity.mascot.action.Jump" VelocityParam="20" AirWallReach="54" AirWallRise="52">
 			<Animation>
-                <Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/walk_run_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/walk_run_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
-                <Pose Image="/walk_run_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/>
-                <Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-            </Animation>
+				<Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="60000"/>
+			</Animation>
 		</Action>
 
 		<Action Name="Falling" Type="Embedded" Class="com.group_finity.mascot.action.Fall" RegistanceX="0.05" RegistanceY="0.1" Gravity="2" AirWallReach="43" AirWallRise="52">
@@ -296,7 +291,11 @@
 
 				
 				<Action Type="Sequence" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
-					<ActionReference Name="Look" LookRight="${mascot.lookRight}"/><ActionReference Name="Jumping" TargetX="${mascot.lookRight        ? mascot.anchor.x + Math.round(256 * mascot.currentScale * scaling)        : mascot.anchor.x - Math.round(256 * mascot.currentScale * scaling)}" TargetY="${mascot.anchor.y - Math.round(384 * mascot.currentScale * scaling)}"/>
+					<ActionReference Name="Look" LookRight="${mascot.lookRight}"/>
+					<Action Type="Animate" BorderType="Floor">
+						<Animation><Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/></Animation>
+					</Action>
+					<ActionReference Name="Jumping" TargetX="${mascot.lookRight        ? mascot.anchor.x + Math.round(256 * mascot.currentScale * scaling)        : mascot.anchor.x - Math.round(256 * mascot.currentScale * scaling)}" TargetY="${mascot.anchor.y - Math.round(384 * mascot.currentScale * scaling)}"/>
 					<Action Type="Sequence">
 						<Action Type="Select">
 							<Action Type="Sequence" Condition="${mascot.environment.activeIE.leftBorder.isOn(mascot.anchor) || mascot.environment.activeIE.rightBorder.isOn(mascot.anchor) || mascot.environment.workArea.leftBorder.isOn(mascot.anchor) || mascot.environment.workArea.rightBorder.isOn(mascot.anchor)}">
@@ -321,13 +320,13 @@
 	<Action Name="Sleep" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="25"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="110"/><Pose Image="/sleep_deep.png" ImageAnchor="80,128" Velocity="0,0" Duration="40"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="100"/><Pose Image="/sleep_flatten.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Happy" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/happy_recover.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/></Animation></Action><Action Name="Surprised" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Confused" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="19"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Curious" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="SleepyFlatten" Type="Animate" BorderType="Floor"><Animation><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="24"/><Pose Image="/sleepy_flatten_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="34"/><Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="22"/><Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="16"/></Animation></Action><Action Name="ExcitedHappyBounce" Type="Animate" BorderType="Floor"><Animation><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/happy_bounce_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/happy_bounce_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/happy_bounce_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/happy_bounce_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/happy_bounce_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="6"/><Pose Image="/happy_bounce_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/><Pose Image="/happy_bounce_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="10"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/></Animation></Action><Action Name="PeekAround" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/peek_around_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/peek_around_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/peek_around_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/peek_around_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/peek_around_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="CuriousTilt" Type="Animate" BorderType="Floor"><Animation><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/curious_tilt_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/curious_tilt_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_tilt_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/><Pose Image="/curious_tilt_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/curious_tilt_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="7"/><Pose Image="/sit_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="24"/></Animation></Action><Action Name="RollMove" Type="Move" BorderType="Floor"><Animation><Pose Image="/roll_00.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_01.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_02.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_03.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_04.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_05.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_06.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_07.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_08.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_09.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_10.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/><Pose Image="/roll_11.png" ImageAnchor="64,128" Velocity="-5,0" Duration="4"/></Animation></Action><Action Name="RollLeft" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="false"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x - 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="RollRight" Type="Sequence" Loop="false"><ActionReference Name="Look" LookRight="true"/><ActionReference Name="RollMove" TargetX="${mascot.anchor.x + 240}"/><ActionReference Name="Bouncing"/></Action><Action Name="HeadPat" Type="Select"><ActionReference Name="Happy" Expression="HAPPY" Condition="${Math.random() &lt; 0.5}"/><ActionReference Name="ExcitedHappyBounce" Expression="HAPPY"/></Action>		<Action Name="KoaiboWallCeilingCorner" Type="Animate" BorderType="Wall">
 			<Animation>
 				<Pose Image="/wall_ceiling_turn_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/wall_ceiling_turn_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_07.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_squish_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_squish_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_07.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
 				<Pose Image="/wall_ceiling_turn_08.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
@@ -340,13 +339,13 @@
 		<Action Name="KoaiboCeilingWallCorner" Type="Animate" BorderType="Wall">
 			<Animation>
 				<Pose Image="/ceiling_wall_handoff.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/ceiling_wall_turn_entry.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
-				<Pose Image="/wall_ceiling_turn_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_ceiling_turn_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_squish_07.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_ceiling_squish_06.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_05.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_04.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_ceiling_squish_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
 				<Pose Image="/wall_ceiling_turn_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
 			</Animation>
 		</Action>
@@ -363,7 +362,7 @@
 			<ActionReference Name="ClimbWall" TargetY="${Math.min(mascot.environment.workArea.bottom-1,Math.max(mascot.anchor.y+Math.max(1,Math.round(32*mascot.statScale())),mascot.environment.workArea.top+Math.round(mascot.environment.workArea.height*(0.4+Math.random()*0.45))))}"/>
 		</Action>
 
-        <Action Name="AirWallGrab" Type="Sequence" Loop="false"><ActionReference Name="GrabWall" Duration="100"/></Action>
+        <Action Name="AirWallGrab" Type="Sequence" Loop="false"><ActionReference Name="KoaiboWallImpact"/><ActionReference Name="GrabWall" Duration="100"/></Action>
     </ActionList>
 
 	
@@ -462,6 +461,7 @@
 			<ActionReference Name="Look" LookRight="false" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallTakeoff" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallHandoff" TargetX="${mascot.environment.workArea.left}" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
+			<ActionReference Name="KoaiboWallImpact" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="ClimbWall" TargetY="${(mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))) ? Math.max(mascot.environment.workArea.top+Math.max(1,Math.round(64*mascot.statScale())),mascot.environment.workArea.bottom-Math.max(1,Math.round(128*mascot.statScale()))) : mascot.environment.workArea.bottom-64}"/>
 		</Action>
 
@@ -471,6 +471,7 @@
 			<ActionReference Name="Look" LookRight="true" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallTakeoff" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallHandoff" TargetX="${mascot.environment.workArea.right}" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
+			<ActionReference Name="KoaiboWallImpact" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="ClimbWall" TargetY="${(mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))) ? Math.max(mascot.environment.workArea.top+Math.max(1,Math.round(64*mascot.statScale())),mascot.environment.workArea.bottom-Math.max(1,Math.round(128*mascot.statScale()))) : mascot.environment.workArea.bottom-64}"/>
 		</Action>
 
@@ -496,6 +497,7 @@
 			<ActionReference Name="Look" LookRight="false" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallTakeoff" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallHandoff" TargetX="${mascot.environment.workArea.left}" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
+			<ActionReference Name="KoaiboWallImpact" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="ClimbWall" TargetY="${(mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))) ? Math.max(mascot.environment.workArea.top+Math.max(1,Math.round(64*mascot.statScale())),mascot.environment.workArea.bottom-Math.max(1,Math.round(128*mascot.statScale()))) : mascot.environment.workArea.bottom-64}"/>
 		</Action>
 
@@ -505,11 +507,12 @@
 			<ActionReference Name="Look" LookRight="true" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallTakeoff" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboFloorWallHandoff" TargetX="${mascot.environment.workArea.right}" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
+			<ActionReference Name="KoaiboWallImpact" Condition="${mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))}"/>
 			<ActionReference Name="ClimbWall" TargetY="${(mascot.environment.workArea.height &gt; Math.max(1,Math.round(128*mascot.statScale())) &amp;&amp; mascot.environment.workArea.width &gt; Math.max(1,Math.round(144*mascot.statScale()))) ? Math.max(mascot.environment.workArea.top+Math.max(1,Math.round(64*mascot.statScale())),mascot.environment.workArea.bottom-Math.max(1,Math.round(128*mascot.statScale()))) : mascot.environment.workArea.bottom-64}"/>
 		</Action>
 
 		<Action Name="JumpFromBottomOfIE" Type="Sequence" Loop="false">
-			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; mascot.anchor.y &gt;= mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale()))}"><ActionReference Name="KoaiboWindowRiseAnticipation"/><ActionReference Name="KoaiboWindowRise" TargetY="${mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale()))}"/><Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; Math.abs(mascot.anchor.y-(mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale())))) &lt;= Math.max(1,Math.round(2*mascot.statScale()))}"><ActionReference Name="KoaiboWindowAttachHandoff" TargetY="${mascot.environment.activeIE.bottom}"/><Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; mascot.environment.activeIE.bottomBorder.isOn(mascot.anchor)}"><ActionReference Name="KoaiboWindowAttach"/><ActionReference Name="GrabCeiling" Duration="${100+Math.random()*100}"/></Action><ActionReference Name="Fall"/></Action></Action><ActionReference Name="Fall"/></Action></Action><Action Type="Sequence"><ActionReference Name="Stand" Duration="5"/></Action></Action>
+			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; mascot.anchor.y &gt;= mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale()))}"><ActionReference Name="KoaiboWindowRiseAnticipation"/><ActionReference Name="KoaiboWindowRise" TargetY="${mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale())-Math.round(42*mascot.statScale()))}"/><Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; Math.abs(mascot.anchor.y-(mascot.environment.activeIE.bottom+Math.max(1,Math.round(128*mascot.statScale())-Math.round(42*mascot.statScale())))) &lt;= Math.max(1,Math.round(2*mascot.statScale()))}"><ActionReference Name="KoaiboWindowAttachHandoff" TargetY="${mascot.environment.activeIE.bottom}"/><Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.activeIE.visible &amp;&amp; mascot.anchor.x &gt;= mascot.environment.activeIE.left &amp;&amp; mascot.anchor.x &lt; mascot.environment.activeIE.right &amp;&amp; mascot.environment.activeIE.bottomBorder.isOn(mascot.anchor)}"><ActionReference Name="KoaiboWindowAttach"/><ActionReference Name="GrabCeiling" Duration="${100+Math.random()*100}"/></Action><ActionReference Name="Fall"/></Action></Action><ActionReference Name="Fall"/></Action></Action><Action Type="Sequence"><ActionReference Name="Stand" Duration="5"/></Action></Action>
 		</Action>
 
 		<Action Name="ClimbHalfwayAlongWall" Type="Sequence" Loop="false">
@@ -631,21 +634,25 @@
 
 		<Action Name="JumpFromLeftWall" Type="Sequence" Loop="false">
 			<ActionReference Name="Look" LookRight="false"/><ActionReference Name="Jumping" TargetX="${mascot.environment.workArea.left}" TargetY="${mascot.environment.workArea.bottom-Math.random()*mascot.environment.workArea.height/4}"/>
+			<ActionReference Name="KoaiboWallImpact"/>
 			<ActionReference Name="GrabWall" Duration="${100+Math.random()*100}"/>
 		</Action>
 
 		<Action Name="JumpFromRightWall" Type="Sequence" Loop="false">
 			<ActionReference Name="Look" LookRight="true"/><ActionReference Name="Jumping" TargetX="${mascot.environment.workArea.right}" TargetY="${mascot.environment.workArea.bottom-Math.random()*mascot.environment.workArea.height/4}"/>
+			<ActionReference Name="KoaiboWallImpact"/>
 			<ActionReference Name="GrabWall" Duration="${100+Math.random()*100}"/>
 		</Action>
 
 		<Action Name="JumpOnIELeftWall" Type="Sequence" Loop="false">
 			<ActionReference Name="Look" LookRight="false"/><ActionReference Name="Jumping" TargetX="${mascot.environment.activeIE.left}" TargetY="${mascot.environment.activeIE.bottom-Math.random()*mascot.environment.activeIE.height/4}"/>
+			<ActionReference Name="KoaiboWallImpact"/>
 			<ActionReference Name="GrabWall" Duration="${100+Math.random()*100}"/>
 		</Action>
 
 		<Action Name="JumpOnIERightWall" Type="Sequence" Loop="false">
 			<ActionReference Name="Look" LookRight="true"/><ActionReference Name="Jumping" TargetX="${mascot.environment.activeIE.right}" TargetY="${mascot.environment.activeIE.bottom-Math.random()*mascot.environment.activeIE.height/4}"/>
+			<ActionReference Name="KoaiboWallImpact"/>
 			<ActionReference Name="GrabWall" Duration="${100+Math.random()*100}"/>
 		</Action>
 
@@ -824,53 +831,51 @@
         <Action Name="VisorBeamMascot" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Mascot" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
+		<Action Name="KoaiboWallImpact" Type="Animate" BorderType="Wall">
+			<Animation>
+				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_impact_01.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_impact_02.png" ImageAnchor="0,64" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_impact_03.png" ImageAnchor="0,64" Velocity="0,0" Duration="3"/>
+			</Animation>
+		</Action>
+
 		<Action Name="KoaiboFloorWallTakeoff" Type="Animate" BorderType="Floor">
 			<Animation>
-				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/floor_wall_takeoff_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_07.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/floor_wall_takeoff_08.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/floor_wall_takeoff_09.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/walk_run_01.png" ImageAnchor="70,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/walk_run_02.png" ImageAnchor="78,128" Velocity="0,0" Duration="3"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboFloorWallHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/wall_climb_00.png" ImageAnchor="28,64" Velocity="-2048,-2048" Duration="2"/>
+				<Pose Image="/wall_impact_00.png" ImageAnchor="0,64" Velocity="-2048,-2048" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboWallFloorHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/wall_floor_handoff.png" ImageAnchor="64,128" Velocity="-2048,2048" Duration="2"/>
+				<Pose Image="/wall_floor_squish_handoff.png" ImageAnchor="64,128" Velocity="-2048,2048" Duration="2"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboWallFloorLanding" Type="Animate" BorderType="Floor">
 			<Animation>
-				<Pose Image="/wall_floor_landing_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_05.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/wall_floor_landing_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
-				<Pose Image="/wall_floor_landing_07.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/walk_run_06.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
+				<Pose Image="/wall_floor_squish_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
+				<Pose Image="/wall_floor_squish_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_squish_02.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_squish_03.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/wall_floor_squish_04.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
 			</Animation>
 		</Action>
 		<Action Name="KoaiboDescendLeftWallToFloor" Type="Sequence" Loop="false">
-			<ActionReference Name="ClimbWall" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}"/>
+			<ActionReference Name="ClimbWall" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(46*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboWallFloorHandoff" TargetX="${mascot.environment.workArea.left+Math.max(1,Math.round(64*mascot.statScale()))}" TargetY="${mascot.environment.workArea.bottom}"/>
 			<ActionReference Name="Look" LookRight="false"/>
 			<ActionReference Name="KoaiboWallFloorLanding"/>
 			<ActionReference Name="Stand" Duration="30"/>
 		</Action>
 		<Action Name="KoaiboDescendRightWallToFloor" Type="Sequence" Loop="false">
-			<ActionReference Name="ClimbWall" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(64*mascot.statScale()))}"/>
+			<ActionReference Name="ClimbWall" TargetY="${mascot.environment.workArea.bottom-Math.max(1,Math.round(46*mascot.statScale()))}"/>
 			<ActionReference Name="KoaiboWallFloorHandoff" TargetX="${mascot.environment.workArea.right-Math.max(1,Math.round(64*mascot.statScale()))}" TargetY="${mascot.environment.workArea.bottom}"/>
 			<ActionReference Name="Look" LookRight="true"/>
 			<ActionReference Name="KoaiboWallFloorLanding"/>
@@ -899,31 +904,29 @@
 
 		<Action Name="KoaiboWindowRiseAnticipation" Type="Animate" BorderType="Floor">
 			<Animation>
-				<Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
-				<Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="3"/>
-				<Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_00.png" ImageAnchor="64,128" Velocity="0,0" Duration="2"/>
+				<Pose Image="/walk_run_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="1"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowRise" Type="Move">
-			<Animation>
-				<Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,-16" Duration="2"/>
-			</Animation>
+			<!-- Use the manual jump speed. Pick the flip phase from the remaining ascent. -->
+			<Animation Condition="#{mascot.anchor.y-TargetY &gt; 5*Math.max(1,Math.floor(20*mascot.currentScale))}"><Pose Image="/walk_run_02.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
+			<Animation Condition="#{mascot.anchor.y-TargetY &gt; 4*Math.max(1,Math.floor(20*mascot.currentScale))}"><Pose Image="/window_rise_turn_01.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
+			<Animation Condition="#{mascot.anchor.y-TargetY &gt; 3*Math.max(1,Math.floor(20*mascot.currentScale))}"><Pose Image="/window_rise_turn_02.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
+			<Animation Condition="#{mascot.anchor.y-TargetY &gt; 2*Math.max(1,Math.floor(20*mascot.currentScale))}"><Pose Image="/window_rise_turn_03.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
+			<Animation Condition="#{mascot.anchor.y-TargetY &gt; 1*Math.max(1,Math.floor(20*mascot.currentScale))}"><Pose Image="/window_rise_turn_04.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
+			<Animation><Pose Image="/window_rise_turn_05.png" ImageAnchor="64,128" Velocity="0,-20" Duration="2"/></Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowAttachHandoff" Type="Move">
 			<Animation>
-				<Pose Image="/walk_run_02.png" ImageAnchor="64,0" Velocity="0,-2048" Duration="2"/>
+				<Pose Image="/window_attach_05.png" ImageAnchor="64,0" Velocity="0,-2048" Duration="2"/>
 			</Animation>
 		</Action>
 
 		<Action Name="KoaiboWindowAttach" Type="Animate" BorderType="Ceiling" Affordance="KoaiboCeilingPose">
 			<Animation>
-				<Pose Image="/walk_run_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/window_attach_01.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/window_attach_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/window_attach_03.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
-				<Pose Image="/window_attach_04.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
 				<Pose Image="/window_attach_05.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
 				<Pose Image="/ceiling_climb_02.png" ImageAnchor="64,0" Velocity="0,0" Duration="3"/>
 				<Pose Image="/ceiling_climb_00.png" ImageAnchor="64,0" Velocity="0,0" Duration="2"/>
