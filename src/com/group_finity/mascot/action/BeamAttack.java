@@ -93,6 +93,7 @@ public final class BeamAttack extends Animate {
         // Visor casts change facing on their first animated tick, not at init.
         if(!visorStyle)mascot.setLookRight(right);
         overlay=new BeamOverlay();
+        mascot.setBeamOverlay(overlay);
     }
     @Override public boolean hasNext()throws VariableException{
         boolean result=super.hasNext();if(!result){visorTick=-1;clearEffect();}return result;

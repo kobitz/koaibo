@@ -411,6 +411,14 @@ final class MascotPopupMenu
             }
         } );
 
+        final JCheckBoxMenuItem emitLightMenu = new JCheckBoxMenuItem(
+            Main.getInstance().getLanguageString("EmitLight", "Emit Light"),
+            Boolean.parseBoolean(props.getProperty(LocalLighting.EMITTER_PREFIX + m.getImageSet(), "false")));
+        emitLightMenu.addItemListener(e -> {
+            props.setProperty(LocalLighting.EMITTER_PREFIX + m.getImageSet(), String.valueOf(emitLightMenu.isSelected()));
+            Main.getInstance().updateConfigFile();
+        });
+
         final JCheckBoxMenuItem floorMenu = new JCheckBoxMenuItem( "Floor Collision", m.floorEnabled );
         floorMenu.addItemListener( new ItemListener( )
         {
@@ -449,6 +457,7 @@ final class MascotPopupMenu
         universalSubmenu.add( floorMenu );
         universalSubmenu.add( collisionMenu );
         universalSubmenu.add( lightingMenu );
+        universalSubmenu.add( emitLightMenu );
         if(com.group_finity.mascot.image.FaceDefinition.forSet(m.getImageSet())!=null) {
             final JMenu trackingMenu=new JMenu("Default eye tracking");
             final javax.swing.ButtonGroup trackingGroup=new javax.swing.ButtonGroup();

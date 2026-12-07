@@ -29,16 +29,26 @@ public class ImagePairLoader
         if( ImagePairs.contains( key ) )
             return;
 
-        final BufferedImage leftImage = scale( premultiply( ImageIO.read( path.toFile( ) ), opacity ), scaling, filter );
+        final BufferedImage leftSource = ImageIO.read( path.toFile( ) );
+        final BufferedImage leftImage = scale( premultiply( leftSource, opacity ), scaling, filter );
+        final int leftLightRgb = opacity > 0 ? averageLightRgb( leftSource ) : -1;
         final BufferedImage rightImage;
+        final int rightLightRgb;
         if( rightPath == null )
+        {
             rightImage = flip( leftImage );
+            rightLightRgb = leftLightRgb;
+        }
         else
-            rightImage = scale( premultiply( ImageIO.read( rightPath.toFile( ) ), opacity ), scaling, filter );
+        {
+            final BufferedImage rightSource = ImageIO.read( rightPath.toFile( ) );
+            rightImage = scale( premultiply( rightSource, opacity ), scaling, filter );
+            rightLightRgb = opacity > 0 ? averageLightRgb( rightSource ) : -1;
+        }
 
         // Center is no longer stored in MascotImage; rendering uses Mascot.renderAnchorX/Y instead.
-        final MascotImage left  = new MascotImage( leftImage,  new Point( 0, 0 ) );
-        final MascotImage right = new MascotImage( rightImage, new Point( 0, 0 ) );
+        final MascotImage left  = new MascotImage( leftImage,  new Point( 0, 0 ), leftLightRgb );
+        final MascotImage right = new MascotImage( rightImage, new Point( 0, 0 ), rightLightRgb );
 
         // Retain the on-disk source so ScalableNativeImage can re-rasterize from full resolution
         // when a mascot is dynamically (currentScale) resized — avoids the quality loss of scaling
@@ -53,6 +63,34 @@ public class ImagePairLoader
 
 	/**
 	 */
+    static int averageLightRgb( final BufferedImage image )
+    {
+        int width = image.getWidth( );
+        int[] row = new int[ width ];
+        long red = 0, green = 0, blue = 0, total = 0;
+        for( int y = 0; y < image.getHeight( ); y++ )
+        {
+            image.getRGB( 0, y, width, 1, row, 0, width );
+            for( int pixel : row )
+            {
+                int alpha = pixel >>> 24;
+                if( alpha == 0 ) continue;
+                int r = ( pixel >> 16 ) & 255, g = ( pixel >> 8 ) & 255, b = pixel & 255;
+                // Let vivid areas dominate while grey or white sprites still give neutral light.
+                int chroma = Math.max( r, Math.max( g, b ) ) - Math.min( r, Math.min( g, b ) );
+                int weight = alpha * ( 8 + chroma );
+                red += r * weight;
+                green += g * weight;
+                blue += b * weight;
+                total += weight;
+            }
+        }
+        if( total == 0 ) return -1;
+        return ( (int) ( ( red + total / 2 ) / total ) << 16 )
+            | ( (int) ( ( green + total / 2 ) / total ) << 8 )
+            | (int) ( ( blue + total / 2 ) / total );
+    }
+
     static BufferedImage flip(final BufferedImage src)
     {
         final BufferedImage copy = new BufferedImage( src.getWidth( ), src.getHeight( ),

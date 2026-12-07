@@ -88,6 +88,7 @@ public class Manager {
 		new java.util.concurrent.atomic.AtomicLong( 0L );
 
 	private final List<Mascot> mascots = new ArrayList<Mascot>();
+	private final LocalLighting localLighting = new LocalLighting();
 
 	/**
 	 * Lock-free snapshot rebuilt only when mascots are added or removed.
@@ -284,6 +285,9 @@ public class Manager {
 			tickList = new java.util.ArrayList<>( this.getMascots() );
 		}
 
+		// Use the same prior rendered scene for all receivers, independent of iteration order.
+		localLighting.collect(tickList, Main.getInstance());
+
 		// ── Tick + apply in a single pass ─────────────────────────────────────
 		// Deliberately NOT under the mascots lock. UserBehavior methods are synchronized and
 		// the voice/assistant path (EDT) holds a UserBehavior monitor while it queries the
@@ -300,7 +304,7 @@ public class Manager {
 					mascot.getEnvironment().tick();
 					envPhaseNs = System.nanoTime() - pe0;
 					final long pt0 = System.nanoTime();
-					mascot.tick();
+					mascot.tick(localLighting);
 
 					// ── Hotkey hold-to-loop ──────────────────────────────────────
 					// After mascot.tick(), UserBehavior may have just called

@@ -21,10 +21,11 @@ public final class BeamOverlay {
     private boolean started; // only the mascot tick thread calls offer()
     private JWindow window;
     private Timer timer;
-    private BeamEffect.Frame displayed;
+    private volatile BeamEffect.Frame displayed;
     private Rectangle bounds;
 
     public boolean isClosed(){return closed;}
+    public BeamEffect.Frame getDisplayedFrame(){return closed ? null : displayed;}
     public void offer(BeamEffect.Frame frame) {
         if(closed) return;
         newest.set(new Sample(frame,System.nanoTime()));
@@ -65,12 +66,14 @@ public final class BeamOverlay {
                 }
             };
             canvas.setOpaque(false);window.setContentPane(canvas);
-            displayed=sample.frame;bounds=b;window.setBounds(bounds);
+            bounds=b;window.setBounds(bounds);
             window.addNotify();
             // Never show an overlay if the click-through native style cannot be established.
             if(!setClickThrough(window)){closeOnEdt();return;}
             window.setVisible(true);
             if(!setClickThrough(window)){closeOnEdt();return;}
+            displayed=sample.frame;
+            canvas.repaint();
             timer=new Timer(33,e->refresh());timer.setCoalesce(true);timer.start();
         }catch(RuntimeException|LinkageError e){LOG.warning("Beam overlay unavailable: "+e);closeOnEdt();}
     }

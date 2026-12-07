@@ -30,6 +30,20 @@ public final class BeamEffect {
         }
     }
 
+    public static double shaftOpacity(boolean visor, int age) {
+        if (age < 0 || age >= END_TICKS - CHARGE_TICKS) return 0;
+        if (age < 11) return 1;
+        return visor ? Math.max(.12, 1 - (age - 11) * .16) : Math.max(.25, 1 - (age - 11) * .24);
+    }
+
+    public static double contactOpacity(boolean visor, int age) {
+        if (age < 0) return 0;
+        int fireTicks = END_TICKS - CHARGE_TICKS;
+        if (!visor) return Math.max(0, 1 - age / (double) fireTicks);
+        int fadeTicks = TOTAL_TICKS - END_TICKS - 1;
+        return Math.max(0, Math.min(1, (fireTicks + fadeTicks - age) / (double) fadeTicks));
+    }
+
     private static Color color(int r, int g, int b, double a) {
         return new Color(r, g, b, (int)Math.round(255 * Math.max(0, Math.min(1, a))));
     }
@@ -84,7 +98,7 @@ public final class BeamEffect {
     }
     private static void impact(Graphics2D g,double x,int age) {
         if(age<0 || age>17) return;
-        double p=age/17.0, a=1-p, r=8+52*p;
+        double p=age/17.0, a=contactOpacity(false,age), r=8+52*p;
         // Expanding surface-facing shockwave; fragments spray back along the incoming ray.
         halo(g,x,0,25+25*p,.88*a);
         ring(g,x,0,r*.30,r,2.4*(1-.6*p),color(175,231,255,a*.9));
@@ -130,7 +144,7 @@ public final class BeamEffect {
             if(t>=CHARGE_TICKS && t<END_TICKS) {
                 int age=t-CHARGE_TICKS;
                 double width=age<2?30:age<4?19:age<8?11:age<12?7:3;
-                double alpha=age<11?1:Math.max(.25,1-(age-11)*.24);
+                double alpha=shaftOpacity(false,age);
                 beam(g,len,width,alpha);
                 if(age<2) {
                     halo(g,center,0,76,.88);disc(g,center,0,34,color(252,255,255,.96));

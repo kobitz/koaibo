@@ -173,6 +173,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     /** Last composited anchor and scale, independent of sprite dimensions. */
     private double beamAnchorX, beamAnchorY, beamScaleX=Double.NaN, beamScaleY=Double.NaN;
+    private volatile com.group_finity.mascot.effect.BeamOverlay beamOverlay;
+
+    public void setBeamOverlay(com.group_finity.mascot.effect.BeamOverlay overlay) {
+        beamOverlay = overlay;
+    }
 
     public com.group_finity.mascot.effect.BeamProfile.RenderPose getLastRenderedBeamPose() {
         if(Double.isFinite(beamScaleX) && beamScaleX>0 && Double.isFinite(beamScaleY) && beamScaleY>0)
@@ -264,10 +269,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private com.group_finity.mascot.script.Variable  tintTargetVar = null;
     private com.group_finity.mascot.script.Variable  tintColorVar  = null;
     private com.group_finity.mascot.script.VariableMap tintVarMap  = null;
-    // Ambient Lighting (universal toggle): the tint is driven by the average colour of this mascot's
-    // monitor, unless the mascot has a tint of its own (Tint action), which always wins.
     private boolean lightingTintActive = false;
-    private float   lightingR = -1f, lightingG = -1f, lightingB = -1f;   // last ambient light colour (a Tint action may reset the live one)
+    // Smooth the monitor sample before mixing in the immediate local lighting.
+    private float screenLightR = -1f, screenLightG, screenLightB;
     private int     lastTintRgb = 0;
     private float   lastTintOpacity = 0f;
     // Lerped color channels for dynamic color expressions — current lerps toward target each tick.
@@ -1161,7 +1165,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private static final java.util.regex.Pattern SIT_NAME = java.util.regex.Pattern.compile( "(?i)(^|[^a-z])sit" );
     private int sitTickAcc = 0;
 
-    void tick( )
+    void tick( final LocalLighting localLighting )
     {
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
@@ -1175,7 +1179,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         if( isPreviewFrozen( ) && getBehavior( ) != null )
         {
-            tickAmbientLighting( );
+            tickAmbientLighting( localLighting );
             easeTintOpacity( );
         }
         if( isAnimating( ) )
@@ -1247,7 +1251,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         tintColor = new java.awt.Color( (int) tintCurrentR, (int) tintCurrentG, (int) tintCurrentB );
                     }
                 }
-                tickAmbientLighting( );
+                tickAmbientLighting( localLighting );
                 easeTintOpacity( );
 
                 // Track last known good on-screen position for recovery.
@@ -2463,67 +2467,94 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         tintCurrentB = 0f;   tintTargetB = 0f;
     }
 
-    /**
-     * Ambient Lighting: while on, tint toward the average colour of the monitor this mascot is on, so a
-     * dark scene darkens everyone and a bright/coloured one lights them. Never overrides a tint the
-     * mascot owns (Tint action / dynamic expression); fades out when switched off.
-     */
-    private void tickAmbientLighting( )
+    void collectLocalLights(LocalLighting lighting, java.util.Properties properties)
+    {
+        if (isDisposed()) return;
+        final var overlay = beamOverlay;
+        final var beam = overlay == null ? null : overlay.getDisplayedFrame();
+        if (beam != null) lighting.addBeam(beam);
+
+        if (!Boolean.parseBoolean(properties.getProperty(LocalLighting.EMITTER_PREFIX + getImageSet(), "false")))
+            return;
+        final MascotImage frame = lastAppliedImage;
+        final Rectangle bounds = lastAppliedBounds;
+        if (frame == null || bounds == null || !getWindow().asComponent().isVisible()) return;
+        int rgb = frame.getLightRgb();
+        if (rgb < 0) return;
+        if (!lightingTintActive && tintColor != null && tintCurrentOpacity > .001f)
+            rgb = LocalLighting.tint(rgb, tintColor, tintCurrentOpacity);
+        lighting.addSprite(getId(), bounds.getCenterX(), bounds.getCenterY(), statScale(), rgb);
+    }
+
+    /** Mix nearby lights into the monitor tint, while respecting the mascot's own tint. */
+    private void tickAmbientLighting( final LocalLighting localLighting )
     {
         final Main main = Main.getInstance( );
         if( main == null ) return;
-        final java.util.Properties pr = main.getProperties( );
         final boolean on = main.getAmbientLightingFor( this );
+        if( !on ) screenLightR = -1f;
         // The global switch never overrides a tint the mascot owns; the per-mascot/per-set one does.
         final boolean forced = main.isAmbientLightingForced( this );
         final boolean ownTint = !forced && ( tintVarMap != null || ( !lightingTintActive && tintTargetOpacity > 0.001f ) );
         if( ownTint ) { lightingTintActive = false; return; }
         if( on )
         {
-            final java.awt.Rectangle bb = getBounds( );
-            if( bb == null ) return;
-            int rgb = com.group_finity.mascot.environment.ScreenLight.rgbAt( bb.x + bb.width / 2, bb.y + bb.height / 2 );
-            if( rgb < 0 ) return;
-            // AmbientLightingBrightness scales the sampled light (1.0 = as seen; lower = dimmer scene light
-            // so the tint is darker; up to 1.5). Applied to the colour, so hue is kept.
-            final LightingProfiles.Profile lighting = LightingProfiles.current( pr );
-            final float bright = (float) lighting.brightness;
-            if( bright != 1.0f )
-                rgb = ( Math.min( 255, Math.round( ( ( rgb >> 16 ) & 255 ) * bright ) ) << 16 )
-                    | ( Math.min( 255, Math.round( ( ( rgb >> 8 ) & 255 ) * bright ) ) << 8 )
-                    |   Math.min( 255, Math.round( ( rgb & 255 ) * bright ) );
-            final float strength = (float) lighting.strength;
-            if( !lightingTintActive )
+            final int x, y;
+            if( lastScaledImage != null )
             {
-                lightingTintActive = true;
-                if( lightingR >= 0f ) { tintCurrentR = lightingR; tintCurrentG = lightingG; tintCurrentB = lightingB; }
-                else
-                {
-                    if( tintColor == null ) tintColor = new java.awt.Color( rgb );
-                    tintCurrentR = tintColor.getRed( ); tintCurrentG = tintColor.getGreen( ); tintCurrentB = tintColor.getBlue( );
-                }
-                // Never drawn yet (clone, new or reloaded mascot): start fully tinted instead of fading in.
-                if( lastAppliedImage == null )
-                {
-                    tintCurrentR = ( rgb >> 16 ) & 255; tintCurrentG = ( rgb >> 8 ) & 255; tintCurrentB = rgb & 255;
-                    tintCurrentOpacity = strength;
-                }
+                final var size = lastScaledImage.getSize();
+                x = anchor.x - renderCX(size.width) + size.width / 2;
+                y = anchor.y - renderCY() + size.height / 2;
             }
-            // Follow changes in screen lighting within a few animation ticks.
-            // A little easing keeps abrupt scene cuts from looking like a flash.
-            tintLerpFactor = 0.55f;
-            tintCurrentR += ( ( ( rgb >> 16 ) & 255 ) - tintCurrentR ) * tintLerpFactor;
-            tintCurrentG += ( ( ( rgb >> 8 ) & 255 ) - tintCurrentG ) * tintLerpFactor;
-            tintCurrentB += ( ( rgb & 255 ) - tintCurrentB ) * tintLerpFactor;
-            lightingR = tintCurrentR; lightingG = tintCurrentG; lightingB = tintCurrentB;
-            tintColor = new java.awt.Color( (int) tintCurrentR, (int) tintCurrentG, (int) tintCurrentB );
-            tintTargetOpacity = strength;
+            else
+            {
+                final Rectangle bounds = getBounds( );
+                x = bounds.x + bounds.width / 2;
+                y = bounds.y + bounds.height / 2;
+            }
+            final int sampledRgb = com.group_finity.mascot.environment.ScreenLight.rgbAt( x, y );
+            final LightingProfiles.Profile profile = LightingProfiles.current( main.getProperties( ) );
+            int screen = -1;
+            if( sampledRgb >= 0 )
+            {
+                // Brightness applies to the monitor layer before nearby lights enter the mix.
+                final float brightness = (float) profile.brightness;
+                final int r = Math.min( 255, Math.round( ( ( sampledRgb >> 16 ) & 255 ) * brightness ) );
+                final int g = Math.min( 255, Math.round( ( ( sampledRgb >> 8 ) & 255 ) * brightness ) );
+                final int b = Math.min( 255, Math.round( ( sampledRgb & 255 ) * brightness ) );
+                final float follow = screenLightR < 0 ? 1f : .75f;
+                screenLightR += ( r - screenLightR ) * follow;
+                screenLightG += ( g - screenLightG ) * follow;
+                screenLightB += ( b - screenLightB ) * follow;
+            }
+            if( screenLightR >= 0 )
+                screen = ( Math.round( screenLightR ) << 16 ) | ( Math.round( screenLightG ) << 8 ) | Math.round( screenLightB );
+            final int local = localLighting.sample( getId(), x, y, screen );
+            final int coverage = local >>> 24;
+            if( coverage > 0 )
+            {
+                final int rgb = local & 0xFFFFFF;
+                if( tintColor == null || ( tintColor.getRGB() & 0xFFFFFF ) != rgb )
+                    tintColor = new java.awt.Color( rgb );
+                tintTargetOpacity = (float) profile.strength * ( coverage / 255f );
+                // A newly spawned or restored mascot starts with the current light.
+                if( lastAppliedImage == null ) tintCurrentOpacity = tintTargetOpacity;
+                lightingTintActive = true;
+                tintLerpFactor = .75f;
+                return;
+            }
         }
-        else if( lightingTintActive )
+
+        if( lightingTintActive )
         {
             tintTargetOpacity = 0f;
-            tintLerpFactor = 0.1f;
-            if( tintCurrentOpacity <= 0.01f ) { tintCurrentOpacity = 0f; tintColor = null; lightingTintActive = false; lightingR = -1f; }
+            tintLerpFactor = on ? 1f : .1f;
+            if( tintCurrentOpacity <= .01f )
+            {
+                tintCurrentOpacity = 0f;
+                tintColor = null;
+                lightingTintActive = false;
+            }
         }
     }
 

@@ -55,8 +55,7 @@ public final class VisorBeamStyle {
         impact(g,x,age,c,BeamProfile.DEFAULT);
     }
     static void impact(Graphics2D g, double x, int age, Color c, BeamProfile profile) {
-        int firingTicks = BeamEffect.END_TICKS - BeamEffect.CHARGE_TICKS;
-        double a = age < firingTicks ? 1.0 : Math.max(0, (21.0-age)/4.0);
+        double a = BeamEffect.contactOpacity(true, age);
         if (a <= 0) return;
         double r = profile.impactRadius();
         double pulse = .5 + .5*Math.sin(age*.85);
@@ -86,7 +85,7 @@ public final class VisorBeamStyle {
         if (tick < BeamEffect.CHARGE_TICKS || tick >= 47 || length < .5) return;
         int age = tick - BeamEffect.CHARGE_TICKS;
         if (tick < BeamEffect.END_TICKS) {
-            double a = age < 11 ? 1 : Math.max(.12,1-(age-11)*.16);
+            double a = BeamEffect.shaftOpacity(true, age);
             // The aperture remains a horizontal line, even on diagonal shots.
             // Width is a projection of the slit, not an independent fat stroke.
             double width = profile.aperture(), thickness = profile.thickness();

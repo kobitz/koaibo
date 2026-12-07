@@ -2,6 +2,11 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Next
+
+- **Nearby mascot lighting:** enable **Emit Light** under a mascot's **Universal Behaviours** to share the colour of its animated sprite with nearby mascots that have **Ambient Lighting** enabled. Beam attacks light their path by default and glow more strongly at the contact point.
+- **Faster Ambient Lighting response:** nearby lights update with the animation, and monitor colour changes settle faster at the existing screen capture rate.
+
 ## v2.1.1 (Dec 2026)
 
 - **Independent Save Data:** per-image-set saved populations and individual settings are independent of per-mascot location pins. Existing pinned eye-tracking preferences migrate.

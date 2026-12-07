@@ -43,6 +43,8 @@ com.group_finity.mascot.image.FaceProfileRenderingTest
 com.group_finity.mascot.image.FaceReactionEngineTest
 com.group_finity.mascot.image.FaceTrackingTest
 com.group_finity.mascot.image.ScalableNativeImageTest
+com.group_finity.mascot.image.SpriteLightColorTest
 com.group_finity.mascot.imagesetchooser.HiddenSetTest
 com.group_finity.mascot.lighting.LightingProfilesTest
+com.group_finity.mascot.LocalLightingTest
 com.group_finity.mascot.shop.ShopTest

@@ -131,7 +131,7 @@ public final class DynamicFace {
                 CACHE.put(key,source);
                 return source;
             }
-            MascotImage result = new MascotImage(changed, new Point(source.getCenter()));
+            MascotImage result = new MascotImage(changed, new Point(source.getCenter()), source.getLightRgb());
             CACHE.put(key, result);
             return result;
         }

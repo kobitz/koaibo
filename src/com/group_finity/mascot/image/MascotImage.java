@@ -17,6 +17,7 @@ public class MascotImage {
 	private final Point center;
 	private final Dimension size;
 	private final BufferedImage bufferedImage;
+	private final int lightRgb;
 
 	// Original source PNG for this frame, retained so dynamic (currentScale) resizing can
 	// re-rasterize from the full-resolution source instead of resampling this already-scaled
@@ -30,9 +31,15 @@ public class MascotImage {
 		this.center = center;
 		this.size = size;
 		this.bufferedImage = null;
+		this.lightRgb = -1;
 	}
 
 	public MascotImage(final BufferedImage image, final Point center) {
+		this(image, center, -1);
+	}
+
+	MascotImage(final BufferedImage image, final Point center, final int lightRgb) {
+		this.lightRgb = lightRgb;
 		this.image = NativeFactory.getInstance().newNativeImage(image);
 		this.center = center;
 		this.size = new Dimension(image.getWidth(), image.getHeight());
@@ -45,6 +52,11 @@ public class MascotImage {
 
 	public BufferedImage getBufferedImage() {
 		return this.bufferedImage;
+	}
+
+	/** Light color cached from the original sprite at load time, or -1 if transparent. */
+	public int getLightRgb() {
+		return lightRgb;
 	}
 
 	public Point getCenter() {

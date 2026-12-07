@@ -106,7 +106,7 @@ public class ScalableNativeImage
         finally { g.dispose( ); }
         final Point center = source.getCenter( );
         final MascotImage result = new MascotImage( scaled, new Point(
-            (int) Math.round( center.x * rounded ), (int) Math.round( center.y * rounded ) ) );
+            (int) Math.round( center.x * rounded ), (int) Math.round( center.y * rounded ) ), source.getLightRgb() );
         synchronized( buildLock )
         {
             for( CachedEntry entry : ready )
@@ -219,7 +219,7 @@ public class ScalableNativeImage
                 Point newCenter = new Point(
                     (int) Math.round( center.x * finalScale ),
                     (int) Math.round( center.y * finalScale ) );
-                MascotImage result = new MascotImage( scaled, newCenter );
+                MascotImage result = new MascotImage( scaled, newCenter, source.getLightRgb() );
                 synchronized( buildLock )
                 {
                     CachedEntry[] old = ready;
