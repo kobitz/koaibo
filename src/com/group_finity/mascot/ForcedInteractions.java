@@ -50,7 +50,7 @@ public final class ForcedInteractions
             this.contact = "Contact".equalsIgnoreCase(selection.trim());
             this.behavior = behavior.trim();
             this.imageSet = imageSet.trim().toLowerCase(Locale.ROOT);
-            this.range = Math.max(0, Math.min(512, range));
+            this.range = Math.max(-512, Math.min(512, range));
             this.carryX = Math.max(-256, Math.min(256, carryX));
             this.carryY = Math.max(-256, Math.min(256, carryY));
         }
@@ -113,7 +113,6 @@ public final class ForcedInteractions
         Rectangle origin = actor.getInteractionBounds();
         if (origin == null) return;
         double range = trigger.range * actor.statScale();
-        double maxDistance = range * range;
         Target closest = null;
         double closestDistance = Double.POSITIVE_INFINITY;
         for (Target target : geometry)
@@ -121,14 +120,18 @@ public final class ForcedInteractions
             Mascot mascot = target.mascot();
             if (mascot == actor || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
                 continue;
-            double distance = gapSquared(origin, target.bounds());
-            if (distance > maxDistance) continue;
+            double distance = distanceWithinRangeSquared(origin, target.bounds(), range);
+            if (!Double.isFinite(distance)) continue;
 
             if (trigger.contact && trigger.effect != Effect.Carry)
             {
-                trigger.nextTouches.add(mascot.getId());
-                if (!trigger.touching.contains(mascot.getId()) && canTarget(mascot, trigger.effect))
-                    applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior, trigger.carryX, trigger.carryY);
+                // Keep a contact latched only after its effect has been applied.
+                // A mascot held by the mouse can become eligible on release.
+                int id = mascot.getId();
+                if (trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
+                        && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
+                            trigger.carryX, trigger.carryY)))
+                    trigger.nextTouches.add(id);
             }
             else if (canTarget(mascot, trigger.effect) && distance < closestDistance)
             {
@@ -220,11 +223,17 @@ public final class ForcedInteractions
         }
     }
 
-    static double gapSquared(Rectangle first, Rectangle second)
+    /** Distance for target selection, or infinity when the gap or overlap fails the trigger. */
+    static double distanceWithinRangeSquared(Rectangle first, Rectangle second, double range)
     {
-        double x = Math.max(0, Math.max(first.getMinX() - second.getMaxX(), second.getMinX() - first.getMaxX()));
-        double y = Math.max(0, Math.max(first.getMinY() - second.getMaxY(), second.getMinY() - first.getMaxY()));
-        return x * x + y * y;
+        double overlapX = Math.min(first.getMaxX(), second.getMaxX()) - Math.max(first.getMinX(), second.getMinX());
+        double overlapY = Math.min(first.getMaxY(), second.getMaxY()) - Math.max(first.getMinY(), second.getMinY());
+        if (range < 0)
+            return Math.min(overlapX, overlapY) >= -range ? 0 : Double.POSITIVE_INFINITY;
+
+        double gapX = Math.max(0, -overlapX), gapY = Math.max(0, -overlapY);
+        double distance = gapX * gapX + gapY * gapY;
+        return distance <= range * range ? distance : Double.POSITIVE_INFINITY;
     }
 
     static boolean beamHits(BeamEffect.Frame frame, Rectangle target)

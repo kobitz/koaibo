@@ -10,9 +10,16 @@ public final class ForcedInteractionsTest
     public static void main(String[] args)
     {
         Rectangle actor = new Rectangle(0, 0, 30, 30);
-        assert ForcedInteractions.gapSquared(actor, new Rectangle(30, 20, 10, 10)) == 0;
-        assert ForcedInteractions.gapSquared(actor, new Rectangle(33, 34, 10, 10)) == 25;
-        assert ForcedInteractions.gapSquared(actor, new Rectangle(10, 10, 10, 10)) == 0;
+        assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(30, 20, 10, 10), 0) == 0;
+        assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(33, 34, 10, 10), 5) == 25;
+        assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(33, 34, 10, 10), 4));
+        assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(30, 20, 10, 10), -1));
+        assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(29, 20, 10, 10), -1) == 0;
+        assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(29, 20, 10, 10), -2));
+        assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(25, 29, 10, 10), -2));
+        assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(27, 27, 10, 10), -2.5) == 0;
+        assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(10, 10, 2, 4), -2) == 0;
+        assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(10, 10, 2, 4), -3));
         assert ForcedInteractions.Effect.parse(" dismiss ") == ForcedInteractions.Effect.Dismiss;
         assert ForcedInteractions.Effect.parse("unknown") == null;
 

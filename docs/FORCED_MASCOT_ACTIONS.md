@@ -15,14 +15,14 @@ Put the attributes on the acting mascot's action or its action reference. Target
 | --- | --- |
 | `ForceEffect` | `Hop` sends the target away and up, `Stumble` gives it a smaller lurch, `Behavior` starts an existing enabled target behavior, `Carry` picks up one target, and `Dismiss` removes the current target instance as if dismissed from its menu. |
 | `ForceTarget` | `Nearby` selects the closest eligible mascot once per action. `Contact` acts when each mascot enters range. Carry selects one eligible mascot in either mode. |
-| `ForceRange` | Maximum gap between opaque sprite bounds, in pixels at actor scale 1. Defaults to 100 for Nearby and 2 for Contact. |
+| `ForceRange` | Positive values allow a gap between opaque sprite bounds. Zero allows edge contact. Negative values require at least that many pixels of overlap on both axes. All values are at actor scale 1. Defaults to 100 for Nearby and 2 for Contact. |
 | `ForceTargetSet` | Optional image-set name to select from. |
 | `ForceBehavior` | The exact target behavior name for `ForceEffect="Behavior"`, for example a pack's `Run` or `Trip`. A target without that behavior is skipped. |
 | `ForceTick` | First eligible tick in the actor's action, starting at 0. The action can still wait for a target to come into range. |
 | `ForceCarryX`, `ForceCarryY` | Held mascot anchor relative to the carrier's anchor, in pixels at carrier scale 1. X follows facing and positive Y is down. Defaults to 42 and -54. |
 | `ForceDropTick` | Optional drop tick within the carrying action. Ending or interrupting the carrying action also releases the target. |
 
-During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting.
+During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
 
 ## Beam hits
 
@@ -36,4 +36,4 @@ On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, or `"Di
 
 Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot** and **VisorBeamDismiss**. The ordinary visor attacks remain visual.
 
-For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the burning idle action. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.
+For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the action that actually animates the fire. For the temperature-reactive packs, the regular idle goes through `ScaleWithLoad`. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.
