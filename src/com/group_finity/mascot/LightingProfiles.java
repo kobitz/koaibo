@@ -86,7 +86,9 @@ public final class LightingProfiles
     public static String activeName( final Properties p )
     {
         final String n = p.getProperty( ACTIVE_KEY, DEFAULT_NAME );
-        return names( p ).contains( n ) ? n : DEFAULT_NAME;
+        // Called for every mascot every tick, so check the one key instead of listing every setting.
+        if( n.isEmpty( ) || n.equalsIgnoreCase( DEFAULT_NAME ) ) return DEFAULT_NAME;
+        return p.containsKey( PREFIX + n ) ? n : DEFAULT_NAME;
     }
 
     /** The values in force: AmbientLightingStrength / AmbientLightingBrightness if set, else the active profile's. */

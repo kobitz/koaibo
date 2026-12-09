@@ -331,12 +331,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         TintKey( java.awt.image.BufferedImage s, java.awt.Color c, float opacity )
         {
             src = s;
-            final int r = Math.round( c.getRed( )   / 8f ) * 8;
-            final int g = Math.round( c.getGreen( ) / 8f ) * 8;
-            final int b = Math.round( c.getBlue( )  / 8f ) * 8;
-            colorBucket = ( r << 16 ) | ( g << 8 ) | b;
-            final int alpha = Math.max( 0, Math.min( 255, Math.round( opacity * 255 ) ) );
-            alphaBucket = ( alpha / 4 ) * 4;
+            colorBucket = TintBucket.color( c.getRGB( ) );
+            alphaBucket = TintBucket.alpha( opacity );
         }
 
         @Override
@@ -412,6 +408,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
     }
 
+    // Source frame and quantized tint of the composite the window was last asked to show. A repaint
+    // for the same pair would display the identical shared composite, so it is skipped.
+    private java.awt.image.BufferedImage lastQueuedTintSource;
+    private long lastQueuedTintBucket;
     private final AtomicBoolean tintRenderInFlight = new AtomicBoolean( false );
     private final AtomicReference<TintRequest> pendingTintRequest = new AtomicReference<>();
 
@@ -1639,7 +1639,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private void queueTint(java.awt.image.BufferedImage source, Rectangle bounds)
     {
         pendingTintRequest.set(new TintRequest(source, tintColor, tintCurrentOpacity, bounds));
+        lastQueuedTintSource = source;
+        lastQueuedTintBucket = TintBucket.of(tintColor.getRGB(), tintCurrentOpacity);
         if (tintRenderInFlight.compareAndSet(false, true)) TINT_POOL.submit(this::drainTintQueue);
+    }
+
+    /** True when the window is already set to show the composite for this frame and the current tint. */
+    private boolean showsCurrentTintComposite(java.awt.image.BufferedImage source)
+    {
+        return source == lastQueuedTintSource
+            && TintBucket.of(tintColor.getRGB(), tintCurrentOpacity) == lastQueuedTintBucket;
     }
 
     /** Repaint the already rendered frame without advancing movement, faces, or sounds. */
@@ -1661,7 +1670,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (tintCurrentOpacity > .001f
             && (tintColor.getRGB() != lastTintRgb || tintCurrentOpacity != lastTintOpacity))
         {
-            queueTint(source, bounds);
+            if (!showsCurrentTintComposite(source)) queueTint(source, bounds);
             lastTintRgb = tintColor.getRGB();
             lastTintOpacity = tintCurrentOpacity;
         }
@@ -1887,16 +1896,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             // the tick thread. Snapshot color/opacity now since they're
                             // mutated on the tick thread and would race if read later on
                             // the worker.
-                            queueTint(src, bounds);
+                            if( !( showsCurrentTintComposite( src ) && bounds.equals( lastAppliedBounds ) ) )
+                                queueTint(src, bounds);
                         }
                         else
                         {
+                            lastQueuedTintSource = null;
                             getWindow( ).setImage( displayImage.getImage( ) );
                             getWindow().updateImage(bounds);
                         }
                     }
                     else
                     {
+                        lastQueuedTintSource = null;
                         getWindow( ).setImage( displayImage.getImage( ) );
                         getWindow().updateImage(bounds);
                     }

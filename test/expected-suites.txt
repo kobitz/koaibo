@@ -3,6 +3,7 @@ com.group_finity.mascot.LanguageOptionsTest
 com.group_finity.mascot.MascotLibraryTest
 com.group_finity.mascot.MenuStyleTest
 com.group_finity.mascot.SettingsNavigationTest
+com.group_finity.mascot.TintBucketTest
 com.group_finity.mascot.action.ScaleSmoothingTest
 com.group_finity.mascot.assistant.AgentToolsTest
 com.group_finity.mascot.assistant.AiSettingsTest

@@ -40,6 +40,16 @@ public class LightingProfilesTest
 
         p.setProperty( LightingProfiles.ACTIVE_KEY, "Gone" );
         check( "unknown active", "Default", LightingProfiles.activeName( p ) );
+        p.setProperty( LightingProfiles.ACTIVE_KEY, "Night" );
+        check( "saved active", "Night", LightingProfiles.activeName( p ) );
+        p.setProperty( LightingProfiles.ACTIVE_KEY, "night" );
+        check( "active name is case sensitive", "Default", LightingProfiles.activeName( p ) );
+        p.setProperty( LightingProfiles.ACTIVE_KEY, "default" );
+        check( "default in any case", "Default", LightingProfiles.activeName( p ) );
+        p.setProperty( LightingProfiles.ACTIVE_KEY, "" );
+        check( "blank active", "Default", LightingProfiles.activeName( p ) );
+        p.remove( LightingProfiles.ACTIVE_KEY );
+        check( "no active", "Default", LightingProfiles.activeName( p ) );
 
         p.setProperty( "AmbientLightingProfile.Bad", "x" );
         check( "garbage strength", 0.5, LightingProfiles.get( p, "Bad" ).strength );
