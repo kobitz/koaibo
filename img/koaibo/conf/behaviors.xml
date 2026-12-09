@@ -203,6 +203,16 @@
         <Behavior Name="VisorBeamEdge" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="VisorBeamMascot" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
     
+        <Behavior Name="MinimizeWindow" Frequency="0"/>
+        <Behavior Name="MaximizeWindow" Frequency="0"/>
+        <Behavior Name="RestoreWindow" Frequency="0"/>
+        <Behavior Name="CloseWindow" Frequency="0"/>
+        <Behavior Name="MoveWindowToMonitor" Frequency="0"/>
+        <Behavior Name="SnapWindowLeft" Frequency="0"/>
+        <Behavior Name="SnapWindowRight" Frequency="0"/>
+        <Behavior Name="SnapWindowTop" Frequency="0"/>
+        <Behavior Name="SnapWindowBottom" Frequency="0"/>
+        <Behavior Name="CenterWindow" Frequency="0"/>
         <Behavior Name="VisorBeamDismiss" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="VisorBeamMouseKill" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="CarryMascot" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/>

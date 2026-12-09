@@ -1,5 +1,6 @@
 package com.group_finity.mascot.assistant;
 
+import com.group_finity.mascot.environment.WindowActionTarget.Operation;
 import static com.group_finity.mascot.assistant.ReplyText.extractTimerTag;
 import static com.group_finity.mascot.assistant.ReplyText.parseTimerDurationMs;
 import static com.group_finity.mascot.assistant.ReplyText.editDistance;
@@ -105,7 +106,7 @@ public final class AssistantActions
 
         for( final String name : cfg.getBehaviorNames( ) )
         {
-            if( name.contains( "/" ) ) continue;
+            if( name.contains( "/" ) || Operation.isBehavior(name) ) continue;
             if( cfg.isBehaviorHidden( name ) ) continue;
 
             // Mascot XML uses CamelCase names such as JumpToCursor. Split at
@@ -144,6 +145,7 @@ public final class AssistantActions
     public String tryRunBehavior( final String name,
                                    final com.group_finity.mascot.config.Configuration cfg )
     {
+        if (Operation.isBehavior(name)) return "Ask me for the window operation directly.";
         log.info( "tryRunBehavior: " + name );
         try
         {

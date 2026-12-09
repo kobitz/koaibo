@@ -1,5 +1,7 @@
 package com.group_finity.mascot.assistant;
 
+import com.group_finity.mascot.environment.WindowActionTarget;
+import com.group_finity.mascot.environment.WindowActionTarget.Operation;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -43,6 +45,15 @@ public final class AgentTools
 
     private final Properties props;
     private final WindowControl windows;
+    private AssistantHost windowActionHost;
+    private WindowControl.Selection commandForeground;
+    private WindowControl.Selection inputWindow;
+
+    AgentTools withInputWindow(WindowControl.Selection input)
+    {
+        inputWindow = input;
+        return this;
+    }
     private final Confirmer confirmer;
     private final Reporter reporter;
     private final Path journal;
@@ -108,10 +119,9 @@ public final class AgentTools
         if( !startupLogged && p != null && AgentPolicy.enabled( p ) )
         {
             startupLogged = true;
-            log.info( "[Agent] enabled; visual window errands " + ( windowMoves( p, host ) != null ? "ON" : "OFF (AgentVisualMoves=false, headless, or no window backend)" )
-                + "; Window Interaction for " + host.getImageSet() + ": " + windowInteractionAllowed( p, host.getImageSet() ) );
+            log.info( "[Agent] enabled; Window Interaction for " + host.getImageSet() + ": " + windowInteractionAllowed( p, host.getImageSet() ) );
         }
-        return new AgentTools( p, p != null && AgentPolicy.enabled( p ) ? WindowControl.get() : null,
+        final AgentTools tools = new AgentTools( p, p != null && AgentPolicy.enabled( p ) ? WindowControl.get() : null,
             ( title, msg ) -> AgentConfirmBubble.ask( title, msg, host::getBounds, AgentConfirmBubble.DEFAULT_TIMEOUT_MS ),
             text -> javax.swing.SwingUtilities.invokeLater( () ->
             {
@@ -121,7 +131,6 @@ public final class AgentTools
             Paths.get( "agent-journal.tsv" ), Paths.get( System.getProperty( "user.home" ) ) )
             .withHost( host::getBounds, host::lastActiveWindowTitle )
             .withStage( visualMoves( p, host ) )
-            .withWindowStage( windowMoves( p, host ) )
             .withSystem( p != null && AgentPolicy.enabled( p ) ? SystemControl.get() : null )
             .withMedia( p != null && AgentPolicy.enabled( p ) ? MediaControl.get() : null )
             .withScheduler( AgentScheduler.shared(), Paths.get( "agent-calendar" ),
@@ -130,6 +139,8 @@ public final class AgentTools
                     final AssistantBubble tb = host.timerBubble();
                     if( tb != null ) tb.showCountdown( endMs, label, host.getBounds() );
                 } ) );
+        tools.windowActionHost = host;
+        return tools;
     }
 
     /** Once per run: start the scheduler thread so due tasks fire even after a restart. Bound to the first mascot. */
@@ -139,18 +150,8 @@ public final class AgentTools
         scheduler.start( this::fire );
     }
 
-    /** Window errands need the same things as file errands, plus the set's permission to handle windows ("Window Interaction"). */
-    private static java.util.function.LongFunction<WindowErrand.Stage> windowMoves( final Properties p, final AssistantHost host )
-    {
-        if( p == null || !AgentPolicy.enabled( p ) || java.awt.GraphicsEnvironment.isHeadless()
-            || "false".equalsIgnoreCase( p.getProperty( "AgentVisualMoves", "true" ).trim() ) ) return null;
-        final WindowControl wc = WindowControl.get();
-        if( wc == null ) return null;
-        return h -> windowInteractionAllowed( p, host.getImageSet() ) ? new WindowErrandStage( host, wc, h ) : null;
-    }
-
     /** "Window Interaction" (settings key {@code Throwing}): per image set, falling back to the global switch, default on. */
-    static boolean windowInteractionAllowed( final Properties p, final String imageSet )
+    public static boolean windowInteractionAllowed( final Properties p, final String imageSet )
     {
         String v = p.getProperty( "Throwing.imageset." + imageSet );
         if( v == null ) v = p.getProperty( "Throwing", "true" );
@@ -229,6 +230,9 @@ public final class AgentTools
             return;
         }
         final List<String[]> todo = !intent.isEmpty() ? intent : modelSafe( parse( raw ) );
+        if (windowActionHost != null && windows != null && todo.stream().anyMatch(t ->
+            t[0].equals("window") || t[0].equals("monitor") || t[0].equals("closewindow")))
+            commandForeground = inputWindow == null ? windows.focusedSelection() : inputWindow;
         if( todo.isEmpty() ) return;
         log.info( "[Agent] running " + todo.size() + " action(s) from " + ( intent.isEmpty() ? "model tags" : "the user's words" ) );
         startup( props );   // idempotent: turned on from the menu after launch, so do the once-per-run setup now
@@ -256,7 +260,7 @@ public final class AgentTools
     {
         final List<String[]> out = new ArrayList<>();
         for( final String[] t : in )
-            if( !( t[ 0 ].equals( "schedule" ) || t[ 0 ].equals( "calendar" ) || t[ 0 ].equals( "agenda" ) || t[ 0 ].equals( "unschedule" ) ) ) out.add( t );
+            if( !( t[ 0 ].equals( "schedule" ) || t[ 0 ].equals( "calendar" ) || t[ 0 ].equals( "agenda" ) || t[ 0 ].equals( "unschedule" ) || t[ 0 ].equals( "closewindow" ) ) ) out.add( t );
         return out;
     }
 
@@ -282,6 +286,7 @@ public final class AgentTools
         switch( t[ 0 ] )
         {
             case "window":   doWindow( t.length > 1 ? t[ 1 ] : "", t.length > 2 ? t[ 2 ] : "" ); break;
+            case "closewindow": if (windowActionHost != null) runWindowAction(Operation.CLOSE, t[1], "other"); break;
             case "organize": doOrganize( t.length > 1 ? t[ 1 ] : "" ); break;
             case "undo":     doUndo(); break;
             case "monitor":  doMonitor( t.length > 1 ? t[ 1 ] : "", t.length > 2 ? t[ 2 ] : "" ); break;
@@ -593,6 +598,11 @@ public final class AgentTools
         if( windows == null ) { reporter.say( "I can't control windows on this system." ); return; }
         final WindowControl.Op op = opOf( opWord );
         if( op == null ) return;
+        if (windowActionHost != null && op != WindowControl.Op.FOCUS)
+        {
+            runWindowAction(Operation.parse(op.name()), query, "other");
+            return;
+        }
         final Match m = matchWindow( windows.list(), effectiveQuery( query ) );
         if( m.match == null )
         {
@@ -649,10 +659,85 @@ public final class AgentTools
         return a == null ? "" : a;
     }
 
+    private void runWindowAction(Operation operation, String query, String monitor)
+    {
+        final AssistantHost host = windowActionHost;
+        final var config = host.getConfiguration();
+        if (config == null || !config.hasBehavior(operation.behavior))
+        {
+            reporter.say("I don't have the " + operation.behavior + " action.");
+            return;
+        }
+        if (windows == null || !windowInteractionAllowed(props, host.getImageSet()))
+        {
+            reporter.say("Window Interaction is unavailable for this mascot.");
+            return;
+        }
+
+        WindowControl.Info window;
+        if (query.isBlank())
+        {
+            WindowControl.Selection selection = commandForeground;
+            if (selection == null || windows.identity(selection.window().handle) != selection.owner())
+            {
+                reporter.say("I can't find the active window.");
+                return;
+            }
+            window = windows.current(selection.window().handle);
+        }
+        else
+        {
+            Match match = matchWindow(windows.list(), query);
+            if (match.match == null)
+            {
+                reporter.say(match.ambiguous != null && !match.ambiguous.isEmpty()
+                    ? "Which window? Say its name." : "I can't find that window.");
+                return;
+            }
+            window = windows.current(match.match.handle);
+        }
+        if (operation == Operation.MONITOR && window != null)
+        {
+            var monitors = windows.monitors();
+            int destination = AgentLayout.pickMonitor(monitors, window.bounds, monitor);
+            if (destination < 0 || destination == AgentLayout.monitorIndex(monitors, window.bounds))
+            {
+                reporter.say(destination < 0 ? "I can't find another screen there." : "It's already on that screen.");
+                return;
+            }
+        }
+        WindowActionTarget target = WindowActionTarget.create(windows, window, operation, monitor);
+        if (target == null)
+        {
+            reporter.say("I can't reach that window.");
+            return;
+        }
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                if (enabled() && host.getConfiguration() == config
+                    && !host.setWindowBehavior(config.buildBehavior(operation.behavior), target))
+                    reporter.say("I can't run that window action right now.");
+            }
+            catch (com.group_finity.mascot.exception.BehaviorInstantiationException
+                   | com.group_finity.mascot.exception.CantBeAliveException e)
+            {
+                log.warning("[Agent] window action failed: " + e);
+                reporter.say("I couldn't start that window action.");
+            }
+        });
+    }
+
     // monitor -------------------------------------------------------------------
 
     private void doMonitor( final String which, final String query )
     {
+        if (windowActionHost != null)
+        {
+            runWindowAction(Operation.MONITOR, query, which);
+            return;
+        }
         if( windows == null ) { reporter.say( "I can't control windows on this system." ); return; }
         final List<java.awt.Rectangle> mons = windows.monitors();
         if( mons.size() < 2 ) { reporter.say( "I only see one screen." ); return; }

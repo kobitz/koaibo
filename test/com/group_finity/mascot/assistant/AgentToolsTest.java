@@ -165,6 +165,9 @@ public class AgentToolsTest
 
         // intent from the user's own words
         eq( "minimize browser", "window|minimize|browser", String.join( "|", AgentIntent.parse( "Can you minimize my browser?" ).get( 0 ) ) );
+        eq( "close explicit window", "closewindow|", String.join( "|", AgentIntent.parse( "Could you close this window?" ).get( 0 ) ) );
+        eq( "close explicitly named window", "closewindow|notepad", String.join( "|", AgentIntent.parse( "Close the Notepad window" ).get( 0 ) ) );
+        eq( "other screen", "monitor|other|", String.join( "|", AgentIntent.parse( "Move this window to my other screen" ).get( 0 ) ) );
         eq( "snap left", "window|left|notepad", String.join( "|", AgentIntent.parse( "snap notepad to the left" ).get( 0 ) ) );
         eq( "put on right half", "window|right|discord", String.join( "|", AgentIntent.parse( "please put the discord window on the right half of the screen" ).get( 0 ) ) );
         eq( "center", "window|center|chrome", String.join( "|", AgentIntent.parse( "center chrome" ).get( 0 ) ) );

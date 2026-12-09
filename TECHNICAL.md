@@ -78,10 +78,10 @@ Everything stays on localhost; no page data leaves the machine. Load `shimeji-vi
 
 Off by default. Tick *Agent Tools* in the tray menu under Allowed Behaviours (or set `AgentEnabled=true` in `conf/settings.properties`), no restart needed, and a mascot can act on your computer when you ask it to in your own words (typed or spoken to it):
 
-- **Windows** — focus, minimize, maximize, snap left/right/top/bottom, center, send to another monitor, or *carry* a window around on its head for a while.
+- **Windows** — Koaibo can minimize, maximize, restore a maximized window, close, snap, center, or move a window to another monitor. Each operation runs its own [mascot XML behavior](docs/WINDOW_ACTIONS.md). Try “minimize this window” or “move this window to my other screen.” Windows presents its usual save prompt when an app requires one.
 - **Files** — tidy your Downloads folder by type, or move a named file to a folder, with a preview and a confirmation bubble first. Moves are journalled so you can say "undo", and nothing is ever deleted or overwritten. The mascot can walk a file between Explorer windows (`AgentVisualMoves=false` turns that off).
 - **Scheduling** — "play a sound in 20 minutes", reminders with a countdown bubble, "open youtube.com tomorrow at 9am", calendar events (`.ics`), "what's scheduled", cancel. `AgentTypeEnabled=true` additionally allows "type this into the focused window at 8:40pm" (the focus is verified right before typing).
-- **System controls** — volume up/down/set/mute and play/pause/next/previous. Anything destructive (shut down, restart, close, delete, install...) is refused with *"This action is not within my parameters."*
+- **System controls** — volume up/down/set/mute and play/pause/next/previous. Anything destructive (shut down, restart, force close, delete, install...) is refused with *"This action is not within my parameters."*
 
 Only your own words trigger these: text from the screen, other people's audio, or anything a mascot reads can never give it an order. See `CLAUDE.md` for the safety rules.
 

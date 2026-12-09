@@ -29,6 +29,8 @@ public final class AgentIntent
     private static final Pattern CENTER = Pattern.compile( "^(?:center|centre)\\s+(.+)$" );
     private static final Pattern SIMPLE = Pattern.compile(
         "^(minimi[sz]e|hide|maximi[sz]e|fullscreen|restore|unminimi[sz]e|focus|switch\\s+to|bring\\s+up)\\s+(.+)$" );
+    private static final Pattern CLOSE_WINDOW = Pattern.compile(
+        "^close\\s+((?:(?:this|that|the|my|current|active|foreground)\\s+)*window|.+\\s+window)$");
     private static final Pattern ORGANIZE = Pattern.compile(
         "^(?:clean|tidy|organi[sz]e|sort)(?:\\s+up)?\\s+(?:out\\s+)?(?:the\\s+|my\\s+)?([a-z0-9 _-]+?)(?:\\s+folder)?$" );
     private static final Pattern UNDO = Pattern.compile( "^undo(?:\\s+(?:that|it|the\\s+(?:tidy|cleanup|clean up|sort|organi[sz]ing)))?$" );
@@ -183,6 +185,7 @@ public final class AgentIntent
         t = t.replaceAll( "[.!?,]+$", "" ).replaceAll( "^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|go ahead and|just)[ ,]+)+", "" )
              .replaceAll( "\\s+please$", "" ).replaceAll( "\\s+", " " ).trim();
         Matcher m;
+        if ((m = CLOSE_WINDOW.matcher(t)).matches()) return one("closewindow", clean(m.group(1)));
         {
             final List<String[]> sys = parseSystem( t );
             if( sys != null ) return sys;

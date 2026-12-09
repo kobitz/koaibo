@@ -134,6 +134,52 @@ public final class WindowsWindowControl implements WindowControl
     }
 
     @Override
+    public Info focusedWindow()
+    {
+        Pointer focused = User32.INSTANCE.GetForegroundWindow();
+        if (focused == null) return null;
+        long handle = Pointer.nativeValue(focused);
+        if (identity(handle) == 0) return null;
+        Info window = current(handle);
+        return window == null || window.title.isBlank() ? null : window;
+    }
+
+    @Override
+    public long identity(long handle)
+    {
+        User32 u = User32.INSTANCE;
+        Pointer window = new Pointer(handle);
+        if (u.IsWindowVisible(window) == 0 || (u.GetWindowLongW(window, User32.GWL_EXSTYLE) & User32.WS_EX_TOOLWINDOW) != 0) return 0;
+        int[] pid = new int[1];
+        int thread = u.GetWindowThreadProcessId(window, pid);
+        if (thread == 0 || pid[0] == (int) ProcessHandle.current().pid()) return 0;
+        char[] name = new char[128];
+        int size = u.GetClassNameW(window, name, name.length);
+        if (size <= 0 || SKIP_CLASSES.contains(new String(name, 0, size))) return 0;
+        return (Integer.toUnsignedLong(pid[0]) << 32) | Integer.toUnsignedLong(thread);
+    }
+
+    @Override
+    public boolean close(Info window)
+    {
+        return identity(window.handle) != 0
+            && User32.INSTANCE.PostMessageW(new Pointer(window.handle), 0x0010, null, null); // WM_CLOSE
+    }
+
+    @Override
+    public boolean moveBetweenMonitors(Info window, Rectangle from, Rectangle to)
+    {
+        // Maximized windows need their normal bounds moved before re-maximizing on the new display.
+        if (!window.maximized) return WindowControl.super.moveBetweenMonitors(window, from, to);
+        if (!apply(window, Op.RESTORE)) return false;
+        Info restored = current(window.handle);
+        if (restored == null) return false;
+        boolean moved = WindowControl.super.moveBetweenMonitors(restored, from, to);
+        apply(restored, Op.MAXIMIZE);
+        return moved;
+    }
+
+    @Override
     public boolean apply( final Info w, final Op op )
     {
         final User32 u = User32.INSTANCE;

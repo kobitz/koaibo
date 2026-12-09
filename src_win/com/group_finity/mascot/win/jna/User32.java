@@ -57,6 +57,8 @@ public interface User32 extends StdCallLibrary{
 
 	boolean ShowWindow(Pointer hWnd, int nCmdShow);
 
+	boolean PostMessageW(Pointer hWnd, int message, Pointer wParam, Pointer lParam);
+
 	int MoveWindow(Pointer hWnd, int X, int Y, int nWidth, int nHeight, int bRepaint);
 
 	int BringWindowToTop(Pointer hWnd);

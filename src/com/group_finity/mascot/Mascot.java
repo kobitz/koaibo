@@ -1,5 +1,7 @@
 package com.group_finity.mascot;
 
+import com.group_finity.mascot.assistant.WindowControl;
+import com.group_finity.mascot.environment.WindowActionTarget;
 import static com.group_finity.mascot.assistant.AssistantShared.ollamaClient;
 import static com.group_finity.mascot.assistant.AssistantShared.audioBuffer;
 import static com.group_finity.mascot.assistant.AssistantShared.lastAudioTranscriptText;
@@ -496,6 +498,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Foreground window title captured just before the input dialog opens,
      *  so the mascot knows what the user was looking at when they spoke to it. */
     String lastActiveWindowTitle = "";
+    private volatile WindowControl.Selection lastActiveWindow;
 
     // ── Spontaneous window-aware comments ─────────────────────────────────────
     /** Minimum ticks between spontaneous comments (~40 ticks/sec, so 1800 = ~45s). */
@@ -764,7 +767,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             // the previous window will already have lost foreground status.
             if( assistantMode )
             {
-                lastActiveWindowTitle = getActiveWindowTitle( );
+                WindowControl windows = WindowControl.get();
+                lastActiveWindow = windows == null ? null : windows.focusedSelection();
+                lastActiveWindowTitle = lastActiveWindow == null ? getActiveWindowTitle() : lastActiveWindow.window().title;
                 log.info( "[Assistant] window snapshot at press: \"" + lastActiveWindowTitle + "\"" );
             }
 
@@ -1171,6 +1176,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( final LocalLighting localLighting )
     {
+        startRequestedWindowAction();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
             faceReactionExpression=null;
@@ -2433,6 +2439,74 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return behaviorHistory.isEmpty( ) ? null : behaviorHistory.peekLast( );
     }
 
+    private record WindowActionBinding(Behavior behavior, WindowActionTarget target) { }
+    private volatile WindowActionBinding windowAction;
+    private final java.util.concurrent.atomic.AtomicReference<WindowActionBinding> requestedWindowAction =
+        new java.util.concurrent.atomic.AtomicReference<>();
+
+    @Override
+    public boolean setWindowBehavior(Behavior behavior, WindowActionTarget target) throws CantBeAliveException
+    {
+        if (isDisposed() || isDragging() || !windowInteractionAllowed()) return false;
+        requestedWindowAction.set(new WindowActionBinding(behavior, target));
+        return true;
+    }
+
+    private void startRequestedWindowAction()
+    {
+        if (requestedWindowAction.get() == null) return;
+        WindowActionBinding request = requestedWindowAction.getAndSet(null);
+        if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
+            || !windowInteractionAllowed()) return;
+        try
+        {
+            // Initialize at the same point as normal behavior transitions, after any previous tick.
+            windowAction = request;
+            setBehavior(request.behavior());
+        }
+        catch (CantBeAliveException e)
+        {
+            windowAction = null;
+            log.log(Level.WARNING, "Could not start the requested window action", e);
+            recoverFromFatalBehavior();
+        }
+    }
+
+    private boolean windowInteractionAllowed()
+    {
+        Main main = Main.getInstance();
+        return main != null && main.getProperties() != null
+            && com.group_finity.mascot.assistant.AgentTools.windowInteractionAllowed(main.getProperties(), getImageSet())
+            && !com.group_finity.mascot.assistant.AgentPolicy.isHalted();
+    }
+
+    public void prepareWindowAction(WindowActionTarget.Operation operation, String monitor)
+    {
+        Behavior owner = getBehavior();
+        WindowActionBinding binding = windowAction;
+        if (binding != null && binding.behavior() == owner) return;
+        if (!windowInteractionAllowed()) return;
+        WindowControl windows = WindowControl.get();
+        if (windows == null) return;
+        WindowActionTarget target = WindowActionTarget.create(windows, windows.focusedWindow(), operation, monitor);
+        if (target != null) windowAction = new WindowActionBinding(owner, target);
+    }
+
+    /** Null when XML has no usable target for the current behavior. */
+    public Point getWindowActionPoint()
+    {
+        WindowActionBinding binding = windowAction;
+        return binding != null && binding.behavior() == getBehavior() ? binding.target().approach() : null;
+    }
+
+    public void applyWindowAction(WindowActionTarget.Operation operation)
+    {
+        WindowActionBinding binding = windowAction;
+        if (binding == null || binding.behavior() != getBehavior() || binding.target().operation() != operation) return;
+        windowAction = null;
+        binding.target().submit(getAnchor(), () -> !isDisposed() && !isDragging() && windowInteractionAllowed());
+    }
+
     @Override
     public void setBehavior( final Behavior behavior ) throws CantBeAliveException
     {
@@ -2448,6 +2522,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 behaviorHistory.pollFirst( );
             behaviorHistory.addLast( current );
         }
+        WindowActionBinding binding = windowAction;
+        if (binding != null && binding.behavior() != behavior) windowAction = null;
         this.behavior = behavior;
         this.behavior.init( this );
     }
@@ -2948,6 +3024,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     @Override public void setAssistantBubble( final com.group_finity.mascot.assistant.AssistantBubble b ) { assistantBubble = b; }
     @Override public com.group_finity.mascot.assistant.AssistantInputDialog activeDialog( ) { return activeDialog; }
     @Override public void setActiveDialog( final com.group_finity.mascot.assistant.AssistantInputDialog d ) { activeDialog = d; }
+    @Override public WindowControl.Selection lastActiveWindow() { return lastActiveWindow; }
+
     @Override public String lastActiveWindowTitle( ) { return lastActiveWindowTitle; }
     @Override public java.util.List<com.group_finity.mascot.assistant.AssistantBubble> activeBubbles( ) { return activeBubbles; }
 

@@ -1,5 +1,7 @@
 # Custom window errand choreography
 
+The current voice and chat commands use [individual window actions](../../../docs/WINDOW_ACTIONS.md) in ctions.xml and ehaviors.xml. This file describes the earlier errand animation format.
+
 Each mascot may provide `img/<mascot name>/conf/window-errands.xml`. This file is **optional**:
 existing Shimeji sets continue to use built-in `Jumping`, `Walk`, and `Fall` actions.
 

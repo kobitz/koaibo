@@ -238,7 +238,7 @@ public final class AssistantInput
                 m.setActiveDialog( null );
 
                 // Agent commands run straight from the user's words (no model, works with Ollama off)
-                if( AgentTools.forHost( m ).handleCommand( userText ) )
+                if( AgentTools.forHost( m ).withInputWindow(m.lastActiveWindow()).handleCommand( userText ) )
                 {
                     com.group_finity.mascot.assistant.ChatLog.append( "User", userText );
                     return;
@@ -275,7 +275,7 @@ public final class AssistantInput
                         public void onResponse( final String raw )
                         {
                             new AssistantActions( m ).fireActionFromResponse( AgentTools.forHost( m ).withoutTimerIfScheduled( userText, raw ) );
-                    AgentTools.forHost( m ).handleUser( userText, raw ); // direct replies to the user only
+                    AgentTools.forHost( m ).withInputWindow(m.lastActiveWindow()).handleUser( userText, raw ); // direct replies to the user only
                             final String display = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( sanitizeResponse( raw ) ) ) );
                             com.group_finity.mascot.assistant.ChatLog.append( mascotName, display );
                             if( !isEphemeralQuery( userText ) )

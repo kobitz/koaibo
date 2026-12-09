@@ -792,6 +792,116 @@
 		</Action>
 		
 		
+        <Action Name="MinimizeWindow" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Minimize"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Minimize"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="MaximizeWindow" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Maximize"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Maximize"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="RestoreWindow" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Restore"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Restore"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="CloseWindow" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Close"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Close"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="MoveWindowToMonitor" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Monitor"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Monitor"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="SnapWindowLeft" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Left"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Left"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="SnapWindowRight" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Right"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Right"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="SnapWindowTop" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Top"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Top"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="SnapWindowBottom" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Bottom"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Bottom"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
+        <Action Name="CenterWindow" Type="Sequence" Loop="false">
+            <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Prepare" WindowOperation="Center"/>
+            <Action Type="Select">
+                <Action Type="Sequence" Condition="#{mascot.getWindowActionPoint() != null}">
+                    <ActionReference Name="Jumping" TargetX="${mascot.getWindowActionPoint().x}" TargetY="${mascot.getWindowActionPoint().y}" Duration="240" AirWallReach="0"/>
+                    <Action Type="Embedded" Class="com.group_finity.mascot.action.WindowAction" WindowPhase="Apply" WindowOperation="Center"/>
+                    <ActionReference Name="Fall"/>
+                </Action>
+            </Action>
+        </Action>
+
 		<Action Name="JumpToCursor" Type="Sequence" Loop="false">
 			
 			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.cursor.x &lt; mascot.anchor.x}"><ActionReference Name="Look" LookRight="false"/></Action><Action Type="Sequence" Condition="${mascot.environment.cursor.x &gt;= mascot.anchor.x}"><ActionReference Name="Look" LookRight="true"/></Action></Action><ActionReference Name="Jumping" TargetX="${mascot.environment.cursor.x}" TargetY="${mascot.environment.cursor.y - Math.round(20 * mascot.currentScale * scaling)}" Duration="${100 + Math.random() * 100}"/>

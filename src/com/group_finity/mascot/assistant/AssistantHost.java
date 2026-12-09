@@ -34,6 +34,10 @@ public interface AssistantHost
     /** Switch this mascot to the given behavior. */
     void setBehavior( Behavior behavior ) throws CantBeAliveException;
 
+    /** Start a pack-owned behavior using the window selected by the request. */
+    default boolean setWindowBehavior(Behavior behavior, com.group_finity.mascot.environment.WindowActionTarget target)
+        throws CantBeAliveException { return false; }
+
     /** The mascot's chat bubble, or null before the first exchange. */
     AssistantBubble assistantBubble( );
     void setAssistantBubble( AssistantBubble bubble );
@@ -44,6 +48,8 @@ public interface AssistantHost
 
     /** Foreground-window title captured when the user last pressed the mascot ("" if none). */
     String lastActiveWindowTitle( );
+
+    default WindowControl.Selection lastActiveWindow() { return null; }
 
     /** All bubbles this mascot owns (chat + timer); thread-safe list. */
     java.util.List<AssistantBubble> activeBubbles( );

@@ -4,8 +4,7 @@ import java.awt.Rectangle;
 import java.util.List;
 
 /**
- * What the agent may do to other applications' windows. Deliberately small: no closing (could lose
- * unsaved work) and no keystroke/click injection. The Windows backend lives in src_win and is found
+ * Native operations on other applications' windows. Closing sends the normal window close request. The Windows backend lives in src_win and is found
  * by name, so other platforms simply report "not available".
  */
 public interface WindowControl
@@ -34,6 +33,8 @@ public interface WindowControl
         }
     }
 
+    record Selection(Info window, long owner) { }
+
     enum Op { FOCUS, MINIMIZE, MAXIMIZE, RESTORE, LEFT, RIGHT, TOP, BOTTOM, CENTER }
 
     /** Visible, titled, user-facing windows (never this app's own windows, taskbar or desktop). */
@@ -59,6 +60,29 @@ public interface WindowControl
 
     /** Title of the window that has keyboard focus now, or null. */
     default String foregroundTitle() { return null; }
+
+    /** The currently focused external window, if it can be targeted. */
+    default Info focusedWindow() { return null; }
+
+    /** A snapshot that stays tied to the same native window across a focus change. */
+    default Selection focusedSelection()
+    {
+        Info focused = focusedWindow();
+        if (focused == null) return null;
+        long owner = identity(focused.handle);
+        return owner == 0 ? null : new Selection(focused, owner);
+    }
+
+    /** Stable owner identity used to reject a recycled handle. Zero means invalid. */
+    default long identity(long handle) { return current(handle) == null ? 0 : handle; }
+
+    /** Send a graceful close request. Only exposed by the explicit XML close operation. */
+    default boolean close(Info window) { return false; }
+
+    default boolean moveBetweenMonitors(Info window, Rectangle from, Rectangle to)
+    {
+        return place(window, AgentLayout.toMonitor(window.bounds, from, to));
+    }
 
     /** The backend for this platform, or null when there is none. */
     static WindowControl get()
