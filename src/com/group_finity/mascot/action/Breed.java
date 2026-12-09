@@ -114,7 +114,11 @@ public class Breed extends Animate
                                                  action.getMascot( ).getAnchor( ).y + ( (int)Math.round( getBornY( ) * combinedScale ) ) ) );
                 }
                 mascot.setLookRight( action.getMascot( ).isLookRight( ) );
-                if( getBornOwned( ) ) mascot.setOwner( action.getMascot( ) );
+                if (getBornOwned()) {
+                    mascot.setOwner(action.getMascot());
+                    if (action.getMascot().getUserData("MoveTarget") instanceof Point target)
+                        mascot.setUserData("MoveTarget", new Point(target));
+                }
 
                 try
                 {

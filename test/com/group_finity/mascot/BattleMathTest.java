@@ -49,6 +49,19 @@ public final class BattleMathTest
         assert BattleMath.resolve(wet, plain, new Move(40, "Normal", 50), 1, 0.9, 1.0) == 0;
         assert BattleMath.resolve(wet, plain, new Move(40, "Normal", 50), 1, 0.1, 1.0) == 19;
 
+        var koaibo = new Stats(100, 100, "Steel", 100, 100, 100, "Electric", "Earth Eater");
+        var ground = new Move(40, "Ground", 100);
+        assert BattleMath.absorbs(koaibo, ground);
+        assert BattleMath.damage(plain, koaibo, ground, 1, 1) == 0;
+        var dualWithoutAbility = new Stats(100, 100, "Steel", 100, 100, 100, "Electric", "");
+        assert BattleMath.damage(plain, dualWithoutAbility, ground, 1, 1) == 40;
+        assert BattleMath.damage(koaibo, plain, new Move(40, "Electric", 100, true), 1, 1) == 55;
+        assert BattleMath.damage(new Stats(10, 50, "Fire", 100, 50, 50, "", ""),
+            plain, new Move(40, "Fire", 100, true), 1, 1) == 55;
+        var health = new MascotHealth(12, "5");
+        health.healQuarter();
+        assert health.snapshot().remaining() == 10;
+
         // Clamping.
         assert new Stats(-5, 100000, " ").equals(new Stats(1, 9999, "Normal"));
         assert new Move(-1, null, 500).equals(new Move(0, "Normal", 100));

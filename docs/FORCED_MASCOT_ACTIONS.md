@@ -29,7 +29,7 @@ During a hop or carry, the target reuses its fall artwork where available. After
 
 ## Hit points
 
-Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 1. A self-destruct attempt costs one point. A `Damage` effect costs `ForceDamage` points, or `BeamHitDamage` points for a beam, one by default, and never takes a mascot below zero. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
+Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 50. A self-destruct attempt costs one point. A `Damage` effect costs `ForceDamage` points, or `BeamHitDamage` points for a beam, one by default, and never takes a mascot below zero. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
 
 Damage belongs to the instance. A new clone starts at full HP, and a transformation carries the damage into the new form's maximum. **Save Data** preserves accumulated damage per copy. **Reveal Statistics → Variables** shows **HP** as remaining/maximum and **Damage** as the total points of damage taken.
 
@@ -49,7 +49,44 @@ A move with `ForcePower` above 0 (or `BeamHitPower` on a beam) takes points by t
 <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitPower="60" BeamHitType="Electric" BeamHitAccuracy="90"/>
 ```
 
+## Battle builds
+
+Right-click a mascot and choose **Build** to inspect its live HP and battle profile, choose an ability and assign up to four distinct moves. The **Moves** menu follows the slot order. Builds are per instance and use the pack's existing **Save Data** setting for persistence across restarts.
+
+A mascot pack can declare ability choices and restrict the shared moves it can learn in the root of `actions.xml`.
+
+~~~xml
+<Mascot Ability="Earth Eater">
+    <Abilities>
+        <Ability Name="Earth Eater"/>
+        <Ability Name="Static"/>
+    </Abilities>
+    <Moveset>
+        <Move Name="Ember"/>
+    </Moveset>
+    <!-- ActionList goes here -->
+</Mascot>
+~~~
+
+An omitted `Moveset` gives access to the shared library and the pack personal moves. An empty `Moveset` allows no moves. The root `Ability` is the default when present. Ability names without an engine implementation can be selected and displayed.
+
+## Personal moves
+
+A pack can expose an existing behavior as a personal move:
+
+```xml
+<PersonalMoves>
+    <Move Name="Visor Beam" Behavior="VisorBeamAttack"/>
+</PersonalMoves>
+```
+
+A menu cast supplies the clicked aim point to beams and damaging scans. Use `BeamMoveHitEffect="Damage"` for menu casts and `BeamHitEffect="Damage"` for beams that also damage outside the move menu. They share `BeamHitPower`, `BeamHitType`, `BeamHitAccuracy`, and `BeamHitCategory="Special"` for special damage. A `ScanMove` with positive `ScanPower` deals battle damage at the end of the target reaction when it defines the requested behavior. Its terminal `SelfDestruct` resolves the attack. Targets without the reaction take damage on contact. Set `ScanPull` to use actor-authored movement for any target, for example `ScanPull="20:0,2:-10,6:0,8:8,8:16,8:4,17:0"`. Each phase gives its duration in ticks and horizontal speed at scale 1. Positive speeds pull toward the attacker, negative speeds push away, and damage resolves after the final phase. It also accepts `ScanType` and `ScanAccuracy`. Menu scans pursue the clicked mascot. Natural scans use their authored affordance. When both casts deal damage, they use the same damage rules. Lethal natural hits follow the pack's normal death handling.
+
 ## Shared moves
+
+The **Moves** submenu can include personal actions and the shared attacks defined in `img/moves`. Select a move and left-click a screen location to aim. The reticle consumes that click. Escape or right-click cancels. Ember flies toward the selected point and can hit a mascot in its path.
+
+Koaibo's base HP, Attack, Defense, Special Attack, Special Defense and Speed are all 100. The pack's `HP` setting is its maximum health. Steel and Electric both count for matchup and same-type bonuses. Earth Eater absorbs a Ground move that lands and heals up to one quarter of maximum HP. `ForceCategory="Special"` selects Special Attack and Special Defense.
 
 Moves can live in one hidden image set that every mascot casts from, so each effect is drawn once. The bundled `img/moves` set holds an `Ember` fireball. A caster spawns one with `Breed`:
 
@@ -67,6 +104,8 @@ A mascot that loses its last point to a `Damage` effect can play an animation be
 ```xml
 <Mascot HP="3" FaintBehavior="Faint" …>
 ```
+
+A lethal hit from a cast started in the **Moves** submenu leaves the target gray and motionless at 0 HP. After one minute or a click on the mascot, it gets back up at full HP. A saved copy starts healthy after an application restart.
 
 Define that behavior as a menu-free one with `Frequency="0"` and `Hidden="true"` and no `NextBehaviorList`. Its action plays once and the mascot is removed as soon as the action ends, without picking another behavior. While it plays the mascot cannot be targeted, damaged again or saved, and **HP** shows 0. If the mascot is grabbed, loses the floor or the behavior cannot start, it is removed immediately, and nothing can keep it alive past about 30 seconds. Without `FaintBehavior`, or when the behavior fails to start, the mascot is removed at once, as before. A self-destruct or the **Dismiss** command skips the faint.
 

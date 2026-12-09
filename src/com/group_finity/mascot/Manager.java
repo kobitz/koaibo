@@ -317,6 +317,11 @@ public class Manager {
 		// deadlocked ABBA and the whole program froze (watchdog dump, Nov 2026).
 		{
 			for (final Mascot mascot : tickList) {
+				if (mascot.isMoveFainted()) {
+					mascot.tick(localLighting);
+					mascot.apply();
+					continue;
+				}
 				if (mascot.getBehavior() instanceof ForcedMotion motion && motion.isCarried()) {
 					if (mascot.isAnimating()) {
 						carriedMascots.add(mascot);

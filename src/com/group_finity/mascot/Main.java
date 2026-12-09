@@ -1634,12 +1634,14 @@ public class Main
         java.util.Set<String> loaded=new java.util.HashSet<>(configurations.keySet());
         for(Mascot mascot:getManager().persistenceSnapshot()) {
             loaded.add(mascot.getImageSet());
-            if(!mascot.isFainted() && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
+            if((!mascot.isFainted() || mascot.isMoveFainted()) && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
         }
         com.group_finity.mascot.config.SavedMascotData.checkpoint(properties,loaded,live);
     }
 
     private void restoreSavedInstances() {
+        if (!configurations.containsKey("moves") && java.nio.file.Files.isRegularFile(Paths.get("img", "moves", "conf", "actions.xml")))
+            loadConfiguration("moves", false);
         com.group_finity.mascot.config.SavedMascotData.migratePins(properties);
         for (var entry : com.group_finity.mascot.config.SavedMascotData.readAll(properties))
         {

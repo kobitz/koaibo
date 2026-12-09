@@ -18,7 +18,7 @@ public final class MascotHealthTest
     {
         var pack = new Configuration();
         load(pack, "<Mascot/>");
-        assert pack.getHitPoints() == 1;
+        assert pack.getHitPoints() == 50;
         load(pack, "<Mascot HP=' 4 '/>");
         load(pack, "<Mascot><Information/></Mascot>");
         assert pack.getHitPoints() == 4;

@@ -1,0 +1,126 @@
+package com.group_finity.mascot;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
+import javax.swing.*;
+
+final class BattleBuildWindow extends JDialog {
+    private final Mascot mascot;
+    private final JLabel types = new JLabel();
+    private final JLabel hp = new JLabel();
+    private final JLabel status = new JLabel();
+    private final JLabel stats = new JLabel();
+    private final JLabel notice = new JLabel(" ");
+    private final JComboBox<String> ability;
+    private final ArrayList<JComboBox<String>> slots = new ArrayList<>();
+    private static final String EMPTY_SLOT = "";
+
+    BattleBuildWindow(Mascot mascot) {
+        super((java.awt.Frame) null, mascot.getImageSet() + " — Build", false);
+        this.mascot = mascot;
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+
+        JPanel summary = new JPanel(new GridLayout(0, 1, 0, 5));
+        summary.setBorder(BorderFactory.createTitledBorder("Battle profile"));
+        summary.add(types);
+        summary.add(hp);
+        summary.add(status);
+        summary.add(stats);
+
+        var abilities = mascot.battleAbilities();
+        ability = new JComboBox<>(abilities.toArray(String[]::new));
+        if (!abilities.isEmpty()) ability.setSelectedItem(mascot.battleStats().ability());
+        if (abilities.size() > 1) summary.add(row("Ability", ability));
+        else summary.add(new JLabel("Ability  " + (abilities.isEmpty() ? "—" : abilities.get(0))));
+
+        var moves = mascot.availableMoves();
+        var equipped = mascot.moveSlots();
+        JPanel choices = new JPanel(new GridLayout(0, 1, 0, 5));
+        choices.setBorder(BorderFactory.createTitledBorder("Moves menu"));
+        for (int i = 0; i < equipped.size(); i++) {
+            JComboBox<String> slot = new JComboBox<>();
+            slot.addItem(EMPTY_SLOT);
+            moves.forEach(slot::addItem);
+            slot.setSelectedItem(equipped.get(i));
+            slot.setEnabled(!moves.isEmpty());
+            slots.add(slot);
+            choices.add(row("Slot " + (i + 1), slot));
+        }
+
+        JList<String> available = new JList<>(moves.toArray(String[]::new));
+        available.setVisibleRowCount(4);
+        JScrollPane learned = new JScrollPane(available);
+        learned.setBorder(BorderFactory.createTitledBorder("Available moves"));
+
+        JPanel loadout = new JPanel(new GridLayout(1, 2, 10, 0));
+        loadout.add(learned);
+        loadout.add(choices);
+
+        JButton apply = new JButton("Apply");
+        apply.addActionListener(e -> save());
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(notice);
+        buttons.add(close);
+        buttons.add(apply);
+
+        JPanel content = new JPanel(new BorderLayout(10, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        content.add(summary, BorderLayout.NORTH);
+        content.add(loadout, BorderLayout.CENTER);
+        content.add(buttons, BorderLayout.SOUTH);
+        setContentPane(content);
+        getRootPane().setDefaultButton(apply);
+        updateReadout();
+        Timer refresh = new Timer(250, e -> updateReadout());
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { refresh.stop(); }
+        });
+        pack();
+        setLocationRelativeTo(mascot.getWindow().asComponent());
+        refresh.start();
+    }
+
+    private static JPanel row(String name, JComboBox<String> control) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        JLabel label = new JLabel(name);
+        label.setLabelFor(control);
+        row.add(label, BorderLayout.WEST);
+        row.add(control, BorderLayout.CENTER);
+        return row;
+    }
+
+    private void updateReadout() {
+        if (mascot.isDisposed()) { dispose(); return; }
+        var battle = mascot.battleStats();
+        var health = mascot.battleHealth();
+        String type = battle.type();
+        if (!battle.secondaryType().isEmpty()) type += " / " + battle.secondaryType();
+        types.setText("Type  " + type);
+        hp.setText("HP  " + health.remaining() + " / " + health.maximum());
+        status.setText("Status  " + (mascot.isFainted() ? "Fainted" : "None"));
+        stats.setText("<html>Attack " + battle.attack()
+            + " &nbsp; Defense " + battle.defense() + "<br>Special Attack " + battle.specialAttack()
+            + " &nbsp; Special Defense " + battle.specialDefense() + " &nbsp; Speed " + battle.speed() + "</html>");
+    }
+
+    private void save() {
+        var selected = slots.stream().map(slot -> (String) slot.getSelectedItem()).toList();
+        var seen = new HashSet<String>();
+        for (String move : selected) {
+            if (!move.isEmpty() && !seen.add(move)) {
+                notice.setText("Use each move once.");
+                return;
+            }
+        }
+        mascot.setBattleBuild((String) ability.getSelectedItem(), selected);
+        Main.getInstance().updateConfigFile();
+        notice.setText("Saved");
+    }
+}

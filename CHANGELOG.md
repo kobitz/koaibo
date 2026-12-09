@@ -4,6 +4,15 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Default HP:** packs without an explicit HP value start with 50 maximum HP.
+
+- **Personal moves:** a pack can register its own actions alongside shared moves such as Ember. Koaibo uses Visor Beam with Thunderbolt's damage profile.
+- **Move fainting:** a lethal hit from the Moves submenu leaves the mascot gray and still. Actions that already dealt damage use the same damage rules and follow normal death handling outside the Moves submenu. It recovers at full HP after a minute or a click.
+
+- **Mascot Build window:** inspect the live battle profile, choose an ability and equip up to four moves. Packs can restrict their moves in XML.
+
+- **Targeted mascot moves:** Koaibo's Moves submenu aims Ember at the next left-click. Koaibo has Steel/Electric typing, Earth Eater, and six base stats of 100.
+
 - **Koaibo Transform:** choose another installed mascot or a random form from the right-click menu. Koaibo keeps his glowing eyes and can transform back manually or occasionally on his own.
 
 - **Mascot window actions:** Koaibo can jump to minimize, maximize, restore or close a window, snap or center it, or move it to another monitor. Voice and chat commands use the selected mascot's XML behavior.

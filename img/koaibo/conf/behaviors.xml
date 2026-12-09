@@ -217,6 +217,7 @@
         <Behavior Name="CenterWindow" Frequency="0"/>
         <Behavior Name="VisorBeamDismiss" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="VisorBeamMouseKill" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
+        <Behavior Name="CastMove" Frequency="0" Hidden="true"/>
         <Behavior Name="CastEmber" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="CarryMascot" Frequency="0" Condition="#{mascot.environment.floor.isOn(mascot.anchor)}"/>
         <Behavior Name="AirWallGrab" Frequency="0" Hidden="true"/>

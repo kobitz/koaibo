@@ -271,6 +271,7 @@ final class MascotPopupMenu
         for( String behaviorName : config.getBehaviorNames( ) )
         {
             final String command = behaviorName;
+            if (config.hasBehavior("CastMove") && (command.equals("CastMove") || command.equals("CastEmber"))) continue;
             try
             {
                 final String caption = behaviorName.replaceAll( "([a-z])(IE)?([A-Z])", "$1 $2 $3" ).replaceAll( "  ", " " );
@@ -679,6 +680,28 @@ final class MascotPopupMenu
         popup.add( new JSeparator( ) );
         if( submenu.getMenuComponentCount( ) > 0 )
             popup.add( submenu );
+        if (m.getOwnerId() < 0)
+        {
+            JMenuItem build = new JMenuItem("Build");
+            build.addActionListener(e -> SwingUtilities.invokeLater(() -> new BattleBuildWindow(m).setVisible(true)));
+            popup.add(build);
+
+            JMenu moves = new JMenu("Moves");
+            for (String move : m.moveSlots())
+            {
+                if (move.isEmpty()) continue;
+                JMenuItem choice = new JMenuItem(move);
+                choice.addActionListener(e -> SwingUtilities.invokeLater(() -> MoveTargeting.arm(m, move)));
+                moves.add(choice);
+            }
+            if (moves.getItemCount() == 0)
+            {
+                JMenuItem none = new JMenuItem("No moves assigned");
+                none.setEnabled(false);
+                moves.add(none);
+            }
+            popup.add(moves);
+        }
         popup.add( universalSubmenu );
         if( allowedSubmenu.getMenuComponentCount( ) > 0 )
             popup.add( allowedSubmenu );

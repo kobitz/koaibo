@@ -17,20 +17,38 @@ public final class BattleMath
     static final double STAB = 1.5;
     static final double MIN_ROLL = 0.85;
 
-    public record Stats(int attack, int defense, String type)
+    public record Stats(int attack, int defense, String type, int specialAttack, int specialDefense, int speed, String secondaryType, String ability)
     {
         public Stats
         {
             attack = clampStat(attack);
             defense = clampStat(defense);
             type = normalizeType(type);
+            specialAttack = clampStat(specialAttack);
+            specialDefense = clampStat(specialDefense);
+            speed = clampStat(speed);
+            secondaryType = secondaryType == null ? "" : secondaryType.trim();
+            if (secondaryType.equalsIgnoreCase(type)) secondaryType = "";
+            ability = ability == null ? "" : ability.trim();
         }
+
+        public Stats(int attack, int defense, String type)
+        {
+            this(attack, defense, type, attack, defense, DEFAULT_STAT, "", "");
+        }
+
+        Stats withAbility(String selected)
+        {
+            return new Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, selected);
+        }
+
+        boolean earthEater() { return ability.equalsIgnoreCase("Earth Eater"); }
 
         public static final Stats DEFAULT = new Stats(DEFAULT_STAT, DEFAULT_STAT, DEFAULT_TYPE);
     }
 
     /** One attack. Power 0 means a flat hit that ignores stats and types. Accuracy is a percentage. */
-    public record Move(int power, String type, int accuracy)
+    public record Move(int power, String type, int accuracy, boolean special)
     {
         public Move
         {
@@ -38,6 +56,8 @@ public final class BattleMath
             type = normalizeType(type);
             accuracy = Math.max(0, Math.min(100, accuracy));
         }
+
+        public Move(int power, String type, int accuracy) { this(power, type, accuracy, false); }
 
         public boolean flat() { return power == 0; }
     }
@@ -121,13 +141,22 @@ public final class BattleMath
     public static int damage(Stats attacker, Stats defender, Move move, int flatDamage, double roll)
     {
         if (move.flat()) return Math.max(1, flatDamage);
+        if (absorbs(defender, move)) return 0;
         double effect = effectiveness(move.type(), defender.type());
+        if (!defender.secondaryType().isEmpty()) effect *= effectiveness(move.type(), defender.secondaryType());
         if (effect == 0) return 0;
         // Level 50: floor(2 * 50 / 5 + 2) = 22.
-        int base = 22 * move.power() * attacker.attack() / defender.defense() / 50 + 2;
-        double stab = move.type().equalsIgnoreCase(attacker.type()) ? STAB : 1;
+        int attack = move.special() ? attacker.specialAttack() : attacker.attack();
+        int defense = move.special() ? defender.specialDefense() : defender.defense();
+        int base = 22 * move.power() * attack / defense / 50 + 2;
+        double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType())) ? STAB : 1;
         double spread = MIN_ROLL + (1 - MIN_ROLL) * Math.max(0, Math.min(1, roll));
         return Math.max(1, (int) Math.floor(base * stab * effect * spread));
+    }
+
+    static boolean absorbs(Stats defender, Move move)
+    {
+        return !move.flat() && defender.earthEater() && move.type().equalsIgnoreCase("Ground");
     }
 
     /** Hit points one use of a move takes: 0 on a miss or an immune target, otherwise at least 1. */

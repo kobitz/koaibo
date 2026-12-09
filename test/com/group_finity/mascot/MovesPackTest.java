@@ -1,42 +1,81 @@
 package com.group_finity.mascot;
 
-import java.io.File;
 import java.nio.file.Files;
-
+import java.nio.file.Path;
 import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
-import com.group_finity.mascot.config.Configuration;
-import com.group_finity.mascot.config.Entry;
-
-/** The shared move pack loads, validates and can build every move behavior it lists. Run from the repo root. */
+/** Checks the shared move XML and sprite references without initializing the desktop. */
 public final class MovesPackTest
 {
     public static void main(String[] args) throws Exception
     {
-        assert Files.exists(new File("img/moves/conf/hidden.txt").toPath());
-        var pack = load("moves");
-        for (String move : new String[] { "Ember", "Fall", "Dragged", "Thrown" })
-            assert pack.buildBehavior(move) != null : move;
+        Path pack = Path.of("img", "moves");
+        assert Files.exists(pack.resolve("conf/hidden.txt"));
+        var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        Document actions = parser.parse(pack.resolve("conf/actions.xml").toFile());
+        Document behaviors = parser.parse(pack.resolve("conf/behaviors.xml").toFile());
+        for (String move : new String[] {"Ember", "Fall", "Dragged", "Thrown"})
+        {
+            assert named(behaviors, "Behavior", move) != null : move;
+            Element action = named(actions, "Action", move);
+            assert action != null : move;
+            assert Class.forName(action.getAttribute("Class"), false, MovesPackTest.class.getClassLoader()) != null;
+            var poses = action.getElementsByTagName("Pose");
+            assert poses.getLength() > 0 : move;
+            for (int i = 0; i < poses.getLength(); i++)
+            {
+                String sprite = ((Element) poses.item(i)).getAttribute("Image");
+                assert sprite.startsWith("/") && Files.isRegularFile(pack.resolve(sprite.substring(1))) : sprite;
+            }
+        }
+        assert named(actions, "Action", "Ember").getAttribute("Class").endsWith(".MoveProjectile");
 
-        // The bundled caster must name an existing move behavior.
-        var koaibo = load("koaibo");
-        assert koaibo.buildBehavior("CastEmber") != null;
-        var actions = Files.readString(new File("img/koaibo/conf/actions.xml").toPath());
-        assert actions.contains("BornMascot=\"moves\"") && actions.contains("BornBehavior=\"Ember\"")
-            && actions.contains("BornOwned=\"true\"");
+        Path koaibo = Path.of("img", "koaibo", "conf");
+        Document casterActions = parser.parse(koaibo.resolve("actions.xml").toFile());
+        assert casterActions.getDocumentElement().getAttribute("HP").equals("100");
+        assert !casterActions.getDocumentElement().hasAttribute("BaseHP");
+        Document casterBehaviors = parser.parse(koaibo.resolve("behaviors.xml").toFile());
+        assert named(casterBehaviors, "Behavior", "CastMove") != null;
+        assert named(casterBehaviors, "Behavior", "CastEmber") != null;
+        Element cast = named(casterActions, "Action", "CastMove");
+        assert cast != null && cast.getAttribute("BornMascot").equals("moves");
+        assert cast.getAttribute("BornOwned").equals("true");
+        assert cast.getAttribute("BornBehavior").contains("SelectedMove");
+        assert casterActions.getElementsByTagName("PersonalMoves").getLength() == 1;
+        assert named(casterActions, "Move", "Visor Beam").getAttribute("Behavior").equals("VisorBeamAttack");
+        assert named(casterBehaviors, "Behavior", "VisorBeamAttack") != null;
+        Element visor = named(casterActions, "Action", "VisorBeamAttack");
+        assert visor.getAttribute("BeamMoveHitEffect").equals("Damage");
+        assert !visor.hasAttribute("BeamHitEffect");
+        var mouseKill = named(casterActions, "Action", "VisorBeamMouseKill");
+        var mouseKillBeam = (Element) mouseKill.getElementsByTagName("ActionReference").item(0);
+        assert mouseKillBeam.getAttribute("BeamHitEffect").equals("Damage");
+        assert mouseKillBeam.getAttribute("BeamHitZone").equals("Impact");
+        assert visor.getAttribute("BeamHitPower").equals("90");
+        assert visor.getAttribute("BeamHitCategory").equals("Special");
+        var restricted = new com.group_finity.mascot.config.Configuration();
+        var profile = parser.parse(new java.io.ByteArrayInputStream(
+            ("<Mascot Ability='Earth Eater'><Abilities><Ability Name='Static'/></Abilities>"
+             + "<Moveset><Move Name='Ember'/></Moveset><PersonalMoves><Move Name='Zap' Behavior='ZapAction'/></PersonalMoves></Mascot>").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        restricted.load(new com.group_finity.mascot.config.Entry(profile.getDocumentElement()), "fixture");
+        assert restricted.getBattleAbilities().equals(java.util.List.of("Earth Eater", "Static"));
+        assert restricted.getPersonalMoveBehavior("Zap").equals("ZapAction");
+        assert !restricted.canLearnMove("Zap");
+        assert restricted.canLearnMove("Ember") && !restricted.canLearnMove("Other");
+        assert new com.group_finity.mascot.config.Configuration().canLearnMove("Other");
         System.out.println("MovesPackTest OK");
     }
 
-    private static Configuration load(String set) throws Exception
+    private static Element named(Document document, String tag, String name)
     {
-        var config = new Configuration();
-        for (String file : new String[] { "actions.xml", "behaviors.xml" })
+        var nodes = document.getElementsByTagName(tag);
+        for (int i = 0; i < nodes.getLength(); i++)
         {
-            var doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(new File("img/" + set + "/conf/" + file));
-            config.load(new Entry(doc.getDocumentElement()), set);
+            Element element = (Element) nodes.item(i);
+            if (element.getAttribute("Name").equals(name)) return element;
         }
-        config.validate();
-        return config;
+        return null;
     }
 }

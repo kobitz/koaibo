@@ -59,12 +59,15 @@ public final class BeamAttack extends Animate {
     @Override public void init(Mascot mascot)throws VariableException{
         clearEffect();visorTick=-1;super.init(mascot);
         visorStyle="Visor".equalsIgnoreCase(eval("BeamStyle",String.class,"Zoltraak"));
-        hitEffect=ForcedInteractions.Effect.parse(eval("BeamHitEffect",String.class,""));
+        String effect = eval("BeamHitEffect", String.class, "");
+        if (mascot.isMenuMoveCast()) effect = eval("BeamMoveHitEffect", String.class, effect);
+        hitEffect = ForcedInteractions.Effect.parse(effect);
         if (hitEffect == ForcedInteractions.Effect.Carry) hitEffect = null;
         hitBehavior=eval("BeamHitBehavior",String.class,"");
         hitDamage=eval("BeamHitDamage",Number.class,1).intValue();
         hitMove=new BattleMath.Move(eval("BeamHitPower",Number.class,0).intValue(),eval("BeamHitType",String.class,""),
-            eval("BeamHitAccuracy",Number.class,100).intValue());
+            eval("BeamHitAccuracy",Number.class,100).intValue(),
+            "Special".equalsIgnoreCase(eval("BeamHitCategory",String.class,"")));
         hitImpactOnly="Impact".equalsIgnoreCase(eval("BeamHitZone",String.class,"Beam").trim());
         hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.
@@ -88,9 +91,9 @@ public final class BeamAttack extends Animate {
         originY=eval("BeamOriginY",Number.class,-75).doubleValue();
         String mode=eval("BeamTarget",String.class,"Cursor").toLowerCase(Locale.ROOT);
         Point anchor=mascot.getAnchor();right=mascot.isLookRight();
-        target=null;
-        if("cursor".equals(mode))target=new Point(getEnvironment().getCursor().getX(),getEnvironment().getCursor().getY());
-        else if("mascot".equals(mode)&&mascot.getManager()!=null){
+        target=mascot.getMenuMoveTarget();
+        if(target==null && "cursor".equals(mode))target=new Point(getEnvironment().getCursor().getX(),getEnvironment().getCursor().getY());
+        else if(target==null && "mascot".equals(mode)&&mascot.getManager()!=null){
             double best=Double.POSITIVE_INFINITY;
             for(Mascot candidate:mascot.getManager().getMascotList()){
                 if(candidate==mascot||candidate.isDisposed()||candidate.getImage()==null)continue;

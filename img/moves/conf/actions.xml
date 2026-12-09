@@ -6,9 +6,9 @@
 
 	<ActionList>
 		<!-- Fire projectile: flies forward, damages the first mascot it touches, then goes out. Cannot hit for its first 6 ticks, so it is always seen leaving the caster. Fizzles after 40 ticks. -->
-		<Action Name="Ember" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct"
+		<Action Name="Ember" Type="Embedded" Class="com.group_finity.mascot.action.MoveProjectile"
 				ForceEffect="Damage" ForceTarget="Contact" ForceRange="0" ForceTick="6"
-				ForcePower="40" ForceType="Fire" ForceAccuracy="100" ForceConsume="true">
+				ForcePower="40" ForceType="Fire" ForceCategory="Special" ForceAccuracy="100" ForceConsume="true">
 			<Animation>
 				<Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
 				<Pose Image="/ember_1.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>

@@ -1,6 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<Mascot HP="3" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
+<Mascot HP="100" Type="Steel" SecondaryType="Electric" Ability="Earth Eater" Attack="100" Defense="100" SpecialAttack="100" SpecialDefense="100" Speed="100" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
 
+    <PersonalMoves>
+        <Move Name="Visor Beam" Behavior="VisorBeamAttack"/>
+    </PersonalMoves>
 	<ActionList>
 		<Action Name="Look" Type="Embedded" Class="com.group_finity.mascot.action.Look"/>
 		<Action Name="Offset" Type="Embedded" Class="com.group_finity.mascot.action.Offset"/>
@@ -950,19 +953,24 @@
 		<Action Name="ScaleDown" Type="Embedded" Class="com.group_finity.mascot.action.Scale" Target="#{mascot.currentScale - 0.1}" Speed="0.2" Duration="8"/>
 
 	
-        <Action Name="VisorBeamAttack" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Cursor" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+        <Action Name="VisorBeamAttack" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamMoveHitEffect="Damage" BeamHitType="Electric" BeamHitPower="90" BeamHitAccuracy="100" BeamHitCategory="Special" BeamStyle="Visor" BeamTarget="Cursor" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
-        <Action Name="VisorBeamEdge" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Edge" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+        <Action Name="VisorBeamEdge" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamMoveHitEffect="Damage" BeamHitType="Electric" BeamHitPower="90" BeamHitAccuracy="100" BeamHitCategory="Special" BeamStyle="Visor" BeamTarget="Edge" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
-        <Action Name="VisorBeamMascot" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamStyle="Visor" BeamTarget="Mascot" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
+        <Action Name="VisorBeamMascot" Type="Embedded" Class="com.group_finity.mascot.action.BeamAttack" BeamMoveHitEffect="Damage" BeamHitType="Electric" BeamHitPower="90" BeamHitAccuracy="100" BeamHitCategory="Special" BeamStyle="Visor" BeamTarget="Mascot" BeamOriginX="-14" BeamOriginY="-38" BeamAperture="62" BeamThickness="5" BeamImpactRadius="37" BeamColor="Face" BeamChargeTicks="26" BeamFireTicks="17" BeamFadeTicks="5" BeamExpressionDim="visor_beam_dim" BeamExpressionCharge="visor_beam_charge" BeamExpressionFire="visor_beam_fire" BeamExpressionRecover="NEUTRAL" BorderType="Floor" Condition="${mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}">
             <Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="48"/></Animation>
         </Action>
         <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
             <ActionReference Name="VisorBeamMascot" BeamHitEffect="Damage"/>
         </Action>
         <Action Name="CastEmber" Type="Embedded" Class="com.group_finity.mascot.action.Breed" BornMascot="moves" BornBehavior="Ember" BornOwned="true" BornX="-70" BornY="-70">
+            <Animation>
+                <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
+            </Animation>
+        </Action>
+        <Action Name="CastMove" Type="Embedded" Class="com.group_finity.mascot.action.Breed" BornMascot="moves" BornBehavior="${mascot.getUserData('SelectedMove')}" BornOwned="true" BornX="-70" BornY="-70">
             <Animation>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
             </Animation>

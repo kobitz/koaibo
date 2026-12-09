@@ -111,7 +111,7 @@ public final class ForcedInteractions
     }
 
     private record Beam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
-                        boolean impactOnly, int damage, BattleMath.Move move) { }
+                        boolean impactOnly, int damage, BattleMath.Move move, boolean menuCast) { }
 
     private final List<Contact> contacts = new ArrayList<>();
     private final List<Beam> beams = new ArrayList<>();
@@ -128,7 +128,7 @@ public final class ForcedInteractions
     public void queueBeam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
                           boolean impactOnly, int damage, BattleMath.Move move)
     {
-        beams.add(new Beam(actor, frame, effect, behavior, hit, impactOnly, clampDamage(damage), move));
+        beams.add(new Beam(actor, frame, effect, behavior, hit, impactOnly, clampDamage(damage), move, actor.isMenuMoveCast()));
     }
 
     void apply(List<Mascot> mascots)
@@ -215,14 +215,17 @@ public final class ForcedInteractions
             Mascot mascot = target.mascot();
             if (!mayHit(beam.actor(), mascot) || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
                     || !beamHits(beam.frame(), target.bounds(), beam.impactOnly())) continue;
-            if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0, beam.damage(), beam.move()))
+            if (beam.effect() == Effect.Damage) {
+                hit(beam.actor(), mascot, beam.move(), beam.damage(), beam.menuCast());
+                beam.hit().add(mascot.getId());
+            } else if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0, beam.damage(), beam.move()))
                 beam.hit().add(mascot.getId());
         }
     }
 
     private static boolean canAct(Mascot actor)
     {
-        return !actor.isDisposed() && actor.isAnimating() && !actor.isDragging()
+        return !actor.isDisposed() && !actor.isMoveFainted() && actor.isAnimating() && !actor.isDragging()
             && !(actor.getBehavior() instanceof ForcedMotion);
     }
 
@@ -242,6 +245,57 @@ public final class ForcedInteractions
         return true;
     }
 
+    public static boolean canHit(Mascot actor, Mascot target)
+    {
+        return mayHit(actor, target) && canTarget(target, Effect.Damage);
+    }
+
+    /** Shared damage resolution for contact attacks, beams and targeted scan actions. */
+    public static void hit(Mascot actor, Mascot target, BattleMath.Move move, int damage)
+    {
+        hit(actor, target, move, damage, actor.isMenuMoveCast());
+    }
+
+    private static void hit(Mascot actor, Mascot target, BattleMath.Move move, int damage, boolean menuCast)
+    {
+        applyDamage(target, rollDamage(actor, target, move, damage), menuCast);
+    }
+
+    public static void hitAfterReaction(Mascot actor, Mascot target, BattleMath.Move move,
+                                        com.group_finity.mascot.behavior.Behavior reaction)
+        throws CantBeAliveException
+    {
+        int amount = rollDamage(actor, target, move, 1);
+        boolean menuCast = actor.isMenuMoveCast();
+        if (amount > 0) target.setBattleReaction(reaction, () -> applyDamage(target, amount, menuCast));
+    }
+
+    public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion)
+        throws CantBeAliveException
+    {
+        if (canHit(actor, target)) hitAfterReaction(actor, target, move, new GrappleReaction(actor, target, motion));
+    }
+
+    private static int rollDamage(Mascot actor, Mascot target, BattleMath.Move move, int damage)
+    {
+        if (!canAct(actor) || !canHit(actor, target)) return 0;
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        if (!BattleMath.hits(move.accuracy(), random.nextDouble())) return 0;
+        var defender = target.battleStats();
+        if (BattleMath.absorbs(defender, move)) {
+            target.healFromGroundMove();
+            return 0;
+        }
+        return BattleMath.damage(actor.battleStats(), defender, move, damage, random.nextDouble());
+    }
+
+    private static void applyDamage(Mascot target, int amount, boolean menuCast)
+    {
+        if (amount <= 0) return;
+        if (menuCast) target.takeMoveHit(amount);
+        else target.takeHit(amount);
+    }
+
     private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,
                                        String behavior, int carryX, int carryY, int damage,
                                        BattleMath.Move move)
@@ -251,14 +305,7 @@ public final class ForcedInteractions
             switch (effect)
             {
                 case Dismiss -> target.dispose();
-                case Damage ->
-                {
-                    var random = java.util.concurrent.ThreadLocalRandom.current();
-                    int amount = BattleMath.resolve(actor.battleStats(), target.battleStats(), move, damage,
-                        random.nextDouble(), random.nextDouble());
-                    // A miss or an immune target still counts as the move being used.
-                    if (amount > 0) target.takeHit(amount);
-                }
+                case Damage -> hit(actor, target, move, damage);
                 case Behavior ->
                 {
                     var config = Main.getInstance().getConfiguration(target.getImageSet());

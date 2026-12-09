@@ -217,6 +217,10 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     @Override
     public void nativeKeyPressed( NativeKeyEvent e ) {
         int keyCode = e.getKeyCode();
+        if (keyCode == NativeKeyEvent.VC_ESCAPE && MoveTargeting.isActive()) {
+            javax.swing.SwingUtilities.invokeLater(MoveTargeting::cancel);
+            return;
+        }
 
         // THE BOUNCER: if the key is already pressed, do nothing (suppress OS repeats).
         if( toggledKeys.contains( keyCode ) ) return;
@@ -248,6 +252,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     @Override
     public void nativeMousePressed( NativeMouseEvent e )
     {
+        if (MoveTargeting.isActive()) return;
         String combo = buildMouseCombo( e );
         pressedMouseCombos.put( e.getButton(), combo );
         firePress( combo );

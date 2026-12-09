@@ -50,11 +50,28 @@ public class Configuration
     private final Map<String, java.util.List<Entry>> animationTemplates = new LinkedHashMap<String, java.util.List<Entry>>( );
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
-    private int hitPoints = 1;
+    private int hitPoints = BattleMath.DEFAULT_STAT;
     private String faintBehavior = "";
     private int attack = BattleMath.DEFAULT_STAT, defense = BattleMath.DEFAULT_STAT;
-    private String declaredType = "";
+    private int speed = BattleMath.DEFAULT_STAT;
+    private int specialAttack = BattleMath.DEFAULT_STAT, specialDefense = BattleMath.DEFAULT_STAT;
+    private String declaredType = "", secondaryType = "", ability = "";
     private volatile BattleMath.Stats battleStats;
+    private final java.util.LinkedHashSet<String> abilities = new java.util.LinkedHashSet<>();
+    private final java.util.LinkedHashSet<String> learnableMoves = new java.util.LinkedHashSet<>();
+    private boolean restrictedMoves;
+    private final Map<String, String> personalMoves = new LinkedHashMap<>();
+
+    public Map<String, String> getPersonalMoves() { return java.util.Map.copyOf(personalMoves); }
+
+    public String getPersonalMoveBehavior(String name) { return personalMoves.get(name); }
+
+    public List<String> getBattleAbilities() { return List.copyOf(abilities); }
+
+    public boolean canLearnMove(String name)
+    {
+        return !restrictedMoves || learnableMoves.contains(name);
+    }
     private String spriteSet = "";
 
     public int getHitPoints() { return hitPoints; }
@@ -84,9 +101,15 @@ public class Configuration
                     type = BattleMath.DEFAULT_TYPE;
                 }
             }
-            battleStats = stats = new BattleMath.Stats(attack, defense, type);
+            battleStats = stats = new BattleMath.Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, ability);
         }
         return stats;
+    }
+
+    private static void addBattleName(java.util.Set<String> names, Entry entry)
+    {
+        String name = entry.getAttribute("Name");
+        if (name != null && !name.isBlank()) names.add(name.trim());
     }
 
     private static int stat(String text, int fallback, String name, String imageSet)
@@ -159,6 +182,30 @@ public class Configuration
         if( def != null ) defense = stat( def, defense, "Defense", imageSet );
         final String type = configurationNode.getAttribute( schema.getString( "Type" ) );
         if( type != null ) declaredType = type.trim( );
+        speed = stat(configurationNode.getAttribute("Speed"), speed, "Speed", imageSet);
+        specialAttack = stat(configurationNode.getAttribute("SpecialAttack"), attack, "SpecialAttack", imageSet);
+        specialDefense = stat(configurationNode.getAttribute("SpecialDefense"), defense, "SpecialDefense", imageSet);
+        String type2 = configurationNode.getAttribute("SecondaryType");
+        if (type2 != null) secondaryType = type2;
+        String declaredAbility = configurationNode.getAttribute("Ability");
+        if (declaredAbility != null && !declaredAbility.isBlank()) abilities.add(declaredAbility.trim());
+        for (Entry list : configurationNode.selectChildren("Abilities"))
+            for (Entry entry : list.selectChildren("Ability")) addBattleName(abilities, entry);
+        ability = abilities.isEmpty() ? "" : abilities.iterator().next();
+        for (Entry list : configurationNode.selectChildren("Moveset"))
+        {
+            restrictedMoves = true;
+            for (Entry entry : list.selectChildren("Move")) addBattleName(learnableMoves, entry);
+        }
+        for (Entry list : configurationNode.selectChildren("PersonalMoves"))
+            for (Entry entry : list.selectChildren("Move"))
+            {
+                String name = entry.getAttribute("Name");
+                String behavior = entry.getAttribute("Behavior");
+                if (name != null && !name.isBlank() && behavior != null && !behavior.isBlank())
+                    personalMoves.put(name.trim(), behavior.trim());
+            }
+
         battleStats = null;
         spriteSet = imageSet;
 

@@ -111,6 +111,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Longest a fainting mascot may play its pack's faint behavior before it is removed anyway. */
     private static final int FAINT_MAX_TICKS = 750;
     private volatile boolean fainted;
+    private static final long MOVE_FAINT_NS = java.util.concurrent.TimeUnit.MINUTES.toNanos(1);
+    private volatile long moveFaintUntil;
+    private volatile boolean wakeFromMoveFaint;
+    private boolean swallowFaintRelease, moveFaintPainted;
     private Behavior faintBehavior;
     private int faintTicks;
     /**
@@ -619,6 +623,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if(saved!=null) {
             persistentInstanceId=saved.id();
             restoreTransformOrigin(saved.get("transformOrigin"));
+            String slots = saved.get("battleMoves");
+            if (slots != null) setBattleBuild(saved.get("battleAbility"), java.util.Arrays.asList(slots.split("\\n", -1)));
         }
         refreshScaleRenderMode( );
 
@@ -763,6 +769,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     private void mousePressed( final MouseEvent event )
     {
+        if (MoveTargeting.isActive()) return;
+        if (isMoveFainted()) {
+            swallowFaintRelease = true;
+            wakeFromMoveFaint = true;
+            return;
+        }
         // Left-click dismisses any open right-click popup
         if( SwingUtilities.isLeftMouseButton( event ) && activePopup != null && activePopup.isVisible( ) )
         {
@@ -843,6 +855,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     private void mouseReleased( final MouseEvent event )
     {
+        if (swallowFaintRelease) {
+            swallowFaintRelease = false;
+            return;
+        }
+        if (isMoveFainted()) {
+            wakeFromMoveFaint = true;
+            return;
+        }
         if( event.isPopupTrigger( ) )
         {
             final long requestedNs = System.nanoTime( );
@@ -1190,6 +1210,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( final LocalLighting localLighting )
     {
+        if (isMoveFainted()) {
+            if (wakeFromMoveFaint || System.nanoTime() - moveFaintUntil >= 0) recoverFromMoveFaint();
+            return;
+        }
         if( fainted && ++faintTicks > FAINT_MAX_TICKS )
         {
             dispose( );
@@ -1197,6 +1221,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         startRequestedWindowAction();
         startRequestedTransform();
+        startRequestedMove();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
             faceReactionExpression=null;
@@ -1648,6 +1673,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             while ( ( req = pendingTintRequest.getAndSet( null ) ) != null )
             {
                 final TintRequest r = req;
+                if (r.color == null) {
+                    if (isMoveFainted() && !isDisposed()) {
+                        getWindow().setImage(graySprite(r.src));
+                        getWindow().updateImage(r.bounds);
+                    }
+                    continue;
+                }
+                if (isMoveFainted() || isDisposed()) continue;
                 if( tintCache.size() > TINT_CACHE_CAP ) tintCache.clear();
                 com.group_finity.mascot.image.NativeImage composited = tintCache.computeIfAbsent(
                     new TintKey( r.src, r.color, r.opacity ),
@@ -1686,7 +1719,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Repaint the already rendered frame without advancing movement, faces, or sounds. */
     void refreshAmbientTint(LocalLighting localLighting)
     {
-        if (!receivingAmbientLight || isDisposed() || (!isAnimating() && !isPreviewFrozen())
+        if (!receivingAmbientLight || isDisposed() || isMoveFainted() || (!isAnimating() && !isPreviewFrozen())
             || lastAppliedImage == null || lastAppliedBounds == null) return;
         Rectangle bounds = lastAppliedBounds;
         int x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
@@ -1710,6 +1743,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void apply( )
     {
+        if (isMoveFainted()) {
+            if (!moveFaintPainted) {
+                var frame = lastAppliedImage == null ? getImage() : lastAppliedImage;
+                if (frame != null && frame.getBufferedImage() != null) {
+                    Rectangle bounds = lastAppliedBounds == null ? getBounds() : lastAppliedBounds;
+                    pendingTintRequest.set(new TintRequest(frame.getBufferedImage(), null, 0, bounds));
+                    moveFaintPainted = true;
+                    if (tintRenderInFlight.compareAndSet(false, true)) TINT_POOL.submit(this::drainTintQueue);
+                }
+            }
+            return;
+        }
         if (isAnimating() || isPreviewFrozen())
         {
             // currentScale is updated directly by Scale.tick() — nothing to do here
@@ -2079,10 +2124,68 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private static int configuredHitPoints(String imageSet)
     {
         final var config = Main.getInstance().getConfiguration(imageSet);
-        return config == null ? 1 : config.getHitPoints();
+        return config == null ? BattleMath.DEFAULT_STAT : config.getHitPoints();
     }
 
     private volatile int ownerId = -1;
+    private boolean ownedMenuMove;
+    private Behavior menuMoveBehavior;
+    private record BattleReaction(Behavior behavior, Runnable impact) {}
+    private BattleReaction battleReaction;
+
+    void setBattleReaction(Behavior reaction, Runnable impact) throws CantBeAliveException
+    {
+        if (battleReaction != null) return;
+        battleReaction = new BattleReaction(reaction, impact);
+        setBehavior(reaction);
+    }
+
+    public boolean resolveBattleReaction()
+    {
+        if (battleReaction == null || battleReaction.behavior() != getBehavior()) return false;
+        Runnable impact = battleReaction.impact();
+        battleReaction = null;
+        impact.run();
+        return true;
+    }
+    private Point menuMoveAim;
+    private Mascot menuMoveTargetMascot;
+
+    public boolean isMenuMoveCast()
+    {
+        return ownedMenuMove || (menuMoveBehavior != null && menuMoveBehavior == getBehavior());
+    }
+
+    public Point getMenuMoveTarget()
+    {
+        return menuMoveBehavior == getBehavior() && menuMoveAim != null ? new Point(menuMoveAim) : null;
+    }
+
+    public Mascot getMenuMoveTargetMascot()
+    {
+        return menuMoveBehavior == getBehavior() ? menuMoveTargetMascot : null;
+    }
+
+    private void beginMenuMove(Behavior cast, Point aim) throws CantBeAliveException
+    {
+        menuMoveBehavior = cast;
+        menuMoveAim = new Point(aim);
+        menuMoveTargetMascot = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        if (getManager() != null) {
+            for (Mascot candidate : getManager().getMascotList()) {
+                if (!ForcedInteractions.canHit(this, candidate)) continue;
+                var bounds = candidate.getInteractionBounds();
+                if (bounds == null || !bounds.contains(aim)) continue;
+                double distance = Point.distanceSq(aim.x, aim.y, bounds.getCenterX(), bounds.getCenterY());
+                if (distance < nearest) {
+                    nearest = distance;
+                    menuMoveTargetMascot = candidate;
+                }
+            }
+        }
+        setBehavior(cast);
+    }
     private volatile BattleMath.Stats ownerStats;
 
     /**
@@ -2092,6 +2195,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public void setOwner(Mascot owner)
     {
         ownerStats = owner.battleStats();
+        ownedMenuMove = owner.isMenuMoveCast();
         ownerId = owner.getId();
     }
 
@@ -2107,13 +2211,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final var inherited = ownerStats;
         if (inherited != null) return inherited;
         final var config = Main.getInstance().getConfiguration(getImageSet());
-        return config == null ? BattleMath.Stats.DEFAULT : config.getBattleStats();
+        if (config == null) return BattleMath.Stats.DEFAULT;
+        var stats = config.getBattleStats();
+        var build = battleBuild;
+        return build != null && config.getBattleAbilities().contains(build.ability())
+            && !stats.ability().equals(build.ability()) ? stats.withAbility(build.ability()) : stats;
     }
 
     /** Take one hit and use normal death cleanup on the final hit. */
+    void healFromGroundMove() { health.healQuarter(); }
+
     public boolean takeDamage()
     {
-        if (isDisposed()) return true;
+        if (isDisposed() || isMoveFainted()) return true;
         if (!health.hit()) return false;
         dispose();
         return true;
@@ -2125,16 +2235,61 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     public boolean takeHit(int amount)
     {
-        if (isDisposed() || fainted) return true;
+        if (isDisposed() || isFainted()) return true;
         if (!health.hit(amount)) return false;
         if (!startFaint()) dispose();
         return true;
     }
 
-    /** True while the faint behavior plays. A fainted mascot can no longer be targeted or saved. */
+    boolean isMoveFainted() { return moveFaintUntil != 0; }
+
+    void takeMoveHit(int amount)
+    {
+        if (isDisposed() || isFainted() || !health.hit(amount)) return;
+        if (dragDelayTimer != null) { dragDelayTimer.stop(); dragDelayTimer = null; }
+        if (getBehavior() instanceof ForcedMotion motion && motion.isCarried())
+            motion.release();
+        getAffordances().clear();
+        lastDeltaX = lastDeltaY = 0;
+        wakeFromMoveFaint = false;
+        moveFaintPainted = false;
+        moveFaintUntil = System.nanoTime() + MOVE_FAINT_NS;
+    }
+
+    private void recoverFromMoveFaint()
+    {
+        health.restoreFull();
+        wakeFromMoveFaint = false;
+        moveFaintUntil = 0;
+        lastAppliedImage = null;
+        lastQueuedTintSource = null;
+        var config = getConfiguration();
+        if (config == null) return;
+        try {
+            setBehavior(config.buildBehavior(config.getSchema().getString("Fall")));
+        } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
+            log.log(Level.WARNING, "Could not start recovery from fainting", failure);
+        }
+    }
+
+    private static com.group_finity.mascot.image.NativeImage graySprite(java.awt.image.BufferedImage sprite)
+    {
+        int width = sprite.getWidth(), height = sprite.getHeight();
+        int[] pixels = sprite.getRGB(0, 0, width, height, null, 0, width);
+        for (int i = 0; i < pixels.length; i++) {
+            int pixel = pixels[i];
+            int gray = (77 * ((pixel >>> 16) & 255) + 150 * ((pixel >>> 8) & 255) + 29 * (pixel & 255)) >>> 8;
+            pixels[i] = (pixel & 0xff000000) | (gray * 0x010101);
+        }
+        var image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, width, height, pixels, 0, width);
+        return NativeFactory.getInstance().newNativeImage(image);
+    }
+
+    /** True during a move faint or a legacy faint animation. */
     public boolean isFainted()
     {
-        return fainted;
+        return fainted || isMoveFainted();
     }
 
     /** True once the faint behavior's action has no frames left. */
@@ -2627,6 +2782,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             log.log( Level.WARNING, "setBehavior called with null for {0} — ignoring", this );
             return;
         }
+        if (isMoveFainted()) return;
         if( fainted && behavior != faintBehavior )
         {
             // The faint behavior finished or something took over: the mascot is already out.
@@ -2642,6 +2798,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         WindowActionBinding binding = windowAction;
         if (binding != null && binding.behavior() != behavior) windowAction = null;
+        if (!(behavior instanceof com.group_finity.mascot.behavior.UserBehavior user) || !user.getName().equals("CastMove"))
+        {
+            if (getUserData("MoveTarget") != null && getOwnerId() < 0) setUserData("MoveTarget", null);
+            if (getUserData("SelectedMove") != null) setUserData("SelectedMove", null);
+        }
+        if (battleReaction != null && battleReaction.behavior() != behavior) battleReaction = null;
+        if (behavior != menuMoveBehavior) {
+            menuMoveBehavior = null;
+            menuMoveAim = null;
+            menuMoveTargetMascot = null;
+        }
         this.behavior = behavior;
         this.behavior.init( this );
     }
@@ -2769,7 +2936,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void collectLocalLights(LocalLighting lighting, java.util.Properties properties)
     {
-        if (isDisposed()) return;
+        if (isDisposed() || isMoveFainted()) return;
         final var overlay = beamOverlay;
         final var beam = overlay == null ? null : overlay.getDisplayedFrame();
         if (beam != null) lighting.addBeam(beam);
@@ -2983,7 +3150,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("floor",Boolean.toString(floorEnabled));
         settings.put("tooltip",Boolean.toString(tooltipEnabled));
         settings.put("assistant",Boolean.toString(assistantMode));
-        settings.put("damage",Integer.toString(health.snapshot().damage()));
+        settings.put("damage",Integer.toString(isMoveFainted() ? 0 : health.snapshot().damage()));
+        var build = battleBuild;
+        if (build != null) {
+            settings.put("battleAbility", build.ability());
+            settings.put("battleMoves", String.join("\n", build.slots()));
+        }
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
         var props=Main.getInstance().getProperties();
@@ -3096,6 +3268,117 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         clearSavedPin();
         Main.getInstance( ).updateConfigFile( );
+    }
+
+    private record BattleBuild(String ability, java.util.List<String> slots) {}
+    private volatile BattleBuild battleBuild;
+    private static final int MOVE_SLOTS = 4;
+    private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
+
+    java.util.List<String> availableMoves()
+    {
+        var shared = Main.getInstance().getConfiguration("moves");
+        var pack = getConfiguration();
+        if (pack == null) return java.util.List.of();
+        var personal = pack.getPersonalMoves();
+        var names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        personal.forEach((move, behavior) -> {
+            if (pack.hasBehavior(behavior)) names.add(move);
+        });
+        if (shared != null)
+            for (String move : shared.getBehaviorNames())
+                if (!MOVE_HELPERS.contains(move)) names.add(move);
+        return names.stream().filter(pack::canLearnMove).toList();
+    }
+
+    java.util.List<String> moveSlots()
+    {
+        var available = availableMoves();
+        var build = battleBuild;
+        if (build != null)
+            return build.slots().stream().map(name -> available.contains(name) ? name : "").toList();
+        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(MOVE_SLOTS, ""));
+        for (int i = 0; i < slots.size() && i < available.size(); i++) slots.set(i, available.get(i));
+        return java.util.List.copyOf(slots);
+    }
+
+    java.util.List<String> battleAbilities()
+    {
+        var config = getConfiguration();
+        return config == null ? java.util.List.of() : config.getBattleAbilities();
+    }
+
+    void setBattleBuild(String ability, java.util.List<String> choices)
+    {
+        var available = availableMoves();
+        var unique = new java.util.HashSet<String>();
+        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(MOVE_SLOTS, ""));
+        for (int i = 0; i < slots.size() && i < choices.size(); i++) {
+            String move = choices.get(i);
+            if (available.contains(move) && unique.add(move)) slots.set(i, move);
+        }
+        battleBuild = new BattleBuild(ability != null && battleAbilities().contains(ability) ? ability : "", java.util.List.copyOf(slots));
+    }
+
+    MascotHealth.Snapshot battleHealth() { return health.snapshot(); }
+
+    private record MoveRequest(String name, Point target) {}
+    private final java.util.concurrent.atomic.AtomicReference<MoveRequest> requestedMove =
+        new java.util.concurrent.atomic.AtomicReference<>();
+
+    void requestMove(String name, Point target)
+    {
+        requestedMove.set(new MoveRequest(name, new Point(target)));
+    }
+
+    private void startRequestedMove()
+    {
+        if (requestedMove.get() == null) return;
+        var move = requestedMove.getAndSet(null);
+        var config = getConfiguration();
+        var moves = Main.getInstance().getConfiguration("moves");
+        if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
+            || isFainted() || config == null || !moveSlots().contains(move.name())) return;
+        try {
+            setLookRight(move.target().x >= getAnchor().x);
+            String personal = config.getPersonalMoveBehavior(move.name());
+            if (personal != null) {
+                beginMenuMove(config.buildBehavior(personal), move.target());
+                return;
+            }
+            if (moves == null || !moves.hasBehavior(move.name())) return;
+            if (!config.hasBehavior("CastMove")) {
+                launchSharedMove(moves, move);
+                return;
+            }
+            setUserData("SelectedMove", move.name());
+            setUserData("MoveTarget", move.target());
+            beginMenuMove(config.buildBehavior("CastMove"), move.target());
+        } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
+            setUserData("SelectedMove", null);
+            setUserData("MoveTarget", null);
+            log.log(Level.WARNING, "Could not start move " + move.name(), failure);
+        }
+    }
+
+    private void launchSharedMove(com.group_finity.mascot.config.Configuration moves, MoveRequest move)
+        throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        var behavior = moves.buildBehavior(move.name());
+        Mascot projectile = new Mascot("moves");
+        try {
+            projectile.setOwner(this);
+            projectile.ownedMenuMove = true;
+            projectile.setUserData("MoveTarget", new Point(move.target()));
+            projectile.setLookRight(isLookRight());
+            Rectangle bounds = getBounds();
+            projectile.setAnchor(new Point((int) bounds.getCenterX(), (int) bounds.getCenterY()));
+            projectile.setBehavior(behavior);
+            getManager().add(projectile);
+        } catch (CantBeAliveException | RuntimeException failure) {
+            projectile.dispose();
+            throw failure;
+        }
     }
 
     void requestTransform(Behavior behavior, String form)
@@ -3341,6 +3624,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final var hp = health.snapshot();
         out.put("HP", hp.remaining() + "/" + hp.maximum());
         out.put("Damage", hp.damage());
+        var stats = battleStats();
+        out.put("BattleType", stats.secondaryType().isEmpty() ? stats.type() : stats.type() + "/" + stats.secondaryType());
+        out.put("BattleAbility", stats.ability());
+        out.put("Attack", stats.attack());
+        out.put("Defense", stats.defense());
+        out.put("SpecialAttack", stats.specialAttack());
+        out.put("SpecialDefense", stats.specialDefense());
+        out.put("Speed", stats.speed());
         out.put( "Expression", com.group_finity.mascot.image.FaceControl.debugExpression(
             lastDebugFaceExpression,lastDebugFaceTrigger) );
         return out;

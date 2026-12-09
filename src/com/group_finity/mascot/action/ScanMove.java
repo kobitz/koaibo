@@ -1,5 +1,7 @@
 package com.group_finity.mascot.action;
 
+import com.group_finity.mascot.BattleMath;
+import com.group_finity.mascot.ForcedInteractions;
 import com.group_finity.mascot.Main;
 import com.group_finity.mascot.Mascot;
 import java.awt.Point;
@@ -48,6 +50,9 @@ public class ScanMove extends BorderedAction
     private static final int DEFAULT_MAXDY = Integer.MAX_VALUE;
     
     private WeakReference<Mascot> target;
+    private BattleMath.Move hitMove;
+    private boolean aimed;
+    private String pull;
     
     private boolean turning = false;
     
@@ -62,6 +67,10 @@ public class ScanMove extends BorderedAction
     public void init( final Mascot mascot ) throws VariableException
     {
         super.init( mascot );
+        hitMove = new BattleMath.Move(eval("ScanPower", Number.class, 0).intValue(),
+            eval("ScanType", String.class, ""), eval("ScanAccuracy", Number.class, 100).intValue());
+        pull = eval("ScanPull", String.class, "");
+        aimed = hitMove.power() > 0 && mascot.getMenuMoveTarget() != null;
         
         // cannot broadcast while scanning for an affordance
         getMascot( ).getAffordances( ).clear( );
@@ -78,10 +87,10 @@ public class ScanMove extends BorderedAction
         if( getMascot( ).getManager( ) == null )
             return super.hasNext( );
 
-        if( target == null || target.get( ) == null )
+        if( target == null || target.get( ) == null || target.get( ).isDisposed() || target.get( ).isFainted() )
             return false;
         
-        return super.hasNext( ) && ( turning || target.get( ).getAffordances( ).contains( getAffordance( ) ) )
+        return super.hasNext( ) && ( aimed || turning || target.get( ).getAffordances( ).contains( getAffordance( ) ) )
             && Math.abs( target.get( ).getAnchor( ).y - getMascot( ).getAnchor( ).y ) <= getMaxDY( );
     }
 
@@ -100,11 +109,11 @@ public class ScanMove extends BorderedAction
         }
 
         // Refresh target if it lost its affordance or disappeared; prefer stored ID
-        if( getMascot( ).getManager( ) != null &&
+        if( !aimed && getMascot( ).getManager( ) != null &&
             ( target == null || target.get( ) == null || !target.get( ).getAffordances( ).contains( getAffordance( ) ) ) )
             target = acquireTarget( );
 
-        if( target == null || target.get( ) == null )
+        if( target == null || target.get( ) == null || target.get( ).isDisposed() || target.get( ).isFainted() )
             return;
 
         int targetX = target.get( ).getAnchor( ).x;
@@ -157,12 +166,23 @@ public class ScanMove extends BorderedAction
         {
             try
             {
-                getMascot( ).setBehavior( Main.getInstance( ).getConfiguration( getMascot( ).getImageSet( ) ).buildBehavior( getBehavior( ), getMascot( ) ) );
-                target.get( ).setBehavior( Main.getInstance( ).getConfiguration( target.get( ).getImageSet( ) ).buildBehavior( getTargetBehavior( ), target.get( ) ) );
-                if( getTargetLook( ) && target.get( ).isLookRight( ) == getMascot( ).isLookRight( ) )
-                {
-                    target.get( ).setLookRight( !getMascot( ).isLookRight( ) );
+                Mascot prey = target.get();
+                var actor = getMascot();
+                var preyConfig = Main.getInstance().getConfiguration(prey.getImageSet());
+                String reactionName = getTargetBehavior();
+                var next = Main.getInstance().getConfiguration(actor.getImageSet()).buildBehavior(getBehavior(), actor);
+                if (hitMove.power() > 0 && !pull.isBlank()) {
+                    ForcedInteractions.grapple(actor, prey, hitMove, pull);
+                } else if (hitMove.power() > 0 && (preyConfig == null || !preyConfig.hasBehavior(reactionName))) {
+                    ForcedInteractions.hit(actor, prey, hitMove, 1);
+                } else {
+                    var reaction = preyConfig.buildBehavior(reactionName, prey);
+                    if (getTargetLook() && prey.isLookRight() == actor.isLookRight())
+                        prey.setLookRight(!actor.isLookRight());
+                    if (hitMove.power() > 0) ForcedInteractions.hitAfterReaction(actor, prey, hitMove, reaction);
+                    else prey.setBehavior(reaction);
                 }
+                actor.setBehavior(next);
             }
             catch( final NullPointerException e )
             {
@@ -249,6 +269,7 @@ public class ScanMove extends BorderedAction
      */
     private WeakReference<Mascot> acquireTarget( ) throws VariableException
     {
+        if (aimed) return new WeakReference<>(getMascot().getMenuMoveTargetMascot());
         return getMascot( ).getManager( ).getMascotNearestWithAffordance( getAffordance( ), getMascot( ).getAnchor( ) );
     }
 

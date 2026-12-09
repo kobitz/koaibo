@@ -34,11 +34,18 @@ final class MascotHealth
         return damage >= maximum;
     }
 
+    synchronized void healQuarter()
+    {
+        if (damage < maximum) damage = Math.max(0, damage - Math.max(1, maximum / 4));
+    }
+
     synchronized boolean setMaximum(int maximum)
     {
         this.maximum = maximum;
         return damage >= maximum;
     }
+
+    synchronized void restoreFull() { damage = 0; }
 
     synchronized Snapshot snapshot() { return new Snapshot(maximum, damage); }
 }
