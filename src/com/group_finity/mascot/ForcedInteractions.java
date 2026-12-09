@@ -38,7 +38,7 @@ public final class ForcedInteractions
         private final Effect effect;
         private final boolean contact;
         private final String behavior, imageSet;
-        private final int range, carryX, carryY;
+        private final int range, carryX, carryY, damage;
         private Set<Integer> touching = new HashSet<>();
         private Set<Integer> nextTouches = new HashSet<>();
         private boolean fired;
@@ -46,6 +46,13 @@ public final class ForcedInteractions
         public ActionTrigger(Effect effect, String selection, String behavior, String imageSet,
                              int range, int carryX, int carryY)
         {
+            this(effect, selection, behavior, imageSet, range, carryX, carryY, 1);
+        }
+
+        public ActionTrigger(Effect effect, String selection, String behavior, String imageSet,
+                             int range, int carryX, int carryY, int damage)
+        {
+            this.damage = clampDamage(damage);
             this.effect = effect;
             this.contact = "Contact".equalsIgnoreCase(selection.trim());
             this.behavior = behavior.trim();
@@ -57,8 +64,14 @@ public final class ForcedInteractions
     }
 
     private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }
+    /** Hit points taken by one Damage effect. */
+    static int clampDamage(int damage)
+    {
+        return Math.max(1, Math.min(100_000, damage));
+    }
+
     private record Beam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
-                        boolean impactOnly) { }
+                        boolean impactOnly, int damage) { }
 
     private final List<Contact> contacts = new ArrayList<>();
     private final List<Beam> beams = new ArrayList<>();
@@ -73,9 +86,9 @@ public final class ForcedInteractions
     }
 
     public void queueBeam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
-                          boolean impactOnly)
+                          boolean impactOnly, int damage)
     {
-        beams.add(new Beam(actor, frame, effect, behavior, hit, impactOnly));
+        beams.add(new Beam(actor, frame, effect, behavior, hit, impactOnly, clampDamage(damage)));
     }
 
     void apply(List<Mascot> mascots)
@@ -132,7 +145,7 @@ public final class ForcedInteractions
                 int id = mascot.getId();
                 if (trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
                         && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
-                            trigger.carryX, trigger.carryY)))
+                            trigger.carryX, trigger.carryY, trigger.damage)))
                     trigger.nextTouches.add(id);
             }
             else if (canTarget(mascot, trigger.effect) && distance < closestDistance)
@@ -143,7 +156,7 @@ public final class ForcedInteractions
         }
         if (closest != null && (trigger.effect != Effect.Carry || canCarry(actor, closest.mascot(), mascots)))
             trigger.fired |= applyEffect(actor, closest.mascot(), contact.action(), trigger.effect,
-                trigger.behavior, trigger.carryX, trigger.carryY);
+                trigger.behavior, trigger.carryX, trigger.carryY, trigger.damage);
 
         Set<Integer> previous = trigger.touching;
         trigger.touching = trigger.nextTouches;
@@ -159,7 +172,7 @@ public final class ForcedInteractions
             Mascot mascot = target.mascot();
             if (mascot == beam.actor() || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
                     || !beamHits(beam.frame(), target.bounds(), beam.impactOnly())) continue;
-            if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0))
+            if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0, beam.damage()))
                 beam.hit().add(mascot.getId());
         }
     }
@@ -172,7 +185,7 @@ public final class ForcedInteractions
 
     private static boolean canTarget(Mascot target, Effect effect)
     {
-        return !target.isDisposed() && target.isAnimating() && !target.isDragging()
+        return !target.isDisposed() && !target.isFainted() && target.isAnimating() && !target.isDragging()
             && target.getBehavior() != null
             && (effect == Effect.Dismiss || effect == Effect.Damage || !(target.getBehavior() instanceof ForcedMotion));
     }
@@ -187,14 +200,14 @@ public final class ForcedInteractions
     }
 
     private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,
-                                       String behavior, int carryX, int carryY)
+                                       String behavior, int carryX, int carryY, int damage)
     {
         try
         {
             switch (effect)
             {
                 case Dismiss -> target.dispose();
-                case Damage -> target.takeDamage();
+                case Damage -> target.takeHit(damage);
                 case Behavior ->
                 {
                     var config = Main.getInstance().getConfiguration(target.getImageSet());

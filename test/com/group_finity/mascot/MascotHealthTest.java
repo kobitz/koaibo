@@ -27,6 +27,10 @@ public final class MascotHealthTest
         assert pack.getHitPoints() == 4;
         load(pack, "<Mascot HP='3'/>");
         assert pack.getHitPoints() == 3;
+        assert pack.getFaintBehavior().isEmpty();
+        load(pack, "<Mascot FaintBehavior=' Faint '/>");
+        assert pack.getFaintBehavior().equals("Faint");
+        assert pack.getHitPoints() == 3;
 
         var legacy = new MascotHealth(1, null);
         assert legacy.hit();
@@ -42,6 +46,18 @@ public final class MascotHealthTest
         assert first.snapshot().remaining() == 0;
         assert first.hit();
         assert first.snapshot().damage() == 3;
+
+        // Damage comes in amounts, never past the maximum, and always costs at least one point.
+        var amounts = new MascotHealth(10, null);
+        assert !amounts.hit(4);
+        assert amounts.snapshot().remaining() == 6;
+        assert !amounts.hit(0);
+        assert amounts.snapshot().remaining() == 5;
+        assert !amounts.hit(-3);
+        assert amounts.snapshot().remaining() == 4;
+        assert amounts.hit(100);
+        assert amounts.snapshot().equals(new MascotHealth.Snapshot(10, 10));
+        assert new MascotHealth(5, null).hit(Integer.MAX_VALUE);
 
         var props = new Properties();
         var entry = new SavedMascotData.Entry("copyA", "koaibo", Map.of("damage", "2"));

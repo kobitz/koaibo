@@ -1627,7 +1627,7 @@ public class Main
         java.util.Set<String> loaded=new java.util.HashSet<>(configurations.keySet());
         for(Mascot mascot:getManager().persistenceSnapshot()) {
             loaded.add(mascot.getImageSet());
-            if(isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
+            if(!mascot.isFainted() && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
         }
         com.group_finity.mascot.config.SavedMascotData.checkpoint(properties,loaded,live);
     }

@@ -24,7 +24,13 @@ final class MascotHealth
 
     synchronized boolean hit()
     {
-        if (damage < maximum) damage++;
+        return hit(1);
+    }
+
+    /** Takes the damage, never past the maximum, and reports whether the mascot is now at zero. */
+    synchronized boolean hit(int amount)
+    {
+        damage = (int) Math.min((long) maximum, (long) damage + Math.max(1, amount));
         return damage >= maximum;
     }
 

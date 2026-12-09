@@ -10,6 +10,7 @@
     	</sequence>
         <attribute name="ScaleRenderExact" type="boolean" />
         <attribute name="HP" type="positiveInteger" />
+        <attribute name="FaintBehavior" type="string" />
     </complexType>
     
     <complexType name="ActionList">

@@ -20,19 +20,30 @@ Put the attributes on the acting mascot's action or its action reference. Target
 | `ForceBehavior` | The exact target behavior name for `ForceEffect="Behavior"`, for example a pack's `Run` or `Trip`. A target without that behavior is skipped. |
 | `ForceTick` | First eligible tick in the actor's action, starting at 0. The action can still wait for a target to come into range. |
 | `ForceCarryX`, `ForceCarryY` | Held mascot anchor relative to the carrier's anchor, in pixels at carrier scale 1. X follows facing and positive Y is down. Defaults to 42 and -54. |
+| `ForceDamage` | Hit points a `Damage` effect takes, a whole number from 1. Defaults to 1. |
 | `ForceDropTick` | Optional drop tick within the carrying action. Ending or interrupting the carrying action also releases the target. |
 
 During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
 
 ## Hit points
 
-Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 1. A damage hit or a self-destruct attempt costs one point. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
+Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 1. A self-destruct attempt costs one point. A `Damage` effect costs `ForceDamage` points, or `BeamHitDamage` points for a beam, one by default, and never takes a mascot below zero. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
 
-Damage belongs to the instance. A new clone starts at full HP, and a transformation carries the damage into the new form's maximum. **Save Data** preserves accumulated damage per copy. **Reveal Statistics → Variables** shows **HP** as remaining/maximum and **Damage** as the count of hits taken.
+Damage belongs to the instance. A new clone starts at full HP, and a transformation carries the damage into the new form's maximum. **Save Data** preserves accumulated damage per copy. **Reveal Statistics → Variables** shows **HP** as remaining/maximum and **Damage** as the total points of damage taken.
+
+## Fainting
+
+A mascot that loses its last point to a `Damage` effect can play an animation before it is removed. Name a behavior on the pack's root element:
+
+```xml
+<Mascot HP="3" FaintBehavior="Faint" …>
+```
+
+Define that behavior as a menu-free one with `Frequency="0"` and `Hidden="true"` and no `NextBehaviorList`. Its action plays once and the mascot is removed as soon as the action ends, without picking another behavior. While it plays the mascot cannot be targeted, damaged again or saved, and **HP** shows 0. If the mascot is grabbed, loses the floor or the behavior cannot start, it is removed immediately, and nothing can keep it alive past about 30 seconds. Without `FaintBehavior`, or when the behavior fails to start, the mascot is removed at once, as before. A self-destruct or the **Dismiss** command skips the faint.
 
 ## Beam hits
 
-On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. By default the shaft and impact can each reach a target. Add `BeamHitZone="Impact"` to hit only the sphere where the beam lands, so mascots the shaft passes through are untouched. Each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
+On a `BeamAttack`, add `BeamHitDamage="2"` to make a `Damage` hit take more than one point. Use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. By default the shaft and impact can each reach a target. Add `BeamHitZone="Impact"` to hit only the sphere where the beam lands, so mascots the shaft passes through are untouched. Each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
 
 ```xml
 <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">

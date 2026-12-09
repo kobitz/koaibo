@@ -113,7 +113,8 @@ public abstract class ActionBase implements Action
                 forceTrigger = new ForcedInteractions.ActionTrigger(effect, selection,
                     eval("ForceBehavior", String.class, ""), eval("ForceTargetSet", String.class, ""),
                     range, eval("ForceCarryX", Number.class, 42).intValue(),
-                    eval("ForceCarryY", Number.class, -54).intValue());
+                    eval("ForceCarryY", Number.class, -54).intValue(),
+                    eval("ForceDamage", Number.class, 1).intValue());
                 forceTick = Math.max(0, eval("ForceTick", Number.class, 0).intValue());
                 forceDropTick = effect == ForcedInteractions.Effect.Carry
                     ? eval("ForceDropTick", Number.class, Integer.MAX_VALUE).intValue() : Integer.MAX_VALUE;

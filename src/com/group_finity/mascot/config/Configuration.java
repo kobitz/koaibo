@@ -49,8 +49,12 @@ public class Configuration
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
     private int hitPoints = 1;
+    private String faintBehavior = "";
 
     public int getHitPoints() { return hitPoints; }
+
+    /** Behavior that plays when a forced action or beam takes the last hit point, or empty to remove at once. */
+    public String getFaintBehavior() { return faintBehavior; }
     private final ScaleRenderPolicy scaleRenderPolicy = new ScaleRenderPolicy( );
 
     /** Pack default; explicit user settings are resolved when a mascot selects this configuration. */
@@ -100,6 +104,9 @@ public class Configuration
             }
         }
         
+        final String faint = configurationNode.getAttribute( schema.getString( "FaintBehavior" ) );
+        if( faint != null ) faintBehavior = faint.trim( );
+
         for( Entry constant : configurationNode.selectChildren( schema.getString( "Constant" ) ) )
         {
             getConstants( ).put( constant.getAttribute( schema.getString( "Name" ) ),

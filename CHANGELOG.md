@@ -7,6 +7,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 - **Mascot window actions:** Koaibo can jump to minimize, maximize, restore or close a window, snap or center it, or move it to another monitor. Voice and chat commands use the selected mascot's XML behavior.
 
 - **Mascot hit points:** packs can set `HP` in XML. Damage is tracked per mascot and shown under Reveal Statistics. Koaibo starts with 3 HP, and its mascot-targeted beam deals one hit.
+- **Variable damage and fainting:** `ForceDamage` and `BeamHitDamage` set how many hit points a hit takes, and a pack can name a `FaintBehavior` that plays before a mascot is removed at zero HP.
 - **Mouse-targeted kill beam:** Koaibo's new **VisorBeamMouseKill** menu behavior aims a visor beam at the cursor and damages only mascots caught in the sphere where it lands. Packs can do the same with `BeamHitZone="Impact"`.
 - **One-way mascot actions:** packs can trigger hops, stumbles, named behaviors, carries and dismissal from their own XML. Beams can opt in to hitting mascots.
 - **Emit Light controls:** adjust the range and intensity of sprite and beam lighting in **Settings → Appearance → Mascot Display & Effects**. The sliders preview live, and Done saves the changes.

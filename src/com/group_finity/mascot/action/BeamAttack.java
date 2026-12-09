@@ -36,6 +36,7 @@ public final class BeamAttack extends Animate {
     private ForcedInteractions.Effect hitEffect;
     private String hitBehavior;
     private boolean hitImpactOnly;
+    private int hitDamage = 1;
     private Set<Integer> hitTargets;
 
     /** A cast owns its expression and its captured palette step only while active. */
@@ -59,6 +60,7 @@ public final class BeamAttack extends Animate {
         hitEffect=ForcedInteractions.Effect.parse(eval("BeamHitEffect",String.class,""));
         if (hitEffect == ForcedInteractions.Effect.Carry) hitEffect = null;
         hitBehavior=eval("BeamHitBehavior",String.class,"");
+        hitDamage=eval("BeamHitDamage",Number.class,1).intValue();
         hitImpactOnly="Impact".equalsIgnoreCase(eval("BeamHitZone",String.class,"Beam").trim());
         hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.
@@ -140,7 +142,7 @@ public final class BeamAttack extends Animate {
             overlay.offer(frame);
             if (hitEffect != null && fxTick >= BeamEffect.CHARGE_TICKS && fxTick < BeamEffect.END_TICKS
                     && m.getManager() != null)
-                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets, hitImpactOnly);
+                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets, hitImpactOnly, hitDamage);
         }catch(LostGroundException|VariableException|RuntimeException e){visorTick=-1;clearEffect();throw e;}
     }
     private void clearEffect(){if(overlay!=null){overlay.close();overlay=null;}}

@@ -22,6 +22,10 @@ public final class ForcedInteractionsTest
         assert Double.isInfinite(ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(10, 10, 2, 4), -3));
         assert ForcedInteractions.Effect.parse(" dismiss ") == ForcedInteractions.Effect.Dismiss;
         assert ForcedInteractions.Effect.parse("unknown") == null;
+        assert ForcedInteractions.clampDamage(5) == 5;
+        assert ForcedInteractions.clampDamage(0) == 1;
+        assert ForcedInteractions.clampDamage(-7) == 1;
+        assert ForcedInteractions.clampDamage(Integer.MAX_VALUE) == 100_000;
 
         int fire = BeamEffect.CHARGE_TICKS + 8;
         var frame = new BeamEffect.Frame(10, 100, 250, 100, 1, fire, Color.CYAN);

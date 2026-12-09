@@ -108,6 +108,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     String imageSet = "";
     private final MascotHealth health;
+    /** Longest a fainting mascot may play its pack's faint behavior before it is removed anyway. */
+    private static final int FAINT_MAX_TICKS = 750;
+    private volatile boolean fainted;
+    private Behavior faintBehavior;
+    private int faintTicks;
     /**
      * A window that displays the mascot.
      */
@@ -1176,6 +1181,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void tick( final LocalLighting localLighting )
     {
+        if( fainted && ++faintTicks > FAINT_MAX_TICKS )
+        {
+            dispose( );
+            return;
+        }
         startRequestedWindowAction();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
@@ -1204,6 +1214,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 final int tickStartY = anchor.y;
                 try
                 {
+                    if( faintPlayedOut( ) )
+                    {
+                        // The faint behavior has played out. Leave without choosing a follow-up behavior.
+                        dispose( );
+                        return;
+                    }
                     getBehavior( ).next( );
                 }
                 catch( final CantBeAliveException e )
@@ -2061,6 +2077,60 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return true;
     }
 
+    /**
+     * Damage from a forced action or beam. When the last point goes, the pack's FaintBehavior plays
+     * before removal; without one the mascot is removed at once. Returns true once the mascot is out.
+     */
+    public boolean takeHit(int amount)
+    {
+        if (isDisposed() || fainted) return true;
+        if (!health.hit(amount)) return false;
+        if (!startFaint()) dispose();
+        return true;
+    }
+
+    /** True while the faint behavior plays. A fainted mascot can no longer be targeted or saved. */
+    public boolean isFainted()
+    {
+        return fainted;
+    }
+
+    /** True once the faint behavior's action has no frames left. */
+    private boolean faintPlayedOut()
+    {
+        if (!fainted || !(getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior playing)) return false;
+        try
+        {
+            return !playing.getAction().hasNext();
+        }
+        catch (com.group_finity.mascot.exception.VariableException e)
+        {
+            return true;
+        }
+    }
+
+    private boolean startFaint()
+    {
+        final var config = Main.getInstance().getConfiguration(getImageSet());
+        final String name = config == null ? "" : config.getFaintBehavior();
+        if (name.isEmpty()) return false;
+        try
+        {
+            faintBehavior = config.buildBehavior(name);
+            faintTicks = 0;
+            fainted = true;
+            setBehavior(faintBehavior);
+            return true;
+        }
+        catch (com.group_finity.mascot.exception.BehaviorInstantiationException | CantBeAliveException | RuntimeException e)
+        {
+            log.log(Level.WARNING, "Could not start faint behavior \"" + name + "\" for " + getImageSet(), e);
+            fainted = false;
+            faintBehavior = null;
+            return false;
+        }
+    }
+
     /** A failed live behavior costs a hit. Resume through the pack's normal fallback. */
     void recoverFromFatalBehavior()
     {
@@ -2513,6 +2583,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if( behavior == null )
         {
             log.log( Level.WARNING, "setBehavior called with null for {0} — ignoring", this );
+            return;
+        }
+        if( fainted && behavior != faintBehavior )
+        {
+            // The faint behavior finished or something took over: the mascot is already out.
+            dispose( );
             return;
         }
         final String current = getCurrentBehaviorName();
