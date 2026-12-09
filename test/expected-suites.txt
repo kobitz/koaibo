@@ -27,6 +27,7 @@ com.group_finity.mascot.effect.BeamEffectTest
 com.group_finity.mascot.effect.BeamProfileTest
 com.group_finity.mascot.effect.VisorBeamStyleTest
 com.group_finity.mascot.environment.CollisionRegistryTest
+com.group_finity.mascot.environment.DesktopOutputMatchTest
 com.group_finity.mascot.environment.MissingActiveWindowTest
 com.group_finity.mascot.environment.MonitorWorkAreaSelectionTest
 com.group_finity.mascot.environment.ProcessPriorityUtilTest

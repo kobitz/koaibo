@@ -28,6 +28,7 @@ public final class ScreenLight
     {
         final GraphicsDevice device;
         final Rectangle bounds;
+        final double scaleX, scaleY;
         volatile long requestedAt;
         volatile int rgb = -1;
         volatile boolean attached = true;
@@ -47,7 +48,7 @@ public final class ScreenLight
 
         private void captureGpu()
         {
-            try (WindowsDesktopLight capture = WindowsDesktopLight.open(bounds))
+            try (WindowsDesktopLight capture = WindowsDesktopLight.open(bounds, scaleX, scaleY))
             {
                 while (gpuEnabled && attached && recentlyRequested(System.currentTimeMillis(), requestedAt))
                 {
@@ -75,6 +76,9 @@ public final class ScreenLight
         {
             this.device = device;
             this.bounds = bounds;
+            java.awt.geom.AffineTransform transform = device.getDefaultConfiguration().getDefaultTransform();
+            scaleX = transform.getScaleX();
+            scaleY = transform.getScaleY();
         }
     }
 

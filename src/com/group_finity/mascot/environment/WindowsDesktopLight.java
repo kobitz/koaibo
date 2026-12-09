@@ -44,12 +44,12 @@ final class WindowsDesktopLight implements AutoCloseable
     private int lastMip;
     private boolean frameHeld;
 
-    static WindowsDesktopLight open(Rectangle bounds)
+    static WindowsDesktopLight open(Rectangle bounds, double scaleX, double scaleY)
     {
         WindowsDesktopLight capture = new WindowsDesktopLight();
         try
         {
-            capture.initialize(bounds);
+            capture.initialize(bounds, scaleX, scaleY);
             return capture;
         }
         catch (RuntimeException | LinkageError e)
@@ -59,7 +59,7 @@ final class WindowsDesktopLight implements AutoCloseable
         }
     }
 
-    private void initialize(Rectangle bounds)
+    private void initialize(Rectangle bounds, double scaleX, double scaleY)
     {
         PointerByReference out = new PointerByReference();
         Memory factoryId = guid(0x770aae78, 0xf26f, 0x4dba, 0xa829253c83d1b387L);
@@ -86,12 +86,14 @@ final class WindowsDesktopLight implements AutoCloseable
                     try
                     {
                         check(call(output, OUTPUT_GET_DESC, outputDesc));
-                        // DXGI reports physical coordinates. Only accept an exact mapping
-                        // from AWT; unmatched DPI layouts continue to use Robot.
-                        if (outputDesc.getInt(OUTPUT_ATTACHED) == 0 || outputDesc.getInt(OUTPUT_RECT) != bounds.x
-                            || outputDesc.getInt(OUTPUT_RECT + 4) != bounds.y
-                            || outputDesc.getInt(OUTPUT_RECT + 8) != bounds.x + bounds.width
-                            || outputDesc.getInt(OUTPUT_RECT + 12) != bounds.y + bounds.height) continue;
+                        // DXGI reports physical pixels and AWT reports scaled user space. Outputs
+                        // that cannot be paired with this monitor continue to use Robot.
+                        Rectangle physical = new Rectangle(outputDesc.getInt(OUTPUT_RECT),
+                            outputDesc.getInt(OUTPUT_RECT + 4),
+                            outputDesc.getInt(OUTPUT_RECT + 8) - outputDesc.getInt(OUTPUT_RECT),
+                            outputDesc.getInt(OUTPUT_RECT + 12) - outputDesc.getInt(OUTPUT_RECT + 4));
+                        if (outputDesc.getInt(OUTPUT_ATTACHED) == 0
+                            || !DesktopOutputMatch.matches(physical, bounds, scaleX, scaleY)) continue;
                         check(call(output, QUERY_INTERFACE, outputId, out));
                         Pointer output1 = keep(out);
                         PointerByReference deviceOut = new PointerByReference();
