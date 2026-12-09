@@ -962,6 +962,11 @@
         <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
             <ActionReference Name="VisorBeamMascot" BeamHitEffect="Damage"/>
         </Action>
+        <Action Name="CastEmber" Type="Embedded" Class="com.group_finity.mascot.action.Breed" BornMascot="moves" BornBehavior="Ember" BornOwned="true" BornX="-70" BornY="-70">
+            <Animation>
+                <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
+            </Animation>
+        </Action>
         <Action Name="VisorBeamMouseKill" Type="Sequence" Loop="false">
             <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitZone="Impact"/>
         </Action>

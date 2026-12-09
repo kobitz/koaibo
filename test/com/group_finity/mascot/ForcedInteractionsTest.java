@@ -55,5 +55,13 @@ public final class ForcedInteractionsTest
             BeamEffect.CHARGE_TICKS - 1, Color.CYAN), new Rectangle(245, 95, 10, 10), true);
         assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 100, 250, 100, 1,
             BeamEffect.END_TICKS, Color.CYAN), new Rectangle(245, 95, 10, 10), true);
+
+        // Nobody hits themselves or their caster, and a spawned move is never a target.
+        assert !ForcedInteractions.mayHit(5, -1, 5, -1);
+        assert ForcedInteractions.mayHit(5, -1, 6, -1);
+        assert !ForcedInteractions.mayHit(9, 5, 5, -1);
+        assert ForcedInteractions.mayHit(9, 5, 6, -1);
+        assert !ForcedInteractions.mayHit(5, -1, 9, 6);
+        assert !ForcedInteractions.mayHit(9, 5, 10, 5);
     }
 }

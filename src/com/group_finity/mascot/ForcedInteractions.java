@@ -40,6 +40,7 @@ public final class ForcedInteractions
         private final String behavior, imageSet;
         private final int range, carryX, carryY, damage;
         private final BattleMath.Move move;
+        private boolean consume;
         private Set<Integer> touching = new HashSet<>();
         private Set<Integer> nextTouches = new HashSet<>();
         private boolean fired;
@@ -69,6 +70,34 @@ public final class ForcedInteractions
             this.carryX = Math.max(-256, Math.min(256, carryX));
             this.carryY = Math.max(-256, Math.min(256, carryY));
         }
+
+        /** After a hit lands, remove the acting mascot too. For spawned projectiles. */
+        public ActionTrigger consumeOnHit(boolean consume)
+        {
+            this.consume = consume;
+            return this;
+        }
+    }
+
+    /**
+     * Whether an actor's effect may reach a target. Nobody hits themselves or the mascot that spawned them,
+     * and a spawned move is an effect, never a target.
+     */
+    static boolean mayHit(int actorId, int actorOwnerId, int targetId, int targetOwnerId)
+    {
+        return targetId != actorId && targetId != actorOwnerId && targetOwnerId < 0;
+    }
+
+    /** A consuming trigger removes its mascot once the hit has landed. Always true so it chains after the effect. */
+    private static boolean landed(Mascot actor, ActionTrigger trigger)
+    {
+        if (trigger.consume) actor.dispose();
+        return true;
+    }
+
+    private static boolean mayHit(Mascot actor, Mascot target)
+    {
+        return mayHit(actor.getId(), actor.getOwnerId(), target.getId(), target.getOwnerId());
     }
 
     private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }
@@ -144,7 +173,8 @@ public final class ForcedInteractions
         for (Target target : geometry)
         {
             Mascot mascot = target.mascot();
-            if (mascot == actor || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
+            if (actor.isDisposed()) break;
+            if (!mayHit(actor, mascot) || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
                 continue;
             double distance = distanceWithinRangeSquared(origin, target.bounds(), range);
             if (!Double.isFinite(distance)) continue;
@@ -156,7 +186,8 @@ public final class ForcedInteractions
                 int id = mascot.getId();
                 if (trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
                         && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
-                            trigger.carryX, trigger.carryY, trigger.damage, trigger.move)))
+                            trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
+                        && landed(actor, trigger)))
                     trigger.nextTouches.add(id);
             }
             else if (canTarget(mascot, trigger.effect) && distance < closestDistance)
@@ -165,9 +196,10 @@ public final class ForcedInteractions
                 closestDistance = distance;
             }
         }
-        if (closest != null && (trigger.effect != Effect.Carry || canCarry(actor, closest.mascot(), mascots)))
+        if (closest != null && !actor.isDisposed() && (trigger.effect != Effect.Carry || canCarry(actor, closest.mascot(), mascots)))
             trigger.fired |= applyEffect(actor, closest.mascot(), contact.action(), trigger.effect,
-                trigger.behavior, trigger.carryX, trigger.carryY, trigger.damage, trigger.move);
+                trigger.behavior, trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
+                && landed(actor, trigger);
 
         Set<Integer> previous = trigger.touching;
         trigger.touching = trigger.nextTouches;
@@ -181,7 +213,7 @@ public final class ForcedInteractions
         for (Target target : geometry)
         {
             Mascot mascot = target.mascot();
-            if (mascot == beam.actor() || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
+            if (!mayHit(beam.actor(), mascot) || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
                     || !beamHits(beam.frame(), target.bounds(), beam.impactOnly())) continue;
             if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0, beam.damage(), beam.move()))
                 beam.hit().add(mascot.getId());

@@ -22,6 +22,7 @@ Put the attributes on the acting mascot's action or its action reference. Target
 | `ForceCarryX`, `ForceCarryY` | Held mascot anchor relative to the carrier's anchor, in pixels at carrier scale 1. X follows facing and positive Y is down. Defaults to 42 and -54. |
 | `ForceDamage` | Hit points a `Damage` effect takes, a whole number from 1. Defaults to 1. |
 | `ForcePower`, `ForceType`, `ForceAccuracy` | Make a `Damage` effect a battle move. See Battle stats. Power defaults to 0 (a flat `ForceDamage` hit), type to Normal and accuracy to 100. |
+| `ForceConsume` | `true` removes the acting mascot after its hit lands. For spawned projectiles. |
 | `ForceDropTick` | Optional drop tick within the carrying action. Ending or interrupting the carrying action also releases the target. |
 
 During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
@@ -47,6 +48,17 @@ A move with `ForcePower` above 0 (or `BeamHitPower` on a beam) takes points by t
 ```xml
 <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitPower="60" BeamHitType="Electric" BeamHitAccuracy="90"/>
 ```
+
+## Shared moves
+
+Moves can live in one hidden image set that every mascot casts from, so each effect is drawn once. The bundled `img/moves` set holds an `Ember` fireball. A caster spawns one with `Breed`:
+
+```xml
+<Action Name="CastEmber" Type="Embedded" Class="com.group_finity.mascot.action.Breed"
+        BornMascot="moves" BornBehavior="Ember" BornOwned="true" BornX="-70" BornY="-70">
+```
+
+`BornOwned="true"` makes the spawned mascot fight with its caster's Attack and Type, copied at the moment of casting. It never hits its caster, other mascots' effects are never targets, and it ignores the Breeding and Transients switches. Give the move's action `ForceEffect="Damage" ForceTarget="Contact" ForcePower="40" ForceType="Fire" ForceConsume="true"` and end it with a `SelfDestruct` so a miss fizzles out. Mark the set hidden with an empty `conf/hidden.txt`. The set also needs `Fall`, `Dragged` and `Thrown`; in `moves` they just put the effect out. Sounds go in the pose XML of the move's own set.
 
 ## Fainting
 

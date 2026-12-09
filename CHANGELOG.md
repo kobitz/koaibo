@@ -10,6 +10,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 - **Mascot hit points:** packs can set `HP` in XML. Damage is tracked per mascot and shown under Reveal Statistics. Koaibo starts with 3 HP, and its mascot-targeted beam deals one hit.
 - **Battle stats and moves:** packs can set `Attack`, `Defense` and `Type` (guessed from the sprite's colour when absent), and a `Damage` hit with `ForcePower` or `BeamHitPower` takes points by a Pokemon-style formula with type effectiveness, same-type bonus and accuracy.
+- **Shared moves:** a hidden `moves` set holds spawned effects such as the new `Ember` fireball. `BornOwned="true"` on `Breed` makes a spawn fight with its caster's stats, and koaibo gets a `CastEmber` behavior to try it.
 - **Variable damage and fainting:** `ForceDamage` and `BeamHitDamage` set how many hit points a hit takes, and a pack can name a `FaintBehavior` that plays before a mascot is removed at zero HP.
 - **Mouse-targeted kill beam:** Koaibo's new **VisorBeamMouseKill** menu behavior aims a visor beam at the cursor and damages only mascots caught in the sphere where it lands. Packs can do the same with `BeamHitZone="Impact"`.
 - **One-way mascot actions:** packs can trigger hops, stumbles, named behaviors, carries and dismissal from their own XML. Beams can opt in to hitting mascots.

@@ -45,6 +45,9 @@ public class Breed extends Animate
 
         public static final String PARAMETER_BORNCOUNT = "BornCount";
         private static final int DEFAULT_BORNCOUNT = 1;
+
+        public static final String PARAMETER_BORNOWNED = "BornOwned";
+        private static final boolean DEFAULT_BORNOWNED = false;
         
         private final ActionBase action;
         
@@ -55,6 +58,8 @@ public class Breed extends Animate
         
         boolean isEnabled( ) throws VariableException
         {
+            // A move is gameplay, not a clone, so the Breeding and Transients switches do not stop it.
+            if( getBornOwned( ) ) return true;
             String mascotKey = "mascot" + action.getMascot( ).getId( );
             String imageSetKey = "imageset." + action.getMascot( ).getImageSet( );
             if( getBornTransient( ) )
@@ -109,6 +114,7 @@ public class Breed extends Animate
                                                  action.getMascot( ).getAnchor( ).y + ( (int)Math.round( getBornY( ) * combinedScale ) ) ) );
                 }
                 mascot.setLookRight( action.getMascot( ).isLookRight( ) );
+                if( getBornOwned( ) ) mascot.setOwner( action.getMascot( ) );
 
                 try
                 {
@@ -174,6 +180,11 @@ public class Breed extends Animate
         private boolean getBornTransient( ) throws VariableException
         {
             return action.eval( action.getSchema( ).getString( PARAMETER_BORNTRANSIENT ), Boolean.class, DEFAULT_BORNTRANSIENT );
+        }
+
+        private boolean getBornOwned( ) throws VariableException
+        {
+            return action.eval( action.getSchema( ).getString( PARAMETER_BORNOWNED ), Boolean.class, DEFAULT_BORNOWNED );
         }
 
         private int getBornInterval( ) throws VariableException

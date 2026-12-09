@@ -2082,9 +2082,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return config == null ? 1 : config.getHitPoints();
     }
 
-    /** Attack, defense and type from the current image set's pack, or the neutral defaults. */
+    private volatile int ownerId = -1;
+    private volatile BattleMath.Stats ownerStats;
+
+    /**
+     * Marks this mascot as a move spawned by {@code owner}. It fights with the owner's stats from this
+     * moment on, so the owner fainting or changing form does not change a move already in flight.
+     */
+    public void setOwner(Mascot owner)
+    {
+        ownerStats = owner.battleStats();
+        ownerId = owner.getId();
+    }
+
+    /** Id of the mascot that spawned this one as a move, or -1. */
+    int getOwnerId()
+    {
+        return ownerId;
+    }
+
+    /** Attack, defense and type: the owner's for a spawned move, else the current image set's pack, else neutral. */
     BattleMath.Stats battleStats()
     {
+        final var inherited = ownerStats;
+        if (inherited != null) return inherited;
         final var config = Main.getInstance().getConfiguration(getImageSet());
         return config == null ? BattleMath.Stats.DEFAULT : config.getBattleStats();
     }

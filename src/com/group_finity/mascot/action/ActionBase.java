@@ -117,7 +117,8 @@ public abstract class ActionBase implements Action
                     eval("ForceCarryY", Number.class, -54).intValue(),
                     eval("ForceDamage", Number.class, 1).intValue(),
                     new BattleMath.Move(eval("ForcePower", Number.class, 0).intValue(),
-                        eval("ForceType", String.class, ""), eval("ForceAccuracy", Number.class, 100).intValue()));
+                        eval("ForceType", String.class, ""), eval("ForceAccuracy", Number.class, 100).intValue()))
+                    .consumeOnHit(eval("ForceConsume", Boolean.class, false));
                 forceTick = Math.max(0, eval("ForceTick", Number.class, 0).intValue());
                 forceDropTick = effect == ForcedInteractions.Effect.Carry
                     ? eval("ForceDropTick", Number.class, Integer.MAX_VALUE).intValue() : Integer.MAX_VALUE;
