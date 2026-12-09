@@ -5,33 +5,33 @@
 <Mascot HP="1" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
 
 	<ActionList>
-		<!-- Fire projectile: flies forward, damages the first mascot it touches, then goes out. Fizzles after 40 ticks. -->
+		<!-- Fire projectile: flies forward, damages the first mascot it touches, then goes out. Cannot hit for its first 6 ticks, so it is always seen leaving the caster. Fizzles after 40 ticks. -->
 		<Action Name="Ember" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct"
-				ForceEffect="Damage" ForceTarget="Contact" ForceRange="0"
+				ForceEffect="Damage" ForceTarget="Contact" ForceRange="0" ForceTick="6"
 				ForcePower="40" ForceType="Fire" ForceAccuracy="100" ForceConsume="true">
 			<Animation>
-				<Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_1.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_2.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_1.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_2.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_1.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_2.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
-				<Pose Image="/ember_1.png" ImageAnchor="32,20" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_1.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_2.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_1.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_2.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_1.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_2.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
+				<Pose Image="/ember_1.png" ImageAnchor="64,40" Velocity="-14,0" Duration="4"/>
 			</Animation>
 		</Action>
 
 		<!-- The engine requires these three. An effect that is grabbed or loses its flight simply goes out. -->
 		<Action Name="Fall" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Dragged" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Thrown" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/ember_0.png" ImageAnchor="32,20" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/ember_0.png" ImageAnchor="64,40" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 	</ActionList>
 </Mascot>
