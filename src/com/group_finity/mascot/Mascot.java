@@ -2068,6 +2068,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return config == null ? 1 : config.getHitPoints();
     }
 
+    /** Attack, defense and type from the current image set's pack, or the neutral defaults. */
+    BattleMath.Stats battleStats()
+    {
+        final var config = Main.getInstance().getConfiguration(getImageSet());
+        return config == null ? BattleMath.Stats.DEFAULT : config.getBattleStats();
+    }
+
     /** Take one hit and use normal death cleanup on the final hit. */
     public boolean takeDamage()
     {

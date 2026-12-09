@@ -49,6 +49,7 @@ com.group_finity.mascot.image.SpriteLightColorTest
 com.group_finity.mascot.imagesetchooser.HiddenSetTest
 com.group_finity.mascot.lighting.LightingProfilesTest
 com.group_finity.mascot.ForcedInteractionsTest
+com.group_finity.mascot.BattleMathTest
 com.group_finity.mascot.MascotHealthTest
 com.group_finity.mascot.LocalLightingTest
 com.group_finity.mascot.shop.ShopTest

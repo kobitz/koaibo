@@ -1,6 +1,8 @@
 package com.group_finity.mascot.config;
 
+import com.group_finity.mascot.BattleMath;
 import com.group_finity.mascot.Main;
+import com.group_finity.mascot.image.ImagePairLoader;
 import java.awt.Point;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -50,11 +52,56 @@ public class Configuration
     private ResourceBundle schema;
     private int hitPoints = 1;
     private String faintBehavior = "";
+    private int attack = BattleMath.DEFAULT_STAT, defense = BattleMath.DEFAULT_STAT;
+    private String declaredType = "";
+    private volatile BattleMath.Stats battleStats;
+    private String spriteSet = "";
 
     public int getHitPoints() { return hitPoints; }
 
     /** Behavior that plays when a forced action or beam takes the last hit point, or empty to remove at once. */
     public String getFaintBehavior() { return faintBehavior; }
+
+    /**
+     * Battle stats from the pack root. A pack with no Type gets one from the average colour of its
+     * shime1.png, read once and kept.
+     */
+    public BattleMath.Stats getBattleStats()
+    {
+        BattleMath.Stats stats = battleStats;
+        if (stats == null)
+        {
+            String type = declaredType;
+            if (type.isEmpty())
+            {
+                try
+                {
+                    var sprite = javax.imageio.ImageIO.read(java.nio.file.Paths.get("img", spriteSet, "shime1.png").toFile());
+                    type = BattleMath.typeFromColor(sprite == null ? -1 : ImagePairLoader.averageLightRgb(sprite));
+                }
+                catch (java.io.IOException | RuntimeException e)
+                {
+                    type = BattleMath.DEFAULT_TYPE;
+                }
+            }
+            battleStats = stats = new BattleMath.Stats(attack, defense, type);
+        }
+        return stats;
+    }
+
+    private static int stat(String text, int fallback, String name, String imageSet)
+    {
+        if (text == null || text.isBlank()) return fallback;
+        try
+        {
+            return Integer.parseInt(text.trim());
+        }
+        catch (NumberFormatException e)
+        {
+            log.log(Level.WARNING, "Invalid {0} on {1}; expected a whole number", new Object[] { name, imageSet });
+            return fallback;
+        }
+    }
     private final ScaleRenderPolicy scaleRenderPolicy = new ScaleRenderPolicy( );
 
     /** Pack default; explicit user settings are resolved when a mascot selects this configuration. */
@@ -106,6 +153,14 @@ public class Configuration
         
         final String faint = configurationNode.getAttribute( schema.getString( "FaintBehavior" ) );
         if( faint != null ) faintBehavior = faint.trim( );
+        final String atk = configurationNode.getAttribute( schema.getString( "Attack" ) );
+        if( atk != null ) attack = stat( atk, attack, "Attack", imageSet );
+        final String def = configurationNode.getAttribute( schema.getString( "Defense" ) );
+        if( def != null ) defense = stat( def, defense, "Defense", imageSet );
+        final String type = configurationNode.getAttribute( schema.getString( "Type" ) );
+        if( type != null ) declaredType = type.trim( );
+        battleStats = null;
+        spriteSet = imageSet;
 
         for( Entry constant : configurationNode.selectChildren( schema.getString( "Constant" ) ) )
         {

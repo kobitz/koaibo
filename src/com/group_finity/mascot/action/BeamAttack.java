@@ -1,5 +1,6 @@
 package com.group_finity.mascot.action;
 
+import com.group_finity.mascot.BattleMath;
 import com.group_finity.mascot.ForcedInteractions;
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
@@ -37,6 +38,7 @@ public final class BeamAttack extends Animate {
     private String hitBehavior;
     private boolean hitImpactOnly;
     private int hitDamage = 1;
+    private BattleMath.Move hitMove = ForcedInteractions.FLAT_MOVE;
     private Set<Integer> hitTargets;
 
     /** A cast owns its expression and its captured palette step only while active. */
@@ -61,6 +63,8 @@ public final class BeamAttack extends Animate {
         if (hitEffect == ForcedInteractions.Effect.Carry) hitEffect = null;
         hitBehavior=eval("BeamHitBehavior",String.class,"");
         hitDamage=eval("BeamHitDamage",Number.class,1).intValue();
+        hitMove=new BattleMath.Move(eval("BeamHitPower",Number.class,0).intValue(),eval("BeamHitType",String.class,""),
+            eval("BeamHitAccuracy",Number.class,100).intValue());
         hitImpactOnly="Impact".equalsIgnoreCase(eval("BeamHitZone",String.class,"Beam").trim());
         hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.
@@ -142,7 +146,7 @@ public final class BeamAttack extends Animate {
             overlay.offer(frame);
             if (hitEffect != null && fxTick >= BeamEffect.CHARGE_TICKS && fxTick < BeamEffect.END_TICKS
                     && m.getManager() != null)
-                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets, hitImpactOnly, hitDamage);
+                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets, hitImpactOnly, hitDamage, hitMove);
         }catch(LostGroundException|VariableException|RuntimeException e){visorTick=-1;clearEffect();throw e;}
     }
     private void clearEffect(){if(overlay!=null){overlay.close();overlay=null;}}

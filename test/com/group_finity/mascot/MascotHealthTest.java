@@ -32,6 +32,11 @@ public final class MascotHealthTest
         assert pack.getFaintBehavior().equals("Faint");
         assert pack.getHitPoints() == 3;
 
+        load(pack, "<Mascot Attack=' 80 ' Defense='bad' Type=' Fire '/>");
+        load(pack, "<Mascot><Information/></Mascot>");
+        var stats = pack.getBattleStats();
+        assert stats.attack() == 80 && stats.defense() == 50 && stats.type().equals("Fire");
+
         var legacy = new MascotHealth(1, null);
         assert legacy.hit();
         assert legacy.snapshot().equals(new MascotHealth.Snapshot(1, 1));

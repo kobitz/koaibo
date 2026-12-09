@@ -63,7 +63,7 @@ public class ImagePairLoader
 
 	/**
 	 */
-    static int averageLightRgb( final BufferedImage image )
+    public static int averageLightRgb( final BufferedImage image )
     {
         int width = image.getWidth( );
         int[] row = new int[ width ];

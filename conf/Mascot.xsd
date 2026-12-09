@@ -11,6 +11,9 @@
         <attribute name="ScaleRenderExact" type="boolean" />
         <attribute name="HP" type="positiveInteger" />
         <attribute name="FaintBehavior" type="string" />
+        <attribute name="Attack" type="string" />
+        <attribute name="Defense" type="string" />
+        <attribute name="Type" type="string" />
     </complexType>
     
     <complexType name="ActionList">

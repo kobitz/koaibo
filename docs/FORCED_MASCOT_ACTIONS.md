@@ -21,6 +21,7 @@ Put the attributes on the acting mascot's action or its action reference. Target
 | `ForceTick` | First eligible tick in the actor's action, starting at 0. The action can still wait for a target to come into range. |
 | `ForceCarryX`, `ForceCarryY` | Held mascot anchor relative to the carrier's anchor, in pixels at carrier scale 1. X follows facing and positive Y is down. Defaults to 42 and -54. |
 | `ForceDamage` | Hit points a `Damage` effect takes, a whole number from 1. Defaults to 1. |
+| `ForcePower`, `ForceType`, `ForceAccuracy` | Make a `Damage` effect a battle move. See Battle stats. Power defaults to 0 (a flat `ForceDamage` hit), type to Normal and accuracy to 100. |
 | `ForceDropTick` | Optional drop tick within the carrying action. Ending or interrupting the carrying action also releases the target. |
 
 During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
@@ -30,6 +31,22 @@ During a hop or carry, the target reuses its fall artwork where available. After
 Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 1. A self-destruct attempt costs one point. A `Damage` effect costs `ForceDamage` points, or `BeamHitDamage` points for a beam, one by default, and never takes a mascot below zero. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
 
 Damage belongs to the instance. A new clone starts at full HP, and a transformation carries the damage into the new form's maximum. **Save Data** preserves accumulated damage per copy. **Reveal Statistics → Variables** shows **HP** as remaining/maximum and **Damage** as the total points of damage taken.
+
+## Battle stats
+
+Add `Attack`, `Defense` and `Type` to the pack's root element:
+
+```xml
+<Mascot HP="100" Attack="70" Defense="45" Type="Fire" …>
+```
+
+Attack and Defense are whole numbers from 1 and default to 50. Without `Type`, the pack's type is guessed from the average colour of its `shime1.png`: red is Fire, blue Water, green Grass, yellow Electric, cyan Ice, violet Psychic, pink Fairy, dark brown Ground, near black Dark, grey Steel and white Normal. A bad or missing sprite gives Normal. Names can be any of the 18 Pokemon types, case-insensitive. A name outside them is neutral against everything.
+
+A move with `ForcePower` above 0 (or `BeamHitPower` on a beam) takes points by the Pokemon formula at level 50: `(22 x power x attack / defense / 50 + 2)`, times 1.5 when the move's type matches the attacker's, times the type chart (2x, 0.5x or 0x), times a random 85 to 100 percent. Every hit takes at least 1 point unless the target is immune. Power 0 keeps the flat `ForceDamage` hit, which ignores stats and types. Scale HP to match: a power 40 hit between equal 50-stat mascots takes about 16 to 28 points. `ForceAccuracy` (or `BeamHitAccuracy`) is a percentage chance to land, and a miss still uses up the hit, so a beam is not rerolled while it passes.
+
+```xml
+<ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitPower="60" BeamHitType="Electric" BeamHitAccuracy="90"/>
+```
 
 ## Fainting
 
@@ -43,7 +60,7 @@ Define that behavior as a menu-free one with `Frequency="0"` and `Hidden="true"`
 
 ## Beam hits
 
-On a `BeamAttack`, add `BeamHitDamage="2"` to make a `Damage` hit take more than one point. Use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. By default the shaft and impact can each reach a target. Add `BeamHitZone="Impact"` to hit only the sphere where the beam lands, so mascots the shaft passes through are untouched. Each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
+On a `BeamAttack`, add `BeamHitDamage="2"` to make a `Damage` hit take more than one point, or `BeamHitPower`, `BeamHitType` and `BeamHitAccuracy` to make it a battle move. Use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. By default the shaft and impact can each reach a target. Add `BeamHitZone="Impact"` to hit only the sphere where the beam lands, so mascots the shaft passes through are untouched. Each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
 
 ```xml
 <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
