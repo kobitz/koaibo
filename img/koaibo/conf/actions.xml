@@ -902,6 +902,15 @@
             </Action>
         </Action>
 
+        <Action Name="Transform" Type="Embedded" Class="com.group_finity.mascot.action.RandomTransform" Expression="SURPRISED">
+            <Animation>
+                <Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="5"/>
+                <Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="4"/>
+            </Animation>
+        </Action>
+
+        <Action Name="TransformBack" Type="Embedded" Class="com.group_finity.mascot.action.TransformBack"/>
+
 		<Action Name="JumpToCursor" Type="Sequence" Loop="false">
 			
 			<Action Type="Select"><Action Type="Sequence" Condition="${mascot.environment.cursor.x &lt; mascot.anchor.x}"><ActionReference Name="Look" LookRight="false"/></Action><Action Type="Sequence" Condition="${mascot.environment.cursor.x &gt;= mascot.anchor.x}"><ActionReference Name="Look" LookRight="true"/></Action></Action><ActionReference Name="Jumping" TargetX="${mascot.environment.cursor.x}" TargetY="${mascot.environment.cursor.y - Math.round(20 * mascot.currentScale * scaling)}" Duration="${100 + Math.random() * 100}"/>

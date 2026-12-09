@@ -56,15 +56,23 @@ public class Transform extends Animate
         }
     }
 
-    private void transform( ) throws VariableException
+    protected void transform( ) throws VariableException
     {
-        String childType = Main.getInstance( ).getConfiguration( getTransformMascot( ) ) != null ? getTransformMascot( ) : getMascot( ).getImageSet( );
-        
+        String requested = getTransformMascot();
+        String childType = Main.getInstance().getConfiguration(requested) == null ? getMascot().getImageSet() : requested;
+        applyForm(getMascot(), childType, getTransformBehavior());
+    }
+
+    static void applyForm(com.group_finity.mascot.Mascot mascot, String childType, String nextBehavior)
+    {
         try
         {
-            getMascot( ).setImageSet( childType );
-            if (getMascot().isDisposed()) return;
-            getMascot( ).setBehavior( Main.getInstance( ).getConfiguration( childType ).buildBehavior( getTransformBehavior( ), getMascot( ) ) );
+            mascot.setImageSet( childType );
+            if (mascot.isDisposed()) return;
+            var config = Main.getInstance().getConfiguration(childType);
+            mascot.setBehavior(nextBehavior.isBlank()
+                ? config.buildNextBehavior(null, mascot)
+                : config.buildBehavior(nextBehavior, mascot));
         }
         catch( final BehaviorInstantiationException e )
         {
@@ -78,7 +86,7 @@ public class Transform extends Animate
         }
     }
 
-    private boolean isTransformationEnabled( )
+    protected boolean isTransformationEnabled( )
     {
         String perMascot = Main.getInstance( ).getProperties( ).getProperty( "Transformation.mascot" + getMascot( ).getId( ) );
         if( perMascot != null ) return Boolean.parseBoolean( perMascot );

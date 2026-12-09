@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Koaibo Transform:** choose another installed mascot or a random form from the right-click menu. Koaibo keeps his glowing eyes and can transform back manually or occasionally on his own.
+
 - **Mascot window actions:** Koaibo can jump to minimize, maximize, restore or close a window, snap or center it, or move it to another monitor. Voice and chat commands use the selected mascot's XML behavior.
 
 - **Mascot hit points:** packs can set `HP` in XML. Damage is tracked per mascot and shown under Reveal Statistics. Koaibo starts with 3 HP, and its mascot-targeted beam deals one hit.

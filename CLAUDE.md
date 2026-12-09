@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Koaibo's **Transform** behavior uses the standard transform path to switch to a selected or random installed pack. The instance keeps its origin's LED expressions, color settings and reactions. Destination face maps position the LEDs when available. Other sprites first look for a pair of painted eyes in each pose, then use an approximate placement inside the silhouette when no confident pair is found. **Transform Back** is available manually and has a 2% chance at ordinary behavior boundaries after 30 seconds.
+
 ## Project Overview
 
 A heavily modified fork of Shimeji-ee (Java/Windows desktop mascot app) with an AI assistant layer.

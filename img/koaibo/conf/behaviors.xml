@@ -203,6 +203,8 @@
         <Behavior Name="VisorBeamEdge" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
         <Behavior Name="VisorBeamMascot" Frequency="10" Condition="#{mascot.environment.floor.isOn(mascot.anchor) || mascot.environment.activeIE.topBorder.isOn(mascot.anchor)}"/>
     
+        <Behavior Name="Transform" Frequency="0"/>
+        <Behavior Name="TransformBack" Frequency="2" Condition="#{mascot.getTransformOrigin() != null}"/>
         <Behavior Name="MinimizeWindow" Frequency="0"/>
         <Behavior Name="MaximizeWindow" Frequency="0"/>
         <Behavior Name="RestoreWindow" Frequency="0"/>

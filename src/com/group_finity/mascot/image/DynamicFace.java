@@ -29,6 +29,9 @@ public final class DynamicFace {
 
     private static final int HEAT_STEPS = FaceColorProfile.STEPS;
     private static final int CACHE_LIMIT = 320;
+    // Detection runs at original sprite resolution, once per frame (including misses).
+    private static final Map<MascotImage, java.util.Optional<PaintedEyes.Pair>> PAINTED_EYES =
+        new java.util.WeakHashMap<>();
     private static final Map<Key, MascotImage> CACHE = new LinkedHashMap<>( 128, .75f, true ) {
         @Override protected boolean removeEldestEntry( Map.Entry<Key, MascotImage> e ) {
             return size() > CACHE_LIMIT;
@@ -36,7 +39,7 @@ public final class DynamicFace {
     };
 
     private record Key(MascotImage source, String expression, int rgb,
-                       int orientation, long templateVersion, FaceDefinition definition) { }
+                       int orientation, long templateVersion, FaceDefinition definition, String disguiseStyle) { }
 
     private DynamicFace() { }
 
@@ -118,7 +121,7 @@ public final class DynamicFace {
         int step = Math.max(0, Math.min(HEAT_STEPS, heatStep));
         Color color=override!=null ? override : profile(definition).colorAt(step);
         Key key = new Key(source, id, color.getRGB(), orientationDegrees,
-            template==null ? 0 : template.version(),definition);
+            template==null ? 0 : template.version(),definition,null);
         synchronized(CACHE) {
             MascotImage cached = CACHE.get(key);
             if( cached != null ) return cached;
@@ -135,6 +138,89 @@ public final class DynamicFace {
             CACHE.put(key, result);
             return result;
         }
+    }
+
+    /** Carry the original pack's LEDs onto another pack's frames. */
+    public static MascotImage disguise(MascotImage source, MascotImage original, String style,
+                                       String expression, Color color) {
+        if (source == null || source.getBufferedImage() == null || original == null) return source;
+        String id = normalizeExpressionId(expression);
+        if (id == null || id.equals("ORIGINAL")) id = "NEUTRAL";
+        var template = FaceExpressionLibrary.find(Path.of("img", style, "shime1.png"),
+            id.toLowerCase(java.util.Locale.ROOT));
+        Expression builtin = parseExpression(id);
+        if (builtin == null) builtin = Expression.NEUTRAL;
+        int orientation = orientationHint(original);
+        FaceDefinition geometry = FaceDefinition.forImage(original.getSourcePath());
+        Key key = new Key(source, id, color.getRGB(), orientation,
+            template == null ? 0 : template.version(), geometry, style);
+        synchronized (CACHE) {
+            MascotImage cached = CACHE.get(key);
+            if (cached != null) return cached;
+            BufferedImage image = source.getBufferedImage();
+            EyeLayout layout = EyeLayout.manual(image, geometry, original, orientation);
+            if (layout == null && geometry != null && geometry.detectOriginalEyes())
+                layout = EyeLayout.detect(image, orientation, geometry.colorProfile());
+            if (layout == null && original.getBufferedImage() != null) {
+                var eyes = PAINTED_EYES.computeIfAbsent(original, frame ->
+                    java.util.Optional.ofNullable(PaintedEyes.find(frame.getBufferedImage())));
+                if (eyes.isPresent()) layout = alignDisguiseEyes(image, original.getBufferedImage(), eyes.get());
+            }
+            if (layout == null) layout = estimateDisguiseEyes(image);
+            BufferedImage painted = recolorWithLayout(image, builtin, template, color, layout,
+                FaceDefinition.forSet(style), true);
+            MascotImage result = painted == image ? source :
+                new MascotImage(painted, new Point(source.getCenter()), source.getLightRgb());
+            CACHE.put(key, result);
+            return result;
+        }
+    }
+
+    private static EyeLayout alignDisguiseEyes(BufferedImage image, BufferedImage original,
+                                                PaintedEyes.Pair pair) {
+        double sx = (double) image.getWidth() / original.getWidth();
+        double sy = (double) image.getHeight() / original.getHeight();
+        double dx = (pair.right().x() - pair.left().x()) * sx;
+        double dy = (pair.right().y() - pair.left().y()) * sy;
+        double spacing = Math.hypot(dx, dy);
+        EyeBounds[] bounds = {new EyeBounds(), new EyeBounds()};
+        PaintedEyes.Eye[] eyes = {pair.left(), pair.right()};
+        for (int i = 0; i < bounds.length; i++) {
+            double center = (i == 0 ? -.5 : .5) * spacing;
+            double halfWidth = Math.max(1, eyes[i].width() * sx / 2);
+            double halfHeight = Math.max(1, eyes[i].height() * sy / 2);
+            bounds[i].add(center - halfWidth, -halfHeight);
+            bounds[i].add(center + halfWidth, halfHeight);
+        }
+        return new EyeLayout((pair.left().x() + pair.right().x() + 1) * sx / 2 - .5,
+            (pair.left().y() + pair.right().y() + 1) * sy / 2 - .5, Math.atan2(dy, dx), bounds);
+    }
+
+    private static EyeLayout estimateDisguiseEyes(BufferedImage image) {
+        int top = image.getHeight(), bottom = -1;
+        for (int y = 0; y < image.getHeight(); y++)
+            for (int x = 0; x < image.getWidth(); x++)
+                if ((image.getRGB(x, y) >>> 24) >= 128) {
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y);
+                }
+        if (bottom - top < 6) return null;
+        int row = top + (bottom - top) * 3 / 10;
+        int left = image.getWidth(), right = -1;
+        for (int x = 0; x < image.getWidth(); x++)
+            if ((image.getRGB(x, row) >>> 24) >= 128) {
+                left = Math.min(left, x);
+                right = x;
+            }
+        if (right - left < 5) return null;
+        double spacing = (right - left) * .32;
+        EyeBounds[] eyes = {new EyeBounds(), new EyeBounds()};
+        for (int i = 0; i < eyes.length; i++) {
+            double center = (i == 0 ? -.5 : .5) * spacing;
+            eyes[i].add(center - spacing * .22, -spacing * .28);
+            eyes[i].add(center + spacing * .22, spacing * .28);
+        }
+        return new EyeLayout((left + right) * .5, row, 0, eyes);
     }
 
     public static MascotImage variant(MascotImage source, Expression expression, int heatStep) {
@@ -355,12 +441,12 @@ public final class DynamicFace {
         EyeLayout layout=EyeLayout.manual(src,definition,originalImage,orientationDegrees);
         if(layout==null && (definition==null || definition.detectOriginalEyes()))
             layout=EyeLayout.detect(src,orientationDegrees,profile(definition));
-        return recolorWithLayout(src,expression,template,target,layout,definition);
+        return recolorWithLayout(src,expression,template,target,layout,definition,false);
     }
 
     private static BufferedImage recolorWithLayout(BufferedImage src,Expression expression,
                                         FaceExpressionLibrary.Template template,Color target,
-                                        EyeLayout layout,FaceDefinition definition) {
+                                        EyeLayout layout,FaceDefinition definition,boolean disguise) {
         // No configured eye region: do not tint unrelated parts of opted-in packs.
         if(layout == null) return definition==null ? recolorOriginal(src,target) : src;
         final FaceColorProfile colors=profile(definition);
@@ -368,7 +454,7 @@ public final class DynamicFace {
         Graphics2D copy = out.createGraphics();
         try { copy.drawImage(src, 0, 0, null); }
         finally { copy.dispose(); }
-        if(definition==null || definition.eraseOriginalEyes())
+        if(!disguise && (definition==null || definition.eraseOriginalEyes()))
             for(EyeBounds eye : layout.eyes) eraseOrientedEye(src, out, layout, eye,colors);
 
         Graphics2D g = out.createGraphics();
@@ -399,7 +485,7 @@ public final class DynamicFace {
             // restore cyan LED pixels that overlap that brightness range.
             // In particular, the prepainted 'glass' can still contain some
             // original glow, so its brightness is not a reliable mask.
-            boolean shell=colors.preserveBrightRim() && originalAlpha>0 && r>130 && gr>110 && b>130
+            boolean shell=!disguise && colors.preserveBrightRim() && originalAlpha>0 && r>130 && gr>110 && b>130
                 && gr-r<65 && b-gr<80;
             double dx=x-layout.cx,dy=y-layout.cy;
             double u=dx*layout.cos+dy*layout.sin;
@@ -428,7 +514,7 @@ public final class DynamicFace {
         EyeLayout layout=EyeLayout.manual(src,frame,baseWidth,baseHeight,flipped,angle);
         if(layout==null && definition.detectOriginalEyes())
             layout=EyeLayout.detect(src,angle,profile(definition));
-        return recolorWithLayout(src,expression,null,target,layout,definition);
+        return recolorWithLayout(src,expression,null,target,layout,definition,false);
     }
 
     /** White/gray template brightness controls LED brightness; alpha controls coverage. */

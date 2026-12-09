@@ -469,6 +469,11 @@ public class Configuration
 
     public Behavior buildNextBehavior( final String previousName, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        if (previousName != null)
+        {
+            Behavior transformReturn = mascot.buildTransformReturn(true);
+            if (transformReturn != null) return transformReturn;
+        }
         final VariableMap context = new VariableMap( );
         context.putAll( getConstants( ) ); // put first so they can't override mascot
         context.put( "mascot", mascot );

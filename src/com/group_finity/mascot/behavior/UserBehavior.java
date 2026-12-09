@@ -74,7 +74,7 @@ public class UserBehavior implements Behavior
         try
         {
             getAction( ).init( mascot );
-            if( !getAction( ).hasNext( ) )
+            if( mascot.getBehavior() == this && !getAction( ).hasNext( ) )
             {
                 try
                 {
@@ -208,7 +208,7 @@ public class UserBehavior implements Behavior
             {
                 getAction( ).next( );
             }
-            if (getMascot().isDisposed()) return;
+            if (getMascot().isDisposed() || getMascot().getBehavior() != this) return;
 
             if (getMascot().getUserData("airWallContactPending") instanceof String wallCatch)
             {

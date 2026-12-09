@@ -26,7 +26,36 @@ public final class DynamicFaceTest {
         return count;
     }
 
+    private static void checkPaintedEyes() {
+        BufferedImage sprite = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        var brush = sprite.createGraphics();
+        try {
+            brush.setColor(new Color(0xf2dac7));
+            brush.fillOval(12, 5, 65, 55);
+            brush.fillRect(32, 56, 33, 38);
+            check(PaintedEyes.find(sprite) == null, "plain face has no painted eye pair");
+            brush.setColor(new Color(0x45756a));
+            brush.fillOval(23, 33, 7, 10);
+            brush.fillOval(46, 30, 8, 10);
+        } finally { brush.dispose(); }
+        var eyes = PaintedEyes.find(sprite);
+        check(eyes != null, "locates two painted eyes");
+        check(Math.abs(eyes.left().x() - 26) < 2 && Math.abs(eyes.left().y() - 38) < 2,
+            "left glow follows the painted eye");
+        check(Math.abs(eyes.right().x() - 50) < 2 && Math.abs(eyes.right().y() - 35) < 2,
+            "right glow follows the higher painted eye");
+
+        BufferedImage flipped = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        var mirror = flipped.createGraphics();
+        try { mirror.drawImage(sprite, 100, 0, -100, 100, null); }
+        finally { mirror.dispose(); }
+        var mirrored = PaintedEyes.find(flipped);
+        check(mirrored != null && Math.abs(mirrored.left().x() - (99 - eyes.right().x())) < 2,
+            "mirrored sprites mirror the eye positions");
+    }
+
     public static void main(String[] args) throws Exception {
+        checkPaintedEyes();
         com.group_finity.mascot.script.VariableMap actionParams =
             new com.group_finity.mascot.script.VariableMap();
         com.group_finity.mascot.action.ActionBase xmlAction =

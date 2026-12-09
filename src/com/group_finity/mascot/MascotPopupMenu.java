@@ -70,6 +70,26 @@ import com.github.kwhat.jnativehook.mouse.NativeMouseListener;
  */
 final class MascotPopupMenu
 {
+    private static void addTransformChoice(JMenu menu, Mascot mascot,
+        com.group_finity.mascot.config.Configuration config, String label, String form)
+    {
+        JMenuItem item = new JMenuItem(label);
+        item.addActionListener(e ->
+        {
+            if (!mascot.isCurrentActionInterruptable()) return;
+            try
+            {
+                var behavior = config.buildBehavior("Transform");
+                mascot.requestTransform(behavior, form);
+            }
+            catch (Exception failure)
+            {
+                log.log(Level.WARNING, "Could not start mascot transformation", failure);
+            }
+        });
+        menu.add(item);
+    }
+
     private static final Logger log = Logger.getLogger( Mascot.class.getName( ) );
 
     private final Mascot m;
@@ -231,12 +251,40 @@ final class MascotPopupMenu
         JMenuItem item;
         JCheckBoxMenuItem toggleItem;
         final com.group_finity.mascot.config.Configuration config = Main.getInstance( ).getConfiguration( m.getImageSet( ) );
+        if (m.getTransformOrigin() != null)
+        {
+            JMenuItem returnItem = new JMenuItem("Transform Back");
+            returnItem.addActionListener(e ->
+            {
+                try
+                {
+                    var behavior = m.buildTransformReturn(false);
+                    m.requestTransform(behavior, null);
+                }
+                catch (Exception failure)
+                {
+                    log.log(Level.WARNING, "Could not return mascot to its original form", failure);
+                }
+            });
+            submenu.add(returnItem);
+        }
         for( String behaviorName : config.getBehaviorNames( ) )
         {
             final String command = behaviorName;
             try
             {
                 final String caption = behaviorName.replaceAll( "([a-z])(IE)?([A-Z])", "$1 $2 $3" ).replaceAll( "  ", " " );
+                if ("TransformBack".equals(command) && config.hasBehavior("Transform")) continue;
+                if ("Transform".equals(command) && config.hasBehavior("TransformBack"))
+                {
+                    if (!config.isBehaviorEnabled(command, m)) continue;
+                    JMenu forms = new JMenu("Transform");
+                    addTransformChoice(forms, m, config, "Random", null);
+                    for (String form : Main.getInstance().transformForms(m.getImageSet()))
+                        addTransformChoice(forms, m, config, form, form);
+                    submenu.add(forms);
+                    continue;
+                }
                 if( !config.isBehaviorHidden( command ) )
                 {
                     if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) && !config.isBehaviorToggleable( command ) )
@@ -459,7 +507,8 @@ final class MascotPopupMenu
         universalSubmenu.add( collisionMenu );
         universalSubmenu.add( lightingMenu );
         universalSubmenu.add( emitLightMenu );
-        if(com.group_finity.mascot.image.FaceDefinition.forSet(m.getImageSet())!=null) {
+        String faceSet = m.getTransformOrigin() == null ? m.getImageSet() : m.getTransformOrigin();
+        if(com.group_finity.mascot.image.FaceDefinition.forSet(faceSet)!=null) {
             final JMenu trackingMenu=new JMenu("Default eye tracking");
             final javax.swing.ButtonGroup trackingGroup=new javax.swing.ButtonGroup();
             final String selected=m.getFaceTrackingOverride();

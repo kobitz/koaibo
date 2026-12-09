@@ -338,7 +338,12 @@ public class Main
         com.group_finity.mascot.VideoAreaServer.start( getProperties( ).getProperty( "VideoAreaAllowedHosts", "" ) );
     }
 
-    public boolean loadConfiguration( final String imageSet )
+    public synchronized boolean loadConfiguration( final String imageSet )
+    {
+        return loadConfiguration(imageSet, true);
+    }
+
+    private boolean loadConfiguration( final String imageSet, final boolean reportFailure )
     {
         transformImageSets.remove(imageSet);
         try
@@ -467,7 +472,7 @@ public class Main
                         if( !childMascots.contains( set ) )
                             childMascots.add( set );
                         if( !configurations.containsKey( set ) )
-                            loadConfiguration( set );
+                            loadConfiguration( set, reportFailure );
                     }
                     if( node.getAttributes( ).containsKey( "TransformMascot" ) )
                     {
@@ -476,7 +481,7 @@ public class Main
                         if( !childMascots.contains( set ) )
                             childMascots.add( set );
                         if( !configurations.containsKey( set ) )
-                            loadConfiguration( set );
+                            loadConfiguration( set, reportFailure );
                     }
                 }
             }
@@ -488,8 +493,8 @@ public class Main
         }
         catch( final Exception e )
         {
-            log.log( Level.SEVERE, "Failed to load configuration files", e );
-            Main.showError( languageBundle.getString( "FailedLoadConfigErrorMessage" ), e );
+            log.log(reportFailure ? Level.SEVERE : Level.FINE, "Failed to load configuration for " + imageSet, e);
+            if (reportFailure) Main.showError(languageBundle.getString("FailedLoadConfigErrorMessage"), e);
         }
         
         return false;
@@ -1540,6 +1545,8 @@ public class Main
         mascot.setLookRight( lookRight );
         mascot.setPinnedLocation( true );
         mascot.setPinnedKey( pinnedPropertyKey );
+        String[] pin = properties.getProperty(pinnedPropertyKey, "").split("\\|", -1);
+        if (pin.length >= 6) mascot.restoreTransformOrigin(pin[5]);
 
         try
         {
@@ -1634,6 +1641,19 @@ public class Main
 
     private void restoreSavedInstances() {
         com.group_finity.mascot.config.SavedMascotData.migratePins(properties);
+        for (var entry : com.group_finity.mascot.config.SavedMascotData.readAll(properties))
+        {
+            String origin = entry.get("transformOrigin");
+            if (origin != null && configurations.containsKey(origin) && !configurations.containsKey(entry.imageSet()))
+                loadTransformForm(origin, entry.imageSet());
+        }
+        for (String key : properties.stringPropertyNames())
+        {
+            if (com.group_finity.mascot.config.SavedMascotData.idForPin(key) == null) continue;
+            String[] pin = properties.getProperty(key, "").split("\\|", -1);
+            if (pin.length >= 6 && configurations.containsKey(pin[5]) && !configurations.containsKey(pin[0]))
+                loadTransformForm(pin[5], pin[0]);
+        }
         java.util.Set<String> pinIds=restorePinnedMascots();
         for(String set:new java.util.ArrayList<>(configurations.keySet())) {
             for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,pinIds))
@@ -1641,7 +1661,9 @@ public class Main
         }
         // A pin or saved record may restore an alternate form rather than the selected root.
         // Count only successfully restored live instances, including queued additions.
-        var restoredForms=getManager().persistenceSnapshot().stream().map(Mascot::getImageSet).toList();
+        var restoredForms=getManager().persistenceSnapshot().stream()
+            .map(mascot -> mascot.getTransformOrigin() == null ? mascot.getImageSet() : mascot.getTransformOrigin())
+            .toList();
         var graph=new java.util.HashMap<>(transformImageSets);
         graph.keySet().retainAll(configurations.keySet());
         var covered=com.group_finity.mascot.config.SavedMascotData.coveredSelectedSets(imageSets,restoredForms,graph);
@@ -2093,6 +2115,26 @@ public class Main
                 configurations.remove( imageSet ); // maybe move this to the loadConfig catch
             }
         }
+    }
+
+    public java.util.List<String> transformForms(String source)
+    {
+        return MascotLibraryWindow.discoverInstalled(Paths.get("img")).stream()
+            .filter(name -> !name.equalsIgnoreCase(source)).toList();
+    }
+
+    public synchronized String loadTransformForm(String source, String requested)
+    {
+        var candidates = new ArrayList<>(transformForms(source));
+        if (requested != null)
+        {
+            if (!candidates.contains(requested)) return null;
+            return configurations.containsKey(requested) || loadConfiguration(requested, false) ? requested : null;
+        }
+        java.util.Collections.shuffle(candidates);
+        for (String candidate : candidates)
+            if (configurations.containsKey(candidate) || loadConfiguration(candidate, false)) return candidate;
+        return null;
     }
 
     public Configuration getConfiguration( String imageSet )

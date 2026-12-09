@@ -151,6 +151,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Face shape and LED color are independent per mascot. The body animation
     // remains authoritative; clones can have distinct faces and sensor colors.
     enum FaceColorSource { BLUE, CPU_TEMP, CPU_LOAD, RAM_LOAD, GPU_LOAD }
+    private record TransformRequest(String source, Behavior behavior, String form) { }
+    private final java.util.concurrent.atomic.AtomicReference<TransformRequest> requestedTransform =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    private volatile String transformOrigin;
+    private long transformReturnAfter;
     private com.group_finity.mascot.image.FaceControl.Defaults faceDefaults=com.group_finity.mascot.image.FaceControl.DEFAULTS;
     // Null follows the pack's authored default. This is per mascot, not per set.
     private volatile String faceTrackingOverride;
@@ -168,7 +173,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** A cast may explicitly select a source; sample it once before locking its color. */
     public java.awt.Color resolveFaceColorForCast(com.group_finity.mascot.image.FaceControl.ColorChoice choice) {
         if(choice.fixed()!=null) return choice.fixed();
-        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(imageSet);
+        String faceSet = transformOrigin == null ? imageSet : transformOrigin;
+        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(faceSet);
         var colors=definition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : definition.colorProfile();
         return switch(FaceColorSource.valueOf(choice.source())) {
             case CPU_TEMP -> colors.colorAt(colors.temperatureStep(getEnvironment().getCpuTemp()));
@@ -610,7 +616,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
         health = new MascotHealth(configuredHitPoints(imageSet), saved == null ? null : saved.get("damage"));
-        if(saved!=null) persistentInstanceId=saved.id();
+        if(saved!=null) {
+            persistentInstanceId=saved.id();
+            restoreTransformOrigin(saved.get("transformOrigin"));
+        }
         refreshScaleRenderMode( );
 
         refreshFaceConfiguration();
@@ -1187,6 +1196,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             return;
         }
         startRequestedWindowAction();
+        startRequestedTransform();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
             faceReactionExpression=null;
@@ -1809,9 +1819,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 // Eye variants are prepared once for each frame/expression/color
                 // bucket and shared across clones. Apply AFTER scaling to preserve
                 // existing anchor positions and support dynamic resize.
-                if( DynamicFace.supports( getImageSet(), getImage() ) )
+                if( transformOrigin != null || DynamicFace.supports( getImageSet(), getImage() ) )
                 {
-                    final var faceDefinition=com.group_finity.mascot.image.FaceDefinition.forImage(getImage().getSourcePath());
+                    final var faceDefinition = transformOrigin != null
+                        ? com.group_finity.mascot.image.FaceDefinition.forSet(transformOrigin)
+                        : com.group_finity.mascot.image.FaceDefinition.forImage(getImage().getSourcePath());
                     final var colors=faceDefinition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : faceDefinition.colorProfile();
                     int colorStep = 0;
                     final var actionFace=getXmlFaceOverrides();
@@ -1856,8 +1868,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastRenderedFaceColorStep=colorStep;
                     lastRenderedFaceColor=explicitColor!=null ? explicitColor : colors.colorAt(colorStep);
                     final String expression=com.group_finity.mascot.image.FaceControl.expression(faceDefaults,faceReactionExpression,actionFace);
-                    displayImage = DynamicFace.variant(displayImage, getImage(), expression, colorStep,
-                        DynamicFace.orientationHint(getImage()),explicitColor);
+                    displayImage = transformOrigin == null
+                        ? DynamicFace.variant(displayImage, getImage(), expression, colorStep,
+                            DynamicFace.orientationHint(getImage()), explicitColor)
+                        : DynamicFace.disguise(displayImage, getImage(), transformOrigin, expression, lastRenderedFaceColor);
                     lastDebugFaceExpression=expression;
                     lastDebugFaceTrigger=com.group_finity.mascot.image.FaceControl.expressionTrigger(
                         faceReactionExpression,faceReactionEngine==null ? null : faceReactionEngine.activeTrigger(),actionFace);
@@ -2943,6 +2957,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("assistant",Boolean.toString(assistantMode));
         settings.put("damage",Integer.toString(health.snapshot().damage()));
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
+        if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
         var props=Main.getInstance().getProperties();
         settings.put("disabled",props.getProperty("DisabledBehaviours.mascot"+id,
             props.getProperty("DisabledBehaviours.imageset."+imageSet,"")));
@@ -2964,7 +2979,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Reload the destination pack's policy, clearing every previous form's transient state. */
     private void refreshFaceConfiguration()
     {
-        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(imageSet);
+        String faceSet = transformOrigin == null ? imageSet : transformOrigin;
+        var definition=com.group_finity.mascot.image.FaceDefinition.forSet(faceSet);
         faceDefaults=definition==null ? com.group_finity.mascot.image.FaceControl.DEFAULTS : definition.defaults();
         // Instance tracking survives a transform; a pack without a face simply does not render it.
         faceReactionEngine=null;
@@ -2977,7 +2993,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         lastRenderedFaceColorStep=0;
         lastRenderedFaceColor=definition==null ? DynamicFace.heatColor(0) : definition.colorProfile().colorAt(0);
         if(definition==null || !faceDefaults.automaticReactions()) return;
-        var file=java.nio.file.Path.of("img",imageSet,"conf","face-reactions.xml");
+        var file=java.nio.file.Path.of("img",faceSet,"conf","face-reactions.xml");
         if(!java.nio.file.Files.isRegularFile(file)) return;
         try {
             var config=com.group_finity.mascot.image.FaceReactionEngine.loadCached(file);
@@ -3036,7 +3052,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             + ( behaviorName != null ? behaviorName : "" ) + "|"
             + getAnchor( ).x + "|"
             + getAnchor( ).y + "|"
-            + isLookRight( );
+            + isLookRight( ) + transformPinSuffix();
 
         // Each mascot gets its own property slot keyed by its unique id so that
         // multiple pinned mascots (even of the same imageSet) coexist cleanly.
@@ -3054,10 +3070,68 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         Main.getInstance( ).updateConfigFile( );
     }
 
+    void requestTransform(Behavior behavior, String form)
+    {
+        if (behavior != null) requestedTransform.set(new TransformRequest(imageSet, behavior, form));
+    }
+
+    private void startRequestedTransform()
+    {
+        if (requestedTransform.get() == null) return;
+        TransformRequest request = requestedTransform.getAndSet(null);
+        if (!imageSet.equals(request.source()) || isDisposed() || isDragging() || !isAnimating()
+            || !isCurrentActionInterruptable()) return;
+        try
+        {
+            setUserData("TransformRequestedForm", request.form());
+            setBehavior(request.behavior());
+        }
+        catch (CantBeAliveException failure)
+        {
+            setUserData("TransformRequestedForm", null);
+            log.log(Level.WARNING, "Could not start mascot transformation", failure);
+            recoverFromFatalBehavior();
+        }
+    }
+
+    private String transformPinSuffix() { return transformOrigin == null ? "" : "|" + transformOrigin; }
+
+    public String getTransformOrigin() { return transformOrigin; }
+
+    public void rememberTransformOrigin()
+    {
+        if (transformOrigin == null) transformOrigin = imageSet;
+        transformReturnAfter = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+    }
+
+    void restoreTransformOrigin(String origin)
+    {
+        if (origin == null || origin.equals(imageSet) || origin.equals(transformOrigin)) return;
+        var config = Main.getInstance().getConfiguration(origin);
+        if (config == null || !config.hasBehavior("TransformBack")) return;
+        transformOrigin = origin;
+        refreshFaceConfiguration();
+        transformReturnAfter = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+    }
+
+    public Behavior buildTransformReturn(boolean automatic) throws com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        if (transformOrigin == null || (automatic && (isManualOnly()
+            || System.nanoTime() - transformReturnAfter < 0))) return null;
+        var config = Main.getInstance().getConfiguration(transformOrigin);
+        if (config == null) return null;
+        var builder = config.getBehaviorBuilders().get("TransformBack");
+        if (builder == null || !config.isBehaviorEnabled("TransformBack", this)) return null;
+        if (automatic && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) >= builder.getFrequency())
+            return null;
+        return builder.buildBehavior();
+    }
+
     public void setImageSet( final String set )
     {
         final boolean changed=!java.util.Objects.equals(imageSet,set);
         imageSet = set;
+        if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );
         if(changed) {
             if (health.setMaximum(configuredHitPoints(set))) {
@@ -3070,7 +3144,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 String previous=props.getProperty(pinnedKey);
                 if(previous!=null) {
                     String[] pin=previous.split("\\|",-1);
-                    if(pin.length>=5) props.setProperty(pinnedKey,set+"||"+pin[2]+"|"+pin[3]+"|"+pin[4]);
+                    if(pin.length>=5) props.setProperty(pinnedKey,set+"||"+pin[2]+"|"+pin[3]+"|"+pin[4]+transformPinSuffix());
                 }
             }
         }
