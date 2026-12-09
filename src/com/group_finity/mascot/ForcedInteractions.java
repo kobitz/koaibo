@@ -57,7 +57,8 @@ public final class ForcedInteractions
     }
 
     private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }
-    private record Beam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit) { }
+    private record Beam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
+                        boolean impactOnly) { }
 
     private final List<Contact> contacts = new ArrayList<>();
     private final List<Beam> beams = new ArrayList<>();
@@ -71,9 +72,10 @@ public final class ForcedInteractions
             contacts.add(new Contact(actor, action, trigger, dropping));
     }
 
-    public void queueBeam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit)
+    public void queueBeam(Mascot actor, BeamEffect.Frame frame, Effect effect, String behavior, Set<Integer> hit,
+                          boolean impactOnly)
     {
-        beams.add(new Beam(actor, frame, effect, behavior, hit));
+        beams.add(new Beam(actor, frame, effect, behavior, hit, impactOnly));
     }
 
     void apply(List<Mascot> mascots)
@@ -156,7 +158,7 @@ public final class ForcedInteractions
         {
             Mascot mascot = target.mascot();
             if (mascot == beam.actor() || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
-                    || !beamHits(beam.frame(), target.bounds())) continue;
+                    || !beamHits(beam.frame(), target.bounds(), beam.impactOnly())) continue;
             if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0))
                 beam.hit().add(mascot.getId());
         }
@@ -239,6 +241,12 @@ public final class ForcedInteractions
 
     static boolean beamHits(BeamEffect.Frame frame, Rectangle target)
     {
+        return beamHits(frame, target, false);
+    }
+
+    /** With impactOnly, only the sphere where the beam lands can hit; the shaft passes through harmlessly. */
+    static boolean beamHits(BeamEffect.Frame frame, Rectangle target, boolean impactOnly)
+    {
         if (frame.tick() < BeamEffect.CHARGE_TICKS || frame.tick() >= BeamEffect.END_TICKS
                 || Math.hypot(frame.tx() - frame.x(), frame.ty() - frame.y()) < .5 * frame.scale())
             return false;
@@ -246,7 +254,7 @@ public final class ForcedInteractions
         int age = frame.tick() - BeamEffect.CHARGE_TICKS;
         double radius = frame.scale() * (visor ? Math.max(2, frame.profile().thickness() / 2)
             : age < 2 ? 15 : age < 4 ? 9.5 : age < 8 ? 5.5 : age < 12 ? 3.5 : 1.5);
-        if (new Line2D.Double(frame.x(), frame.y(), frame.tx(), frame.ty()).intersects(
+        if (!impactOnly && new Line2D.Double(frame.x(), frame.y(), frame.tx(), frame.ty()).intersects(
                 target.getMinX() - radius, target.getMinY() - radius,
                 target.getWidth() + radius * 2, target.getHeight() + radius * 2)) return true;
         double impact = frame.scale() * (visor ? frame.profile().impactRadius() : 25);

@@ -32,7 +32,7 @@ Damage belongs to the instance. A new clone starts at full HP, and a transformat
 
 ## Beam hits
 
-On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. The shaft and impact can each reach a target, but each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
+On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damage"`, or `"Dismiss"`. For the Behavior effect, supply `BeamHitBehavior`. By default the shaft and impact can each reach a target. Add `BeamHitZone="Impact"` to hit only the sphere where the beam lands, so mascots the shaft passes through are untouched. Each target is affected at most once per cast. The charging sigil and recovery frames have no hit effect.
 
 ```xml
 <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
@@ -40,6 +40,16 @@ On a `BeamAttack`, use `BeamHitEffect="Hop"`, `"Stumble"`, `"Behavior"`, `"Damag
 </Action>
 ```
 
-Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot** and **VisorBeamDismiss**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
+A beam aimed at the mouse that only hurts what its sphere touches:
+
+```xml
+<Action Name="VisorBeamMouseKill" Type="Sequence" Loop="false">
+    <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitZone="Impact"/>
+</Action>
+```
+
+The aim is locked on the cursor position when the cast starts. Use `BeamHitEffect="Dismiss"` instead to remove a hit mascot regardless of its HP.
+
+Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot**, **VisorBeamDismiss** and **VisorBeamMouseKill**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
 
 For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the action that actually animates the fire. For the temperature-reactive packs, the regular idle goes through `ScaleWithLoad`. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.

@@ -35,6 +35,7 @@ public final class BeamAttack extends Animate {
     private Color fixedColor, castFaceColor;
     private ForcedInteractions.Effect hitEffect;
     private String hitBehavior;
+    private boolean hitImpactOnly;
     private Set<Integer> hitTargets;
 
     /** A cast owns its expression and its captured palette step only while active. */
@@ -58,6 +59,7 @@ public final class BeamAttack extends Animate {
         hitEffect=ForcedInteractions.Effect.parse(eval("BeamHitEffect",String.class,""));
         if (hitEffect == ForcedInteractions.Effect.Carry) hitEffect = null;
         hitBehavior=eval("BeamHitBehavior",String.class,"");
+        hitImpactOnly="Impact".equalsIgnoreCase(eval("BeamHitZone",String.class,"Beam").trim());
         hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.
         visorColorStep=mascot.getLastRenderedFaceColorStep();
@@ -138,7 +140,7 @@ public final class BeamAttack extends Animate {
             overlay.offer(frame);
             if (hitEffect != null && fxTick >= BeamEffect.CHARGE_TICKS && fxTick < BeamEffect.END_TICKS
                     && m.getManager() != null)
-                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets);
+                m.getManager().getForcedInteractions().queueBeam(m, frame, hitEffect, hitBehavior, hitTargets, hitImpactOnly);
         }catch(LostGroundException|VariableException|RuntimeException e){visorTick=-1;clearEffect();throw e;}
     }
     private void clearEffect(){if(overlay!=null){overlay.close();overlay=null;}}

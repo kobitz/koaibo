@@ -40,5 +40,16 @@ public final class ForcedInteractionsTest
         assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 10, 220, 220, 1,
             BeamEffect.END_TICKS), end);
         assert !ForcedInteractions.beamHits(new BeamEffect.Frame(220, 220, 220, 220, 1, fire), end);
+
+        // Impact-only beams ignore the shaft and keep the sphere at the target.
+        assert ForcedInteractions.beamHits(frame, new Rectangle(100, 101, 10, 10), false);
+        assert !ForcedInteractions.beamHits(frame, new Rectangle(100, 101, 10, 10), true);
+        assert ForcedInteractions.beamHits(frame, new Rectangle(270, 115, 10, 10), true);
+        assert !ForcedInteractions.beamHits(frame, new Rectangle(290, 115, 10, 10), true);
+        assert ForcedInteractions.beamHits(frame, new Rectangle(245, 95, 10, 10), true);
+        assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 100, 250, 100, 1,
+            BeamEffect.CHARGE_TICKS - 1, Color.CYAN), new Rectangle(245, 95, 10, 10), true);
+        assert !ForcedInteractions.beamHits(new BeamEffect.Frame(10, 100, 250, 100, 1,
+            BeamEffect.END_TICKS, Color.CYAN), new Rectangle(245, 95, 10, 10), true);
     }
 }

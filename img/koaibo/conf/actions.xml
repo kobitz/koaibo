@@ -843,6 +843,9 @@
         <Action Name="VisorBeamDismiss" Type="Sequence" Loop="false">
             <ActionReference Name="VisorBeamMascot" BeamHitEffect="Damage"/>
         </Action>
+        <Action Name="VisorBeamMouseKill" Type="Sequence" Loop="false">
+            <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitZone="Impact"/>
+        </Action>
         <Action Name="CarryMascot" Type="Animate" BorderType="Floor" ForceEffect="Carry"
                 ForceTarget="Nearby" ForceRange="85" ForceTick="4"
                 ForceCarryX="40" ForceCarryY="-34" ForceDropTick="36">
