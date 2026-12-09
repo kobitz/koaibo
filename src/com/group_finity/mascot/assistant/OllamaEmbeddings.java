@@ -90,7 +90,7 @@ public final class OllamaEmbeddings
         }
         catch( final Exception e )
         {
-            log.log( Level.WARNING, "[DriveSemantic] embed failed: {0}", e.getMessage() );
+            log.log( OllamaClient.requestFailureLevel( remote, e ), "[DriveSemantic] embed failed: {0}", e.getMessage() );
             return null;
         }
     }

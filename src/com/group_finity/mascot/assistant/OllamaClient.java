@@ -261,7 +261,7 @@ public class OllamaClient
                 catch( IOException e )
                 {
                     final String msg = buildFriendlyError( e );
-                    log.log( Level.WARNING, "Ollama request failed: {0}", msg );
+                    log.log( requestFailureLevel( remote, e ), "Ollama request failed: {0}", msg );
                     req.callback.onError( msg );
                 }
             }
@@ -916,12 +916,24 @@ public class OllamaClient
         return sb.toString();
     }
 
+    static Level requestFailureLevel( final boolean remote, final Throwable error )
+    {
+        return !remote && error instanceof java.net.ConnectException && connectionRefused( error )
+            ? Level.FINE : Level.WARNING;
+    }
+
+    private static boolean connectionRefused( final Throwable error )
+    {
+        final String message = error.getMessage();
+        return message != null && message.toLowerCase( java.util.Locale.ROOT ).contains( "connection refused" );
+    }
+
     private String buildFriendlyError( final IOException e )
     {
         final String msg = e.getMessage( );
         final String lower = msg == null ? "" : msg.toLowerCase( java.util.Locale.ROOT );
 
-        if( lower.contains( "connection refused" ) )
+        if( connectionRefused( e ) )
         {
             if( remote )
                 return "AI API isn't reachable. Check AiBaseUrl (" + endpoint + ").";
