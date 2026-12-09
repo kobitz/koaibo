@@ -1,0 +1,22 @@
+# Type chart. One line per ATTACKING type, read by the battle system at startup (restart to apply edits).
+#   <attacking type> | super: <defending types it hits for 2x> | resisted: <types that take half> | immune: <types that take none>
+# Any pair not listed is neutral (1x). Type names are not case sensitive and you can add your own types.
+# A defender with two types takes the product of both, for example 2x against one and 0.5x against the other is 1x.
+Normal   | super:                                    | resisted: Rock Steel                                          | immune: Ghost
+Fire     | super: Grass Ice Bug Steel                | resisted: Fire Water Rock Dragon                              | immune:
+Water    | super: Fire Ground Rock                   | resisted: Water Grass Dragon                                  | immune:
+Electric | super: Water Flying                       | resisted: Electric Grass Dragon                               | immune: Ground
+Grass    | super: Water Ground Rock                  | resisted: Fire Grass Poison Flying Bug Dragon Steel           | immune:
+Ice      | super: Grass Ground Flying Dragon         | resisted: Fire Water Ice Steel                                | immune:
+Fighting | super: Normal Ice Rock Dark Steel         | resisted: Poison Flying Psychic Bug Fairy                     | immune: Ghost
+Poison   | super: Grass Fairy                        | resisted: Poison Ground Rock Ghost                            | immune: Steel
+Ground   | super: Fire Electric Poison Rock Steel    | resisted: Grass Bug                                           | immune: Flying
+Flying   | super: Grass Fighting Bug                 | resisted: Electric Rock Steel                                 | immune:
+Psychic  | super: Fighting Poison                    | resisted: Psychic Steel                                       | immune: Dark
+Bug      | super: Grass Psychic Dark                 | resisted: Fire Fighting Poison Flying Ghost Steel Fairy       | immune:
+Rock     | super: Fire Ice Flying Bug                | resisted: Fighting Ground Steel                               | immune:
+Ghost    | super: Psychic Ghost                      | resisted: Dark                                                | immune: Normal
+Dragon   | super: Dragon                             | resisted: Steel                                               | immune: Fairy
+Dark     | super: Psychic Ghost                      | resisted: Fighting Dark Fairy                                 | immune:
+Steel    | super: Ice Rock Fairy                     | resisted: Fire Water Electric Steel                           | immune:
+Fairy    | super: Fighting Dragon Dark               | resisted: Fire Poison Steel                                   | immune:

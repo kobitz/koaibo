@@ -34,9 +34,10 @@ final class MascotHealth
         return damage >= maximum;
     }
 
-    synchronized void healQuarter()
+    /** Heals this percent of maximum HP, at least one point, never past full. */
+    synchronized void heal(int percent)
     {
-        if (damage < maximum) damage = Math.max(0, damage - Math.max(1, maximum / 4));
+        if (damage < maximum) damage = Math.max(0, damage - Math.max(1, maximum * Math.max(0, Math.min(100, percent)) / 100));
     }
 
     synchronized boolean setMaximum(int maximum)

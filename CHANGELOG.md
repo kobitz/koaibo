@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Battle data in text files:** the type chart, mascot types (`roster.txt`) and ability effects now live in `img/moves/conf` instead of code, with dual types for Paimon, Mosscreeps, Mossflies and the Eevee line. Levitate makes Ground moves do nothing, and Earth Eater heals 25% instead. The Build window shows each ability's description and each move's type, category, power, accuracy and effects.
+
 - **Default HP:** packs without an explicit HP value start with 50 maximum HP.
 
 - **Personal moves:** a pack can register its own actions alongside shared moves such as Ember. Koaibo uses Visor Beam with Thunderbolt's damage profile.

@@ -185,6 +185,11 @@ public class BehaviorBuilder {
         return clearTintOnDisable;
     }
 
+	/** Name of the action this behavior plays. */
+	String actionName() {
+		return getActionName();
+	}
+
 	private String getActionName() {
 		return this.actionName;
 	}

@@ -1,11 +1,5 @@
 package com.group_finity.mascot;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-
 /**
  * Pokemon-style damage maths. Pure functions so every rule is testable without a running mascot.
  * Level is fixed at 50. Type names are free text from pack XML, and a type outside the chart is neutral.
@@ -42,8 +36,6 @@ public final class BattleMath
             return new Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, selected);
         }
 
-        boolean earthEater() { return ability.equalsIgnoreCase("Earth Eater"); }
-
         public static final Stats DEFAULT = new Stats(DEFAULT_STAT, DEFAULT_STAT, DEFAULT_TYPE);
     }
 
@@ -62,49 +54,7 @@ public final class BattleMath
         public boolean flat() { return power == 0; }
     }
 
-    private static final Map<String, Set<String>> SUPER = new HashMap<>();
-    private static final Map<String, Set<String>> RESIST = new HashMap<>();
-    private static final Map<String, Set<String>> IMMUNE = new HashMap<>();
-
-    static
-    {
-        chart("Normal", "", "Rock Steel", "Ghost");
-        chart("Fire", "Grass Ice Bug Steel", "Fire Water Rock Dragon", "");
-        chart("Water", "Fire Ground Rock", "Water Grass Dragon", "");
-        chart("Electric", "Water Flying", "Electric Grass Dragon", "Ground");
-        chart("Grass", "Water Ground Rock", "Fire Grass Poison Flying Bug Dragon Steel", "");
-        chart("Ice", "Grass Ground Flying Dragon", "Fire Water Ice Steel", "");
-        chart("Fighting", "Normal Ice Rock Dark Steel", "Poison Flying Psychic Bug Fairy", "Ghost");
-        chart("Poison", "Grass Fairy", "Poison Ground Rock Ghost", "Steel");
-        chart("Ground", "Fire Electric Poison Rock Steel", "Grass Bug", "Flying");
-        chart("Flying", "Grass Fighting Bug", "Electric Rock Steel", "");
-        chart("Psychic", "Fighting Poison", "Psychic Steel", "Dark");
-        chart("Bug", "Grass Psychic Dark", "Fire Fighting Poison Flying Ghost Steel Fairy", "");
-        chart("Rock", "Fire Ice Flying Bug", "Fighting Ground Steel", "");
-        chart("Ghost", "Psychic Ghost", "Dark", "Normal");
-        chart("Dragon", "Dragon", "Steel", "Fairy");
-        chart("Dark", "Psychic Ghost", "Fighting Dark Fairy", "");
-        chart("Steel", "Ice Rock Fairy", "Fire Water Electric Steel", "");
-        chart("Fairy", "Fighting Dragon Dark", "Fire Poison Steel", "");
-    }
-
     private BattleMath() { }
-
-    private static void chart(String attacker, String superEffective, String resisted, String immune)
-    {
-        String key = attacker.toLowerCase(Locale.ROOT);
-        SUPER.put(key, words(superEffective));
-        RESIST.put(key, words(resisted));
-        IMMUNE.put(key, words(immune));
-    }
-
-    private static Set<String> words(String list)
-    {
-        Set<String> set = new HashSet<>();
-        for (String word : list.split(" "))
-            if (!word.isEmpty()) set.add(word.toLowerCase(Locale.ROOT));
-        return set;
-    }
 
     public static int clampStat(int stat)
     {
@@ -116,15 +66,10 @@ public final class BattleMath
         return type == null || type.isBlank() ? DEFAULT_TYPE : type.trim();
     }
 
-    /** 0 for immune, 0.5 resisted, 2 super effective, otherwise 1. */
+    /** 0 for immune, 0.5 resisted, 2 super effective, otherwise 1. The chart is img/moves/conf/types.txt. */
     public static double effectiveness(String attackType, String defenseType)
     {
-        String attack = normalizeType(attackType).toLowerCase(Locale.ROOT);
-        String defense = normalizeType(defenseType).toLowerCase(Locale.ROOT);
-        if (IMMUNE.getOrDefault(attack, Set.of()).contains(defense)) return 0;
-        if (SUPER.getOrDefault(attack, Set.of()).contains(defense)) return 2;
-        if (RESIST.getOrDefault(attack, Set.of()).contains(defense)) return 0.5;
-        return 1;
+        return BattleData.chart().effectiveness(attackType, defenseType);
     }
 
     /** Whether an attack lands. {@code roll} is in [0,1). */
@@ -141,7 +86,7 @@ public final class BattleMath
     public static int damage(Stats attacker, Stats defender, Move move, int flatDamage, double roll)
     {
         if (move.flat()) return Math.max(1, flatDamage);
-        if (absorbs(defender, move)) return 0;
+        if (abilityBlocks(defender, move)) return 0;
         double effect = effectiveness(move.type(), defender.type());
         if (!defender.secondaryType().isEmpty()) effect *= effectiveness(move.type(), defender.secondaryType());
         if (effect == 0) return 0;
@@ -154,9 +99,21 @@ public final class BattleMath
         return Math.max(1, (int) Math.floor(base * stab * effect * spread));
     }
 
+    /** Whether the defender's ability stops this move from doing damage. */
+    static boolean abilityBlocks(Stats defender, Move move)
+    {
+        return !move.flat() && BattleData.abilities().blocks(defender.ability(), move.type());
+    }
+
+    /** Percent of maximum HP the defender heals from this move through its ability, or 0. */
+    static int absorbPercent(Stats defender, Move move)
+    {
+        return move.flat() ? 0 : BattleData.abilities().absorbPercent(defender.ability(), move.type());
+    }
+
     static boolean absorbs(Stats defender, Move move)
     {
-        return !move.flat() && defender.earthEater() && move.type().equalsIgnoreCase("Ground");
+        return absorbPercent(defender, move) > 0;
     }
 
     /** Hit points one use of a move takes: 0 on a miss or an immune target, otherwise at least 1. */

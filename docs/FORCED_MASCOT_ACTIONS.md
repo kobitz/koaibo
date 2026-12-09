@@ -41,7 +41,7 @@ Add `Attack`, `Defense` and `Type` to the pack's root element:
 <Mascot HP="100" Attack="70" Defense="45" Type="Fire" …>
 ```
 
-Attack and Defense are whole numbers from 1 and default to 50. Without `Type`, the pack's type is guessed from the average colour of its `shime1.png`: red is Fire, blue Water, green Grass, yellow Electric, cyan Ice, violet Psychic, pink Fairy, dark brown Ground, near black Dark, grey Steel and white Normal. A bad or missing sprite gives Normal. Names can be any of the 18 Pokemon types, case-insensitive. A name outside them is neutral against everything.
+Attack and Defense are whole numbers from 1 and default to 50. Without `Type`, the pack's types come from `img/moves/conf/roster.txt` (see Battle data files). A pack listed nowhere gets a type guessed from the average colour of its `shime1.png`: red is Fire, blue Water, green Grass, yellow Electric, cyan Ice, violet Psychic, pink Fairy, dark brown Ground, near black Dark, grey Steel and white Normal. A bad or missing sprite gives Normal. Names are not case sensitive. A name that is not in `types.txt` is neutral against everything.
 
 A move with `ForcePower` above 0 (or `BeamHitPower` on a beam) takes points by the Pokemon formula at level 50: `(22 x power x attack / defense / 50 + 2)`, times 1.5 when the move's type matches the attacker's, times the type chart (2x, 0.5x or 0x), times a random 85 to 100 percent. Every hit takes at least 1 point unless the target is immune. Power 0 keeps the flat `ForceDamage` hit, which ignores stats and types. Scale HP to match: a power 40 hit between equal 50-stat mascots takes about 16 to 28 points. `ForceAccuracy` (or `BeamHitAccuracy`) is a percentage chance to land, and a miss still uses up the hit, so a beam is not rerolled while it passes.
 
@@ -49,9 +49,23 @@ A move with `ForcePower` above 0 (or `BeamHitPower` on a beam) takes points by t
 <ActionReference Name="VisorBeamAttack" BeamHitEffect="Damage" BeamHitPower="60" BeamHitType="Electric" BeamHitAccuracy="90"/>
 ```
 
+## Battle data files
+
+The rules live in three plain-text files in `img/moves/conf`, so they ship with the installer and need no code change. Each is read once at startup, so restart to apply edits. Lines starting with `#` are comments, and each file explains its own format at the top.
+
+| File | Holds |
+|---|---|
+| `types.txt` | The type chart: one line per attacking type listing what it hits for double damage, half damage and none. A defender with two types takes the product of both. Add a line to add a type. |
+| `roster.txt` | Types and abilities by image set name, for example `Paimon = Fairy / Flying` or `Mossfly, Mossflies = Bug / Grass ; ability Levitate`. A pack's own `Type`, `SecondaryType` and `Ability` in its `actions.xml` win over the roster. |
+| `abilities.txt` | What each ability does. `immune: Ground` makes moves of those types do nothing. `absorb: Ground 25%` makes a landing move of that type do nothing and heal that percent of maximum HP. The `text:` line is what the Build window shows. An ability with no effect listed can still be chosen and shown. |
+
+Shipped abilities are Levitate (immune to Ground) and Earth Eater (absorbs Ground for 25%). A new kind of effect, such as boosting a stat, needs engine code first and then a new key in `abilities.txt`.
+
 ## Battle builds
 
 Right-click a mascot and choose **Build** to inspect its live HP and battle profile, choose an ability and assign up to four distinct moves. The **Moves** menu follows the slot order. Builds are per instance and use the pack's existing **Save Data** setting for persistence across restarts.
+
+The Build window also shows the selected ability's description and, for the move selected in either list, its type, category (Physical, Special or Status), power, accuracy and secondary effects. They are read from the move's action attributes, so they cannot drift from what the move does. Add `MoveEffects="Pushes back; Flinches 10%"` to an action to list secondary effects. That text is only a label: it does not make anything happen, and effects the engine already applies (a non-damage `ForceEffect`) are listed automatically.
 
 A mascot pack can declare ability choices and restrict the shared moves it can learn in the root of `actions.xml`.
 
@@ -86,7 +100,7 @@ A menu cast supplies the clicked aim point to beams and damaging scans. Use `Bea
 
 The **Moves** submenu can include personal actions and the shared attacks defined in `img/moves`. Select a move and left-click a screen location to aim. The reticle consumes that click. Escape or right-click cancels. Ember flies toward the selected point and can hit a mascot in its path.
 
-Koaibo's base HP, Attack, Defense, Special Attack, Special Defense and Speed are all 100. The pack's `HP` setting is its maximum health. Steel and Electric both count for matchup and same-type bonuses. Earth Eater absorbs a Ground move that lands and heals up to one quarter of maximum HP. `ForceCategory="Special"` selects Special Attack and Special Defense.
+Koaibo's base HP, Attack, Defense, Special Attack, Special Defense and Speed are all 100. The pack's `HP` setting is its maximum health. Steel and Electric both count for matchup and same-type bonuses. Earth Eater absorbs a Ground move that lands and heals a quarter of maximum HP (`abilities.txt`). `ForceCategory="Special"` selects Special Attack and Special Defense.
 
 Moves can live in one hidden image set that every mascot casts from, so each effect is drawn once. The bundled `img/moves` set holds an `Ember` fireball. A caster spawns one with `Breed`:
 

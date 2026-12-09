@@ -59,7 +59,7 @@ public final class BattleMathTest
         assert BattleMath.damage(new Stats(10, 50, "Fire", 100, 50, 50, "", ""),
             plain, new Move(40, "Fire", 100, true), 1, 1) == 55;
         var health = new MascotHealth(12, "5");
-        health.healQuarter();
+        health.heal(25);
         assert health.snapshot().remaining() == 10;
 
         // Clamping.

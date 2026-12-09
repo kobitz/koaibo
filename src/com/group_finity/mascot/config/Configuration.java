@@ -1,5 +1,6 @@
 package com.group_finity.mascot.config;
 
+import com.group_finity.mascot.BattleData;
 import com.group_finity.mascot.BattleMath;
 import com.group_finity.mascot.Main;
 import com.group_finity.mascot.image.ImagePairLoader;
@@ -66,7 +67,21 @@ public class Configuration
 
     public String getPersonalMoveBehavior(String name) { return personalMoves.get(name); }
 
-    public List<String> getBattleAbilities() { return List.copyOf(abilities); }
+    /** Ability choices: the pack's own list, else the roster's for this image set. */
+    public List<String> getBattleAbilities()
+    {
+        if (!abilities.isEmpty()) return List.copyOf(abilities);
+        var listed = BattleData.roster().find(spriteSet);
+        return listed == null ? List.of() : listed.abilities();
+    }
+
+    /** The action attributes of a move's behavior, for showing its power, type and effects. Empty when unknown. */
+    public Map<String, String> getMoveParams(String behavior)
+    {
+        var builder = behaviorBuilders.get(behavior);
+        var action = actionBuilders.get(builder == null ? behavior : builder.actionName());
+        return action == null ? Map.of() : Map.copyOf(action.getParams());
+    }
 
     public boolean canLearnMove(String name)
     {
@@ -89,6 +104,13 @@ public class Configuration
         if (stats == null)
         {
             String type = declaredType;
+            String second = secondaryType;
+            var listed = BattleData.roster().find(spriteSet);
+            if (type.isEmpty() && listed != null)
+            {
+                type = listed.type();
+                if (second.isBlank()) second = listed.secondaryType();
+            }
             if (type.isEmpty())
             {
                 try
@@ -101,7 +123,7 @@ public class Configuration
                     type = BattleMath.DEFAULT_TYPE;
                 }
             }
-            battleStats = stats = new BattleMath.Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, ability);
+            battleStats = stats = new BattleMath.Stats(attack, defense, type, specialAttack, specialDefense, speed, second, getBattleAbilities().isEmpty() ? "" : getBattleAbilities().get(0));
         }
         return stats;
     }

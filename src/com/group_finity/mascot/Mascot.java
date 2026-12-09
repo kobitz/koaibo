@@ -2218,8 +2218,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             && !stats.ability().equals(build.ability()) ? stats.withAbility(build.ability()) : stats;
     }
 
+    /** Heal this percent of maximum HP, from an ability that absorbs a move. */
+    void healPercent(int percent) { health.heal(percent); }
+
     /** Take one hit and use normal death cleanup on the final hit. */
-    void healFromGroundMove() { health.healQuarter(); }
 
     public boolean takeDamage()
     {
@@ -3321,6 +3323,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     MascotHealth.Snapshot battleHealth() { return health.snapshot(); }
+
+    /** Type, category, power and effects of a move this mascot can learn, or null when it is unknown. */
+    MoveInfo moveInfo(String move)
+    {
+        var config = getConfiguration();
+        if (config == null || move == null || move.isBlank()) return null;
+        String personal = config.getPersonalMoveBehavior(move);
+        if (personal != null) return MoveInfo.from(move, config.getMoveParams(personal));
+        var shared = Main.getInstance().getConfiguration("moves");
+        return shared != null && shared.hasBehavior(move) ? MoveInfo.from(move, shared.getMoveParams(move)) : null;
+    }
 
     private record MoveRequest(String name, Point target) {}
     private final java.util.concurrent.atomic.AtomicReference<MoveRequest> requestedMove =

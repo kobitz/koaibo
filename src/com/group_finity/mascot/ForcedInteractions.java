@@ -282,8 +282,9 @@ public final class ForcedInteractions
         var random = java.util.concurrent.ThreadLocalRandom.current();
         if (!BattleMath.hits(move.accuracy(), random.nextDouble())) return 0;
         var defender = target.battleStats();
-        if (BattleMath.absorbs(defender, move)) {
-            target.healFromGroundMove();
+        int heal = BattleMath.absorbPercent(defender, move);
+        if (heal > 0) {
+            target.healPercent(heal);
             return 0;
         }
         return BattleMath.damage(actor.battleStats(), defender, move, damage, random.nextDouble());

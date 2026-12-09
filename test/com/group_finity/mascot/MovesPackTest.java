@@ -65,7 +65,38 @@ public final class MovesPackTest
         assert !restricted.canLearnMove("Zap");
         assert restricted.canLearnMove("Ember") && !restricted.canLearnMove("Other");
         assert new com.group_finity.mascot.config.Configuration().canLearnMove("Other");
+
+        // The roster supplies types and abilities to a pack that declares none, and the pack's XML wins.
+        var listed = new com.group_finity.mascot.config.Configuration();
+        listed.load(new com.group_finity.mascot.config.Entry(parser.parse(new java.io.ByteArrayInputStream(
+            "<Mascot/>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "Mossfly");
+        var mossfly = listed.getBattleStats();
+        assert mossfly.type().equals("Bug") && mossfly.secondaryType().equals("Grass") && mossfly.ability().equals("Levitate");
+        assert listed.getBattleAbilities().equals(java.util.List.of("Levitate"));
+        var declared = new com.group_finity.mascot.config.Configuration();
+        declared.load(new com.group_finity.mascot.config.Entry(parser.parse(new java.io.ByteArrayInputStream(
+            "<Mascot Type='Water' SecondaryType='Ice'/>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "Paimon");
+        assert declared.getBattleStats().type().equals("Water") && declared.getBattleStats().secondaryType().equals("Ice");
+
+        // Move details resolve from the real packs.
+        var shared = loadPack("moves");
+        var ember = MoveInfo.from("Ember", shared.getMoveParams("Ember"));
+        assert ember.type().equals("Fire") && ember.category().equals("Special") && ember.power() == 40;
+        var caster = loadPack("koaibo");
+        var beam = MoveInfo.from("Visor Beam", caster.getMoveParams(caster.getPersonalMoveBehavior("Visor Beam")));
+        assert beam.type().equals("Electric") && beam.category().equals("Special") && beam.power() == 90;
+        assert caster.getMoveParams("NoSuchMove").isEmpty();
         System.out.println("MovesPackTest OK");
+    }
+
+    private static com.group_finity.mascot.config.Configuration loadPack(String set) throws Exception
+    {
+        var config = new com.group_finity.mascot.config.Configuration();
+        var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        for (String file : new String[] { "actions.xml", "behaviors.xml" })
+            config.load(new com.group_finity.mascot.config.Entry(
+                parser.parse(Path.of("img", set, "conf", file).toFile()).getDocumentElement()), set);
+        return config;
     }
 
     private static Element named(Document document, String tag, String name)

@@ -16,6 +16,9 @@ final class BattleBuildWindow extends JDialog {
     private final JLabel status = new JLabel();
     private final JLabel stats = new JLabel();
     private final JLabel notice = new JLabel(" ");
+    private final JLabel abilityText = new JLabel(" ");
+    private final JLabel moveSummary = new JLabel("Select a move to see its details.");
+    private final JLabel moveEffects = new JLabel(" ");
     private final JComboBox<String> ability;
     private final ArrayList<JComboBox<String>> slots = new ArrayList<>();
     private static final String EMPTY_SLOT = "";
@@ -37,6 +40,9 @@ final class BattleBuildWindow extends JDialog {
         if (!abilities.isEmpty()) ability.setSelectedItem(mascot.battleStats().ability());
         if (abilities.size() > 1) summary.add(row("Ability", ability));
         else summary.add(new JLabel("Ability  " + (abilities.isEmpty() ? "—" : abilities.get(0))));
+        summary.add(abilityText);
+        ability.addActionListener(e -> showAbility());
+        showAbility();
 
         var moves = mascot.availableMoves();
         var equipped = mascot.moveSlots();
@@ -47,6 +53,7 @@ final class BattleBuildWindow extends JDialog {
             slot.addItem(EMPTY_SLOT);
             moves.forEach(slot::addItem);
             slot.setSelectedItem(equipped.get(i));
+            slot.addActionListener(e -> showMove((String) slot.getSelectedItem()));
             slot.setEnabled(!moves.isEmpty());
             slots.add(slot);
             choices.add(row("Slot " + (i + 1), slot));
@@ -54,12 +61,22 @@ final class BattleBuildWindow extends JDialog {
 
         JList<String> available = new JList<>(moves.toArray(String[]::new));
         available.setVisibleRowCount(4);
+        available.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) showMove(available.getSelectedValue());
+        });
         JScrollPane learned = new JScrollPane(available);
         learned.setBorder(BorderFactory.createTitledBorder("Available moves"));
 
-        JPanel loadout = new JPanel(new GridLayout(1, 2, 10, 0));
-        loadout.add(learned);
-        loadout.add(choices);
+        JPanel lists = new JPanel(new GridLayout(1, 2, 10, 0));
+        lists.add(learned);
+        lists.add(choices);
+        JPanel details = new JPanel(new GridLayout(0, 1, 0, 3));
+        details.setBorder(BorderFactory.createTitledBorder("Move details"));
+        details.add(moveSummary);
+        details.add(moveEffects);
+        JPanel loadout = new JPanel(new BorderLayout(0, 10));
+        loadout.add(lists, BorderLayout.CENTER);
+        loadout.add(details, BorderLayout.SOUTH);
 
         JButton apply = new JButton("Apply");
         apply.addActionListener(e -> save());
@@ -94,6 +111,18 @@ final class BattleBuildWindow extends JDialog {
         row.add(label, BorderLayout.WEST);
         row.add(control, BorderLayout.CENTER);
         return row;
+    }
+
+    private void showAbility() {
+        String name = (String) ability.getSelectedItem();
+        String text = name == null ? "" : BattleData.abilities().text(name);
+        abilityText.setText(text.isEmpty() ? " " : text);
+    }
+
+    private void showMove(String move) {
+        var info = move == null || move.isEmpty() ? null : mascot.moveInfo(move);
+        moveSummary.setText(info == null ? "Select a move to see its details." : info.summary());
+        moveEffects.setText(info == null ? " " : "Effects  " + info.effectText());
     }
 
     private void updateReadout() {

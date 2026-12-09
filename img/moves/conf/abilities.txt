@@ -1,0 +1,7 @@
+# Abilities. One line per ability, read by the battle system at startup (restart to apply edits).
+#   <name> | immune: <move types> | absorb: <move type> <percent> | text: <one line shown in the Build window>
+# immune: moves of these types do nothing.
+# absorb: a landing move of this type does nothing and heals that percent of maximum HP instead.
+# An ability with no effect listed can still be chosen and shown. Add new effects here as the engine gains them.
+Levitate    | immune: Ground          | text: Immune to Ground moves.
+Earth Eater | absorb: Ground 25%      | text: Ground moves do no damage and heal it for 25% of its maximum HP.
