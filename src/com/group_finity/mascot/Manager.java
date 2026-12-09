@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.group_finity.mascot.config.Configuration;
+import com.group_finity.mascot.environment.ScreenLight;
 import com.group_finity.mascot.exception.BehaviorInstantiationException;
 import com.group_finity.mascot.exception.CantBeAliveException;
 import java.awt.Point;
@@ -152,20 +154,26 @@ public class Manager {
 				long nextTick = System.nanoTime();
 				long lastTickEndNs = 0L;
 				long lastScheduleGapReportNs = 0L;
+				long lightRevision = ScreenLight.revision();
+				ScreenLight.setRenderThread(Thread.currentThread());
 				try {
 					for (;;) {
 						final long now = System.nanoTime();
 						final long nanosUntilTick = nextTick - now;
+						if (Thread.interrupted()) throw new InterruptedException();
 						if (nanosUntilTick > 0) {
-							// Sleep most of the wait, wake 1ms early to spin-correct
-							final long sleepMillis = (nanosUntilTick - 1_000_000L) / 1_000_000L;
-							if (sleepMillis > 0) {
-								Thread.sleep(sleepMillis);
+							long currentRevision = ScreenLight.revision();
+							if (currentRevision != lightRevision) {
+								lightRevision = currentRevision;
+								for (Mascot mascot : mascotListSnapshot) {
+									try { mascot.refreshAmbientTint(localLighting); }
+									catch (RuntimeException e) { log.log(java.util.logging.Level.FINE, "Ambient tint refresh failed", e); }
+								}
 							}
-							// Spin the final ~1ms for precise wakeup
-							while (System.nanoTime() < nextTick) {
-								Thread.onSpinWait();
-							}
+							long remaining = nextTick - System.nanoTime();
+							if (remaining > 1_000_000L) LockSupport.parkNanos(remaining - 1_000_000L);
+							else if (remaining > 0) Thread.onSpinWait();
+							continue;
 						}
 						nextTick += TICK_INTERVAL * 1_000_000L;
 						// If more than one full interval behind (e.g. after a GC pause),
@@ -199,6 +207,8 @@ public class Manager {
 						e.printStackTrace( pw );
 						pw.flush(); pw.close();
 					} catch( Exception ignored ) {}
+				} finally {
+					ScreenLight.setRenderThread(null);
 				}
 			}
 		};

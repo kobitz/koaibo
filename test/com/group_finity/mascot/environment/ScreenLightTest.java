@@ -5,8 +5,9 @@ public final class ScreenLightTest
 {
     public static void main( final String[] args )
     {
-        check( 0, 150 );
-        check( 50, 150 );
+        check( 0, 40 );
+        check( 20, 40 );
+        check( 50, 100 );
         check( 100, 200 );
         check( 200, 400 );
         check( 1500, 2000 );

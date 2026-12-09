@@ -5,6 +5,7 @@
  */
 package com.group_finity.mascot;
 
+import com.group_finity.mascot.environment.ScreenLight;
 import java.awt.Desktop;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -52,6 +53,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private String filter = "nearest";
     private double scaling = 1.0;
     private double opacity = 1.0;
+    private String lightingCapture;
     private String lightingProfile = LightingProfiles.DEFAULT_NAME;
     private double lightingStrength = LightingProfiles.DEFAULT_STRENGTH;
     private double lightingBrightness = LightingProfiles.DEFAULT_BRIGHTNESS;
@@ -1178,6 +1180,27 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JLabel lblLighting = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "AmbientLighting", "Ambient Lighting" ) );
         addRow( page, lblLighting, 8 );
 
+        final Main main = Main.getInstance();
+        final javax.swing.JLabel lblCapture = new javax.swing.JLabel(
+            main.getLanguageString("AmbientLightingCapture", "Screen capture") );
+        final javax.swing.JComboBox<String> cmbCapture = new javax.swing.JComboBox<>(new String[] {
+            main.getLanguageString("AmbientLightingCaptureGpu", "GPU (more responsive)"),
+            main.getLanguageString("AmbientLightingCaptureCpu", "CPU")
+        });
+        lblCapture.setLabelFor(cmbCapture);
+        cmbCapture.setToolTipText(main.getLanguageString("AmbientLightingCaptureTip",
+            "GPU responds faster on supported displays and falls back to CPU when unavailable."));
+        lightingCapture = ScreenLight.CAPTURE_CPU.equalsIgnoreCase(properties.getProperty(ScreenLight.CAPTURE_KEY))
+            ? ScreenLight.CAPTURE_CPU : ScreenLight.CAPTURE_GPU;
+        cmbCapture.setSelectedIndex(ScreenLight.CAPTURE_CPU.equals(lightingCapture) ? 1 : 0);
+        cmbCapture.addActionListener(e ->
+        {
+            lightingCapture = cmbCapture.getSelectedIndex() == 1 ? ScreenLight.CAPTURE_CPU : ScreenLight.CAPTURE_GPU;
+            ScreenLight.setCaptureMode(lightingCapture);
+        });
+        addRow(page, lblCapture, 4);
+        addRow(page, cmbCapture, 2);
+
         final javax.swing.JComboBox<String> cmbProfile = new javax.swing.JComboBox<>( );
         for( final String name : LightingProfiles.names( properties ) )
             cmbProfile.addItem( name );
@@ -1386,6 +1409,7 @@ public class SettingsWindow extends javax.swing.JFrame
     /** Cancel and the close button put the previewed Ambient Lighting values back. */
     private void restoreLightingValuesUnlessDone( final Properties properties )
     {
+        final String capture = properties.getProperty(ScreenLight.CAPTURE_KEY);
         final String strength = properties.getProperty( "AmbientLightingStrength" );
         final String brightness = properties.getProperty( "AmbientLightingBrightness" );
         addWindowListener( new java.awt.event.WindowAdapter( )
@@ -1395,6 +1419,7 @@ public class SettingsWindow extends javax.swing.JFrame
             {
                 Main.getInstance().getManager().setEmissionPreview( null );
                 if( settingsCommitted ) return;
+                ScreenLight.setCaptureMode(capture);
                 restore( "AmbientLightingStrength", strength );
                 restore( "AmbientLightingBrightness", brightness );
                 // a profile save or delete wrote the previewed values to disk; write the originals back
@@ -3213,6 +3238,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "Filter", filter );
                 settingsCommitted = true;
                 emission.save( properties );
+                properties.setProperty(ScreenLight.CAPTURE_KEY, lightingCapture);
                 properties.setProperty( LightingProfiles.ACTIVE_KEY, lightingProfile );
                 properties.setProperty( "AmbientLightingStrength", String.format( java.util.Locale.ROOT, "%.2f", lightingStrength ) );
                 properties.setProperty( "AmbientLightingBrightness", String.format( java.util.Locale.ROOT, "%.2f", lightingBrightness ) );

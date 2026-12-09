@@ -1,5 +1,6 @@
 package com.group_finity.mascot;
 
+import com.group_finity.mascot.environment.ScreenLight;
 import java.awt.AWTException;
 import java.awt.Point;
 import java.awt.SystemTray;
@@ -233,6 +234,8 @@ public class Main
         catch( IOException ex )
         {
         }
+
+        ScreenLight.setCaptureMode(properties.getProperty(ScreenLight.CAPTURE_KEY));
 
         // Use the same palette for modern windows and remaining standard dialogs.
         SettingsLook.applyPalette( AppearancePalettes.active( properties ) );

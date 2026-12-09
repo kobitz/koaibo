@@ -8,123 +8,258 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Logger;
 
-/**
- * Ambient Lighting light source: the average colour of each monitor, sampled a few times a second on
- * one daemon thread. Local only (a screen grab shrunk to a coarse pixel grid; nothing is stored
- * or sent). The thread sleeps while nobody has asked for a colour in the last few seconds, so it
- * costs nothing when Ambient Lighting is off. Protected (DRM) video usually captures as black.
- */
+import com.sun.jna.Platform;
+
+/** Samples the monitors currently used by Ambient Lighting off the mascot thread. */
 public final class ScreenLight
 {
-    private static final Logger log = Logger.getLogger( ScreenLight.class.getName( ) );
+    private static final Logger log = Logger.getLogger(ScreenLight.class.getName());
+    private static final long MIN_PAUSE_MS = 40, REQUEST_MS = 250, IDLE_MS = 5000;
+    public static final String CAPTURE_KEY = "AmbientLightingCapture";
+    public static final String CAPTURE_GPU = "GPU", CAPTURE_CPU = "CPU";
+    private static final boolean GPU_SUPPORTED = Platform.isWindows() && !Boolean.getBoolean("koaibo.screenlight.cpu");
+    private static final int GRID_X = 32, GRID_Y = 18;
 
-    // Respond quickly to lighting changes, but cap screen-capture duty cycle:
-    // Robot reads each full monitor even though we only retain a 32x18 average.
-    // Fast captures update roughly 4-6 times/second; expensive captures back off
-    // so Ambient Lighting cannot saturate the desktop compositor.
-    private static final long   MIN_PERIOD_MS = 150;
-    private static final long   IDLE_MS   = 5000;   // stop sampling when nobody asked for this long
-    private static final int    GRID_X = 32, GRID_Y = 18;
-
-    private static final class Sample
+    private static final class Monitor
     {
-        final Rectangle bounds; final int rgb;
-        Sample( Rectangle b, int rgb ) { this.bounds = b; this.rgb = rgb; }
+        final GraphicsDevice device;
+        final Rectangle bounds;
+        volatile long requestedAt;
+        volatile int rgb = -1;
+        volatile boolean attached = true;
+        volatile boolean gpuReady;
+        volatile long retryGpuAt;
+        long gpuStartedAt;
+        Thread gpuWorker;
+
+        void startGpu(long now)
+        {
+            if (now < retryGpuAt || (gpuWorker != null && gpuWorker.isAlive())) return;
+            gpuStartedAt = now;
+            gpuWorker = new Thread(this::captureGpu, "DesktopLight-" + bounds.x + "-" + bounds.y);
+            gpuWorker.setDaemon(true);
+            gpuWorker.start();
+        }
+
+        private void captureGpu()
+        {
+            try (WindowsDesktopLight capture = WindowsDesktopLight.open(bounds))
+            {
+                while (gpuEnabled && attached && recentlyRequested(System.currentTimeMillis(), requestedAt))
+                {
+                    long start = System.nanoTime();
+                    int color = capture.capture();
+                    if (color >= 0 && attached)
+                    {
+                        gpuReady = true;
+                        publish(this, color, true);
+                        // Bound work even on a high-refresh display.
+                        long remaining = 16_666_667L - (System.nanoTime() - start);
+                        if (remaining > 0) LockSupport.parkNanos(remaining);
+                    }
+                }
+            }
+            catch (RuntimeException | LinkageError e)
+            {
+                retryGpuAt = System.currentTimeMillis() + 10_000;
+                log.fine("[ScreenLight] GPU capture unavailable: " + e);
+            }
+            finally { gpuReady = false; }
+        }
+
+        Monitor(GraphicsDevice device, Rectangle bounds)
+        {
+            this.device = device;
+            this.bounds = bounds;
+        }
     }
 
-    private static volatile Sample[] samples = new Sample[ 0 ];
-    private static volatile long lastAskMs = 0;
-    private static Thread thread;
+    private record Request(int x, int y, long time) { }
 
-    private ScreenLight( ) { }
+    private static volatile Monitor[] monitors = new Monitor[0];
+    private static volatile Request pending;
+    private static volatile long lastAskMs;
+    private static volatile Thread thread;
+    private static volatile boolean gpuEnabled = GPU_SUPPORTED;
+
+    public static void setCaptureMode(String mode)
+    {
+        boolean enabled = GPU_SUPPORTED && !CAPTURE_CPU.equalsIgnoreCase(mode);
+        if (gpuEnabled == enabled) return;
+        gpuEnabled = enabled;
+        Thread scanner = thread;
+        if (scanner != null) LockSupport.unpark(scanner);
+    }
+    private static final AtomicLong revision = new AtomicLong();
+    private static volatile Thread renderThread;
+
+    public static long revision() { return revision.get(); }
+
+    /** The manager owns both normal and light-only renders. */
+    public static void setRenderThread(Thread owner) { renderThread = owner; }
+
+    private static void publish(Monitor monitor, int color, boolean gpu)
+    {
+        synchronized (monitor)
+        {
+            if (!monitor.attached || (gpu ? !gpuEnabled : gpuEnabled && monitor.gpuReady) || monitor.rgb == color) return;
+            monitor.rgb = color;
+        }
+        revision.incrementAndGet();
+        Thread owner = renderThread;
+        if (owner != null) LockSupport.unpark(owner);
+    }
+
+    private static void detachMonitors()
+    {
+        for (Monitor monitor : monitors) monitor.attached = false;
+        monitors = new Monitor[0];
+    }
+
+    private ScreenLight() { }
 
     /** Average RGB (0xRRGGBB) of the monitor containing the point, or -1 when unknown. */
-    public static int rgbAt( final int x, final int y )
+    public static int rgbAt(int x, int y)
     {
-        lastAskMs = System.currentTimeMillis( );
-        ensureStarted( );
-        for( final Sample s : samples )
-            if( s.bounds.contains( x, y ) ) return s.rgb;
+        long now = System.currentTimeMillis();
+        lastAskMs = now;
+        int rgb = -1;
+        boolean found = false;
+        for (Monitor monitor : monitors)
+        {
+            if (!monitor.bounds.contains(x, y)) continue;
+            if (recentlyRequested(now, monitor.requestedAt)) rgb = monitor.rgb;
+            else monitor.rgb = -1;
+            monitor.requestedAt = now;
+            found = true;
+            break;
+        }
+        if (!found) pending = new Request(x, y, now);
+        ensureStarted();
+        return rgb;
+    }
+
+    /** Read a published color without renewing this monitor's capture demand. */
+    public static int peekRgbAt(int x, int y)
+    {
+        for (Monitor monitor : monitors)
+            if (monitor.bounds.contains(x, y)) return monitor.rgb;
         return -1;
     }
 
-    private static synchronized void ensureStarted( )
+    private static synchronized void ensureStarted()
     {
-        if( thread != null && thread.isAlive( ) ) return;
-        thread = new Thread( ScreenLight::loop, "ScreenLight" );
-        thread.setDaemon( true );
-        thread.setPriority( Thread.MIN_PRIORITY );
-        thread.start( );
+        if (thread != null && thread.isAlive()) return;
+        thread = new Thread(ScreenLight::loop, "ScreenLight");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        thread.start();
     }
 
-    private static void loop( )
+    private static void loop()
     {
-        // Only this worker accesses the map. Keeping each Robot across samples
-        // avoids recreating native capture resources every half-second.
-        final Map<GraphicsDevice, Robot> robots = new IdentityHashMap<>( );
+        Map<GraphicsDevice, Robot> robots = new IdentityHashMap<>();
         try
         {
-            // An unavailable screen capture must not keep this worker alive
-            // forever after Ambient Lighting is switched off.
-            while( System.currentTimeMillis( ) - lastAskMs < IDLE_MS )
+            while (!Thread.currentThread().isInterrupted() && System.currentTimeMillis() - lastAskMs < IDLE_MS)
             {
-                final long scanStartNs = System.nanoTime( );
-                try { samples = scan( robots ); }
-                catch( Throwable t )
+                long start = System.nanoTime();
+                boolean failed = false;
+                try { scan(robots); }
+                catch (Exception | LinkageError e)
                 {
-                    // A display may have been disconnected or reconfigured.
-                    // Retry next time with fresh native capture handles.
-                    robots.clear( );
-                    log.fine( "[ScreenLight] scan failed: " + t );
-                    samples = new Sample[ 0 ];
+                    robots.clear();
+                    detachMonitors();
+                    log.fine("[ScreenLight] scan failed: " + e);
+                    failed = true;
                 }
-                final long captureMs = Math.max( 0L, ( System.nanoTime( ) - scanStartNs ) / 1_000_000L );
-                Thread.sleep( samplePauseMs( captureMs ) );
+                long captureMs = (System.nanoTime() - start + 999_999L) / 1_000_000L;
+                LockSupport.parkNanos((failed ? 250 : samplePauseMs(captureMs)) * 1_000_000L);
             }
         }
-        catch( InterruptedException e ) { Thread.currentThread( ).interrupt( ); }
-        finally { samples = new Sample[ 0 ]; }
+        finally { detachMonitors(); }
     }
 
-    /** Minimum pause between scans, with at most ~1/3 time spent capturing. */
-    static long samplePauseMs( final long captureMs )
+    /** Back off as readback gets more expensive, targeting at most one third of elapsed time. */
+    static long samplePauseMs(long captureMs)
     {
-        return Math.max( MIN_PERIOD_MS, Math.min( 2000L, Math.max( 0L, captureMs ) * 2L ) );
+        return Math.max(MIN_PAUSE_MS, Math.min(2000L, Math.max(0L, captureMs) * 2L));
     }
 
-    private static Sample[] scan( final Map<GraphicsDevice, Robot> robots ) throws Exception
+    private static boolean recentlyRequested(long now, long requestedAt)
     {
-        if( GraphicsEnvironment.isHeadless( ) ) return new Sample[ 0 ];
-        final GraphicsDevice[] devs = GraphicsEnvironment.getLocalGraphicsEnvironment( ).getScreenDevices( );
-        robots.keySet( ).retainAll( Arrays.asList( devs ) ); // drop unplugged monitors
-        final Sample[] out = new Sample[ devs.length ];
-        int n = 0;
-        for( final GraphicsDevice d : devs )
+        return now - requestedAt < REQUEST_MS;
+    }
+
+    private static void scan(Map<GraphicsDevice, Robot> robots) throws Exception
+    {
+        GraphicsDevice[] devices = GraphicsEnvironment.isHeadless() ? new GraphicsDevice[0]
+            : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
+        Monitor[] previous = monitors;
+        Monitor[] current = new Monitor[devices.length];
+        long now = System.currentTimeMillis();
+        Request request = pending;
+        for (int i = 0; i < devices.length; i++)
         {
-            final Rectangle b = d.getDefaultConfiguration( ).getBounds( );
-            Robot robot = robots.get( d );
-            if( robot == null )
+            GraphicsDevice device = devices[i];
+            Rectangle bounds = device.getDefaultConfiguration().getBounds();
+            Monitor monitor = null;
+            for (Monitor old : previous)
+                if (old.device == device && old.bounds.equals(bounds)) { monitor = old; break; }
+            if (monitor == null)
             {
-                robot = new Robot( d );
-                robots.put( d, robot );
+                monitor = new Monitor(device, bounds);
+                if (request != null && bounds.contains(request.x(), request.y()))
+                    monitor.requestedAt = request.time();
             }
-            final BufferedImage img = robot.createScreenCapture( b );
-            long r = 0, g = 0, bl = 0; int c = 0;
-            try
-            {
-                final int w = img.getWidth( ), h = img.getHeight( );
-                for( int gy = 0; gy < GRID_Y; gy++ )
-                    for( int gx = 0; gx < GRID_X; gx++ )
-                    {
-                        final int p = img.getRGB( ( gx * 2 + 1 ) * w / ( GRID_X * 2 ), ( gy * 2 + 1 ) * h / ( GRID_Y * 2 ) );
-                        r += ( p >> 16 ) & 255; g += ( p >> 8 ) & 255; bl += p & 255; c++;
-                    }
-            }
-            finally { img.flush( ); }
-            out[ n++ ] = new Sample( b, ( (int) ( r / c ) << 16 ) | ( (int) ( g / c ) << 8 ) | (int) ( bl / c ) );
+            current[i] = monitor;
         }
-        return n == out.length ? out : java.util.Arrays.copyOf( out, n );
+        for (Monitor old : previous)
+            if (!Arrays.asList(current).contains(old)) old.attached = false;
+        monitors = current;
+
+        robots.keySet().retainAll(Arrays.asList(devices));
+        for (Monitor monitor : current)
+        {
+            if (!recentlyRequested(now, monitor.requestedAt)) continue;
+            if (gpuEnabled)
+            {
+                monitor.startGpu(now);
+                if (monitor.gpuReady || (now - monitor.gpuStartedAt < 120 && monitor.gpuWorker.isAlive()))
+                    continue;
+            }
+            Robot robot = robots.get(monitor.device);
+            if (robot == null)
+            {
+                robot = new Robot(monitor.device);
+                robots.put(monitor.device, robot);
+            }
+            publish(monitor, average(robot.createScreenCapture(monitor.bounds)), false);
+        }
+    }
+
+    private static int average(BufferedImage image)
+    {
+        int red = 0, green = 0, blue = 0;
+        try
+        {
+            int width = image.getWidth(), height = image.getHeight();
+            for (int y = 0; y < GRID_Y; y++)
+                for (int x = 0; x < GRID_X; x++)
+                {
+                    int pixel = image.getRGB((2 * x + 1) * width / (2 * GRID_X),
+                                             (2 * y + 1) * height / (2 * GRID_Y));
+                    red += (pixel >> 16) & 255;
+                    green += (pixel >> 8) & 255;
+                    blue += pixel & 255;
+                }
+        }
+        finally { image.flush(); }
+        int count = GRID_X * GRID_Y;
+        return ((red / count) << 16) | ((green / count) << 8) | (blue / count);
     }
 }
