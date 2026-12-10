@@ -124,7 +124,7 @@ Time rule: 1 turn = 6 seconds, so a 30 second field lasts 5 turns, burn and pois
 
 `img/moves/conf/field.txt` (header documents every key) defines the weather (`Rain`, `Sun`, `Sandstorm`, `Snow`) and terrain (`Electric`, `Grassy`, `Misty`, `Psychic`). A move starts one with `effect=self.<name>`, where the name is the effect name lowercased with letters only (`self.rain`, `self.electricterrain`). Only one weather and one terrain are active; a new one replaces the old of the same kind, and everything is global. Rules: `boost` scales damage by move type, `defend` scales Defense by the defender's type, `chip` and `heal` apply every 6 seconds, `block` stops new status conditions.
 
-The terrain tints the taskbar strip of every monitor (screen bounds minus screen insets; a thin bottom strip when the taskbar auto-hides). Weather is drawn in a window parented to the desktop wallpaper layer, so it sits behind app windows and desktop icons and shows mostly when everything is minimized. Windows only; if the desktop layer cannot be found a warning is logged once and weather is not drawn.
+The terrain tints the taskbar strip of every monitor (screen bounds minus screen insets; a thin bottom strip when the taskbar auto-hides). Weather is drawn in a click-through top-level window kept directly above the desktop (the window that hosts the icons) and below every app window, re-stacked about once a second, so it shows mostly when everything is minimized and draws over the desktop icons. (Reparenting into the wallpaper WorkerW was tried first and showed nothing.) Windows only; if the desktop window cannot be found a warning is logged once and weather is not drawn.
 
 ## Battle builds
 
