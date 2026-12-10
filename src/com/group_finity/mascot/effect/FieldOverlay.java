@@ -28,6 +28,7 @@ public final class FieldOverlay
     private static boolean desktopWarned;
     private static final Map<String, Surface> surfaces = new HashMap<>();
     private static int tick;
+    private static long failedUntil;
 
     private FieldOverlay() { }
 
@@ -102,7 +103,7 @@ public final class FieldOverlay
                 }
             }
             for (var entry : wanted.entrySet())
-                if (!surfaces.containsKey(entry.getKey()))
+                if (!surfaces.containsKey(entry.getKey()) && (!entry.getKey().startsWith("w") || now >= failedUntil))
                 {
                     Surface s = open(entry.getValue(), wantedField.get(entry.getKey()), entry.getKey().startsWith("w"));
                     if (s != null) surfaces.put(entry.getKey(), s);
@@ -151,12 +152,14 @@ public final class FieldOverlay
         window.setBounds(bounds);
         window.addNotify();
         if (!clickThrough(window)) { window.dispose(); return null; }
-        if (weather)
+        if (weather && !sendToDesktop(window, bounds))
         {
-            window.setVisible(true);
-            if (!sendToDesktop(window, bounds)) { window.dispose(); return null; }
+            window.dispose();
+            failedUntil = System.nanoTime() + 10_000_000_000L;
+            return null;
         }
-        else window.setVisible(true);
+        window.setVisible(true);
+        if (weather) User32.INSTANCE.SetWindowPos(Native.getComponentPointer(window), new Pointer(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
         clickThrough(window);
         Surface surface = new Surface();
         surface.window = window;
@@ -220,14 +223,15 @@ public final class FieldOverlay
             return false;
         }
         Pointer hwnd = Native.getComponentPointer(window);
+        if (hwnd == null) return false;
         com.group_finity.mascot.win.jna.RECT parent = new com.group_finity.mascot.win.jna.RECT();
         User32.INSTANCE.GetWindowRect(layer, parent);
-        if (User32.INSTANCE.SetParent(hwnd, layer) == null && Native.getLastError() != 0)
-        {
-            if (!desktopWarned) { desktopWarned = true; LOG.warning("Weather could not attach to the desktop layer; weather is not shown."); }
-            return false;
-        }
+        // SetParent returns the OLD parent, which is null for a top-level window, so its result says nothing.
+        User32.INSTANCE.SetParent(hwnd, layer);
+        int style = User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_STYLE);
+        User32.INSTANCE.SetWindowLongW(hwnd, User32.GWL_STYLE, (style & ~0x80000000) | 0x40000000 | 0x10000000);
         User32.INSTANCE.MoveWindow(hwnd, bounds.x - parent.left, bounds.y - parent.top, bounds.width, bounds.height, 1);
+        LOG.info("Weather window attached to desktop layer " + className(layer) + " at " + (bounds.x - parent.left) + "," + (bounds.y - parent.top));
         // Stay below the desktop icons when they share the same parent.
         User32.INSTANCE.SetWindowPos(hwnd, new Pointer(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         return true;
