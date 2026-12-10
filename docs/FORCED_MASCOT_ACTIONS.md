@@ -59,7 +59,7 @@ The rules live in three plain-text files in `img/moves/conf`, so they ship with 
 | `roster.txt` | Types and abilities by image set name, for example `Paimon = Fairy / Flying` or `Mossfly (Orange), Mossfly (White) = Bug / Grass ; ability Levitate`. A pack's own `Type`, `SecondaryType` and `Ability` in its `actions.xml` win over the roster. |
 | `abilities.txt` | What each ability does. `immune: Ground` makes moves of those types do nothing. `absorb: Ground 25%` makes a landing move of that type do nothing and heal that percent of maximum HP. The `text:` line is what the Build window shows. An ability with no effect listed can still be chosen and shown. |
 
-Shipped abilities are Levitate (immune to Ground) and Earth Eater (absorbs Ground for 25%). A new kind of effect, such as boosting a stat, needs engine code first and then a new key in `abilities.txt`.
+`abilities.txt` ships about 35 abilities. Its header lists every key: `immune`, `absorb`, `absorb-stat` (Lightning Rod, Sap Sipper), `absorb-boost` (Flash Fire), `halve` (Thick Fat), `contact` and `hit` (Static, Flame Body, Intimidate, Stamina), `status-immune` (Limber, Insomnia), `every` (Speed Boost), `sturdy`, `technician`, `stab` (Adaptability), `attack` (Huge Power) and `guts`. `contact` and `hit` effects use the move effect grammar and roll against the attacker, or the holder with `self.`. Moves with the `contact` style carry a `contact` marker (shown as "Makes contact" in the Build window) that contact abilities react to. Intimidate is adapted for a desktop: it lowers the Attack of whatever lands a move on the holder, since there is no battle entry. A new kind of effect needs engine code first and then a new key in `abilities.txt`.
 
 ## Move catalog
 

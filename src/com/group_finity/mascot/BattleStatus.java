@@ -31,6 +31,7 @@ final class BattleStatus
 
     private Major major = Major.NONE;
     private long nextTick, nextThaw, wakeAt, protectedUntil, confusedUntil, flinchedUntil;
+    private final java.util.Set<String> boostedTypes = new java.util.HashSet<>();
     private final int[] stages = new int[MoveEffect.STATS.size()];
 
     synchronized Major major() { return major; }
@@ -41,6 +42,11 @@ final class BattleStatus
 
     /** True while Protect shields the mascot: every move aimed at it fails. */
     synchronized boolean protecting(long now) { return protectedUntil > now; }
+
+    /** Flash Fire: from now on this mascot's moves of the type do 50% more damage. */
+    synchronized void boostType(String type) { boostedTypes.add(type.toLowerCase(Locale.ROOT)); }
+
+    synchronized boolean boosts(String type) { return boostedTypes.contains(type.toLowerCase(Locale.ROOT)); }
 
     synchronized int stage(String kind) { return stages[MoveEffect.STATS.indexOf(kind)]; }
 
@@ -122,7 +128,10 @@ final class BattleStatus
     /** Battle stats with stages applied, burn halving Attack and paralysis halving Speed. */
     synchronized BattleMath.Stats apply(BattleMath.Stats base)
     {
-        double attack = base.attack() * stageMultiplier(stage("atk")) * (major == Major.BURN ? .5 : 1);
+        double attack = base.attack() * stageMultiplier(stage("atk")) * BattleData.abilities().attackPercent(base.ability()) / 100.0;
+        int guts = BattleData.abilities().gutsPercent(base.ability());
+        if (major != Major.NONE && guts > 100) attack = attack * guts / 100.0;
+        else if (major == Major.BURN) attack *= .5;
         double speed = base.speed() * stageMultiplier(stage("speed")) * (major == Major.PARALYSIS ? .5 : 1);
         return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def"))),
             base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk"))),
@@ -187,6 +196,7 @@ final class BattleStatus
         major = Major.NONE;
         confusedUntil = flinchedUntil = protectedUntil = 0;
         java.util.Arrays.fill(stages, 0);
+        boostedTypes.clear();
     }
 
     synchronized Snapshot snapshot(long now)

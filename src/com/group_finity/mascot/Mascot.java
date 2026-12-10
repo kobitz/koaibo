@@ -2297,10 +2297,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         else if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
         else {
             var stats = battleStats();
+            if (BattleData.abilities().statusImmune(stats.ability(), effect.kind())) return;
             battleStatus.inflict(effect.kind(), java.util.List.of(stats.type(), stats.secondaryType()), now);
         }
     }
 
+    private long abilityTickAt;
     private double speedCarryX, speedCarryY;
 
     /**
@@ -2335,6 +2337,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
             takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
+        var every = BattleData.abilities().every(battleStats().ability());
+        if (every != null && !isFainted() && !isMoveFainted() && !isDisposed()) {
+            if (abilityTickAt == 0) abilityTickAt = now + every.seconds() * BattleStatus.SECOND;
+            else if (now >= abilityTickAt) {
+                abilityTickAt = now + every.seconds() * BattleStatus.SECOND;
+                receiveEffect(every.effect(), 0);
+            }
+        }
         var snapshot = battleStatus.snapshot(now);
         var hp = health.snapshot();
         boolean hurt = hp.damage() > 0;

@@ -1,11 +1,60 @@
 # Abilities. One line per ability, read by the battle system at startup (restart to apply edits).
-#   <name> | immune: <move types> | absorb: <move type> <percent> | text: <one line shown in the Build window>
-# immune: moves of these types do nothing.
-# absorb: a landing move of this type does nothing and heals that percent of maximum HP instead.
-# An ability with no effect listed can still be chosen and shown. Add new effects here as the engine gains them.
+#   <name> | <key>: <value> | <key>: <value> | text: <one line shown in the Build window>
+# An ability with no effect listed can still be chosen and shown. Keys:
+#   immune: <types>             moves of these types do nothing.
+#   absorb: <type> <percent>%   a landing move of this type does nothing and heals that percent of maximum HP.
+#   absorb-stat: <type> <stat>  a landing move of this type does nothing and moves the holder's stat stage (atk+1, spatk+1, speed+1).
+#   absorb-boost: <types>       a landing move of this type does nothing and the holder's own moves of that type do 50% more damage.
+#   halve: <types>              moves of these types do half damage.
+#   contact: <effects>          when a move that touches the holder lands, these effects roll against the attacker. Effects use the
+#                               move effect grammar (see moves.txt): paralysis:30, burn:30, atk-1. Put self. in front to aim at the holder.
+#   hit: <effects>              the same, for every move that lands, touching or not.
+#   status-immune: <kinds>      the holder cannot get these statuses (paralysis burn poison freeze sleep confusion flinch).
+#   every: <seconds> <effect>   applies a self effect on a timer, such as 8 speed+1 (the holder is the target, no self. needed).
+#   sturdy: yes                 a hit that would knock it out from full HP leaves it at 1 HP.
+#   technician: <power> <pct>%  the holder's moves with that power or less do pct percent damage.
+#   stab: <multiplier>          same-type bonus on the holder's own moves, 1.5 by default.
+#   attack: <pct>%              scales the holder's Attack (Huge Power is 200%).
+#   guts: <pct>%                Attack scaled by pct percent while it has a major status, and burn no longer halves it.
+#   recoil: immune              prevents move recoil.      hits: max   variable multi-hit moves always use the maximum strikes.
 Levitate    | immune: Ground          | text: Immune to Ground moves.
 Earth Eater | absorb: Ground 25%      | text: Ground moves do no damage and heal it for 25% of its maximum HP.
 Rock Head   | recoil: immune          | text: Prevents move recoil.
 Skill Link  | hits: max               | text: Variable multi-hit moves always land the maximum number of strikes when they hit.
 Volt Absorb | absorb: Electric 25%    | text: Electric moves heal it for 25% of maximum HP.
 Water Absorb | absorb: Water 25%      | text: Water moves heal it for 25% of maximum HP.
+
+# On-contact status
+Static       | contact: paralysis:30   | text: A move that touches it may paralyze the attacker (30%).
+Flame Body   | contact: burn:30        | text: A move that touches it may burn the attacker (30%).
+Poison Point | contact: poison:30      | text: A move that touches it may poison the attacker (30%).
+# Reacting to hits
+Intimidate   | hit: atk-1              | text: Lowers the Attack of anything whose move lands on it.
+Stamina      | hit: self.def+1         | text: Its Defense rises each time a move lands on it.
+# Type absorbing and resisting
+Flash Fire   | absorb-boost: Fire      | text: Fire moves do nothing and power up its own Fire moves by 50%.
+Lightning Rod| absorb-stat: Electric spatk+1 | text: Electric moves do nothing and raise its Sp. Atk.
+Storm Drain  | absorb-stat: Water spatk+1    | text: Water moves do nothing and raise its Sp. Atk.
+Sap Sipper   | absorb-stat: Grass atk+1      | text: Grass moves do nothing and raise its Attack.
+Motor Drive  | absorb-stat: Electric speed+1 | text: Electric moves do nothing and raise its Speed.
+Thick Fat    | halve: Fire Ice         | text: Fire and Ice moves do half damage.
+Heatproof    | halve: Fire             | text: Fire moves do half damage.
+# Stats and damage
+Speed Boost  | every: 8 speed+1        | text: Its Speed rises by one stage every 8 seconds.
+Sturdy       | sturdy: yes             | text: Survives any hit that would knock it out from full HP, with 1 HP left.
+Technician   | technician: 60 150%     | text: Its moves with 60 power or less do 50% more damage.
+Adaptability | stab: 2.0               | text: Same-type moves get a x2 bonus instead of x1.5.
+Huge Power   | attack: 200%            | text: Doubles its Attack.
+Pure Power   | attack: 200%            | text: Doubles its Attack.
+Guts         | guts: 150%              | text: Attack x1.5 while it has a status, and burn does not halve it.
+# Status immunity
+Limber       | status-immune: paralysis | text: Cannot be paralyzed.
+Insomnia     | status-immune: sleep     | text: Cannot fall asleep.
+Vital Spirit | status-immune: sleep     | text: Cannot fall asleep.
+Immunity     | status-immune: poison    | text: Cannot be poisoned.
+Water Veil   | status-immune: burn      | text: Cannot be burned.
+Water Bubble | status-immune: burn | halve: Fire | text: Cannot be burned and takes half damage from Fire.
+Magma Armor  | status-immune: freeze    | text: Cannot be frozen.
+Own Tempo    | status-immune: confusion | text: Cannot be confused.
+Inner Focus  | status-immune: flinch    | text: Cannot flinch.
+

@@ -316,6 +316,15 @@ public final class ForcedInteractions
         if (!BattleMath.hits(accuracy, random.nextDouble())) return Roll.NONE;
         if (move.status()) return new Roll(0, true);
         var defender = target.stagedStats();
+        var absorbed = BattleData.abilities().absorbStat(defender.ability(), move.type());
+        if (absorbed != null && !move.flat()) {
+            target.receiveEffect(absorbed, 0);
+            return Roll.NONE;
+        }
+        if (BattleData.abilities().absorbBoosts(defender.ability(), move.type()) && !move.flat()) {
+            target.battleStatus().boostType(move.type());
+            return Roll.NONE;
+        }
         int heal = BattleMath.absorbPercent(defender, move);
         if (heal > 0) {
             target.healPercent(heal);
@@ -326,6 +335,7 @@ public final class ForcedInteractions
         int amount = 0;
         for (int strike = 0; strike < hits; strike++)
             amount += BattleMath.damage(attacker, defender, move, damage, random.nextDouble());
+        if (!move.flat() && actor.battleOwner().battleStatus().boosts(move.type())) amount = (int) Math.max(1, Math.round(amount * 1.5));
         return new Roll(amount, amount > 0);
     }
 
@@ -335,6 +345,10 @@ public final class ForcedInteractions
         Mascot doll = target.activeSubstitute();
         Mascot recipient = doll == null ? target : doll;
         int damageDealt = Math.min(roll.amount(), recipient.battleHealth().remaining());
+        var health = recipient.battleHealth();
+        if (damageDealt > 0 && damageDealt >= health.remaining() && health.remaining() == health.maximum() && health.maximum() > 1
+            && BattleData.abilities().sturdy(recipient.battleStats().ability()))
+            damageDealt = health.remaining() - 1;
         applyDamage(recipient, damageDealt, menuCast);
         Mascot caster = actor.battleOwner();
         if ((caster != actor || actor.getOwnerId() < 0) && !caster.isDisposed() && !caster.isFainted())
@@ -342,6 +356,21 @@ public final class ForcedInteractions
         if (!recipient.isSubstituteDoll() && !target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
             target.battleStatus().thaw();
         applyEffects(actor, recipient, move.effects(), true, damageDealt);
+        if (damageDealt > 0 && !recipient.isSubstituteDoll()) abilityOnHit(caster, recipient, move);
+    }
+
+    /** Abilities that react when a move lands: the holder's own effects ({@code self.}) or ones put on the attacker. */
+    private static void abilityOnHit(Mascot attacker, Mascot holder, BattleMath.Move move)
+    {
+        if (holder.isDisposed() || attacker == holder) return;
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        for (MoveEffect effect : BattleData.abilities().onHit(holder.battleStats().ability(), move.makesContact()))
+        {
+            if (random.nextDouble() * 100 >= effect.chance()) continue;
+            Mascot subject = effect.self() ? holder : attacker;
+            if (subject.isDisposed() || subject.isFainted() || subject.isSubstituteDoll()) continue;
+            subject.receiveEffect(effect, 0);
+        }
     }
 
     /** Rolls each effect's chance, then applies it to the target or, for a {@code self.} effect, to the caster. */

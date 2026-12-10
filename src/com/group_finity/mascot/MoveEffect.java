@@ -20,7 +20,10 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
     public static final List<String> STATS = List.of("atk", "def", "spatk", "spdef", "speed", "accuracy");
     private static final Pattern TOKEN = Pattern.compile("(self\\.)?([a-z]+)([+-]\\d{1,3})?(?::(\\d{1,3}))?");
 
-    public boolean isDamageRule() { return kind.equals("hits") || kind.equals("multihit") || kind.equals("recoil"); }
+    public boolean isDamageRule() { return kind.equals("hits") || kind.equals("multihit") || kind.equals("recoil") || kind.equals("contact"); }
+
+    /** True for the {@code contact} marker on moves that touch the target, which abilities like Static react to. */
+    public boolean isContact() { return kind.equals("contact"); }
 
     public boolean isStat() { return STATS.contains(kind); }
 
@@ -54,7 +57,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         if (chance == 100 && m.group(1) == null)
         {
             String value = m.group(3);
-            if (kind.equals("multihit") && value == null) return new MoveEffect(kind, 0, 100, false);
+            if ((kind.equals("multihit") || kind.equals("contact")) && value == null) return new MoveEffect(kind, 0, 100, false);
             if (kind.equals("hits") && value != null && value.matches("[+]([2-9]|10)"))
                 return new MoveEffect(kind, Integer.parseInt(value), 100, false);
             if (kind.equals("recoil") && value != null && value.matches("[+]([2-9]|10)"))
@@ -91,6 +94,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
     /** Text for the Build window, for example "10% chance to burn the target". */
     public String describe()
     {
+        if (kind.equals("contact")) return "Makes contact";
         if (kind.equals("multihit")) return "Hits 2–5 times";
         if (kind.equals("hits")) return "Hits " + delta + " times";
         if (kind.equals("recoil")) return "User takes 1/" + delta + " of damage dealt as recoil";

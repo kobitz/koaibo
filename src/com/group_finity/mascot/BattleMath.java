@@ -8,7 +8,7 @@ public final class BattleMath
 {
     public static final int DEFAULT_STAT = 50;
     public static final String DEFAULT_TYPE = "Normal";
-    static final double STAB = 1.5;
+    public static final double STAB = 1.5;
     static final double MIN_ROLL = 0.85;
 
     public record Stats(int attack, int defense, String type, int specialAttack, int specialDefense, int speed, String secondaryType, String ability)
@@ -61,6 +61,8 @@ public final class BattleMath
         public Move(int power, String type, int accuracy) { this(power, type, accuracy, false); }
 
         public boolean flat() { return power == 0 && !status; }
+
+        public boolean makesContact() { return effects.stream().anyMatch(MoveEffect::isContact); }
     }
 
     static int hitCount(Move move, String ability, double roll)
@@ -121,11 +123,14 @@ public final class BattleMath
         double effect = effectiveness(move.type(), defender.type());
         if (!defender.secondaryType().isEmpty()) effect *= effectiveness(move.type(), defender.secondaryType());
         if (effect == 0) return 0;
+        effect *= BattleData.abilities().resist(defender.ability(), move.type());
         // Level 50: floor(2 * 50 / 5 + 2) = 22.
         int attack = move.special() ? attacker.specialAttack() : attacker.attack();
         int defense = move.special() ? defender.specialDefense() : defender.defense();
-        int base = 22 * move.power() * attack / defense / 50 + 2;
-        double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType())) ? STAB : 1;
+        int power = BattleData.abilities().adjustedPower(attacker.ability(), move.power());
+        int base = 22 * power * attack / defense / 50 + 2;
+        double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType()))
+            ? BattleData.abilities().stab(attacker.ability()) : 1;
         double spread = MIN_ROLL + (1 - MIN_ROLL) * Math.max(0, Math.min(1, roll));
         return Math.max(1, (int) Math.floor(base * stab * effect * spread));
     }

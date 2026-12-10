@@ -1,24 +1,30 @@
 package com.group_finity.mascot;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * What abilities do. Read from {@code img/moves/conf/abilities.txt}, one line per ability:
- * {@code Earth Eater | absorb: Ground 25% | text: Ground moves heal it instead.}
- * <p>{@code immune:} lists move types that do nothing. {@code absorb:} lists a type and a percent of maximum
- * HP healed when that type of move lands. An absorbed move also does no damage. An ability with no effect
- * listed can still be chosen and shown.
+ * {@code Static | contact: paralysis:30 | text: ...}. See the header of that file for every key.
+ * An ability with no effect listed can still be chosen and shown.
  */
 public final class AbilityBook
 {
     public static final AbilityBook EMPTY = new AbilityBook(Map.of());
 
-    public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, boolean preventsRecoil, boolean maxHits, String text) { }
+    /** Repeating self effect, for example Speed Boost: every {@code seconds} apply {@code effect} to the holder. */
+    public record Every(int seconds, MoveEffect effect) { }
+
+    public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, boolean preventsRecoil, boolean maxHits, String text,
+                          List<MoveEffect> contact, List<MoveEffect> hit, Map<String, MoveEffect> absorbStat, Set<String> absorbBoost,
+                          Map<String, Double> resist, Set<String> statusImmune, Every every, boolean sturdy,
+                          int technicianMax, int technicianPercent, double stab, int attackPercent, int gutsPercent) { }
 
     private final Map<String, Ability> abilities;
 
@@ -39,6 +45,14 @@ public final class AbilityBook
             boolean preventsRecoil = false;
             boolean maxHits = false;
             String description = "";
+            List<MoveEffect> contact = new ArrayList<>(), hit = new ArrayList<>();
+            Map<String, MoveEffect> absorbStat = new HashMap<>();
+            Set<String> absorbBoost = new HashSet<>(), statusImmune = new HashSet<>();
+            Map<String, Double> resist = new HashMap<>();
+            Every every = null;
+            boolean sturdy = false;
+            int techMax = 0, techPercent = 100, attackPercent = 100, gutsPercent = 100;
+            double stab = BattleMath.STAB;
             for (int i = 1; i < parts.length; i++)
             {
                 int colon = parts[i].indexOf(':');
@@ -57,12 +71,47 @@ public final class AbilityBook
                     case "recoil" -> preventsRecoil = value.equalsIgnoreCase("immune");
                     case "hits" -> maxHits = value.equalsIgnoreCase("max");
                     case "text" -> description = value;
+                    case "contact" -> contact.addAll(MoveEffect.parse(value));
+                    case "hit" -> hit.addAll(MoveEffect.parse(value));
+                    case "absorb-stat" ->
+                    {
+                        String[] pair = value.split("\\s+");
+                        var effects = pair.length == 2 ? MoveEffect.parse(pair[1]) : List.<MoveEffect>of();
+                        if (effects.size() == 1 && effects.get(0).isStat()) absorbStat.put(TypeChart.key(pair[0]), effects.get(0));
+                    }
+                    case "absorb-boost" -> { for (String type : value.split("\\s+")) if (!type.isEmpty()) absorbBoost.add(TypeChart.key(type)); }
+                    case "halve" -> { for (String type : value.split("\\s+")) if (!type.isEmpty()) resist.put(TypeChart.key(type), 0.5); }
+                    case "status-immune" -> { for (String kind : value.split("\\s+")) if (!kind.isEmpty()) statusImmune.add(kind.toLowerCase(Locale.ROOT)); }
+                    case "every" ->
+                    {
+                        String[] pair = value.split("\\s+");
+                        var effects = pair.length == 2 && pair[0].matches("\\d{1,3}") ? MoveEffect.parse(pair[1]) : List.<MoveEffect>of();
+                        if (effects.size() == 1 && Integer.parseInt(pair[0]) > 0) every = new Every(Integer.parseInt(pair[0]), effects.get(0));
+                    }
+                    case "sturdy" -> sturdy = value.equalsIgnoreCase("yes");
+                    case "technician" ->
+                    {
+                        String[] pair = value.split("\\s+");
+                        if (pair.length == 2 && pair[0].matches("\\d{1,3}")) { techMax = Integer.parseInt(pair[0]); techPercent = percentOver(pair[1], 100); }
+                    }
+                    case "stab" -> { try { stab = Math.max(1, Math.min(3, Double.parseDouble(value))); } catch (NumberFormatException ignored) { } }
+                    case "attack" -> attackPercent = percentOver(value, 100);
+                    case "guts" -> gutsPercent = percentOver(value, 100);
                     default -> { }
                 }
             }
-            found.put(name.toLowerCase(Locale.ROOT), new Ability(name, Set.copyOf(immune), Map.copyOf(absorb), preventsRecoil, maxHits, description));
+            found.put(name.toLowerCase(Locale.ROOT), new Ability(name, Set.copyOf(immune), Map.copyOf(absorb), preventsRecoil, maxHits, description,
+                List.copyOf(contact), List.copyOf(hit), Map.copyOf(absorbStat), Set.copyOf(absorbBoost), Map.copyOf(resist), Set.copyOf(statusImmune),
+                every, sturdy, techMax, techPercent, stab, attackPercent, gutsPercent));
         }
         return new AbilityBook(found);
+    }
+
+    /** A percent like {@code 150%} between 1 and 500, or the fallback. */
+    private static int percentOver(String text, int fallback)
+    {
+        try { return Math.max(1, Math.min(500, Integer.parseInt(text.replace("%", "").strip()))); }
+        catch (NumberFormatException bad) { return fallback; }
     }
 
     private static int percent(String text)
@@ -107,7 +156,8 @@ public final class AbilityBook
         var ability = find(name);
         if (ability == null) return false;
         String type = TypeChart.key(BattleMath.normalizeType(moveType));
-        return ability.immune().contains(type) || ability.absorb().containsKey(type);
+        return ability.immune().contains(type) || ability.absorb().containsKey(type)
+            || ability.absorbStat().containsKey(type) || ability.absorbBoost().contains(type);
     }
 
     /** Percent of maximum HP healed when this move type lands, or 0. */
@@ -115,5 +165,82 @@ public final class AbilityBook
     {
         var ability = find(name);
         return ability == null ? 0 : ability.absorb().getOrDefault(TypeChart.key(BattleMath.normalizeType(moveType)), 0);
+    }
+
+    /** Stat change the holder gets when a move of this type is absorbed (Lightning Rod), or null. */
+    public MoveEffect absorbStat(String name, String moveType)
+    {
+        var ability = find(name);
+        return ability == null ? null : ability.absorbStat().get(TypeChart.key(BattleMath.normalizeType(moveType)));
+    }
+
+    /** Whether absorbing a move of this type powers up the holder's own moves of that type (Flash Fire). */
+    public boolean absorbBoosts(String name, String moveType)
+    {
+        var ability = find(name);
+        return ability != null && ability.absorbBoost().contains(TypeChart.key(BattleMath.normalizeType(moveType)));
+    }
+
+    /** 0.5 for a type the ability halves (Thick Fat), otherwise 1. */
+    public double resist(String name, String moveType)
+    {
+        var ability = find(name);
+        return ability == null ? 1 : ability.resist().getOrDefault(TypeChart.key(BattleMath.normalizeType(moveType)), 1.0);
+    }
+
+    public boolean statusImmune(String name, String kind)
+    {
+        var ability = find(name);
+        return ability != null && ability.statusImmune().contains(kind);
+    }
+
+    /** Same-type bonus the holder gets on its own moves, 1.5 unless the ability changes it (Adaptability). */
+    public double stab(String name)
+    {
+        var ability = find(name);
+        return ability == null ? BattleMath.STAB : ability.stab();
+    }
+
+    /** Power after Technician: weak moves get stronger. */
+    public int adjustedPower(String name, int power)
+    {
+        var ability = find(name);
+        return ability == null || ability.technicianMax() <= 0 || power > ability.technicianMax() ? power : power * ability.technicianPercent() / 100;
+    }
+
+    /** Percent of its Attack the holder keeps (Huge Power doubles it), 100 for most. */
+    public int attackPercent(String name)
+    {
+        var ability = find(name);
+        return ability == null ? 100 : ability.attackPercent();
+    }
+
+    /** Percent Attack boost while the holder has a status (Guts), 100 for most. */
+    public int gutsPercent(String name)
+    {
+        var ability = find(name);
+        return ability == null ? 100 : ability.gutsPercent();
+    }
+
+    public boolean sturdy(String name)
+    {
+        var ability = find(name);
+        return ability != null && ability.sturdy();
+    }
+
+    public Every every(String name)
+    {
+        var ability = find(name);
+        return ability == null ? null : ability.every();
+    }
+
+    /** Effects that trigger on the attacker when a move lands on the holder; contact ones only for contact moves. */
+    public List<MoveEffect> onHit(String name, boolean contact)
+    {
+        var ability = find(name);
+        if (ability == null) return List.of();
+        List<MoveEffect> effects = new ArrayList<>(ability.hit());
+        if (contact) effects.addAll(ability.contact());
+        return effects;
     }
 }

@@ -117,6 +117,7 @@ public final class MoveCatalog
         for (Spec s : specs)
         {
             String effects = s.options().getOrDefault("effect", "");
+            if (s.style().equals("contact") && !s.category().equals("Status")) effects = effects.isEmpty() ? "contact" : effects + "/contact";
             String effectAttr = effects.isEmpty() ? "" : " ForceEffects=\"" + effects + "\"";
             if (s.style().equals("self"))
             {
