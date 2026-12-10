@@ -33,6 +33,16 @@ public final class MoveCatalogTest
             if (!spec.style().equals("beam"))
                 for (int frame = 0; frame < 3; frame++)
                     assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", MoveCatalog.orbStem(spec, shippedColors) + "_" + frame + ".png")) : spec;
+        var seen = new java.util.HashSet<String>();
+        for (var spec : shipped)
+        {
+            assert seen.add(spec.name().toLowerCase(java.util.Locale.ROOT)) : "duplicate move " + spec.name();
+            assert BattleData.chart().names().stream().anyMatch(t -> t.equalsIgnoreCase(spec.type())) : "unknown type on " + spec.name();
+            assert spec.power() > 0 && !spec.category().equals("Status") : spec.name();
+        }
+        assert shipped.size() == java.nio.file.Files.readAllLines(java.nio.file.Path.of("img", "moves", "conf", "moves.txt")).stream()
+            .filter(l -> !l.isBlank() && !l.startsWith("#")).count() : "a moves.txt line was skipped";
+        assert shipped.stream().filter(sp -> sp.name().equals("Ember")).findFirst().get().options().get("effect").equals("burn:10");
         for (String type : BattleData.chart().names())
             assert shippedColors.containsKey(type.toLowerCase(java.util.Locale.ROOT)) : "no colour for type " + type;
         System.out.println("MoveCatalogTest OK");

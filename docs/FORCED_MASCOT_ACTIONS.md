@@ -76,7 +76,7 @@ Ember | Fire | Special | 40 | 100 | orb
 | `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
 | `beam` | The existing beam attack at the caster, coloured by the move's type. |
 
-Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. Status moves and secondary effects are not part of the catalog yet.
+Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. `effect=burn:10` style options record secondary effects (see the header of `moves.txt`), but nothing applies them yet. Status moves are not part of the catalog yet. A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
 
 ## Battle builds
 
