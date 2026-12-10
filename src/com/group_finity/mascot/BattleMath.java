@@ -126,13 +126,15 @@ public final class BattleMath
         effect *= BattleData.abilities().resist(defender.ability(), move.type());
         // Level 50: floor(2 * 50 / 5 + 2) = 22.
         int attack = move.special() ? attacker.specialAttack() : attacker.attack();
-        int defense = move.special() ? defender.specialDefense() : defender.defense();
+        long now = System.nanoTime();
+        int defense = (int) Math.max(1, Math.round((move.special() ? defender.specialDefense() : defender.defense())
+            * BattleField.SHARED.defenseScale(defender.type(), defender.secondaryType(), now)));
         int power = BattleData.abilities().adjustedPower(attacker.ability(), move.power());
         int base = 22 * power * attack / defense / 50 + 2;
         double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType()))
             ? BattleData.abilities().stab(attacker.ability()) : 1;
         double spread = MIN_ROLL + (1 - MIN_ROLL) * Math.max(0, Math.min(1, roll));
-        return Math.max(1, (int) Math.floor(base * stab * effect * spread));
+        return Math.max(1, (int) Math.floor(base * stab * effect * spread * BattleField.SHARED.damageScale(move.type(), now)));
     }
 
     /** Whether the defender's ability stops this move from doing damage. */

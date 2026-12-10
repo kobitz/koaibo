@@ -31,10 +31,10 @@ public final class BattleStatusTest
         assert status.inflict("burn", List.of("Grass", ""), 0) && status.major() == BattleStatus.Major.BURN;
         assert !status.inflict("poison", List.of("Grass", ""), 0) : "a second major status must not replace the first";
 
-        // Burn takes 6% every 3 seconds and halves Attack.
+        // Burn takes 6% every 6 seconds (one turn) and halves Attack.
         assert status.tick(S, () -> 0) == 0;
-        assert status.tick(3 * S, () -> 0) == BattleStatus.BURN_PERCENT;
-        assert status.tick(4 * S, () -> 0) == 0 && status.tick(6 * S, () -> 0) == BattleStatus.BURN_PERCENT;
+        assert status.tick(6 * S, () -> 0) == BattleStatus.BURN_PERCENT;
+        assert status.tick(8 * S, () -> 0) == 0 && status.tick(12 * S, () -> 0) == BattleStatus.BURN_PERCENT;
         var base = new BattleMath.Stats(100, 80, "Normal", 90, 70, 60, "", "");
         var burned = status.apply(base);
         assert burned.attack() == 50 && burned.specialAttack() == 90 && burned.defense() == 80;
@@ -62,7 +62,7 @@ public final class BattleStatusTest
         // Poison is heavier than burn.
         var poison = new BattleStatus();
         poison.inflict("poison", List.of("Normal", ""), 0);
-        assert poison.tick(3 * S, () -> 0) == BattleStatus.POISON_PERCENT;
+        assert poison.tick(6 * S, () -> 0) == BattleStatus.POISON_PERCENT;
 
         // Freeze: cannot act, thaws by chance each second or from a Fire hit.
         var frozen = new BattleStatus();
@@ -116,12 +116,12 @@ public final class BattleStatusTest
         assert heals.get(1).describe().equals("50% chance to restore 25% of the damage dealt as HP");
         assert !MoveEffect.valid("heal") && !MoveEffect.valid("atk+7");
 
-        // Protect shields for 2 seconds and does not stack with other conditions.
+        // Protect shields for 6 seconds and does not stack with other conditions.
         var shield = new BattleStatus();
         assert !shield.protecting(0) && shield.inflict("protect", List.of(), 0);
-        assert shield.protecting(S) && !shield.protecting(3 * S) && !shield.snapshot(S).empty() && shield.snapshot(3 * S).empty();
+        assert shield.protecting(S) && !shield.protecting(7 * S) && !shield.snapshot(S).empty() && shield.snapshot(7 * S).empty();
         assert shield.snapshot(S).protecting();
-        assert MoveEffect.parse("self.protect").get(0).describe().equals("Protect the user from every move for 2 seconds");
+        assert MoveEffect.parse("self.protect").get(0).describe().equals("Protect the user from every move for 6 seconds");
         var protectedModel = com.group_finity.mascot.effect.StatusBadge.Model.of("NONE", false, false, true, List.of(0, 0, 0, 0, 0, 0));
         assert protectedModel.tags().equals(List.of("PROTECT"));
 

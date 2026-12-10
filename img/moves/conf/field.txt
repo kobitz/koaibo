@@ -1,0 +1,23 @@
+# Weather and terrain. Read at startup (restart to apply edits). One line per field effect:
+#   <Name> | weather or terrain | key: value | ...
+# Only one weather and one terrain run at a time; a new one replaces the old one of the same kind.
+# The effect name with letters only and lowercased (Rain, Electric Terrain -> electricterrain) is what a move
+# uses in effect=, for example effect=self.rain.
+# Keys:
+#   seconds: how long it lasts (default 30)
+#   color: #RRGGBB tint used by the overlay
+#   visual: rain, sun, sand, snow (weather drawn on the desktop) or none; terrain tints the taskbar
+#   boost: <Type> <percent>, ...   damage dealt by moves of that type is scaled (150 = +50%, 50 = halved)
+#   defend: <Type> <percent>, ...  Defense and Sp. Def of a mascot of that type are scaled
+#   chip: <percent> [exempt types]  every 6 s (one turn) each mascot loses this % of max HP unless it has an exempt type
+#   heal: <percent>                every 6 s each mascot recovers this % of max HP
+#   block: <statuses or all>       these new status conditions cannot be inflicted (burn paralysis poison freeze sleep)
+#   text: description shown in the Build window
+Rain             | weather | seconds: 30 | color: #3A6FB0 | visual: rain | boost: Water 150, Fire 50 | text: Water moves hit 50% harder and Fire moves are halved.
+Sun              | weather | seconds: 30 | color: #F0B030 | visual: sun  | boost: Fire 150, Water 50 | block: freeze | text: Fire moves hit 50% harder, Water moves are halved and nothing can be frozen.
+Sandstorm        | weather | seconds: 30 | color: #C2A060 | visual: sand | chip: 6 Rock Ground Steel | text: Every 6 s all mascots except Rock, Ground and Steel lose 6% HP.
+Snow             | weather | seconds: 30 | color: #CFE8F5 | visual: snow | defend: Ice 150 | text: Ice mascots have 50% more Defense and Sp. Def.
+Electric Terrain | terrain | seconds: 30 | color: #F5D030 | boost: Electric 130 | block: sleep | text: Electric moves hit 30% harder and nothing can fall asleep.
+Grassy Terrain   | terrain | seconds: 30 | color: #5DBB4A | boost: Grass 130 | heal: 6 | text: Grass moves hit 30% harder and every mascot heals 6% HP every 6 s.
+Misty Terrain    | terrain | seconds: 30 | color: #F29AC8 | boost: Dragon 50 | block: all | text: Dragon moves are halved and no new status conditions can be inflicted.
+Psychic Terrain  | terrain | seconds: 30 | color: #E0609A | boost: Psychic 130 | text: Psychic moves hit 30% harder.

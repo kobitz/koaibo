@@ -25,7 +25,7 @@ final class BattleStatus
     }
 
     static final long SECOND = 1_000_000_000L;
-    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, PROTECT = 2 * SECOND, FLINCH = 3 * SECOND / 2;
+    static final long TICK = 6 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, PROTECT = 6 * SECOND, FLINCH = 3 * SECOND / 2;
     static final int BURN_PERCENT = 6, POISON_PERCENT = 12, FULL_PARALYSIS = 25, THAW_CHANCE = 20, CONFUSED_HITS_SELF = 33;
     static final int CONFUSION_POWER = 40;
 

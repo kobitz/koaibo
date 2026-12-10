@@ -25,6 +25,8 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
     /** True for the {@code contact} marker on moves that touch the target, which abilities like Static react to. */
     public boolean isContact() { return kind.equals("contact"); }
 
+    public boolean isField() { return BattleData.field().has(kind); }
+
     public boolean isStat() { return STATS.contains(kind); }
 
     /** Valid effects in the text. Anything unreadable is left out, see {@link #valid(String)}. */
@@ -54,6 +56,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         String kind = m.group(2);
         int chance = m.group(4) == null ? 100 : Integer.parseInt(m.group(4));
         if (chance < 1 || chance > 100) return null;
+        if (m.group(3) == null && chance == 100 && BattleData.field().has(kind)) return new MoveEffect(kind, 0, 100, true);
         if (chance == 100 && m.group(1) == null)
         {
             String value = m.group(3);
@@ -98,6 +101,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         if (kind.equals("multihit")) return "Hits 2–5 times";
         if (kind.equals("hits")) return "Hits " + delta + " times";
         if (kind.equals("recoil")) return "User takes 1/" + delta + " of damage dealt as recoil";
+        if (BattleData.field().has(kind)) return "Brings " + BattleData.field().get(kind).name() + " for " + BattleData.field().get(kind).seconds() + " seconds";
         String who = self ? "the user" : "the target";
         String chanceText = chance >= 100 ? "" : chance + "% chance to ";
         if (isStat())
@@ -110,7 +114,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
             return capitalize(chanceText + "restore " + delta + (kind.equals("heal") ? "% of " + who + "'s max HP" : "% of the damage dealt as HP"));
         String text = switch (kind)
         {
-            case "protect" -> "protect " + who + " from every move for 2 seconds";
+            case "protect" -> "protect " + who + " from every move for 6 seconds";
             case "cure" -> "cure " + who + " of burn, poison, paralysis, freeze and sleep";
             case "sleep" -> "put " + who + " to sleep";
             case "burn" -> "burn " + who;

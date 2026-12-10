@@ -1,0 +1,88 @@
+package com.group_finity.mascot;
+
+import java.awt.Rectangle;
+import java.awt.Insets;
+import java.awt.image.BufferedImage;
+import com.group_finity.mascot.effect.FieldOverlay;
+import com.group_finity.mascot.effect.FieldPainter;
+
+public class BattleFieldTest
+{
+    private static final long S = 1_000_000_000L;
+
+    public static void main(String[] args)
+    {
+        FieldBook book = BattleData.field();
+        assert book.all().size() == 8 : "all eight shipped fields parse";
+        assert book.get("rain").weather() && !book.get("electricterrain").weather();
+        assert book.get("sandstorm").chip().percent() == 6 && book.get("sandstorm").chip().exempt().contains("Rock");
+        assert FieldBook.keyOf("Electric Terrain").equals("electricterrain");
+        assert FieldBook.parse("Bad | sky | seconds: 5").all().isEmpty();
+
+        // Moves reference them as effects.
+        var effect = MoveEffect.parse("self.rain").get(0);
+        assert effect.isField() && effect.describe().startsWith("Brings Rain for 30 seconds");
+        assert MoveEffect.valid("self.mistyterrain") && !MoveEffect.valid("self.hurricane");
+
+        BattleField field = new BattleField(book);
+        assert field.idle(0) && field.damageScale("Water", 0) == 1;
+        assert field.set("rain", 0) && !field.set("nonsense", 0);
+        assert field.damageScale("Water", 10 * S) == 1.5 && field.damageScale("Fire", 10 * S) == 0.5;
+        assert field.damageScale("Water", 30 * S) == 1 && field.idle(30 * S) : "expires after 30 seconds";
+
+        // Replacement within a slot, coexistence across slots.
+        field.set("rain", 0);
+        field.set("sun", 5 * S);
+        assert field.damageScale("Fire", 6 * S) == 1.5 && field.weather(6 * S).field().key().equals("sun");
+        field.set("electricterrain", 6 * S);
+        assert field.damageScale("Electric", 7 * S) == 1.3 && field.damageScale("Fire", 7 * S) == 1.5;
+        assert field.blocks("freeze", 7 * S) && field.blocks("sleep", 7 * S) && !field.blocks("burn", 7 * S);
+        field.set("mistyterrain", 8 * S);
+        assert field.blocks("burn", 9 * S) && field.damageScale("Dragon", 9 * S) == 0.5 && field.damageScale("Electric", 9 * S) == 1;
+
+        // Chip, heal and defense.
+        field.clear();
+        field.set("sandstorm", 0);
+        assert field.chipPercent("Fire", "", S) == 6 && field.chipPercent("Rock", "", S) == 0
+            && field.chipPercent("Fire", "Steel", S) == 0;
+        field.set("snow", 0);
+        assert field.defenseScale("Ice", "", S) == 1.5 && field.defenseScale("Fire", "", S) == 1 && field.chipPercent("Fire", "", S) == 0;
+        field.set("grassyterrain", 0);
+        assert field.healPercent(S) == 6;
+
+        // Damage through the real formula uses the shared field.
+        var attacker = new BattleMath.Stats(100, 100, "Normal");
+        var defender = new BattleMath.Stats(100, 100, "Normal");
+        var water = new BattleMath.Move(80, "Water", 100, true);
+        BattleField.SHARED.clear();
+        int plain = BattleMath.damage(attacker, defender, water, 0, 0.5);
+        BattleField.SHARED.set("rain", System.nanoTime());
+        int rainy = BattleMath.damage(attacker, defender, water, 0, 0.5);
+        BattleField.SHARED.clear();
+        assert rainy > plain && rainy <= plain * 1.5 + 1 : plain + " -> " + rainy;
+
+        // Taskbar strip placement.
+        Rectangle screen = new Rectangle(0, 0, 1920, 1080);
+        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 40, 0)).equals(new Rectangle(0, 1040, 1920, 40));
+        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 60, 0, 0)).equals(new Rectangle(0, 0, 60, 1080));
+        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 0, 0)).equals(new Rectangle(0, 1074, 1920, 6));
+
+        // Painters draw something and never throw.
+        for (String visual : new String[] { "rain", "snow", "sand", "sun", "none" })
+        {
+            BufferedImage image = new BufferedImage(320, 200, BufferedImage.TYPE_INT_ARGB);
+            var g = image.createGraphics();
+            FieldPainter.paintWeather(g, 320, 200, 1234, 0x3A6FB0, visual);
+            g.dispose();
+            boolean any = false;
+            for (int y = 0; y < 200 && !any; y++) for (int x = 0; x < 320 && !any; x++) any = (image.getRGB(x, y) >>> 24) != 0;
+            assert any == !visual.equals("none") : visual;
+        }
+        BufferedImage strip = new BufferedImage(200, 40, BufferedImage.TYPE_INT_ARGB);
+        var g = strip.createGraphics();
+        FieldPainter.paintTerrain(g, 200, 40, 0, 0xF5D030);
+        g.dispose();
+        assert (strip.getRGB(5, 5) >>> 24) >= 70;
+        System.out.println("BattleFieldTest OK");
+    }
+}

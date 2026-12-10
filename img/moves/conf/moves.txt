@@ -12,7 +12,8 @@
 #   Kinds: burn, paralysis, poison, freeze, confusion, flinch, and stat changes like speed-1, atk-1, def-1, spatk-1, spdef-1, accuracy-1,
 #   atk+2. Put self. in front to aim at the user instead of the target (self.def-1:100). The chance defaults to 100.
 #   A Status move has power 0 and only applies its effects. Style orb aims it at a target; style self applies it to the caster.
-#   protect blocks every move aimed at the user for 2 seconds.
+#   protect blocks every move aimed at the user for 6 seconds.
+#   Weather and terrain: self.rain, self.sun, self.sandstorm, self.snow, self.electricterrain, self.grassyterrain, self.mistyterrain, self.psychicterrain (rules in field.txt).
 #   heal+N restores N% of max HP, drain+N restores N% of the damage dealt (use self. for the user), sleep lasts 4 seconds, cure clears a major status (Rest uses it).
 #   hits+2 is exactly two strikes, multihit rolls 2–5 strikes, and recoil+3 costs the user one third of the HP dealt.
 #   Power is per strike. Recoil uses HP actually lost, including when the target faints.
@@ -515,3 +516,12 @@ Strange Steam | Fairy | Special | 90 | 95 | orb | effect=confusion:20
 Light of Ruin | Fairy | Special | 140 | 90 | orb | effect=recoil+2
 Springtide Storm | Fairy | Special | 100 | 80 | area | radius=150, effect=atk-1:30
 Baby-Doll Eyes | Fairy | Status | 0 | 100 | orb | effect=atk-1
+Rain Dance | Water | Status | 0 | 100 | self | effect=self.rain
+Sunny Day | Fire | Status | 0 | 100 | self | effect=self.sun
+Sandstorm | Rock | Status | 0 | 100 | self | effect=self.sandstorm
+Snowscape | Ice | Status | 0 | 100 | self | effect=self.snow
+Hail | Ice | Status | 0 | 100 | self | effect=self.snow
+Electric Terrain | Electric | Status | 0 | 100 | self | effect=self.electricterrain
+Grassy Terrain | Grass | Status | 0 | 100 | self | effect=self.grassyterrain
+Misty Terrain | Fairy | Status | 0 | 100 | self | effect=self.mistyterrain
+Psychic Terrain | Psychic | Status | 0 | 100 | self | effect=self.psychicterrain

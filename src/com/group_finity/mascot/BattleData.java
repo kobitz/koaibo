@@ -19,6 +19,7 @@ public final class BattleData
     private static volatile TypeChart chart;
     private static volatile AbilityBook abilities;
     private static volatile BattleRoster roster;
+    private static volatile FieldBook field;
 
     private BattleData() { }
 
@@ -36,6 +37,13 @@ public final class BattleData
         return loaded;
     }
 
+    public static FieldBook field()
+    {
+        FieldBook loaded = field;
+        if (loaded == null) loaded = field = FieldBook.parse(read("field.txt"));
+        return loaded;
+    }
+
     public static BattleRoster roster()
     {
         BattleRoster loaded = roster;
@@ -49,6 +57,7 @@ public final class BattleData
         chart = null;
         abilities = null;
         roster = null;
+        field = null;
     }
 
     static String read(String file)

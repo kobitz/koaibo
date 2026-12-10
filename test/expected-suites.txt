@@ -59,3 +59,4 @@ com.group_finity.mascot.MoveCatalogTest
 com.group_finity.mascot.BattleStatusTest
 com.group_finity.mascot.StatusBadgeTest
 com.group_finity.mascot.AbilityEffectsTest
+com.group_finity.mascot.BattleFieldTest

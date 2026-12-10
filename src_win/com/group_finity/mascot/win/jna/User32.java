@@ -98,4 +98,11 @@ public interface User32 extends StdCallLibrary{
 
     Pointer MonitorFromPoint( POINT.ByValue pt, int dwFlags );
     boolean GetMonitorInfoW( Pointer hMonitor, MONITORINFO lpmi );
+
+    /** Desktop-layer lookup used by the weather overlay. Window class names are wide strings. */
+    Pointer FindWindowW(com.sun.jna.WString lpClassName, com.sun.jna.WString lpWindowName);
+    Pointer FindWindowExW(Pointer hwndParent, Pointer hwndChildAfter, com.sun.jna.WString lpszClass, com.sun.jna.WString lpszWindow);
+    Pointer SendMessageTimeoutW(Pointer hWnd, int msg, Pointer wParam, Pointer lParam, int flags, int timeout, Pointer result);
+    Pointer SetParent(Pointer hWndChild, Pointer hWndNewParent);
+    boolean SetWindowPos(Pointer hWnd, Pointer hWndInsertAfter, int x, int y, int cx, int cy, int flags);
 }

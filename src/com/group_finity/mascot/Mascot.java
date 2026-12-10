@@ -2292,17 +2292,22 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     void receiveEffect(MoveEffect effect, int damageDealt)
     {
         long now = System.nanoTime();
-        if (effect.kind().equals("heal")) health.heal(effect.delta());
+        if (effect.isField())
+        {
+            if (BattleField.SHARED.set(effect.kind(), now)) com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
+        }
+        else if (effect.kind().equals("heal")) health.heal(effect.delta());
         else if (effect.kind().equals("drain")) { if (damageDealt > 0) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100)); }
         else if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
         else {
             var stats = battleStats();
+            if (!effect.kind().equals("cure") && !effect.kind().equals("protect") && BattleField.SHARED.blocks(effect.kind(), now)) return;
             if (BattleData.abilities().statusImmune(stats.ability(), effect.kind())) return;
             battleStatus.inflict(effect.kind(), java.util.List.of(stats.type(), stats.secondaryType()), now);
         }
     }
 
-    private long abilityTickAt;
+    private long abilityTickAt, fieldTickAt;
     private double speedCarryX, speedCarryY;
 
     /**
@@ -2337,6 +2342,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
             takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
+        if (fieldTickAt == 0) fieldTickAt = now + FieldBook.CHIP_SECONDS * BattleStatus.SECOND;
+        else if (now >= fieldTickAt)
+        {
+            fieldTickAt = now + FieldBook.CHIP_SECONDS * BattleStatus.SECOND;
+            if (!isFainted() && !isMoveFainted() && !isDisposed() && !BattleField.SHARED.idle(now))
+            {
+                var stats = battleStats();
+                int chip = BattleField.SHARED.chipPercent(stats.type(), stats.secondaryType(), now);
+                if (chip > 0) takeMoveHit(Math.max(1, health.snapshot().maximum() * chip / 100));
+                int heal = BattleField.SHARED.healPercent(now);
+                if (heal > 0) health.heal(heal);
+            }
+        }
         var every = BattleData.abilities().every(battleStats().ability());
         if (every != null && !isFainted() && !isMoveFainted() && !isDisposed()) {
             if (abilityTickAt == 0) abilityTickAt = now + every.seconds() * BattleStatus.SECOND;

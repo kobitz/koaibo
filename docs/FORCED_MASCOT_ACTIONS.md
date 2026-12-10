@@ -92,8 +92,8 @@ A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a be
 
 | Effect | What it does |
 |---|---|
-| `burn` | Loses 6% of max HP every 3 seconds and does half physical damage. Fire types cannot burn. |
-| `poison` | Loses 12% of max HP every 3 seconds. Poison and Steel types cannot be poisoned. |
+| `burn` | Loses 6% of max HP every 6 seconds and does half physical damage. Fire types cannot burn. |
+| `poison` | Loses 12% of max HP every 6 seconds. Poison and Steel types cannot be poisoned. |
 | `paralysis` | Half Speed, and 25% of move attempts fail. Electric types cannot be paralyzed. |
 | `freeze` | Cannot use moves. Thaws 20% of the time each second, or at once when hit by a Fire move. Ice types cannot freeze. |
 | `sleep` | Cannot use moves for 4 seconds, then wakes by itself. A damaging hit does not wake it. |
@@ -104,7 +104,7 @@ A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a be
 | `hits+N` | Hits a fixed number of times from 2 to 10. Power is the power of each strike. |
 | `multihit` | Hits 2–5 times, with probabilities of 35%, 35%, 15% and 15%. |
 | `recoil+N` | The caster loses 1/N of the HP the target actually lost, rounded to the nearest HP with a minimum of 1 on a damaging hit. |
-| `protect` | With `self.`: every move aimed at the user fails for 2 seconds (a blue PROTECT tag shows). Burn and poison still tick. |
+| `protect` | With `self.`: every move aimed at the user fails for 6 seconds (a blue PROTECT tag shows). Burn and poison still tick. |
 | `cure` | Clears a major status. Rest is `self.cure/self.heal+100/self.sleep`. |
 | `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
 
@@ -117,6 +117,14 @@ In `abilities.txt`, `recoil: immune` prevents the caster from taking move recoil
 A mascot has one major status at a time (burn, poison, paralysis, freeze, sleep), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
 
 While a mascot has a status, a stage change or has taken damage it shows a small badge on its top-left corner. A health bar sits on top (green above half, yellow above a fifth, red below) and shows whenever the mascot is hurt, even with no status. Under it: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake, grey-blue Z), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
+
+## Weather and terrain
+
+Time rule: 1 turn = 6 seconds, so a 30 second field lasts 5 turns, burn and poison tick every 6 seconds and Protect lasts 6 seconds.
+
+`img/moves/conf/field.txt` (header documents every key) defines the weather (`Rain`, `Sun`, `Sandstorm`, `Snow`) and terrain (`Electric`, `Grassy`, `Misty`, `Psychic`). A move starts one with `effect=self.<name>`, where the name is the effect name lowercased with letters only (`self.rain`, `self.electricterrain`). Only one weather and one terrain are active; a new one replaces the old of the same kind, and everything is global. Rules: `boost` scales damage by move type, `defend` scales Defense by the defender's type, `chip` and `heal` apply every 6 seconds, `block` stops new status conditions.
+
+The terrain tints the taskbar strip of every monitor (screen bounds minus screen insets; a thin bottom strip when the taskbar auto-hides). Weather is drawn in a window parented to the desktop wallpaper layer, so it sits behind app windows and desktop icons and shows mostly when everything is minimized. Windows only; if the desktop layer cannot be found a warning is logged once and weather is not drawn.
 
 ## Battle builds
 
