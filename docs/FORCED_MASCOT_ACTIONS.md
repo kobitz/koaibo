@@ -88,13 +88,19 @@ A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a be
 | `poison` | Loses 12% of max HP every 3 seconds. Poison and Steel types cannot be poisoned. |
 | `paralysis` | Half Speed, and 25% of move attempts fail. Electric types cannot be paralyzed. |
 | `freeze` | Cannot use moves. Thaws 20% of the time each second, or at once when hit by a Fire move. Ice types cannot freeze. |
+| `sleep` | Cannot use moves for 4 seconds, then wakes by itself. A damaging hit does not wake it. |
 | `confusion` | Lasts 5 seconds. A third of move attempts hurt the user instead (40 power, no type). |
 | `flinch` | Loses the next move attempt within 1.5 seconds. |
+| `heal+N` | Restores N% of max HP. With `self.` it is the user (Recover is `self.heal+50`). |
+| `drain+N` | Restores N% of the damage the move dealt, to the user with `self.` (Giga Drain is `self.drain+50`). |
+| `cure` | Clears a major status. Rest is `self.cure/self.heal+100/self.sleep`. |
 | `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
 
-A mascot has one major status at a time (burn, poison, paralysis, freeze), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
+**Speed changes how fast the mascot moves.** Its Speed stage multiplies how far it travels each tick: +2 is double, +4 triple, +6 quadruple, and -2 is half down to a quarter at -6. Paralysis halves it again. Dragging, falling, being thrown or carried and spawned move effects are not affected. The extra distance is added after the behavior moves, so a fast mascot can stop a few pixels past an edge it would normally turn at.
 
-While a mascot has a status or a stage change it shows a small badge on its top-left corner: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
+A mascot has one major status at a time (burn, poison, paralysis, freeze, sleep), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
+
+While a mascot has a status or a stage change it shows a small badge on its top-left corner: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake, grey-blue Z), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
 
 ## Battle builds
 

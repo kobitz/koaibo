@@ -12,9 +12,9 @@ import java.util.function.DoubleSupplier;
  */
 final class BattleStatus
 {
-    enum Major { NONE, BURN, PARALYSIS, POISON, FREEZE }
+    enum Major { NONE, BURN, PARALYSIS, POISON, FREEZE, SLEEP }
 
-    enum Attempt { ACT, PARALYSED, FROZEN, FLINCHED, CONFUSED }
+    enum Attempt { ACT, PARALYSED, FROZEN, ASLEEP, FLINCHED, CONFUSED }
 
     record Snapshot(Major major, boolean confused, boolean flinched, List<Integer> stages)
     {
@@ -25,12 +25,12 @@ final class BattleStatus
     }
 
     static final long SECOND = 1_000_000_000L;
-    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, FLINCH = 3 * SECOND / 2;
+    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, FLINCH = 3 * SECOND / 2;
     static final int BURN_PERCENT = 6, POISON_PERCENT = 12, FULL_PARALYSIS = 25, THAW_CHANCE = 20, CONFUSED_HITS_SELF = 33;
     static final int CONFUSION_POWER = 40;
 
     private Major major = Major.NONE;
-    private long nextTick, nextThaw, confusedUntil, flinchedUntil;
+    private long nextTick, nextThaw, wakeAt, confusedUntil, flinchedUntil;
     private final int[] stages = new int[MoveEffect.STATS.size()];
 
     synchronized Major major() { return major; }
@@ -66,14 +66,18 @@ final class BattleStatus
                 if (confusedUntil > now) return false;
                 confusedUntil = now + CONFUSION;
                 return true;
+            case "cure":
+                major = Major.NONE;
+                return true;
             case "flinch":
                 flinchedUntil = now + FLINCH;
                 return true;
-            case "burn", "paralysis", "poison", "freeze":
+            case "burn", "paralysis", "poison", "freeze", "sleep":
                 if (major != Major.NONE || immune(kind, defenderTypes)) return false;
                 major = Major.valueOf(kind.toUpperCase(Locale.ROOT));
                 nextTick = now + TICK;
                 nextThaw = now + THAW_CHECK;
+                wakeAt = now + SLEEP;
                 return true;
             default:
                 return false;
@@ -103,6 +107,12 @@ final class BattleStatus
 
     synchronized double accuracyMultiplier() { return accuracyMultiplier(stage("accuracy")); }
 
+    /** How fast the mascot moves: its Speed stage (+2 is double, -2 half, +6 quadruple) halved by paralysis. */
+    synchronized double speedMultiplier()
+    {
+        return stageMultiplier(stage("speed")) * (major == Major.PARALYSIS ? .5 : 1);
+    }
+
     /** Battle stats with stages applied, burn halving Attack and paralysis halving Speed. */
     synchronized BattleMath.Stats apply(BattleMath.Stats base)
     {
@@ -118,6 +128,7 @@ final class BattleStatus
     synchronized Attempt attempt(long now, DoubleSupplier random)
     {
         if (major == Major.FREEZE) return Attempt.FROZEN;
+        if (major == Major.SLEEP) return now >= wakeAt ? wake() : Attempt.ASLEEP;
         if (flinchedUntil > now)
         {
             flinchedUntil = 0;
@@ -128,10 +139,21 @@ final class BattleStatus
         return Attempt.ACT;
     }
 
+    private Attempt wake()
+    {
+        major = Major.NONE;
+        return Attempt.ACT;
+    }
+
     /** Percent of maximum HP lost to burn or poison since the last call, and the thaw check for freeze. */
     synchronized int tick(long now, DoubleSupplier random)
     {
         if (major == Major.NONE) return 0;
+        if (major == Major.SLEEP)
+        {
+            if (now >= wakeAt) major = Major.NONE;
+            return 0;
+        }
         if (major == Major.FREEZE)
         {
             if (now >= nextThaw)

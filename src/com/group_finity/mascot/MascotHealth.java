@@ -40,6 +40,12 @@ final class MascotHealth
         if (damage < maximum) damage = Math.max(0, damage - Math.max(1, maximum * Math.max(0, Math.min(100, percent)) / 100));
     }
 
+    /** Heals this many points, never past full. */
+    synchronized void healPoints(int points)
+    {
+        damage = Math.max(0, damage - Math.max(0, points));
+    }
+
     synchronized boolean setMaximum(int maximum)
     {
         this.maximum = maximum;

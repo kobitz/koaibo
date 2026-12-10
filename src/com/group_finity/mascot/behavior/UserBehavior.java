@@ -102,6 +102,12 @@ public class UserBehavior implements Behavior
         return this.action;
     }
 
+    /** True while this is the falling, dragged or thrown behavior, where movement is physics or the mouse, not walking. */
+    public boolean isFreeFall( )
+    {
+        return BEHAVIOURNAME_FALL.equals( name ) || BEHAVIOURNAME_DRAGGED.equals( name ) || BEHAVIOURNAME_THROWN.equals( name );
+    }
+
     public String getName( )
     {
         return this.name;

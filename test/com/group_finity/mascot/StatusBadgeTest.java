@@ -22,7 +22,7 @@ public final class StatusBadgeTest
         assert (image.getRGB(2, pillY) >>> 24) > 0 && ((image.getRGB(2, pillY) >> 8) & 255) > ((image.getRGB(2, pillY) >> 16) & 255) : "boost pill is green";
         int dropY = pillY + StatusBadge.PILL_H + StatusBadge.GAP;
         assert ((image.getRGB(2, dropY) >> 16) & 255) > ((image.getRGB(2, dropY) >> 8) & 255) : "drop pill is red";
-        for (String major : List.of("BURN", "POISON", "FREEZE", "PARALYSIS"))
+        for (String major : List.of("BURN", "POISON", "FREEZE", "PARALYSIS", "SLEEP"))
         {
             var img = StatusBadge.render(StatusBadge.Model.of(major, false, false, List.of(0, 0, 0, 0, 0, 0)));
             assert img.getHeight() == StatusBadge.SQUARE + StatusBadge.GAP : major;

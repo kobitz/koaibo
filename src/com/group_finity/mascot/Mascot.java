@@ -1273,6 +1273,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     sitTickAcc = 0;
                     recordStat( com.group_finity.mascot.assistant.MascotStats.SAT, 1 );
                 }
+                applySpeedStage( tickStartX, tickStartY );
                 lastDeltaX = anchor.x - tickStartX;
                 lastDeltaY = anchor.y - tickStartY;
 
@@ -2239,14 +2240,42 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     BattleMath.Stats stagedStats() { return battleOwner().battleStatus.apply(battleStats()); }
 
     /** Applies one move effect to this mascot: a status condition if its types allow it, or a stat stage change. */
-    void receiveEffect(MoveEffect effect)
+    void receiveEffect(MoveEffect effect, int damageDealt)
     {
         long now = System.nanoTime();
-        if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
+        if (effect.kind().equals("heal")) health.heal(effect.delta());
+        else if (effect.kind().equals("drain")) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100));
+        else if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
         else {
             var stats = battleStats();
             battleStatus.inflict(effect.kind(), java.util.List.of(stats.type(), stats.secondaryType()), now);
         }
+    }
+
+    private double speedCarryX, speedCarryY;
+
+    /**
+     * Makes movement follow the Speed stage: after the behavior has moved the mascot this tick, adds or takes
+     * back the difference so +2 walks twice as far and -2 half as far. Dragging, being carried, falling and
+     * a thrown mascot are left alone, and so is a spawned move effect.
+     */
+    private void applySpeedStage( final int tickStartX, final int tickStartY )
+    {
+        double multiplier = ownerId < 0 ? battleStatus.speedMultiplier() : 1;
+        if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
+            || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
+        {
+            speedCarryX = speedCarryY = 0;
+            return;
+        }
+        int dx = anchor.x - tickStartX, dy = anchor.y - tickStartY;
+        if( dx == 0 && dy == 0 ) return;
+        speedCarryX += dx * ( multiplier - 1 );
+        speedCarryY += dy * ( multiplier - 1 );
+        int extraX = (int) speedCarryX, extraY = (int) speedCarryY;
+        speedCarryX -= extraX;
+        speedCarryY -= extraY;
+        if( extraX != 0 || extraY != 0 ) setAnchorXY( anchor.x + extraX, anchor.y + extraY );
     }
 
     /** Burn and poison damage, thawing and the on-screen badge. Runs once per tick. */
@@ -3421,7 +3450,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (moves == null || !moves.hasBehavior(move.name())) return;
             var shared = moves.getMoveParams(move.name());
             if ("true".equalsIgnoreCase(shared.getOrDefault("ForceSelf", ""))) {
-                ForcedInteractions.applyEffects(this, this, MoveEffect.parse(shared.getOrDefault("ForceEffects", "")), false);
+                ForcedInteractions.applyEffects(this, this, MoveEffect.parse(shared.getOrDefault("ForceEffects", "")), false, 0);
                 return;
             }
             if (!config.hasBehavior("CastMove")) {

@@ -66,6 +66,7 @@ public final class StatusBadge {
             case "BURN" -> new Color(0xE8502A);
             case "POISON" -> new Color(0x9B4FC0);
             case "FREEZE" -> new Color(0x62C8E8);
+            case "SLEEP" -> new Color(0x7C8FB8);
             default -> new Color(0x888888);
         };
     }
@@ -131,6 +132,12 @@ public final class StatusBadge {
                 Path2D drop = new Path2D.Float();
                 drop.moveTo(11, 3); drop.curveTo(17, 10, 17, 17, 11, 18); drop.curveTo(5, 17, 5, 10, 11, 3); drop.closePath();
                 g.fill(drop);
+            }
+            case "SLEEP" -> {
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+                g.drawString("Z", 6, 17);
+                g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
+                g.drawString("z", 14, 11);
             }
             case "FREEZE" -> {
                 g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

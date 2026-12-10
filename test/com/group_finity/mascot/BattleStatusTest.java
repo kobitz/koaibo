@@ -81,6 +81,41 @@ public final class BattleStatusTest
         assert volatile_.attempt(S, () -> 0.1) == BattleStatus.Attempt.CONFUSED && volatile_.attempt(S, () -> 0.9) == BattleStatus.Attempt.ACT;
         assert volatile_.attempt(6 * S, () -> 0.1) == BattleStatus.Attempt.ACT && !volatile_.confused(6 * S);
 
+        // Speed: stage 2 doubles, 4 triples, 6 quadruples, -2 halves; paralysis halves again.
+        var speed = new BattleStatus();
+        assert speed.speedMultiplier() == 1;
+        speed.changeStage("speed", 2);
+        assert speed.speedMultiplier() == 2;
+        speed.changeStage("speed", 2);
+        assert speed.speedMultiplier() == 3;
+        speed.changeStage("speed", 9);
+        assert speed.speedMultiplier() == 4;
+        speed.clear();
+        speed.changeStage("speed", -2);
+        assert speed.speedMultiplier() == .5;
+        speed.inflict("paralysis", List.of("Normal", ""), 0);
+        assert speed.speedMultiplier() == .25;
+
+        // Sleep: cannot act for 4 seconds, wakes by itself, and cure clears a major status.
+        var sleeper = new BattleStatus();
+        assert sleeper.inflict("sleep", List.of("Normal", ""), 0);
+        assert sleeper.attempt(S, () -> 0.9) == BattleStatus.Attempt.ASLEEP && !sleeper.inflict("burn", List.of("Normal", ""), S);
+        assert sleeper.tick(2 * S, () -> 0) == 0 && sleeper.major() == BattleStatus.Major.SLEEP;
+        assert sleeper.attempt(5 * S, () -> 0.9) == BattleStatus.Attempt.ACT && sleeper.major() == BattleStatus.Major.NONE;
+        sleeper.inflict("burn", List.of("Normal", ""), 0);
+        assert sleeper.inflict("cure", List.of(), 0) && sleeper.major() == BattleStatus.Major.NONE;
+        var napper = new BattleStatus();
+        napper.inflict("sleep", List.of("Normal", ""), 0);
+        assert napper.tick(5 * S, () -> 0) == 0 && napper.major() == BattleStatus.Major.NONE;
+
+        // Healing and draining effects.
+        var heals = MoveEffect.parse("self.heal+50/self.drain+25:50/heal+101/drain-5/self.cure/sleep:75");
+        assert heals.size() == 4 : heals;
+        assert heals.get(0).equals(new MoveEffect("heal", 50, 100, true)) && heals.get(1).equals(new MoveEffect("drain", 25, 50, true));
+        assert heals.get(0).describe().equals("Restore 50% of the user's max HP");
+        assert heals.get(1).describe().equals("50% chance to restore 25% of the damage dealt as HP");
+        assert !MoveEffect.valid("heal") && !MoveEffect.valid("atk+7");
+
         // Move records carry effects and Status.
         var thunderWave = new BattleMath.Move(0, "Electric", 90, false, MoveEffect.parse("paralysis"), true);
         assert !thunderWave.flat() && thunderWave.effects().size() == 1;

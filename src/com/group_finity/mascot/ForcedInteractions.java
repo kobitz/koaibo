@@ -301,11 +301,12 @@ public final class ForcedInteractions
         applyDamage(target, roll.amount(), menuCast);
         if (!roll.landed() || target.isDisposed()) return;
         if (roll.amount() > 0 && move.type().equalsIgnoreCase("Fire")) target.battleStatus().thaw();
-        if (!target.isFainted()) applyEffects(actor, target, move.effects(), true);
+        if (!target.isFainted() || move.effects().stream().anyMatch(MoveEffect::self))
+            applyEffects(actor, target, move.effects(), true, roll.amount());
     }
 
     /** Rolls each effect's chance, then applies it to the target or, for a {@code self.} effect, to the caster. */
-    static void applyEffects(Mascot actor, Mascot target, java.util.List<MoveEffect> effects, boolean rollChance)
+    static void applyEffects(Mascot actor, Mascot target, java.util.List<MoveEffect> effects, boolean rollChance, int damageDealt)
     {
         var random = java.util.concurrent.ThreadLocalRandom.current();
         for (MoveEffect effect : effects)
@@ -313,7 +314,7 @@ public final class ForcedInteractions
             if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
             Mascot subject = effect.self() ? actor.battleOwner() : target;
             if (subject.isDisposed() || subject.isFainted()) continue;
-            subject.receiveEffect(effect);
+            subject.receiveEffect(effect, damageDealt);
         }
     }
 
