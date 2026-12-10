@@ -16,21 +16,21 @@ final class BattleStatus
 
     enum Attempt { ACT, PARALYSED, FROZEN, ASLEEP, FLINCHED, CONFUSED }
 
-    record Snapshot(Major major, boolean confused, boolean flinched, List<Integer> stages)
+    record Snapshot(Major major, boolean confused, boolean flinched, boolean protecting, List<Integer> stages)
     {
         boolean empty()
         {
-            return major == Major.NONE && !confused && !flinched && stages.stream().allMatch(s -> s == 0);
+            return major == Major.NONE && !confused && !flinched && !protecting && stages.stream().allMatch(s -> s == 0);
         }
     }
 
     static final long SECOND = 1_000_000_000L;
-    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, FLINCH = 3 * SECOND / 2;
+    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, PROTECT = 2 * SECOND, FLINCH = 3 * SECOND / 2;
     static final int BURN_PERCENT = 6, POISON_PERCENT = 12, FULL_PARALYSIS = 25, THAW_CHANCE = 20, CONFUSED_HITS_SELF = 33;
     static final int CONFUSION_POWER = 40;
 
     private Major major = Major.NONE;
-    private long nextTick, nextThaw, wakeAt, confusedUntil, flinchedUntil;
+    private long nextTick, nextThaw, wakeAt, protectedUntil, confusedUntil, flinchedUntil;
     private final int[] stages = new int[MoveEffect.STATS.size()];
 
     synchronized Major major() { return major; }
@@ -38,6 +38,9 @@ final class BattleStatus
     synchronized boolean confused(long now) { return confusedUntil > now; }
 
     synchronized boolean flinched(long now) { return flinchedUntil > now; }
+
+    /** True while Protect shields the mascot: every move aimed at it fails. */
+    synchronized boolean protecting(long now) { return protectedUntil > now; }
 
     synchronized int stage(String kind) { return stages[MoveEffect.STATS.indexOf(kind)]; }
 
@@ -65,6 +68,9 @@ final class BattleStatus
             case "confusion":
                 if (confusedUntil > now) return false;
                 confusedUntil = now + CONFUSION;
+                return true;
+            case "protect":
+                protectedUntil = now + PROTECT;
                 return true;
             case "cure":
                 major = Major.NONE;
@@ -179,7 +185,7 @@ final class BattleStatus
     synchronized void clear()
     {
         major = Major.NONE;
-        confusedUntil = flinchedUntil = 0;
+        confusedUntil = flinchedUntil = protectedUntil = 0;
         java.util.Arrays.fill(stages, 0);
     }
 
@@ -187,6 +193,6 @@ final class BattleStatus
     {
         List<Integer> copy = new ArrayList<>();
         for (int stage : stages) copy.add(stage);
-        return new Snapshot(major, confusedUntil > now, flinchedUntil > now, List.copyOf(copy));
+        return new Snapshot(major, confusedUntil > now, flinchedUntil > now, protectedUntil > now, List.copyOf(copy));
     }
 }

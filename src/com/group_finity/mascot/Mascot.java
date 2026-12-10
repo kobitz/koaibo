@@ -2293,7 +2293,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         badgeShown = true;
         statusBadge.offer(com.group_finity.mascot.effect.StatusBadge.Model.of(
-            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.stages()), getBounds());
+            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages()), getBounds());
     }
 
     /** Heal this percent of maximum HP, from an ability that absorbs a move. */

@@ -10,6 +10,7 @@
 #   Kinds: burn, paralysis, poison, freeze, confusion, flinch, and stat changes like speed-1, atk-1, def-1, spatk-1, spdef-1, accuracy-1,
 #   atk+2. Put self. in front to aim at the user instead of the target (self.def-1:100). The chance defaults to 100.
 #   A Status move has power 0 and only applies its effects. Style orb aims it at a target; style self applies it to the caster.
+#   protect blocks every move aimed at the user for 2 seconds.
 #   heal+N restores N% of max HP, drain+N restores N% of the damage dealt (use self. for the user), sleep lasts 4 seconds, cure clears a major status (Rest uses it).
 # Orb sprites come from tools/make_orbs.py using type-colors.txt. Multi-hit, recoil and area moves come later.
 
@@ -225,3 +226,21 @@ Heal Order | Bug | Status | 0 | 100 | self | effect=self.heal+50
 Absorb | Grass | Special | 20 | 100 | orb | effect=self.drain+50
 Mega Drain | Grass | Special | 40 | 100 | orb | effect=self.drain+50
 Horn Leech | Grass | Physical | 75 | 100 | contact | effect=self.drain+50
+
+# More self moves
+Protect | Normal | Status | 0 | 100 | self | effect=self.protect
+Detect | Fighting | Status | 0 | 100 | self | effect=self.protect
+Barrier | Psychic | Status | 0 | 100 | self | effect=self.def+2
+Acid Armor | Poison | Status | 0 | 100 | self | effect=self.def+2
+Cotton Guard | Grass | Status | 0 | 100 | self | effect=self.def+3
+Defense Curl | Normal | Status | 0 | 100 | self | effect=self.def+1
+Withdraw | Water | Status | 0 | 100 | self | effect=self.def+1
+Cosmic Power | Psychic | Status | 0 | 100 | self | effect=self.def+1/self.spdef+1
+Howl | Normal | Status | 0 | 100 | self | effect=self.atk+1
+Hone Claws | Dark | Status | 0 | 100 | self | effect=self.atk+1/self.accuracy+1
+Work Up | Normal | Status | 0 | 100 | self | effect=self.atk+1/self.spatk+1
+Quiver Dance | Bug | Status | 0 | 100 | self | effect=self.spatk+1/self.spdef+1/self.speed+1
+Tail Glow | Bug | Status | 0 | 100 | self | effect=self.spatk+3
+Rock Polish | Rock | Status | 0 | 100 | self | effect=self.speed+2
+Autotomize | Steel | Status | 0 | 100 | self | effect=self.speed+2
+Shell Smash | Normal | Status | 0 | 100 | self | effect=self.atk+2/self.spatk+2/self.speed+2/self.def-1/self.spdef-1

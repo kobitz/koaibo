@@ -35,7 +35,12 @@ public final class StatusBadge {
         public record Pill(String text, boolean boost) { }
 
         public static Model of(String major, boolean confused, boolean flinched, List<Integer> stages) {
+            return of(major, confused, flinched, false, stages);
+        }
+
+        public static Model of(String major, boolean confused, boolean flinched, boolean protecting, List<Integer> stages) {
             List<String> tags = new ArrayList<>();
+            if (protecting) tags.add("PROTECT");
             if (confused) tags.add("CONF");
             if (flinched) tags.add("FLINCH");
             List<Pill> pills = new ArrayList<>();
@@ -91,7 +96,7 @@ public final class StatusBadge {
         int y = 0;
         for (String tag : model.tags()) {
             int w = fm.stringWidth(tag) + 8;
-            pill(g, x, y, w, tag, new Color(0xB07CD8), Color.WHITE);
+            pill(g, x, y, w, tag, tag.equals("PROTECT") ? new Color(0x3F7FD0) : new Color(0xB07CD8), Color.WHITE);
             y += PILL_H + GAP;
         }
         y = model.topHeight() > 0 ? model.topHeight() + GAP : 0;

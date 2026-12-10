@@ -282,6 +282,7 @@ public final class ForcedInteractions
     private static Roll roll(Mascot actor, Mascot target, BattleMath.Move move, int damage)
     {
         if (!canAct(actor) || !canHit(actor, target)) return Roll.NONE;
+        if (target.battleStatus().protecting(System.nanoTime())) return Roll.NONE;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         int accuracy = (int) Math.round(move.accuracy() * actor.battleOwner().battleStatus().accuracyMultiplier());
         if (!BattleMath.hits(accuracy, random.nextDouble())) return Roll.NONE;

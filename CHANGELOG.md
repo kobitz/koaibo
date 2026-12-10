@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Protect and more self moves:** Protect and Detect block every move aimed at the user for 2 seconds, and 15 more self buffs join Swords Dance and Agility (Barrier, Cosmic Power, Quiver Dance, Shell Smash and others).
 - **Self moves skip aiming:** choosing a self-targeted move such as Swords Dance or Recover from the Moves submenu applies it at once instead of asking for a target.
 - **Speed stages move mascots:** a Speed boost or drop now changes how far a mascot travels each tick (+2 double, +4 triple, +6 quadruple, -2 half), and paralysis halves it. New sleep status, Rest, healing moves (Recover, Roost and more) and draining moves (Giga Drain, Absorb and more).
 - **Status effects and stat stages:** moves can burn, poison, paralyze, freeze, confuse, make flinch and raise or lower stats, with the chances from `moves.txt` (Ember burns 10% of the time). A badge on the mascot's top-left corner shows the status as a coloured icon square and each stat stage as a Showdown-style pill. Status moves (Thunder Wave, Swords Dance and 25 more) and self-lowering moves like Close Combat are in.

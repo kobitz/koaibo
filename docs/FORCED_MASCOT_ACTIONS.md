@@ -93,6 +93,7 @@ A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a be
 | `flinch` | Loses the next move attempt within 1.5 seconds. |
 | `heal+N` | Restores N% of max HP. With `self.` it is the user (Recover is `self.heal+50`). |
 | `drain+N` | Restores N% of the damage the move dealt, to the user with `self.` (Giga Drain is `self.drain+50`). |
+| `protect` | With `self.`: every move aimed at the user fails for 2 seconds (a blue PROTECT tag shows). Burn and poison still tick. |
 | `cure` | Clears a major status. Rest is `self.cure/self.heal+100/self.sleep`. |
 | `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
 

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  */
 public record MoveEffect(String kind, int delta, int chance, boolean self)
 {
-    public static final List<String> STATUSES = List.of("burn", "paralysis", "poison", "freeze", "sleep", "cure", "confusion", "flinch");
+    public static final List<String> STATUSES = List.of("burn", "paralysis", "poison", "freeze", "sleep", "cure", "protect", "confusion", "flinch");
     /** {@code heal+N} restores N% of the subject's max HP. {@code drain+N} restores N% of the damage the move dealt. */
     public static final List<String> HEALS = List.of("heal", "drain");
     public static final List<String> STATS = List.of("atk", "def", "spatk", "spdef", "speed", "accuracy");
@@ -92,6 +92,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
             return capitalize(chanceText + "restore " + delta + (kind.equals("heal") ? "% of " + who + "'s max HP" : "% of the damage dealt as HP"));
         String text = switch (kind)
         {
+            case "protect" -> "protect " + who + " from every move for 2 seconds";
             case "cure" -> "cure " + who + " of burn, poison, paralysis, freeze and sleep";
             case "sleep" -> "put " + who + " to sleep";
             case "burn" -> "burn " + who;

@@ -116,6 +116,15 @@ public final class BattleStatusTest
         assert heals.get(1).describe().equals("50% chance to restore 25% of the damage dealt as HP");
         assert !MoveEffect.valid("heal") && !MoveEffect.valid("atk+7");
 
+        // Protect shields for 2 seconds and does not stack with other conditions.
+        var shield = new BattleStatus();
+        assert !shield.protecting(0) && shield.inflict("protect", List.of(), 0);
+        assert shield.protecting(S) && !shield.protecting(3 * S) && !shield.snapshot(S).empty() && shield.snapshot(3 * S).empty();
+        assert shield.snapshot(S).protecting();
+        assert MoveEffect.parse("self.protect").get(0).describe().equals("Protect the user from every move for 2 seconds");
+        var protectedModel = com.group_finity.mascot.effect.StatusBadge.Model.of("NONE", false, false, true, List.of(0, 0, 0, 0, 0, 0));
+        assert protectedModel.tags().equals(List.of("PROTECT"));
+
         // Move records carry effects and Status.
         var thunderWave = new BattleMath.Move(0, "Electric", 90, false, MoveEffect.parse("paralysis"), true);
         assert !thunderWave.flat() && thunderWave.effects().size() == 1;
