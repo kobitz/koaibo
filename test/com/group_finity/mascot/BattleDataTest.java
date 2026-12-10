@@ -56,15 +56,15 @@ public final class BattleDataTest
 
         var list = BattleData.roster();
         assert list.find("Paimon").type().equals("Fairy") && list.find("Paimon").secondaryType().equals("Flying");
-        for (String set : new String[] { "Mosscreep", "Mosscreeps", "Mossfly", "Mossflies" })
+        for (String set : new String[] { "Mosscreep (Orange)", "Mosscreep (White)", "Mossfly (Orange)", "Mossfly (White)" })
         {
             assert list.find(set).type().equals("Bug") && list.find(set).secondaryType().equals("Grass") : set;
         }
-        assert list.find("Mossfly").abilities().equals(List.of("Levitate"));
-        assert list.find("Mosscreep").abilities().isEmpty();
-        assert list.find("Charmander").type().equals("Fire") && list.find("Campfire").type().equals("Fire");
-        assert list.find("Eevee").type().equals("Normal") && list.find("Espeon").type().equals("Psychic")
-            && list.find("Umbreon").type().equals("Dark");
+        assert list.find("Mossfly (White)").abilities().equals(List.of("Levitate"));
+        assert list.find("Mosscreep (Orange)").abilities().isEmpty();
+        assert list.find("Charmander").type().equals("Fire") && list.find("CampfireON_blue").type().equals("Fire");
+        assert list.find("Eevee_Male_Shiny").type().equals("Normal") && list.find("Espeon_ShinyGold").type().equals("Psychic")
+            && list.find("Umbreon_Shiny").type().equals("Dark");
 
         // Abilities decide damage through the files.
         var attacker = new BattleMath.Stats(50, 50, "Water");

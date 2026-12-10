@@ -1,0 +1,155 @@
+package com.group_finity.mascot;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The shared move list in {@code img/moves/conf/moves.txt}. One line per move:
+ * <pre>Name | Type | Physical/Special/Status | Power | Accuracy | Style [| key=value, key=value]</pre>
+ * Each line is turned into an action and a hidden behavior of the "moves" image set when it loads, so a new
+ * move needs no XML. Styles: {@code orb} (a sphere that flies at the target, so it works in any direction),
+ * {@code contact} (a faster, shorter orb) and {@code beam} (the existing beam attack). Options: {@code color}
+ * ({@code #RRGGBB}, overrides the type colour from {@code type-colors.txt}) and {@code speed} (orb ticks to
+ * hold, default 4). Moves with an unknown style or bad numbers are skipped with a warning.
+ */
+public final class MoveCatalog
+{
+    private static final Logger log = Logger.getLogger(MoveCatalog.class.getName());
+    private static final String NS = "http://www.group-finity.com/Mascot";
+    public static final String DEFAULT_COLOR = "#A8A878";
+
+    public record Spec(String name, String type, String category, int power, int accuracy, String style, Map<String, String> options) { }
+
+    private MoveCatalog() { }
+
+    public static List<Spec> parse(String text)
+    {
+        List<Spec> specs = new ArrayList<>();
+        int number = 0;
+        for (String raw : text.split("\\R"))
+        {
+            number++;
+            String line = raw.strip();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] f = line.split("\\|", -1);
+            for (int i = 0; i < f.length; i++) f[i] = f[i].strip();
+            try
+            {
+                if (f.length < 6 || f[0].isEmpty() || f[1].isEmpty()) throw new IllegalArgumentException("expected Name | Type | Category | Power | Accuracy | Style");
+                String category = switch (f[2].toLowerCase(Locale.ROOT))
+                {
+                    case "physical" -> "Physical";
+                    case "special" -> "Special";
+                    case "status" -> "Status";
+                    default -> throw new IllegalArgumentException("category must be Physical, Special or Status");
+                };
+                String style = f[5].toLowerCase(Locale.ROOT);
+                if (!List.of("orb", "contact", "beam").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
+                int power = Integer.parseInt(f[3]);
+                int accuracy = Integer.parseInt(f[4]);
+                if (power < 0 || accuracy < 1 || accuracy > 100) throw new IllegalArgumentException("power must be 0 or more and accuracy 1-100");
+                if (f[0].matches(".*[\"<>&].*")) throw new IllegalArgumentException("name may not contain quotes, < > or &");
+                Map<String, String> options = new LinkedHashMap<>();
+                if (f.length > 6 && !f[6].isEmpty())
+                    for (String pair : f[6].split(","))
+                    {
+                        int eq = pair.indexOf('=');
+                        if (eq > 0) options.put(pair.substring(0, eq).strip().toLowerCase(Locale.ROOT), pair.substring(eq + 1).strip());
+                    }
+                specs.add(new Spec(f[0], f[1], category, power, accuracy, style, options));
+            }
+            catch (IllegalArgumentException bad)
+            {
+                log.log(Level.WARNING, "moves.txt line {0} skipped: {1}", new Object[] { number, bad.getMessage() });
+            }
+        }
+        return specs;
+    }
+
+    /** {@code Type | #RRGGBB} lines of {@code type-colors.txt}, keyed by lower case type name. */
+    public static Map<String, String> parseColors(String text)
+    {
+        Map<String, String> colors = new LinkedHashMap<>();
+        for (String raw : text.split("\\R"))
+        {
+            String line = raw.strip();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] f = line.split("\\|");
+            if (f.length >= 2 && f[1].strip().matches("#[0-9A-Fa-f]{6}")) colors.put(f[0].strip().toLowerCase(Locale.ROOT), f[1].strip().toUpperCase(Locale.ROOT));
+        }
+        return colors;
+    }
+
+    public static String colorOf(Spec spec, Map<String, String> colors)
+    {
+        String own = spec.options().get("color");
+        if (own != null && own.matches("#[0-9A-Fa-f]{6}")) return own.toUpperCase(Locale.ROOT);
+        return colors.getOrDefault(spec.type().toLowerCase(Locale.ROOT), DEFAULT_COLOR);
+    }
+
+    /** Sprite name stem of a type's orb, for example {@code orb_fire}; unknown types use the normal orb. */
+    public static String orbStem(Spec spec, Map<String, String> colors)
+    {
+        String key = spec.type().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return colors.containsKey(spec.type().toLowerCase(Locale.ROOT)) && !key.isEmpty() ? "orb_" + key : "orb_normal";
+    }
+
+    public static String actionsXml(List<Spec> specs, Map<String, String> colors)
+    {
+        StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<ActionList>\n");
+        for (Spec s : specs)
+        {
+            String common = " ForceTarget=\"Contact\" ForceRange=\"0\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
+                + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
+            if (s.style().equals("beam"))
+            {
+                xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
+                    .append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
+                    .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
+                    .append("\" BeamStyle=\"Visor\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"62\" BeamThickness=\"5\"")
+                    .append(" BeamImpactRadius=\"37\" BeamColor=\"").append(colorOf(s, colors)).append("\" BeamChargeTicks=\"26\" BeamFireTicks=\"17\" BeamFadeTicks=\"5\">\n")
+                    .append("<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"48\"/></Animation></Action>\n");
+                continue;
+            }
+            boolean contact = s.style().equals("contact");
+            int hold = 4;
+            try { hold = Math.max(1, Math.min(20, Integer.parseInt(s.options().getOrDefault("speed", contact ? "2" : "4")))); }
+            catch (NumberFormatException keepDefault) { hold = contact ? 2 : 4; }
+            int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
+            String stem = orbStem(s, colors);
+            xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\" ForceEffect=\"Damage\"")
+                .append(common).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"true\">\n<Animation>");
+            for (int frame : frames)
+                xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
+                    .append(hold).append("\"/>");
+            xml.append("</Animation></Action>\n");
+        }
+        return xml.append("</ActionList>\n</Mascot>\n").toString();
+    }
+
+    public static String behaviorsXml(List<Spec> specs)
+    {
+        StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<BehaviorList>\n");
+        for (Spec s : specs) xml.append("<Behavior Name=\"").append(s.name()).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
+        return xml.append("</BehaviorList>\n</Mascot>\n").toString();
+    }
+
+    /** Parsed XML documents for the shipped catalog: actions first, then behaviors. Empty when moves.txt has no valid line. */
+    public static List<org.w3c.dom.Document> shippedDocuments() throws Exception
+    {
+        List<Spec> specs = parse(BattleData.read("moves.txt"));
+        if (specs.isEmpty()) return List.of();
+        Map<String, String> colors = parseColors(BattleData.read("type-colors.txt"));
+        var builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        return List.of(
+            builder.parse(new ByteArrayInputStream(actionsXml(specs, colors).getBytes(StandardCharsets.UTF_8))),
+            builder.parse(new ByteArrayInputStream(behaviorsXml(specs).getBytes(StandardCharsets.UTF_8))));
+    }
+}

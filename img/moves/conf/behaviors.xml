@@ -7,6 +7,6 @@
 		<Behavior Name="Dragged" Frequency="0" Hidden="true"/>
 		<Behavior Name="Thrown" Frequency="0" Hidden="true"/>
 
-		<Behavior Name="Ember" Frequency="0" Hidden="true"/>
+		<!-- Move behaviors are generated from moves.txt. -->
 	</BehaviorList>
 </Mascot>

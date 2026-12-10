@@ -437,6 +437,9 @@ public class Main
             log.log( Level.INFO, imageSet + " Read Behavior File ({0})", behaviorsPath );
             final Document behaviors = DocumentBuilderFactory.newInstance( ).newDocumentBuilder( ).parse( new FileInputStream( behaviorsPath.toFile( ) ) );
             configuration.load( new Entry( behaviors.getDocumentElement( ) ), imageSet );
+            if( "moves".equals( imageSet ) )
+                for( final Document generated : MoveCatalog.shippedDocuments( ) )
+                    configuration.load( new Entry( generated.getDocumentElement( ) ), imageSet );
 
             // ── Info ──────────────────────────────────────────────────────────
             filePath = Paths.get( ".", "conf" );

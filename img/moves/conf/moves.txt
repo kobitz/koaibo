@@ -1,0 +1,12 @@
+# Shared move list. One line per move, read at startup (restart to apply). Every mascot can learn these.
+#   Name | Type | Physical/Special/Status | Power | Accuracy | Style [| option=value, option=value]
+# Styles:
+#   orb      a glowing sphere that flies at the target from the caster, so it works in any direction
+#   contact  the same sphere, faster and shorter lived (a stand-in until casters can lunge)
+#   beam     the beam attack, coloured by the type (or a color= option)
+# Options: color=#RRGGBB overrides the type colour, speed=N holds each orb frame N ticks (lower is faster).
+# Orb sprites come from tools/make_orbs.py using type-colors.txt. Status moves and extra effects come later.
+Ember      | Fire     | Special  | 40 | 100 | orb
+Tackle     | Normal   | Physical | 40 | 100 | contact
+Water Gun  | Water    | Special  | 40 | 100 | orb
+Thunderbolt| Electric | Special  | 90 | 100 | beam

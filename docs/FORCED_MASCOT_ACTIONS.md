@@ -56,10 +56,27 @@ The rules live in three plain-text files in `img/moves/conf`, so they ship with 
 | File | Holds |
 |---|---|
 | `types.txt` | The type chart: one line per attacking type listing what it hits for double damage, half damage and none. A defender with two types takes the product of both. Add a line to add a type. |
-| `roster.txt` | Types and abilities by image set name, for example `Paimon = Fairy / Flying` or `Mossfly, Mossflies = Bug / Grass ; ability Levitate`. A pack's own `Type`, `SecondaryType` and `Ability` in its `actions.xml` win over the roster. |
+| `roster.txt` | Types and abilities by image set name, for example `Paimon = Fairy / Flying` or `Mossfly (Orange), Mossfly (White) = Bug / Grass ; ability Levitate`. A pack's own `Type`, `SecondaryType` and `Ability` in its `actions.xml` win over the roster. |
 | `abilities.txt` | What each ability does. `immune: Ground` makes moves of those types do nothing. `absorb: Ground 25%` makes a landing move of that type do nothing and heal that percent of maximum HP. The `text:` line is what the Build window shows. An ability with no effect listed can still be chosen and shown. |
 
 Shipped abilities are Levitate (immune to Ground) and Earth Eater (absorbs Ground for 25%). A new kind of effect, such as boosting a stat, needs engine code first and then a new key in `abilities.txt`.
+
+## Move catalog
+
+Shared moves are one line each in `img/moves/conf/moves.txt`, read at startup (restart to apply). Each line becomes an action and a hidden behavior of the `moves` set, so a new move needs no XML and shows up in every mascot's Moves list.
+
+```
+Name | Type | Physical/Special/Status | Power | Accuracy | Style [| color=#RRGGBB, speed=N]
+Ember | Fire | Special | 40 | 100 | orb
+```
+
+| Style | What it does |
+|---|---|
+| `orb` | A glowing sphere flies from the caster to the aimed point. A sphere looks the same from every direction, so it works at any angle. |
+| `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
+| `beam` | The existing beam attack at the caster, coloured by the move's type. |
+
+Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. Status moves and secondary effects are not part of the catalog yet.
 
 ## Battle builds
 
@@ -102,7 +119,7 @@ The **Moves** submenu can include personal actions and the shared attacks define
 
 Koaibo's base HP, Attack, Defense, Special Attack, Special Defense and Speed are all 100. The pack's `HP` setting is its maximum health. Steel and Electric both count for matchup and same-type bonuses. Earth Eater absorbs a Ground move that lands and heals a quarter of maximum HP (`abilities.txt`). `ForceCategory="Special"` selects Special Attack and Special Defense.
 
-Moves can live in one hidden image set that every mascot casts from, so each effect is drawn once. The bundled `img/moves` set holds an `Ember` fireball. A caster spawns one with `Breed`:
+Moves can live in one hidden image set that every mascot casts from, so each effect is drawn once. The bundled `img/moves` set holds the shared moves, which are lines in `img/moves/conf/moves.txt` (see Move catalog below), for example `Ember`. A caster spawns one with `Breed`:
 
 ```xml
 <Action Name="CastEmber" Type="Embedded" Class="com.group_finity.mascot.action.Breed"

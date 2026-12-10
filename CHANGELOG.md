@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Move catalog:** shared moves are now one line each in `img/moves/conf/moves.txt` (name, type, category, power, accuracy, style) with `orb`, `contact` and `beam` styles. Orbs are spheres, so they fly in any direction. Ember, Tackle, Water Gun and Thunderbolt are the first four, and `roster.txt` now uses the install's folder names.
 - **Battle data in text files:** the type chart, mascot types (`roster.txt`) and ability effects now live in `img/moves/conf` instead of code, with dual types for Paimon, Mosscreeps, Mossflies and the Eevee line. Levitate makes Ground moves do nothing, and Earth Eater heals 25% instead. The Build window shows each ability's description and each move's type, category, power, accuracy and effects.
 
 - **Default HP:** packs without an explicit HP value start with 50 maximum HP.

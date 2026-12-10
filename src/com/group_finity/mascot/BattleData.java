@@ -51,7 +51,7 @@ public final class BattleData
         roster = null;
     }
 
-    private static String read(String file)
+    static String read(String file)
     {
         try
         {

@@ -16,7 +16,7 @@ public final class MovesPackTest
         var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
         Document actions = parser.parse(pack.resolve("conf/actions.xml").toFile());
         Document behaviors = parser.parse(pack.resolve("conf/behaviors.xml").toFile());
-        for (String move : new String[] {"Ember", "Fall", "Dragged", "Thrown"})
+        for (String move : new String[] {"Fall", "Dragged", "Thrown"})
         {
             assert named(behaviors, "Behavior", move) != null : move;
             Element action = named(actions, "Action", move);
@@ -30,7 +30,16 @@ public final class MovesPackTest
                 assert sprite.startsWith("/") && Files.isRegularFile(pack.resolve(sprite.substring(1))) : sprite;
             }
         }
-        assert named(actions, "Action", "Ember").getAttribute("Class").endsWith(".MoveProjectile");
+        var catalog = MoveCatalog.shippedDocuments();
+        assert catalog.size() == 2;
+        assert named(catalog.get(0), "Action", "Ember").getAttribute("Class").endsWith(".MoveProjectile");
+        assert named(catalog.get(1), "Behavior", "Ember") != null;
+        var generatedPoses = catalog.get(0).getElementsByTagName("Pose");
+        for (int i = 0; i < generatedPoses.getLength(); i++)
+        {
+            String sprite = ((Element) generatedPoses.item(i)).getAttribute("Image");
+            assert Files.isRegularFile(pack.resolve(sprite.substring(1))) : sprite;
+        }
 
         Path koaibo = Path.of("img", "koaibo", "conf");
         Document casterActions = parser.parse(koaibo.resolve("actions.xml").toFile());
@@ -69,7 +78,7 @@ public final class MovesPackTest
         // The roster supplies types and abilities to a pack that declares none, and the pack's XML wins.
         var listed = new com.group_finity.mascot.config.Configuration();
         listed.load(new com.group_finity.mascot.config.Entry(parser.parse(new java.io.ByteArrayInputStream(
-            "<Mascot/>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "Mossfly");
+            "<Mascot/>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "Mossfly (Orange)");
         var mossfly = listed.getBattleStats();
         assert mossfly.type().equals("Bug") && mossfly.secondaryType().equals("Grass") && mossfly.ability().equals("Levitate");
         assert listed.getBattleAbilities().equals(java.util.List.of("Levitate"));
@@ -96,6 +105,9 @@ public final class MovesPackTest
         for (String file : new String[] { "actions.xml", "behaviors.xml" })
             config.load(new com.group_finity.mascot.config.Entry(
                 parser.parse(Path.of("img", set, "conf", file).toFile()).getDocumentElement()), set);
+        if (set.equals("moves"))
+            for (Document generated : MoveCatalog.shippedDocuments())
+                config.load(new com.group_finity.mascot.config.Entry(generated.getDocumentElement()), set);
         return config;
     }
 
