@@ -45,6 +45,18 @@ public final class MoveCatalogTest
         assert shipped.size() == java.nio.file.Files.readAllLines(java.nio.file.Path.of("img", "moves", "conf", "moves.txt")).stream()
             .filter(l -> !l.isBlank() && !l.startsWith("#")).count() : "a moves.txt line was skipped";
         assert shipped.stream().filter(sp -> sp.name().equals("Ember")).findFirst().get().options().get("effect").equals("burn:10");
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Double Hit") && sp.options().get("effect").equals("hits+2"));
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Bullet Seed") && sp.options().get("effect").equals("multihit"));
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Flare Blitz") && sp.options().get("effect").equals("burn:10/recoil+3"));
+        assert MoveCatalog.parse("Bad | Fire | Status | 0 | 100 | orb | effect=multihit").isEmpty();
+        assert MoveInfo.from("Double Hit", Map.of("ForceEffects", "hits+2/recoil+3")).effectText()
+            .equals("Hits 2 times; User takes 1/3 of damage dealt as recoil");
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Surf") && sp.style().equals("area"));
+        assert MoveCatalog.actionsXml(shipped, shippedColors).contains("ForceTarget=\"Area\" ForceRange=\"150\"");
+        assert MoveCatalog.parse("Bad | Water | Special | 90 | 100 | area | radius=0").isEmpty();
+        var edge = new java.awt.Rectangle(3, 4, 8, 8);
+        assert ForcedInteractions.withinRadius(edge, 0, 0, 5);
+        assert !ForcedInteractions.withinRadius(edge, 0, 0, 4);
         var wave = shipped.stream().filter(sp -> sp.name().equals("Thunder Wave")).findFirst().get();
         assert wave.category().equals("Status") && wave.options().get("effect").equals("paralysis");
         var actionsXml = MoveCatalog.actionsXml(shipped, shippedColors);

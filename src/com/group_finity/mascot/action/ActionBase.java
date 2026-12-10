@@ -151,10 +151,12 @@ public abstract class ActionBase implements Action
         tick( );
         if (forceTrigger != null && mascot.getManager() != null) {
             int time = getTime();
-            if (time >= forceTick && time <= forceDropTick)
+            if (time >= forceTick() && time <= forceDropTick)
                 mascot.getManager().getForcedInteractions().queue(mascot, this, forceTrigger, time == forceDropTick);
         }
     }
+
+    protected int forceTick() { return forceTick; }
 
     private void initFrame( )
     {

@@ -51,7 +51,7 @@ public final class MoveCatalog
                     default -> throw new IllegalArgumentException("category must be Physical, Special or Status");
                 };
                 String style = f[5].toLowerCase(Locale.ROOT);
-                if (!List.of("orb", "contact", "beam", "self").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
+                if (!List.of("orb", "contact", "beam", "self", "area").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
                 int power = Integer.parseInt(f[3]);
                 int accuracy = Integer.parseInt(f[4]);
                 if (power < 0 || accuracy < 1 || accuracy > 100) throw new IllegalArgumentException("power must be 0 or more and accuracy 1-100");
@@ -65,7 +65,14 @@ public final class MoveCatalog
                         int eq = pair.indexOf('=');
                         if (eq > 0) options.put(pair.substring(0, eq).strip().toLowerCase(Locale.ROOT), pair.substring(eq + 1).strip());
                     }
+                if (style.equals("area"))
+                {
+                    int radius = Integer.parseInt(options.getOrDefault("radius", "120"));
+                    if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
+                }
                 if (!MoveEffect.valid(options.get("effect"))) throw new IllegalArgumentException("unreadable effect " + options.get("effect"));
+                if (category.equals("Status") && MoveEffect.parse(options.get("effect")).stream().anyMatch(MoveEffect::isDamageRule))
+                    throw new IllegalArgumentException("hit count and recoil require a damaging move");
                 specs.add(new Spec(f[0], f[1], category, power, accuracy, style, options));
             }
             catch (IllegalArgumentException bad)
@@ -118,7 +125,9 @@ public final class MoveCatalog
                     .append(">\n<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"1\"/></Animation></Action>\n");
                 continue;
             }
-            String common = " ForceTarget=\"Contact\" ForceRange=\"0\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
+            boolean area = s.style().equals("area");
+            String common = " ForceTarget=\"" + (area ? "Area" : "Contact") + "\" ForceRange=\""
+                + (area ? s.options().getOrDefault("radius", "120") : "0") + "\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
             {
@@ -137,7 +146,7 @@ public final class MoveCatalog
             int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
             String stem = orbStem(s, colors);
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\" ForceEffect=\"Damage\"")
-                .append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"true\">\n<Animation>");
+                .append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"").append(!area).append("\">\n<Animation>");
             for (int frame : frames)
                 xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
                     .append(hold).append("\"/>");

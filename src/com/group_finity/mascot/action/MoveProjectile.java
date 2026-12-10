@@ -14,6 +14,7 @@ import com.group_finity.mascot.script.VariableMap;
 public final class MoveProjectile extends SelfDestruct {
     private Point start, target;
     private int travelTicks;
+    private boolean area;
 
     public MoveProjectile(ResourceBundle schema, List<Animation> animations, VariableMap variables) {
         super(schema, animations, variables);
@@ -21,12 +22,17 @@ public final class MoveProjectile extends SelfDestruct {
 
     @Override public void init(Mascot mascot) throws VariableException {
         super.init(mascot);
+        area = "Area".equalsIgnoreCase(eval("ForceTarget", String.class, ""));
         target = mascot.getUserData("MoveTarget") instanceof Point point ? new Point(point) : null;
         if (target != null) {
             start = new Point(mascot.getAnchor());
             int available = Math.max(1, getAnimation().getDuration() - 8);
             travelTicks = Math.min(available, Math.max(6, (int) Math.ceil(start.distance(target) / 18)));
         }
+    }
+
+    @Override protected int forceTick() {
+        return area && target != null ? Math.max(0, travelTicks - 1) : super.forceTick();
     }
 
     @Override protected void tick() throws LostGroundException, VariableException {

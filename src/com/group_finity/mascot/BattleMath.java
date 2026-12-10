@@ -63,6 +63,28 @@ public final class BattleMath
         public boolean flat() { return power == 0 && !status; }
     }
 
+    static int hitCount(Move move, String ability, double roll)
+    {
+        for (MoveEffect effect : move.effects())
+        {
+            if (effect.kind().equals("hits")) return effect.delta();
+            if (effect.kind().equals("multihit"))
+                return BattleData.abilities().maximizesHits(ability) ? 5
+                    : roll < .35 ? 2 : roll < .70 ? 3 : roll < .85 ? 4 : 5;
+        }
+        return 1;
+    }
+
+    static int recoilDamage(Move move, String ability, int damageDealt)
+    {
+        if (damageDealt <= 0) return 0;
+        for (MoveEffect effect : move.effects())
+            if (effect.kind().equals("recoil"))
+                return BattleData.abilities().preventsRecoil(ability) ? 0
+                    : Math.max(1, (int) Math.round((double) damageDealt / effect.delta()));
+        return 0;
+    }
+
     private BattleMath() { }
 
     public static int clampStat(int stat)

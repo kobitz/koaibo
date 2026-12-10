@@ -37,6 +37,7 @@ public final class ForcedInteractions
     {
         private final Effect effect;
         private final boolean contact;
+        private final boolean area;
         private final String behavior, imageSet;
         private final int range, carryX, carryY, damage;
         private final BattleMath.Move move;
@@ -64,6 +65,7 @@ public final class ForcedInteractions
             this.damage = clampDamage(damage);
             this.effect = effect;
             this.contact = "Contact".equalsIgnoreCase(selection.trim());
+            this.area = effect == Effect.Damage && "Area".equalsIgnoreCase(selection.trim());
             this.behavior = behavior.trim();
             this.imageSet = imageSet.trim().toLowerCase(Locale.ROOT);
             this.range = Math.max(-512, Math.min(512, range));
@@ -165,6 +167,18 @@ public final class ForcedInteractions
             return;
         }
 
+        if (trigger.area)
+        {
+            trigger.fired = true;
+            var center = actor.getAnchor();
+            double radius = Math.max(0, trigger.range * actor.statScale());
+            for (Target target : geometry)
+                if (withinRadius(target.bounds(), center.x, center.y, radius)
+                    && (trigger.imageSet.isEmpty() || trigger.imageSet.equalsIgnoreCase(target.mascot().getImageSet())))
+                    hit(actor, target.mascot(), trigger.move, trigger.damage);
+            return;
+        }
+
         Rectangle origin = actor.getInteractionBounds();
         if (origin == null) return;
         double range = trigger.range * actor.statScale();
@@ -205,6 +219,13 @@ public final class ForcedInteractions
         trigger.touching = trigger.nextTouches;
         trigger.nextTouches = previous;
         trigger.nextTouches.clear();
+    }
+
+    static boolean withinRadius(Rectangle bounds, int x, int y, double radius)
+    {
+        double dx = Math.max(0, Math.max(bounds.getMinX() - x, x - bounds.getMaxX()));
+        double dy = Math.max(0, Math.max(bounds.getMinY() - y, y - bounds.getMaxY()));
+        return dx * dx + dy * dy <= radius * radius;
     }
 
     private void apply(Beam beam)
@@ -293,17 +314,25 @@ public final class ForcedInteractions
             target.healPercent(heal);
             return Roll.NONE;
         }
-        int amount = BattleMath.damage(actor.stagedStats(), defender, move, damage, random.nextDouble());
+        var attacker = actor.stagedStats();
+        int hits = move.effects().isEmpty() ? 1 : BattleMath.hitCount(move, attacker.ability(), random.nextDouble());
+        int amount = 0;
+        for (int strike = 0; strike < hits; strike++)
+            amount += BattleMath.damage(attacker, defender, move, damage, random.nextDouble());
         return new Roll(amount, amount > 0);
     }
 
     private static void land(Mascot actor, Mascot target, BattleMath.Move move, Roll roll, boolean menuCast)
     {
-        applyDamage(target, roll.amount(), menuCast);
-        if (!roll.landed() || target.isDisposed()) return;
-        if (roll.amount() > 0 && move.type().equalsIgnoreCase("Fire")) target.battleStatus().thaw();
-        if (!target.isFainted() || move.effects().stream().anyMatch(MoveEffect::self))
-            applyEffects(actor, target, move.effects(), true, roll.amount());
+        if (!roll.landed() || target.isDisposed() || target.isFainted()) return;
+        int damageDealt = Math.min(roll.amount(), target.battleHealth().remaining());
+        applyDamage(target, damageDealt, menuCast);
+        Mascot caster = actor.battleOwner();
+        if ((caster != actor || actor.getOwnerId() < 0) && !caster.isDisposed() && !caster.isFainted())
+            applyDamage(caster, BattleMath.recoilDamage(move, caster.battleStats().ability(), damageDealt), menuCast);
+        if (!target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
+            target.battleStatus().thaw();
+        applyEffects(actor, target, move.effects(), true, damageDealt);
     }
 
     /** Rolls each effect's chance, then applies it to the target or, for a {@code self.} effect, to the caster. */
@@ -312,6 +341,7 @@ public final class ForcedInteractions
         var random = java.util.concurrent.ThreadLocalRandom.current();
         for (MoveEffect effect : effects)
         {
+            if (effect.isDamageRule()) continue;
             if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
             Mascot subject = effect.self() ? actor.battleOwner() : target;
             if (subject.isDisposed() || subject.isFainted()) continue;

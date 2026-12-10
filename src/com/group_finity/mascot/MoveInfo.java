@@ -31,6 +31,8 @@ public record MoveInfo(String name, String type, String category, int power, int
             if (!part.isBlank()) effects.add(part.strip());
         for (MoveEffect secondary : MoveEffect.parse(first(params, "ForceEffects", "BeamHitEffects")))
             effects.add(secondary.describe());
+        if ("Area".equalsIgnoreCase(params.get("ForceTarget")))
+            effects.add("Hits mascots within " + number(params.getOrDefault("ForceRange", ""), 120) + " px of impact");
         String described = describe(effect);
         if (!described.isEmpty() && listed.isBlank()) effects.add(described);
         return new MoveInfo(name, type, category, power, Math.max(0, Math.min(100, accuracy)), List.copyOf(effects));

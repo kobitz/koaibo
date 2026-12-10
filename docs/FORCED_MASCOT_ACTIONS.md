@@ -74,7 +74,8 @@ Ember | Fire | Special | 40 | 100 | orb
 |---|---|
 | `orb` | A glowing sphere flies from the caster to the aimed point. A sphere looks the same from every direction, so it works at any angle. |
 | `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
-| `beam` | The existing beam attack at the caster, coloured by the move's type. |
+| eam | The existing beam attack at the caster, coloured by the move's type. |
+| rea | An orb travels to the aimed point and hits each eligible mascot in a circle there. Use adius=N to set its radius at scale 1 (default 120 px). |
 
 Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. The `self` style is for Status moves that apply to the caster, such as Swords Dance. Secondary effects are the `effect=` option (see Status effects below). A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
 
@@ -93,9 +94,16 @@ A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a be
 | `flinch` | Loses the next move attempt within 1.5 seconds. |
 | `heal+N` | Restores N% of max HP. With `self.` it is the user (Recover is `self.heal+50`). |
 | `drain+N` | Restores N% of the damage the move dealt, to the user with `self.` (Giga Drain is `self.drain+50`). |
+| `hits+N` | Hits a fixed number of times from 2 to 10. Power is the power of each strike. |
+| `multihit` | Hits 2–5 times, with probabilities of 35%, 35%, 15% and 15%. |
+| `recoil+N` | The caster loses 1/N of the HP the target actually lost, rounded to the nearest HP with a minimum of 1 on a damaging hit. |
 | `protect` | With `self.`: every move aimed at the user fails for 2 seconds (a blue PROTECT tag shows). Burn and poison still tick. |
 | `cure` | Clears a major status. Rest is `self.cure/self.heal+100/self.sleep`. |
 | `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
+
+Multi-hit checks accuracy once and rolls damage for each strike. The strikes resolve at impact, and secondary effects roll once per impact. Misses, protection and immunity cause zero recoil. Recoil follows the same fainting rule as the cast that caused it.
+
+In `abilities.txt`, `recoil: immune` prevents the caster from taking move recoil (Rock Head). `hits: max` uses the maximum strike count on a variable multi-hit move that connects (Skill Link). Volt Absorb and Water Absorb heal from their corresponding move types. A pack can name these abilities through its `Ability` or `Abilities` XML, or through `roster.txt`.
 
 **Speed changes how fast the mascot moves.** Its Speed stage multiplies how far it travels each tick: +2 is double, +4 triple, +6 quadruple, and -2 is half down to a quarter at -6. Paralysis halves it again. Dragging, falling, being thrown or carried and spawned move effects are not affected. The extra distance is added after the behavior moves, so a fast mascot can stop a few pixels past an edge it would normally turn at.
 

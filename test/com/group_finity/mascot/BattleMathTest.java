@@ -42,6 +42,23 @@ public final class BattleMathTest
         assert BattleMath.damage(even, new Stats(50, 50, "Grass"), flat, 7, 0.5) == 7;
         assert BattleMath.damage(even, plain, flat, 0, 0.5) == 1;
 
+        var doubleHit = new Move(35, "Normal", 90, false, MoveEffect.parse("hits+2/recoil+3"), false);
+        var bulletSeed = new Move(25, "Grass", 100, false, MoveEffect.parse("multihit"), false);
+        assert BattleMath.hitCount(tackle, "", 0.99) == 1;
+        assert BattleMath.hitCount(doubleHit, "", 0.99) == 2;
+        assert BattleMath.hitCount(bulletSeed, "", 0.349) == 2;
+        assert BattleMath.hitCount(bulletSeed, "", 0.35) == 3;
+        assert BattleMath.hitCount(bulletSeed, "", 0.70) == 4;
+        assert BattleMath.hitCount(bulletSeed, "", 0.85) == 5;
+        assert BattleMath.recoilDamage(doubleHit, "", 0) == 0;
+        assert BattleMath.recoilDamage(doubleHit, "", 1) == 1;
+        assert BattleMath.recoilDamage(doubleHit, "", 26) == 9;
+        assert BattleMath.recoilDamage(tackle, "", 100) == 0;
+
+        assert BattleMath.hitCount(bulletSeed, "Skill Link", 0.01) == 5;
+        assert BattleMath.hitCount(doubleHit, "Skill Link", 0.99) == 2;
+        assert BattleMath.recoilDamage(doubleHit, "Rock Head", 26) == 0;
+
         // Accuracy: a roll below the percentage lands.
         assert BattleMath.hits(100, 0.999);
         assert !BattleMath.hits(0, 0.0);

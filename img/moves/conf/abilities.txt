@@ -5,3 +5,7 @@
 # An ability with no effect listed can still be chosen and shown. Add new effects here as the engine gains them.
 Levitate    | immune: Ground          | text: Immune to Ground moves.
 Earth Eater | absorb: Ground 25%      | text: Ground moves do no damage and heal it for 25% of its maximum HP.
+Rock Head   | recoil: immune          | text: Prevents move recoil.
+Skill Link  | hits: max               | text: Variable multi-hit moves always land the maximum number of strikes when they hit.
+Volt Absorb | absorb: Electric 25%    | text: Electric moves heal it for 25% of maximum HP.
+Water Absorb | absorb: Water 25%      | text: Water moves heal it for 25% of maximum HP.

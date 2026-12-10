@@ -2244,7 +2244,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         long now = System.nanoTime();
         if (effect.kind().equals("heal")) health.heal(effect.delta());
-        else if (effect.kind().equals("drain")) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100));
+        else if (effect.kind().equals("drain")) { if (damageDealt > 0) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100)); }
         else if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
         else {
             var stats = battleStats();

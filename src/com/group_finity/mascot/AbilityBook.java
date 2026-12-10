@@ -18,7 +18,7 @@ public final class AbilityBook
 {
     public static final AbilityBook EMPTY = new AbilityBook(Map.of());
 
-    public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, String text) { }
+    public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, boolean preventsRecoil, boolean maxHits, String text) { }
 
     private final Map<String, Ability> abilities;
 
@@ -36,6 +36,8 @@ public final class AbilityBook
             if (name.isEmpty()) continue;
             Set<String> immune = new HashSet<>();
             Map<String, Integer> absorb = new HashMap<>();
+            boolean preventsRecoil = false;
+            boolean maxHits = false;
             String description = "";
             for (int i = 1; i < parts.length; i++)
             {
@@ -52,11 +54,13 @@ public final class AbilityBook
                         if (pair.length >= 1 && !pair[0].isEmpty())
                             absorb.put(TypeChart.key(pair[0]), percent(pair.length > 1 ? pair[1] : "25"));
                     }
+                    case "recoil" -> preventsRecoil = value.equalsIgnoreCase("immune");
+                    case "hits" -> maxHits = value.equalsIgnoreCase("max");
                     case "text" -> description = value;
                     default -> { }
                 }
             }
-            found.put(name.toLowerCase(Locale.ROOT), new Ability(name, immune, absorb, description));
+            found.put(name.toLowerCase(Locale.ROOT), new Ability(name, Set.copyOf(immune), Map.copyOf(absorb), preventsRecoil, maxHits, description));
         }
         return new AbilityBook(found);
     }
@@ -83,6 +87,18 @@ public final class AbilityBook
     {
         var ability = find(name);
         return ability == null ? "" : ability.text();
+    }
+
+    public boolean preventsRecoil(String name)
+    {
+        var ability = find(name);
+        return ability != null && ability.preventsRecoil();
+    }
+
+    public boolean maximizesHits(String name)
+    {
+        var ability = find(name);
+        return ability != null && ability.maxHits();
     }
 
     /** Whether the ability stops a move of this type from doing damage. */
