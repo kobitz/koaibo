@@ -139,7 +139,7 @@ A menu cast supplies the clicked aim point to beams and damaging scans. Use `Bea
 
 ## Shared moves
 
-The **Moves** submenu can include personal actions and the shared attacks defined in `img/moves`. Select a move and left-click a screen location to aim. The reticle consumes that click. Escape or right-click cancels. Ember flies toward the selected point and can hit a mascot in its path.
+The **Moves** submenu can include personal actions and the shared attacks defined in `img/moves`. Select a move and left-click a screen location to aim. The reticle consumes that click. Escape or right-click cancels. Ember flies toward the selected point and can hit a mascot in its path. A self-targeted move (style `self` in `moves.txt`, such as Swords Dance or Recover) skips the aiming step and happens on the caster as soon as it is chosen, without turning it.
 
 Koaibo's base HP, Attack, Defense, Special Attack, Special Defense and Speed are all 100. The pack's `HP` setting is its maximum health. Steel and Electric both count for matchup and same-type bonuses. Earth Eater absorbs a Ground move that lands and heals a quarter of maximum HP (`abilities.txt`). `ForceCategory="Special"` selects Special Attack and Special Defense.
 

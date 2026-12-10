@@ -691,7 +691,10 @@ final class MascotPopupMenu
             {
                 if (move.isEmpty()) continue;
                 JMenuItem choice = new JMenuItem(move);
-                choice.addActionListener(e -> SwingUtilities.invokeLater(() -> MoveTargeting.arm(m, move)));
+                choice.addActionListener(e -> SwingUtilities.invokeLater(() -> {
+                    if (m.isSelfMove(move)) m.requestSelfMove(move);
+                    else MoveTargeting.arm(m, move);
+                }));
                 moves.add(choice);
             }
             if (moves.getItemCount() == 0)

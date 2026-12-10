@@ -3419,6 +3419,22 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private final java.util.concurrent.atomic.AtomicReference<MoveRequest> requestedMove =
         new java.util.concurrent.atomic.AtomicReference<>();
 
+    /** True for a shared Status move that applies to its caster, so it needs no aiming. */
+    boolean isSelfMove(String name)
+    {
+        var config = getConfiguration();
+        var moves = Main.getInstance().getConfiguration("moves");
+        if (config == null || moves == null || name == null || config.getPersonalMoveBehavior(name) != null
+            || !moves.hasBehavior(name)) return false;
+        return "true".equalsIgnoreCase(moves.getMoveParams(name).getOrDefault("ForceSelf", ""));
+    }
+
+    /** Uses a self-targeted move at once on this mascot. */
+    void requestSelfMove(String name)
+    {
+        requestMove(name, new Point(getAnchor()));
+    }
+
     void requestMove(String name, Point target)
     {
         requestedMove.set(new MoveRequest(name, new Point(target)));
@@ -3441,7 +3457,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         if (attempt != BattleStatus.Attempt.ACT) return;
         try {
-            setLookRight(move.target().x >= getAnchor().x);
+            if (!isSelfMove(move.name())) setLookRight(move.target().x >= getAnchor().x);
             String personal = config.getPersonalMoveBehavior(move.name());
             if (personal != null) {
                 beginMenuMove(config.buildBehavior(personal), move.target());
