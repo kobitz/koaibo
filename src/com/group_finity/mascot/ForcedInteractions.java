@@ -258,16 +258,16 @@ public final class ForcedInteractions
 
     private static void hit(Mascot actor, Mascot target, BattleMath.Move move, int damage, boolean menuCast)
     {
-        applyDamage(target, rollDamage(actor, target, move, damage), menuCast);
+        land(actor, target, move, roll(actor, target, move, damage), menuCast);
     }
 
     public static void hitAfterReaction(Mascot actor, Mascot target, BattleMath.Move move,
                                         com.group_finity.mascot.behavior.Behavior reaction)
         throws CantBeAliveException
     {
-        int amount = rollDamage(actor, target, move, 1);
+        Roll roll = roll(actor, target, move, 1);
         boolean menuCast = actor.isMenuMoveCast();
-        if (amount > 0) target.setBattleReaction(reaction, () -> applyDamage(target, amount, menuCast));
+        if (roll.landed()) target.setBattleReaction(reaction, () -> land(actor, target, move, roll, menuCast));
     }
 
     public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion)
@@ -276,18 +276,45 @@ public final class ForcedInteractions
         if (canHit(actor, target)) hitAfterReaction(actor, target, move, new GrappleReaction(actor, target, motion));
     }
 
-    private static int rollDamage(Mascot actor, Mascot target, BattleMath.Move move, int damage)
+    /** What one use of a move did: the points it takes and whether it landed at all (status moves land for 0 points). */
+    private record Roll(int amount, boolean landed) { static final Roll NONE = new Roll(0, false); }
+
+    private static Roll roll(Mascot actor, Mascot target, BattleMath.Move move, int damage)
     {
-        if (!canAct(actor) || !canHit(actor, target)) return 0;
+        if (!canAct(actor) || !canHit(actor, target)) return Roll.NONE;
         var random = java.util.concurrent.ThreadLocalRandom.current();
-        if (!BattleMath.hits(move.accuracy(), random.nextDouble())) return 0;
-        var defender = target.battleStats();
+        int accuracy = (int) Math.round(move.accuracy() * actor.battleOwner().battleStatus().accuracyMultiplier());
+        if (!BattleMath.hits(accuracy, random.nextDouble())) return Roll.NONE;
+        if (move.status()) return new Roll(0, true);
+        var defender = target.stagedStats();
         int heal = BattleMath.absorbPercent(defender, move);
         if (heal > 0) {
             target.healPercent(heal);
-            return 0;
+            return Roll.NONE;
         }
-        return BattleMath.damage(actor.battleStats(), defender, move, damage, random.nextDouble());
+        int amount = BattleMath.damage(actor.stagedStats(), defender, move, damage, random.nextDouble());
+        return new Roll(amount, amount > 0);
+    }
+
+    private static void land(Mascot actor, Mascot target, BattleMath.Move move, Roll roll, boolean menuCast)
+    {
+        applyDamage(target, roll.amount(), menuCast);
+        if (!roll.landed() || target.isDisposed()) return;
+        if (roll.amount() > 0 && move.type().equalsIgnoreCase("Fire")) target.battleStatus().thaw();
+        if (!target.isFainted()) applyEffects(actor, target, move.effects(), true);
+    }
+
+    /** Rolls each effect's chance, then applies it to the target or, for a {@code self.} effect, to the caster. */
+    static void applyEffects(Mascot actor, Mascot target, java.util.List<MoveEffect> effects, boolean rollChance)
+    {
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        for (MoveEffect effect : effects)
+        {
+            if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
+            Mascot subject = effect.self() ? actor.battleOwner() : target;
+            if (subject.isDisposed() || subject.isFainted()) continue;
+            subject.receiveEffect(effect);
+        }
     }
 
     private static void applyDamage(Mascot target, int amount, boolean menuCast)

@@ -8,9 +8,9 @@ import java.util.Map;
 /**
  * What a move does, read from the attributes of its action in XML, for the Build window. Damaging moves
  * are Physical unless they set {@code ForceCategory}, {@code BeamHitCategory} or {@code ScanCategory} to
- * Special. A move that does no damage is Status. Secondary effects come from {@code MoveEffects}, a
- * semicolon list of display text, and from a non-damage {@code ForceEffect}. The text is a label only; it
- * does not make anything happen.
+ * Special. A move that does no damage is Status. Secondary effects come from {@code ForceEffects}/{@code BeamHitEffects} (real, see {@link MoveEffect}),
+ * from {@code MoveEffects}, a semicolon list of display text, and from a non-damage {@code ForceEffect}.
+ * {@code MoveEffects} is a label only; it does not make anything happen.
  */
 public record MoveInfo(String name, String type, String category, int power, int accuracy, List<String> effects)
 {
@@ -19,17 +19,20 @@ public record MoveInfo(String name, String type, String category, int power, int
         int power = number(first(params, "ForcePower", "BeamHitPower", "ScanPower"), 0);
         int accuracy = number(first(params, "ForceAccuracy", "BeamHitAccuracy", "ScanAccuracy"), 100);
         String effect = first(params, "ForceEffect", "BeamMoveHitEffect", "BeamHitEffect");
-        boolean damaging = power > 0 || "Damage".equalsIgnoreCase(effect) || params.containsKey("ForceDamage");
         String special = first(params, "ForceCategory", "BeamHitCategory", "ScanCategory");
+        boolean damaging = !"Status".equalsIgnoreCase(special)
+            && (power > 0 || "Damage".equalsIgnoreCase(effect) || params.containsKey("ForceDamage"));
         String category = !damaging ? "Status" : "Special".equalsIgnoreCase(special) ? "Special" : "Physical";
         String type = first(params, "ForceType", "BeamHitType", "ScanType");
-        if (type.isEmpty() && damaging) type = BattleMath.DEFAULT_TYPE;
+        if (type.isEmpty() && (damaging || "Status".equalsIgnoreCase(special))) type = BattleMath.DEFAULT_TYPE;
         List<String> effects = new ArrayList<>();
         String listed = params.getOrDefault("MoveEffects", "");
         for (String part : listed.split(";"))
             if (!part.isBlank()) effects.add(part.strip());
+        for (MoveEffect secondary : MoveEffect.parse(first(params, "ForceEffects", "BeamHitEffects")))
+            effects.add(secondary.describe());
         String described = describe(effect);
-        if (!described.isEmpty() && effects.isEmpty()) effects.add(described);
+        if (!described.isEmpty() && listed.isBlank()) effects.add(described);
         return new MoveInfo(name, type, category, power, Math.max(0, Math.min(100, accuracy)), List.copyOf(effects));
     }
 

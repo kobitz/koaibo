@@ -91,6 +91,10 @@ public final class MovesPackTest
         var shared = loadPack("moves");
         var ember = MoveInfo.from("Ember", shared.getMoveParams("Ember"));
         assert ember.type().equals("Fire") && ember.category().equals("Special") && ember.power() == 40;
+        assert ember.effects().equals(java.util.List.of("10% chance to burn the target"));
+        var swords = MoveInfo.from("Swords Dance", shared.getMoveParams("Swords Dance"));
+        assert swords.category().equals("Status") && swords.power() == 0 && swords.type().equals("Normal");
+        assert swords.effects().equals(java.util.List.of("Sharply raise the user's Attack by 2"));
         var caster = loadPack("koaibo");
         var beam = MoveInfo.from("Visor Beam", caster.getMoveParams(caster.getPersonalMoveBehavior("Visor Beam")));
         assert beam.type().equals("Electric") && beam.category().equals("Special") && beam.power() == 90;

@@ -1,0 +1,170 @@
+package com.group_finity.mascot;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.DoubleSupplier;
+
+/**
+ * Status conditions and stat stages of one mascot. Pure state with the clock passed in, so every rule is
+ * testable. One major status at a time (burn, paralysis, poison, freeze) plus the short confusion and flinch,
+ * and six stat stages from -6 to +6.
+ */
+final class BattleStatus
+{
+    enum Major { NONE, BURN, PARALYSIS, POISON, FREEZE }
+
+    enum Attempt { ACT, PARALYSED, FROZEN, FLINCHED, CONFUSED }
+
+    record Snapshot(Major major, boolean confused, boolean flinched, List<Integer> stages)
+    {
+        boolean empty()
+        {
+            return major == Major.NONE && !confused && !flinched && stages.stream().allMatch(s -> s == 0);
+        }
+    }
+
+    static final long SECOND = 1_000_000_000L;
+    static final long TICK = 3 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, FLINCH = 3 * SECOND / 2;
+    static final int BURN_PERCENT = 6, POISON_PERCENT = 12, FULL_PARALYSIS = 25, THAW_CHANCE = 20, CONFUSED_HITS_SELF = 33;
+    static final int CONFUSION_POWER = 40;
+
+    private Major major = Major.NONE;
+    private long nextTick, nextThaw, confusedUntil, flinchedUntil;
+    private final int[] stages = new int[MoveEffect.STATS.size()];
+
+    synchronized Major major() { return major; }
+
+    synchronized boolean confused(long now) { return confusedUntil > now; }
+
+    synchronized boolean flinched(long now) { return flinchedUntil > now; }
+
+    synchronized int stage(String kind) { return stages[MoveEffect.STATS.indexOf(kind)]; }
+
+    /** Types that cannot catch a major status: Fire burn, Electric paralysis, Poison and Steel poison, Ice freeze. */
+    static boolean immune(String kind, List<String> defenderTypes)
+    {
+        String blocked = switch (kind)
+        {
+            case "burn" -> "fire";
+            case "paralysis" -> "electric";
+            case "freeze" -> "ice";
+            case "poison" -> "poison steel";
+            default -> "";
+        };
+        for (String type : defenderTypes)
+            if (!type.isBlank() && blocked.contains(type.toLowerCase(Locale.ROOT))) return true;
+        return false;
+    }
+
+    /** Gives a status condition. False when it cannot take: already has a major status, or the type is immune. */
+    synchronized boolean inflict(String kind, List<String> defenderTypes, long now)
+    {
+        switch (kind)
+        {
+            case "confusion":
+                if (confusedUntil > now) return false;
+                confusedUntil = now + CONFUSION;
+                return true;
+            case "flinch":
+                flinchedUntil = now + FLINCH;
+                return true;
+            case "burn", "paralysis", "poison", "freeze":
+                if (major != Major.NONE || immune(kind, defenderTypes)) return false;
+                major = Major.valueOf(kind.toUpperCase(Locale.ROOT));
+                nextTick = now + TICK;
+                nextThaw = now + THAW_CHECK;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Moves a stage and returns the change that actually happened, 0 when it is already at the limit. */
+    synchronized int changeStage(String kind, int delta)
+    {
+        int index = MoveEffect.STATS.indexOf(kind);
+        if (index < 0) return 0;
+        int next = Math.max(-6, Math.min(6, stages[index] + delta));
+        int change = next - stages[index];
+        stages[index] = next;
+        return change;
+    }
+
+    static double stageMultiplier(int stage)
+    {
+        return stage >= 0 ? (2 + stage) / 2.0 : 2.0 / (2 - stage);
+    }
+
+    static double accuracyMultiplier(int stage)
+    {
+        return stage >= 0 ? (3 + stage) / 3.0 : 3.0 / (3 - stage);
+    }
+
+    synchronized double accuracyMultiplier() { return accuracyMultiplier(stage("accuracy")); }
+
+    /** Battle stats with stages applied, burn halving Attack and paralysis halving Speed. */
+    synchronized BattleMath.Stats apply(BattleMath.Stats base)
+    {
+        double attack = base.attack() * stageMultiplier(stage("atk")) * (major == Major.BURN ? .5 : 1);
+        double speed = base.speed() * stageMultiplier(stage("speed")) * (major == Major.PARALYSIS ? .5 : 1);
+        return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def"))),
+            base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk"))),
+            (int) Math.max(1, base.specialDefense() * stageMultiplier(stage("spdef"))), (int) Math.max(1, speed),
+            base.secondaryType(), base.ability());
+    }
+
+    /** Whether the mascot can use a move now. A flinch is used up by the attempt. */
+    synchronized Attempt attempt(long now, DoubleSupplier random)
+    {
+        if (major == Major.FREEZE) return Attempt.FROZEN;
+        if (flinchedUntil > now)
+        {
+            flinchedUntil = 0;
+            return Attempt.FLINCHED;
+        }
+        if (major == Major.PARALYSIS && random.getAsDouble() * 100 < FULL_PARALYSIS) return Attempt.PARALYSED;
+        if (confusedUntil > now && random.getAsDouble() * 100 < CONFUSED_HITS_SELF) return Attempt.CONFUSED;
+        return Attempt.ACT;
+    }
+
+    /** Percent of maximum HP lost to burn or poison since the last call, and the thaw check for freeze. */
+    synchronized int tick(long now, DoubleSupplier random)
+    {
+        if (major == Major.NONE) return 0;
+        if (major == Major.FREEZE)
+        {
+            if (now >= nextThaw)
+            {
+                nextThaw = now + THAW_CHECK;
+                if (random.getAsDouble() * 100 < THAW_CHANCE) major = Major.NONE;
+            }
+            return 0;
+        }
+        if (now < nextTick || major == Major.PARALYSIS) return 0;
+        nextTick = now + TICK;
+        return major == Major.BURN ? BURN_PERCENT : POISON_PERCENT;
+    }
+
+    /** A Fire hit melts ice. True when something thawed. */
+    synchronized boolean thaw()
+    {
+        if (major != Major.FREEZE) return false;
+        major = Major.NONE;
+        return true;
+    }
+
+    synchronized void clear()
+    {
+        major = Major.NONE;
+        confusedUntil = flinchedUntil = 0;
+        java.util.Arrays.fill(stages, 0);
+    }
+
+    synchronized Snapshot snapshot(long now)
+    {
+        List<Integer> copy = new ArrayList<>();
+        for (int stage : stages) copy.add(stage);
+        return new Snapshot(major, confusedUntil > now, flinchedUntil > now, List.copyOf(copy));
+    }
+}

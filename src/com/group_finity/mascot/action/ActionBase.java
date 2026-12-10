@@ -118,7 +118,9 @@ public abstract class ActionBase implements Action
                     eval("ForceDamage", Number.class, 1).intValue(),
                     new BattleMath.Move(eval("ForcePower", Number.class, 0).intValue(),
                         eval("ForceType", String.class, ""), eval("ForceAccuracy", Number.class, 100).intValue(),
-                        "Special".equalsIgnoreCase(eval("ForceCategory", String.class, ""))))
+                        "Special".equalsIgnoreCase(eval("ForceCategory", String.class, "")),
+                        com.group_finity.mascot.MoveEffect.parse(eval("ForceEffects", String.class, "")),
+                        "Status".equalsIgnoreCase(eval("ForceCategory", String.class, ""))))
                     .consumeOnHit(eval("ForceConsume", Boolean.class, false));
                 forceTick = Math.max(0, eval("ForceTick", Number.class, 0).intValue());
                 forceDropTick = effect == ForcedInteractions.Effect.Carry

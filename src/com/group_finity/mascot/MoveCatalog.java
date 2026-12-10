@@ -15,7 +15,7 @@ import java.util.logging.Logger;
  * <pre>Name | Type | Physical/Special/Status | Power | Accuracy | Style [| key=value, key=value]</pre>
  * Each line is turned into an action and a hidden behavior of the "moves" image set when it loads, so a new
  * move needs no XML. Styles: {@code orb} (a sphere that flies at the target, so it works in any direction),
- * {@code contact} (a faster, shorter orb) and {@code beam} (the existing beam attack). Options: {@code color}
+ * {@code contact} (a faster, shorter orb) and {@code beam} (the existing beam attack) and {@code self} (a Status move that applies its effects to the caster). Options: {@code color}
  * ({@code #RRGGBB}, overrides the type colour from {@code type-colors.txt}) and {@code speed} (orb ticks to
  * hold, default 4). Moves with an unknown style or bad numbers are skipped with a warning.
  */
@@ -51,10 +51,12 @@ public final class MoveCatalog
                     default -> throw new IllegalArgumentException("category must be Physical, Special or Status");
                 };
                 String style = f[5].toLowerCase(Locale.ROOT);
-                if (!List.of("orb", "contact", "beam").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
+                if (!List.of("orb", "contact", "beam", "self").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
                 int power = Integer.parseInt(f[3]);
                 int accuracy = Integer.parseInt(f[4]);
                 if (power < 0 || accuracy < 1 || accuracy > 100) throw new IllegalArgumentException("power must be 0 or more and accuracy 1-100");
+                if (category.equals("Status") != (power == 0)) throw new IllegalArgumentException("a Status move has power 0 and every other move has power above 0");
+                if (style.equals("self") && !category.equals("Status")) throw new IllegalArgumentException("only Status moves can use the self style");
                 if (f[0].matches(".*[\"<>&].*")) throw new IllegalArgumentException("name may not contain quotes, < > or &");
                 Map<String, String> options = new LinkedHashMap<>();
                 if (f.length > 6 && !f[6].isEmpty())
@@ -63,6 +65,7 @@ public final class MoveCatalog
                         int eq = pair.indexOf('=');
                         if (eq > 0) options.put(pair.substring(0, eq).strip().toLowerCase(Locale.ROOT), pair.substring(eq + 1).strip());
                     }
+                if (!MoveEffect.valid(options.get("effect"))) throw new IllegalArgumentException("unreadable effect " + options.get("effect"));
                 specs.add(new Spec(f[0], f[1], category, power, accuracy, style, options));
             }
             catch (IllegalArgumentException bad)
@@ -106,12 +109,21 @@ public final class MoveCatalog
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<ActionList>\n");
         for (Spec s : specs)
         {
+            String effects = s.options().getOrDefault("effect", "");
+            String effectAttr = effects.isEmpty() ? "" : " ForceEffects=\"" + effects + "\"";
+            if (s.style().equals("self"))
+            {
+                xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\" ForceSelf=\"true\" ForceType=\"")
+                    .append(s.type()).append("\" ForceCategory=\"Status\"").append(effectAttr)
+                    .append(">\n<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"1\"/></Animation></Action>\n");
+                continue;
+            }
             String common = " ForceTarget=\"Contact\" ForceRange=\"0\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
             {
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
-                    .append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
+                    .append(effects.isEmpty() ? "" : " BeamHitEffects=\"" + effects + "\"").append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
                     .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
                     .append("\" BeamStyle=\"Visor\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"62\" BeamThickness=\"5\"")
                     .append(" BeamImpactRadius=\"37\" BeamColor=\"").append(colorOf(s, colors)).append("\" BeamChargeTicks=\"26\" BeamFireTicks=\"17\" BeamFadeTicks=\"5\">\n")
@@ -125,7 +137,7 @@ public final class MoveCatalog
             int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
             String stem = orbStem(s, colors);
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\" ForceEffect=\"Damage\"")
-                .append(common).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"true\">\n<Animation>");
+                .append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"true\">\n<Animation>");
             for (int frame : frames)
                 xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
                     .append(hold).append("\"/>");

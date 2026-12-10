@@ -1,0 +1,97 @@
+package com.group_finity.mascot;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * One secondary effect of a move: a status condition or a stat stage change, with a percent chance, aimed at
+ * the target or at the user. Written as {@code [self.]kind[+N|-N]:chance} and joined with {@code /}, for example
+ * {@code burn:10}, {@code spdef-1:20}, {@code self.atk+2:100} or {@code flinch:30/burn:10}. The chance defaults
+ * to 100.
+ */
+public record MoveEffect(String kind, int delta, int chance, boolean self)
+{
+    public static final List<String> STATUSES = List.of("burn", "paralysis", "poison", "freeze", "confusion", "flinch");
+    public static final List<String> STATS = List.of("atk", "def", "spatk", "spdef", "speed", "accuracy");
+    private static final Pattern TOKEN = Pattern.compile("(self\\.)?([a-z]+)([+-]\\d)?(?::(\\d{1,3}))?");
+
+    public boolean isStat() { return STATS.contains(kind); }
+
+    /** Valid effects in the text. Anything unreadable is left out, see {@link #valid(String)}. */
+    public static List<MoveEffect> parse(String text)
+    {
+        List<MoveEffect> effects = new ArrayList<>();
+        if (text == null) return effects;
+        for (String part : text.split("/"))
+        {
+            MoveEffect effect = one(part.strip().toLowerCase(Locale.ROOT));
+            if (effect != null) effects.add(effect);
+        }
+        return effects;
+    }
+
+    /** True when every token in the text is a readable effect. */
+    public static boolean valid(String text)
+    {
+        if (text == null || text.isBlank()) return true;
+        return parse(text).size() == text.split("/").length;
+    }
+
+    private static MoveEffect one(String token)
+    {
+        Matcher m = TOKEN.matcher(token);
+        if (!m.matches()) return null;
+        String kind = m.group(2);
+        int chance = m.group(4) == null ? 100 : Integer.parseInt(m.group(4));
+        if (chance < 1 || chance > 100) return null;
+        if (STATUSES.contains(kind)) return m.group(3) == null ? new MoveEffect(kind, 0, chance, m.group(1) != null) : null;
+        if (STATS.contains(kind) && m.group(3) != null)
+        {
+            int delta = Integer.parseInt(m.group(3).replace("+", ""));
+            return delta == 0 ? null : new MoveEffect(kind, delta, chance, m.group(1) != null);
+        }
+        return null;
+    }
+
+    public static String statName(String kind)
+    {
+        return switch (kind)
+        {
+            case "atk" -> "Attack";
+            case "def" -> "Defense";
+            case "spatk" -> "Sp. Atk";
+            case "spdef" -> "Sp. Def";
+            case "speed" -> "Speed";
+            case "accuracy" -> "Accuracy";
+            default -> kind;
+        };
+    }
+
+    /** Text for the Build window, for example "10% chance to burn the target". */
+    public String describe()
+    {
+        String who = self ? "the user" : "the target";
+        String chanceText = chance >= 100 ? "" : chance + "% chance to ";
+        if (isStat())
+        {
+            String verb = delta > 0 ? (Math.abs(delta) > 1 ? "sharply raise" : "raise") : (Math.abs(delta) > 1 ? "sharply lower" : "lower");
+            String text = chanceText + verb + " " + who + "'s " + statName(kind) + " by " + Math.abs(delta);
+            return chance >= 100 ? Character.toUpperCase(text.charAt(0)) + text.substring(1) : capitalize(text);
+        }
+        String text = switch (kind)
+        {
+            case "burn" -> "burn " + who;
+            case "paralysis" -> "paralyze " + who;
+            case "poison" -> "poison " + who;
+            case "freeze" -> "freeze " + who;
+            case "confusion" -> "confuse " + who;
+            default -> "make " + who + " flinch";
+        };
+        return capitalize(chanceText + text);
+    }
+
+    private static String capitalize(String text) { return Character.toUpperCase(text.charAt(0)) + text.substring(1); }
+}

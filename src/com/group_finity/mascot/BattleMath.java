@@ -39,19 +39,28 @@ public final class BattleMath
         public static final Stats DEFAULT = new Stats(DEFAULT_STAT, DEFAULT_STAT, DEFAULT_TYPE);
     }
 
-    /** One attack. Power 0 means a flat hit that ignores stats and types. Accuracy is a percentage. */
-    public record Move(int power, String type, int accuracy, boolean special)
+    /**
+     * One attack. Power 0 means a flat hit that ignores stats and types, unless it is a status move, which
+     * does no damage and only applies its effects. Accuracy is a percentage.
+     */
+    public record Move(int power, String type, int accuracy, boolean special, java.util.List<MoveEffect> effects, boolean status)
     {
         public Move
         {
             power = Math.max(0, Math.min(250, power));
             type = normalizeType(type);
             accuracy = Math.max(0, Math.min(100, accuracy));
+            effects = effects == null ? java.util.List.of() : java.util.List.copyOf(effects);
+        }
+
+        public Move(int power, String type, int accuracy, boolean special)
+        {
+            this(power, type, accuracy, special, java.util.List.of(), false);
         }
 
         public Move(int power, String type, int accuracy) { this(power, type, accuracy, false); }
 
-        public boolean flat() { return power == 0; }
+        public boolean flat() { return power == 0 && !status; }
     }
 
     private BattleMath() { }

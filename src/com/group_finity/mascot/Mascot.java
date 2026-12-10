@@ -1211,6 +1211,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     void tick( final LocalLighting localLighting )
     {
         if (isMoveFainted()) {
+            if (badgeShown) { statusBadge.clear(); badgeShown = false; }
             if (wakeFromMoveFaint || System.nanoTime() - moveFaintUntil >= 0) recoverFromMoveFaint();
             return;
         }
@@ -1222,6 +1223,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         startRequestedWindowAction();
         startRequestedTransform();
         startRequestedMove();
+        battleTick();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
             faceReactionExpression=null;
@@ -2218,6 +2220,53 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             && !stats.ability().equals(build.ability()) ? stats.withAbility(build.ability()) : stats;
     }
 
+    private final BattleStatus battleStatus = new BattleStatus();
+    private final com.group_finity.mascot.effect.StatusBadge statusBadge = new com.group_finity.mascot.effect.StatusBadge();
+    private boolean badgeShown;
+
+    BattleStatus battleStatus() { return battleStatus; }
+
+    /** The mascot that cast this one as a move, or this mascot when it is not a spawned move. */
+    Mascot battleOwner()
+    {
+        if (ownerId < 0 || getManager() == null) return this;
+        var found = getManager().getMascotById(ownerId);
+        Mascot owner = found == null ? null : found.get();
+        return owner == null ? this : owner;
+    }
+
+    /** Battle stats with this mascot's stat stages, burn and paralysis applied. */
+    BattleMath.Stats stagedStats() { return battleOwner().battleStatus.apply(battleStats()); }
+
+    /** Applies one move effect to this mascot: a status condition if its types allow it, or a stat stage change. */
+    void receiveEffect(MoveEffect effect)
+    {
+        long now = System.nanoTime();
+        if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
+        else {
+            var stats = battleStats();
+            battleStatus.inflict(effect.kind(), java.util.List.of(stats.type(), stats.secondaryType()), now);
+        }
+    }
+
+    /** Burn and poison damage, thawing and the on-screen badge. Runs once per tick. */
+    private void battleTick()
+    {
+        if (ownerId >= 0) return;
+        long now = System.nanoTime();
+        int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
+        if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
+            takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
+        var snapshot = battleStatus.snapshot(now);
+        if (snapshot.empty() || isDisposed() || isMoveFainted()) {
+            if (badgeShown) { statusBadge.clear(); badgeShown = false; }
+            return;
+        }
+        badgeShown = true;
+        statusBadge.offer(com.group_finity.mascot.effect.StatusBadge.Model.of(
+            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.stages()), getBounds());
+    }
+
     /** Heal this percent of maximum HP, from an ability that absorbs a move. */
     void healPercent(int percent) { health.heal(percent); }
 
@@ -2261,6 +2310,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private void recoverFromMoveFaint()
     {
         health.restoreFull();
+        battleStatus.clear();
         wakeFromMoveFaint = false;
         moveFaintUntil = 0;
         lastAppliedImage = null;
@@ -2361,6 +2411,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             disposed = true;
         }
         log.log( Level.INFO, "destroy mascot ({0})", this );
+        statusBadge.clear();
         if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
         com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
@@ -3352,6 +3403,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var moves = Main.getInstance().getConfiguration("moves");
         if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
             || isFainted() || config == null || !moveSlots().contains(move.name())) return;
+        var attempt = battleStatus.attempt(System.nanoTime(), java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
+        if (attempt == BattleStatus.Attempt.CONFUSED) {
+            var stats = battleStats();
+            takeMoveHit(BattleMath.damage(stats, stats, new BattleMath.Move(BattleStatus.CONFUSION_POWER, "Typeless", 100),
+                1, java.util.concurrent.ThreadLocalRandom.current().nextDouble()));
+            return;
+        }
+        if (attempt != BattleStatus.Attempt.ACT) return;
         try {
             setLookRight(move.target().x >= getAnchor().x);
             String personal = config.getPersonalMoveBehavior(move.name());
@@ -3360,6 +3419,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 return;
             }
             if (moves == null || !moves.hasBehavior(move.name())) return;
+            var shared = moves.getMoveParams(move.name());
+            if ("true".equalsIgnoreCase(shared.getOrDefault("ForceSelf", ""))) {
+                ForcedInteractions.applyEffects(this, this, MoveEffect.parse(shared.getOrDefault("ForceEffects", "")), false);
+                return;
+            }
             if (!config.hasBehavior("CastMove")) {
                 launchSharedMove(moves, move);
                 return;

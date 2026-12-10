@@ -1,0 +1,256 @@
+package com.group_finity.mascot.effect;
+
+import java.awt.*;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Logger;
+import javax.swing.JComponent;
+import javax.swing.JWindow;
+import javax.swing.Timer;
+import com.sun.jna.Native;
+import com.sun.jna.Pointer;
+import com.group_finity.mascot.win.jna.User32;
+
+/**
+ * The live battle badge on a mascot's top-left corner: a coloured square with an icon for a major status
+ * (paralysis, burn, poison, freeze), small tags for confusion and flinch, and Showdown-style pills for stat
+ * stages (green for a boost, red for a drop). It is a small click-through window that follows the mascot and
+ * exists only while there is something to show.
+ */
+public final class StatusBadge {
+    private static final Logger LOG = Logger.getLogger(StatusBadge.class.getName());
+    private static final int NO_ACTIVATE = 0x08000000;
+    private static final int MAX_WINDOWS = 40;
+    private static int activeWindows;
+
+    public static final int SQUARE = 22, PILL_H = 14, WIDTH = 72, GAP = 2;
+    private static final String[] STAT_LABELS = { "Atk", "Def", "SpA", "SpD", "Spe", "Acc" };
+
+    /** What to draw. {@code major} is NONE, BURN, PARALYSIS, POISON or FREEZE. */
+    public record Model(String major, List<String> tags, List<Pill> pills) {
+        public record Pill(String text, boolean boost) { }
+
+        public static Model of(String major, boolean confused, boolean flinched, List<Integer> stages) {
+            List<String> tags = new ArrayList<>();
+            if (confused) tags.add("CONF");
+            if (flinched) tags.add("FLINCH");
+            List<Pill> pills = new ArrayList<>();
+            for (int i = 0; i < stages.size() && i < STAT_LABELS.length; i++)
+                if (stages.get(i) != 0) pills.add(new Pill(STAT_LABELS[i] + " " + (stages.get(i) > 0 ? "+" : "") + stages.get(i), stages.get(i) > 0));
+            return new Model(major, List.copyOf(tags), List.copyOf(pills));
+        }
+
+        public boolean hasMajor() { return !major.equals("NONE"); }
+
+        /** Window size needed for this model: the square or tag row, then one row per pill. */
+        public Dimension size() {
+            int top = topHeight();
+            return new Dimension(WIDTH, Math.max(1, (top > 0 ? top + GAP : 0) + pills.size() * (PILL_H + GAP)));
+        }
+
+        /** Height of the top block: the status square, with condition tags stacked beside it. */
+        int topHeight() {
+            return Math.max(hasMajor() ? SQUARE : 0, tags.isEmpty() ? 0 : tags.size() * (PILL_H + GAP) - GAP);
+        }
+    }
+
+    // ── Painting (static, so it can be tested without a window) ──────────────────────────────────
+
+    public static Color majorColor(String major) {
+        return switch (major) {
+            case "PARALYSIS" -> new Color(0xF8C820);
+            case "BURN" -> new Color(0xE8502A);
+            case "POISON" -> new Color(0x9B4FC0);
+            case "FREEZE" -> new Color(0x62C8E8);
+            default -> new Color(0x888888);
+        };
+    }
+
+    public static void paint(Graphics2D g, Model model) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        int x = 0;
+        if (model.hasMajor()) {
+            Color base = majorColor(model.major());
+            g.setColor(base);
+            g.fill(new RoundRectangle2D.Float(0, 0, SQUARE, SQUARE, 6, 6));
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(2f));
+            g.draw(new RoundRectangle2D.Float(1, 1, SQUARE - 2, SQUARE - 2, 6, 6));
+            icon(g, model.major());
+            x = SQUARE + 3;
+        }
+        Font tagFont = new Font(Font.SANS_SERIF, Font.BOLD, 9);
+        g.setFont(tagFont);
+        FontMetrics fm = g.getFontMetrics();
+        int y = 0;
+        for (String tag : model.tags()) {
+            int w = fm.stringWidth(tag) + 8;
+            pill(g, x, y, w, tag, new Color(0xB07CD8), Color.WHITE);
+            y += PILL_H + GAP;
+        }
+        y = model.topHeight() > 0 ? model.topHeight() + GAP : 0;
+        for (Model.Pill p : model.pills()) {
+            pill(g, 0, y, Math.max(fm.stringWidth(p.text()) + 10, 44), p.text(),
+                p.boost() ? new Color(0x2E9A4B) : new Color(0xC43D3D), Color.WHITE);
+            y += PILL_H + GAP;
+        }
+    }
+
+    private static void pill(Graphics2D g, int x, int y, int w, String text, Color fill, Color ink) {
+        g.setColor(fill);
+        g.fill(new RoundRectangle2D.Float(x, y, w, PILL_H, 8, 8));
+        g.setColor(ink);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(text, x + (w - fm.stringWidth(text)) / 2, y + (PILL_H + fm.getAscent() - fm.getDescent()) / 2);
+    }
+
+    private static void icon(Graphics2D g, String major) {
+        g.setColor(Color.WHITE);
+        switch (major) {
+            case "PARALYSIS" -> {
+                Path2D bolt = new Path2D.Float();
+                bolt.moveTo(13, 4); bolt.lineTo(7, 12); bolt.lineTo(11, 12); bolt.lineTo(9, 19); bolt.lineTo(16, 10); bolt.lineTo(12, 10);
+                bolt.closePath();
+                g.setColor(new Color(0x5A4300));
+                g.fill(bolt);
+            }
+            case "BURN" -> {
+                Path2D flame = new Path2D.Float();
+                flame.moveTo(11, 3); flame.curveTo(15, 7, 17, 10, 16, 14); flame.curveTo(15, 18, 7, 18, 6, 14);
+                flame.curveTo(5, 11, 8, 10, 8, 7); flame.curveTo(9, 8, 10, 8, 11, 3); flame.closePath();
+                g.fill(flame);
+                g.setColor(new Color(0xFFD070));
+                g.fill(new java.awt.geom.Ellipse2D.Float(8, 11, 6, 6));
+            }
+            case "POISON" -> {
+                Path2D drop = new Path2D.Float();
+                drop.moveTo(11, 3); drop.curveTo(17, 10, 17, 17, 11, 18); drop.curveTo(5, 17, 5, 10, 11, 3); drop.closePath();
+                g.fill(drop);
+            }
+            case "FREEZE" -> {
+                g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                for (int i = 0; i < 3; i++) {
+                    double a = Math.PI / 3 * i;
+                    g.draw(new java.awt.geom.Line2D.Double(11 - 7 * Math.cos(a), 11 - 7 * Math.sin(a), 11 + 7 * Math.cos(a), 11 + 7 * Math.sin(a)));
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** The badge drawn on a transparent image of the size it needs. For tests and previews. */
+    public static BufferedImage render(Model model) {
+        Dimension d = model.size();
+        BufferedImage image = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try { paint(g, model); } finally { g.dispose(); }
+        return image;
+    }
+
+    // ── Window ───────────────────────────────────────────────────────────────────────────────────
+
+    private record Sample(Model model, Rectangle mascotBounds) { }
+    private final AtomicReference<Sample> newest = new AtomicReference<>();
+    private volatile boolean opening;
+    private JWindow window;
+    private Timer timer;
+    private boolean ownsSlot;
+    private Model painted;
+
+    /** Latest state and the mascot's bounds. Called from the mascot tick; the window is made and moved on the EDT. */
+    public void offer(Model model, Rectangle mascotBounds) {
+        newest.set(new Sample(model, new Rectangle(mascotBounds)));
+        if (!opening) {
+            opening = true;
+            EventQueue.invokeLater(this::open);
+        }
+    }
+
+    /** Nothing to show any more. */
+    public void clear() {
+        newest.set(null);
+        if (opening) EventQueue.invokeLater(this::closeOnEdt);
+    }
+
+    private static boolean setClickThrough(JWindow w) {
+        Pointer hwnd = Native.getComponentPointer(w);
+        int mask = User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | NO_ACTIVATE;
+        int style = User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_EXSTYLE);
+        User32.INSTANCE.SetWindowLongW(hwnd, User32.GWL_EXSTYLE, style | mask);
+        return (User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_EXSTYLE) & mask) == mask;
+    }
+
+    private void open() {
+        try {
+            Sample sample = newest.get();
+            if (sample == null) { opening = false; return; }
+            if (!com.sun.jna.Platform.isWindows() || GraphicsEnvironment.isHeadless() || activeWindows >= MAX_WINDOWS) { opening = false; return; }
+            activeWindows++;
+            ownsSlot = true;
+            window = new JWindow();
+            window.setType(Window.Type.UTILITY);
+            window.setFocusableWindowState(false);
+            window.setAutoRequestFocus(false);
+            window.setBackground(new Color(0, 0, 0, 0));
+            window.setAlwaysOnTop(true);
+            JComponent canvas = new JComponent() {
+                @Override protected void paintComponent(Graphics graphics) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    try {
+                        g.setComposite(AlphaComposite.Clear);
+                        g.fillRect(0, 0, getWidth(), getHeight());
+                        g.setComposite(AlphaComposite.SrcOver);
+                        if (painted != null) StatusBadge.paint(g, painted);
+                    } finally { g.dispose(); }
+                }
+            };
+            canvas.setOpaque(false);
+            window.setContentPane(canvas);
+            Dimension d = sample.model().size();
+            window.setBounds(sample.mascotBounds().x, sample.mascotBounds().y, d.width, d.height);
+            window.addNotify();
+            if (!setClickThrough(window)) { closeOnEdt(); return; }
+            painted = sample.model();
+            window.setVisible(true);
+            if (!setClickThrough(window)) { closeOnEdt(); return; }
+            timer = new Timer(33, e -> refresh());
+            timer.setCoalesce(true);
+            timer.start();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warning("Status badge unavailable: " + e);
+            closeOnEdt();
+        }
+    }
+
+    private int ticks;
+
+    private void refresh() {
+        Sample sample = newest.get();
+        if (sample == null) { closeOnEdt(); return; }
+        Dimension d = sample.model().size();
+        Rectangle b = sample.mascotBounds();
+        if (!sample.model().equals(painted) || window.getWidth() != d.width || window.getHeight() != d.height) {
+            painted = sample.model();
+            window.setBounds(b.x, b.y, d.width, d.height);
+            window.getContentPane().repaint();
+        } else if (window.getX() != b.x || window.getY() != b.y) {
+            window.setLocation(b.x, b.y);
+        }
+        if (++ticks % 15 == 0) window.toFront();
+    }
+
+    private void closeOnEdt() {
+        opening = false;
+        if (timer != null) { timer.stop(); timer = null; }
+        if (window != null) { window.dispose(); window = null; }
+        painted = null;
+        if (ownsSlot) { activeWindows--; ownsSlot = false; }
+        // A newer state may have arrived while this window was closing.
+        if (newest.get() != null && !opening) { opening = true; EventQueue.invokeLater(this::open); }
+    }
+}

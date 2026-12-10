@@ -1,0 +1,90 @@
+package com.group_finity.mascot;
+
+import java.util.List;
+
+/** Status conditions, stat stages and move effect parsing. */
+public final class BattleStatusTest
+{
+    private static final long S = BattleStatus.SECOND;
+
+    public static void main(String[] args) throws Exception
+    {
+        // Parsing.
+        var effects = MoveEffect.parse("burn:10/self.atk+2:100/spdef-1:20/flinch");
+        assert effects.size() == 4;
+        assert effects.get(0).equals(new MoveEffect("burn", 0, 10, false));
+        assert effects.get(1).equals(new MoveEffect("atk", 2, 100, true));
+        assert effects.get(2).equals(new MoveEffect("spdef", -1, 20, false));
+        assert effects.get(3).chance() == 100;
+        assert !MoveEffect.valid("burn:10/wobble") && !MoveEffect.valid("atk:10") && !MoveEffect.valid("burn+1:10") && !MoveEffect.valid("burn:0");
+        assert MoveEffect.valid("") && MoveEffect.valid(null);
+        assert effects.get(0).describe().equals("10% chance to burn the target");
+        assert effects.get(1).describe().equals("Sharply raise the user's Attack by 2");
+        assert effects.get(2).describe().equals("20% chance to lower the target's Sp. Def by 1");
+
+        // Major status: one at a time, type immunity.
+        var status = new BattleStatus();
+        assert !status.inflict("burn", List.of("Fire", ""), 0);
+        assert !status.inflict("paralysis", List.of("Electric", "Flying"), 0);
+        assert !status.inflict("poison", List.of("Steel", ""), 0);
+        assert !status.inflict("freeze", List.of("Water", "Ice"), 0);
+        assert status.inflict("burn", List.of("Grass", ""), 0) && status.major() == BattleStatus.Major.BURN;
+        assert !status.inflict("poison", List.of("Grass", ""), 0) : "a second major status must not replace the first";
+
+        // Burn takes 6% every 3 seconds and halves Attack.
+        assert status.tick(S, () -> 0) == 0;
+        assert status.tick(3 * S, () -> 0) == BattleStatus.BURN_PERCENT;
+        assert status.tick(4 * S, () -> 0) == 0 && status.tick(6 * S, () -> 0) == BattleStatus.BURN_PERCENT;
+        var base = new BattleMath.Stats(100, 80, "Normal", 90, 70, 60, "", "");
+        var burned = status.apply(base);
+        assert burned.attack() == 50 && burned.specialAttack() == 90 && burned.defense() == 80;
+
+        // Stages: +2 doubles, -2 halves, capped at 6.
+        var stages = new BattleStatus();
+        assert stages.changeStage("atk", 2) == 2 && stages.apply(base).attack() == 200;
+        assert stages.changeStage("def", -2) == -2 && stages.apply(base).defense() == 40;
+        assert stages.changeStage("atk", 9) == 4 && stages.stage("atk") == 6 && stages.changeStage("atk", 1) == 0;
+        assert stages.apply(base).attack() == 400;
+        assert BattleStatus.stageMultiplier(-6) == .25 && Math.abs(BattleStatus.accuracyMultiplier(-1) - 0.75) < 1e-9;
+        stages.changeStage("accuracy", -3);
+        assert Math.abs(stages.accuracyMultiplier() - 0.5) < 1e-9;
+        assert !stages.snapshot(0).empty();
+        stages.clear();
+        assert stages.snapshot(0).empty() && stages.apply(base).equals(base);
+
+        // Paralysis: 25% fully paralysed, speed halved, no damage over time.
+        var para = new BattleStatus();
+        para.inflict("paralysis", List.of("Normal", ""), 0);
+        assert para.attempt(S, () -> 0.1) == BattleStatus.Attempt.PARALYSED;
+        assert para.attempt(S, () -> 0.9) == BattleStatus.Attempt.ACT;
+        assert para.apply(base).speed() == 30 && para.tick(10 * S, () -> 0) == 0;
+
+        // Poison is heavier than burn.
+        var poison = new BattleStatus();
+        poison.inflict("poison", List.of("Normal", ""), 0);
+        assert poison.tick(3 * S, () -> 0) == BattleStatus.POISON_PERCENT;
+
+        // Freeze: cannot act, thaws by chance each second or from a Fire hit.
+        var frozen = new BattleStatus();
+        frozen.inflict("freeze", List.of("Normal", ""), 0);
+        assert frozen.attempt(S, () -> 0.9) == BattleStatus.Attempt.FROZEN;
+        assert frozen.tick(S, () -> 0.9) == 0 && frozen.major() == BattleStatus.Major.FREEZE;
+        assert frozen.tick(2 * S, () -> 0.1) == 0 && frozen.major() == BattleStatus.Major.NONE;
+        frozen.inflict("freeze", List.of("Normal", ""), 5 * S);
+        assert frozen.thaw() && !frozen.thaw() && frozen.major() == BattleStatus.Major.NONE;
+
+        // Flinch loses one move; confusion sometimes turns the move on the user and wears off.
+        var volatile_ = new BattleStatus();
+        assert volatile_.inflict("flinch", List.of(), 0) && volatile_.flinched(S);
+        assert volatile_.attempt(S, () -> 0.9) == BattleStatus.Attempt.FLINCHED && volatile_.attempt(S, () -> 0.9) == BattleStatus.Attempt.ACT;
+        assert volatile_.inflict("confusion", List.of(), 0) && !volatile_.inflict("confusion", List.of(), S);
+        assert volatile_.attempt(S, () -> 0.1) == BattleStatus.Attempt.CONFUSED && volatile_.attempt(S, () -> 0.9) == BattleStatus.Attempt.ACT;
+        assert volatile_.attempt(6 * S, () -> 0.1) == BattleStatus.Attempt.ACT && !volatile_.confused(6 * S);
+
+        // Move records carry effects and Status.
+        var thunderWave = new BattleMath.Move(0, "Electric", 90, false, MoveEffect.parse("paralysis"), true);
+        assert !thunderWave.flat() && thunderWave.effects().size() == 1;
+        assert new BattleMath.Move(0, "Normal", 100).flat();
+        System.out.println("BattleStatusTest OK");
+    }
+}

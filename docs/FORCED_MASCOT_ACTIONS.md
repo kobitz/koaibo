@@ -76,7 +76,25 @@ Ember | Fire | Special | 40 | 100 | orb
 | `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
 | `beam` | The existing beam attack at the caster, coloured by the move's type. |
 
-Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. `effect=burn:10` style options record secondary effects (see the header of `moves.txt`), but nothing applies them yet. Status moves are not part of the catalog yet. A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
+Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. The `self` style is for Status moves that apply to the caster, such as Swords Dance. Secondary effects are the `effect=` option (see Status effects below). A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
+
+## Status effects and stat stages
+
+A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a beam) lists effects joined with `/`. Each is `kind:chance`, for example `burn:10`, `flinch:30/burn:10` or `spdef-1:20`. Put `self.` first to aim at the caster (`self.atk+2`, `self.def-1:100` for Close Combat). Without a chance it is 100. A move with `Status` as its category and power 0 does no damage and only applies its effects.
+
+| Effect | What it does |
+|---|---|
+| `burn` | Loses 6% of max HP every 3 seconds and does half physical damage. Fire types cannot burn. |
+| `poison` | Loses 12% of max HP every 3 seconds. Poison and Steel types cannot be poisoned. |
+| `paralysis` | Half Speed, and 25% of move attempts fail. Electric types cannot be paralyzed. |
+| `freeze` | Cannot use moves. Thaws 20% of the time each second, or at once when hit by a Fire move. Ice types cannot freeze. |
+| `confusion` | Lasts 5 seconds. A third of move attempts hurt the user instead (40 power, no type). |
+| `flinch` | Loses the next move attempt within 1.5 seconds. |
+| `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
+
+A mascot has one major status at a time (burn, poison, paralysis, freeze), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
+
+While a mascot has a status or a stage change it shows a small badge on its top-left corner: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
 
 ## Battle builds
 

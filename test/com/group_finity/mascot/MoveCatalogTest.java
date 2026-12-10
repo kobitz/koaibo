@@ -38,11 +38,18 @@ public final class MoveCatalogTest
         {
             assert seen.add(spec.name().toLowerCase(java.util.Locale.ROOT)) : "duplicate move " + spec.name();
             assert BattleData.chart().names().stream().anyMatch(t -> t.equalsIgnoreCase(spec.type())) : "unknown type on " + spec.name();
-            assert spec.power() > 0 && !spec.category().equals("Status") : spec.name();
+            assert (spec.power() == 0) == spec.category().equals("Status") : spec.name();
+            assert MoveEffect.valid(spec.options().get("effect")) : spec.name();
+            assert !spec.style().equals("self") || spec.options().get("effect").contains("self.") : spec.name();
         }
         assert shipped.size() == java.nio.file.Files.readAllLines(java.nio.file.Path.of("img", "moves", "conf", "moves.txt")).stream()
             .filter(l -> !l.isBlank() && !l.startsWith("#")).count() : "a moves.txt line was skipped";
         assert shipped.stream().filter(sp -> sp.name().equals("Ember")).findFirst().get().options().get("effect").equals("burn:10");
+        var wave = shipped.stream().filter(sp -> sp.name().equals("Thunder Wave")).findFirst().get();
+        assert wave.category().equals("Status") && wave.options().get("effect").equals("paralysis");
+        var actionsXml = MoveCatalog.actionsXml(shipped, shippedColors);
+        assert actionsXml.contains("ForceEffects=\"paralysis\"") && actionsXml.contains("ForceSelf=\"true\"") && actionsXml.contains("BeamHitEffects=\"paralysis:10\"");
+        assert MoveCatalog.parse("Bad | Fire | Status | 0 | 100 | orb | effect=wobble\nBad2 | Fire | Special | 0 | 100 | orb\nBad3 | Fire | Special | 40 | 100 | self | effect=self.atk+1\n").isEmpty();
         for (String type : BattleData.chart().names())
             assert shippedColors.containsKey(type.toLowerCase(java.util.Locale.ROOT)) : "no colour for type " + type;
         System.out.println("MoveCatalogTest OK");
