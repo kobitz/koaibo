@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **228 more moves:** a second batch in `moves.txt` fills out every type (Earthquake, Fly, Volt Tackle, Leaf Storm, Dragon Dance-style buffs, Dark Void and more), using the area, multi-hit, recoil, drain, sleep and stat-change features. The catalog now has about 420 moves.
 - **Abilities that do something:** about 30 new abilities in `abilities.txt` work, including Static, Flame Body, Poison Point, Intimidate, Flash Fire, Lightning Rod, Sap Sipper, Thick Fat, Speed Boost, Sturdy, Technician, Adaptability, Huge Power, Guts and the status-blocking ones (Limber, Insomnia and more). Contact moves now carry a contact marker for them.
 - **Health bar on hurt mascots:** a mascot that has taken damage shows a green, yellow or red health bar on its top-left corner, above any status icon and stat pills.
 - **Protect and more self moves:** Protect and Detect block every move aimed at the user for 2 seconds, and 15 more self buffs join Swords Dance and Agility (Barrier, Cosmic Power, Quiver Dance, Shell Smash and others).
