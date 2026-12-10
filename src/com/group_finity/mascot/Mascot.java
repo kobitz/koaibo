@@ -2307,7 +2307,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
     }
 
-    private long abilityTickAt, fieldTickAt;
+    private long abilityTickAt, fieldTickAt, fieldSetAt;
     private double speedCarryX, speedCarryY;
 
     /**
@@ -2317,7 +2317,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     private void applySpeedStage( final int tickStartX, final int tickStartY )
     {
-        double multiplier = ownerId < 0 ? battleStatus.speedMultiplier() : 1;
+        double multiplier = ownerId < 0 ? battleStatus.speedMultiplier()
+            * BattleData.abilities().fieldSpeed(battleStats().ability(), BattleField.SHARED.keys(System.nanoTime())) : 1;
         if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
             || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
         {
@@ -2349,11 +2350,24 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (!isFainted() && !isMoveFainted() && !isDisposed() && !BattleField.SHARED.idle(now))
             {
                 var stats = battleStats();
-                int chip = BattleField.SHARED.chipPercent(stats.type(), stats.secondaryType(), now);
+                var keys = BattleField.SHARED.keys(now);
+                int chip = BattleField.SHARED.chipPercent(stats.type(), stats.secondaryType(), now,
+                    key -> BattleData.abilities().fieldImmune(stats.ability(), key));
                 if (chip > 0) takeMoveHit(Math.max(1, health.snapshot().maximum() * chip / 100));
-                int heal = BattleField.SHARED.healPercent(now);
-                if (heal > 0) health.heal(heal);
+                int heal = BattleField.SHARED.healPercent(now) + BattleData.abilities().fieldHeal(stats.ability(), keys);
+                if (heal > 0 && !isFainted() && !isDisposed()) health.heal(heal);
+                if (BattleData.abilities().fieldCures(stats.ability(), keys)) receiveEffect(new MoveEffect("cure", 0, 100, true), 0);
             }
+        }
+        String brings = BattleData.abilities().fieldSet(battleStats().ability());
+        if (!brings.isEmpty() && !isFainted() && !isMoveFainted() && !isDisposed() && now >= fieldSetAt)
+        {
+            boolean first = fieldSetAt == 0;
+            fieldSetAt = now + BattleData.abilities().fieldSetSeconds(battleStats().ability()) * BattleStatus.SECOND;
+            var slot = BattleData.field().get(brings);
+            boolean empty = slot != null && (slot.weather() ? BattleField.SHARED.weather(now) : BattleField.SHARED.terrain(now)) == null;
+            if (slot != null && (first || empty) && BattleField.SHARED.set(brings, now))
+                com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
         }
         var every = BattleData.abilities().every(battleStats().ability());
         if (every != null && !isFainted() && !isMoveFainted() && !isDisposed()) {

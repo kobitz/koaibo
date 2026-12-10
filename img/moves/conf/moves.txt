@@ -12,6 +12,9 @@
 #   Kinds: burn, paralysis, poison, freeze, confusion, flinch, and stat changes like speed-1, atk-1, def-1, spatk-1, spdef-1, accuracy-1,
 #   atk+2. Put self. in front to aim at the user instead of the target (self.def-1:100). The chance defaults to 100.
 #   A Status move has power 0 and only applies its effects. Style orb aims it at a target; style self applies it to the caster.
+#   Field rules inside effect= (a field key is rain, sun, sandstorm, snow, electricterrain, grassyterrain, mistyterrain or psychicterrain):
+#   fpower<field>+N / -N changes power by N%, facc<field>+N sets accuracy to N%, fheal<field>+N replaces the heal+N amount, and the markers weatherball /
+#   terrainpulse make the move take the type of the current weather / terrain and double its power. They are not shown on the orb colour.
 #   protect blocks every move aimed at the user for 6 seconds.
 #   Weather and terrain: self.rain, self.sun, self.sandstorm, self.snow, self.electricterrain, self.grassyterrain, self.mistyterrain, self.psychicterrain (rules in field.txt).
 #   heal+N restores N% of max HP, drain+N restores N% of the damage dealt (use self. for the user), sleep lasts 4 seconds, cure clears a major status (Rest uses it).
@@ -60,7 +63,7 @@ Volt Switch | Electric | Special | 70 | 100 | orb
 Thunder Punch | Electric | Physical | 75 | 100 | contact | effect=paralysis:10
 Discharge | Electric | Special | 80 | 100 | area | radius=120, effect=paralysis:30
 Thunderbolt | Electric | Special | 90 | 100 | beam | effect=paralysis:10
-Thunder | Electric | Special | 110 | 70 | beam | effect=paralysis:30
+Thunder | Electric | Special | 110 | 70 | beam | effect=paralysis:30/faccrain+100/faccsun+50
 
 # Grass
 Bullet Seed | Grass | Physical | 25 | 100 | orb | effect=multihit
@@ -70,7 +73,7 @@ Giga Drain | Grass | Special | 75 | 100 | orb | effect=self.drain+50
 Seed Bomb | Grass | Physical | 80 | 100 | orb
 Leaf Blade | Grass | Physical | 90 | 100 | contact
 Energy Ball | Grass | Special | 90 | 100 | orb | effect=spdef-1:10
-Solar Beam | Grass | Special | 120 | 100 | beam
+Solar Beam | Grass | Special | 120 | 100 | beam | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50
 Petal Dance | Grass | Special | 120 | 100 | orb
 
 # Ice
@@ -79,7 +82,7 @@ Ice Shard | Ice | Physical | 40 | 100 | orb
 Aurora Beam | Ice | Special | 65 | 100 | beam | effect=atk-1:10
 Ice Punch | Ice | Physical | 75 | 100 | contact | effect=freeze:10
 Ice Beam | Ice | Special | 90 | 100 | beam | effect=freeze:10
-Blizzard | Ice | Special | 110 | 70 | area | radius=150, effect=freeze:10
+Blizzard | Ice | Special | 110 | 70 | area | radius=150, effect=freeze:10/faccsnow+100
 
 # Fighting
 Mach Punch | Fighting | Physical | 40 | 100 | contact
@@ -115,7 +118,7 @@ Wing Attack | Flying | Physical | 60 | 100 | contact
 Aerial Ace | Flying | Physical | 60 | 100 | contact
 Air Slash | Flying | Special | 75 | 95 | orb | effect=flinch:30
 Drill Peck | Flying | Physical | 80 | 100 | contact
-Hurricane | Flying | Special | 110 | 70 | orb | effect=confusion:30
+Hurricane | Flying | Special | 110 | 70 | orb | effect=confusion:30/faccrain+100/faccsun+50
 Brave Bird | Flying | Physical | 120 | 100 | contact | effect=recoil+3
 
 # Psychic
@@ -227,8 +230,8 @@ Soft-Boiled | Normal | Status | 0 | 100 | self | effect=self.heal+50
 Slack Off | Normal | Status | 0 | 100 | self | effect=self.heal+50
 Milk Drink | Normal | Status | 0 | 100 | self | effect=self.heal+50
 Roost | Flying | Status | 0 | 100 | self | effect=self.heal+50
-Synthesis | Grass | Status | 0 | 100 | self | effect=self.heal+50
-Moonlight | Fairy | Status | 0 | 100 | self | effect=self.heal+50
+Synthesis | Grass | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fhealrain+25/fhealsandstorm+25/fhealsnow+25
+Moonlight | Fairy | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fhealrain+25/fhealsandstorm+25/fhealsnow+25
 Shore Up | Ground | Status | 0 | 100 | self | effect=self.heal+50
 Heal Order | Bug | Status | 0 | 100 | self | effect=self.heal+50
 Absorb | Grass | Special | 20 | 100 | orb | effect=self.drain+50
@@ -341,7 +344,7 @@ Drum Beating | Grass | Physical | 80 | 100 | orb | effect=speed-1
 Trop Kick | Grass | Physical | 70 | 100 | contact | effect=atk-1
 Power Whip | Grass | Physical | 120 | 85 | contact
 Wood Hammer | Grass | Physical | 120 | 100 | contact | effect=recoil+3
-Solar Blade | Grass | Physical | 125 | 100 | contact
+Solar Blade | Grass | Physical | 125 | 100 | contact | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50
 Seed Flare | Grass | Special | 120 | 85 | orb | effect=spdef-2:40
 Leaf Storm | Grass | Special | 130 | 90 | orb | effect=self.spatk-2:100
 Petal Blizzard | Grass | Physical | 90 | 100 | area | radius=140
@@ -423,7 +426,7 @@ Mist Ball | Psychic | Special | 70 | 100 | orb | effect=spatk-1:50
 Psystrike | Psychic | Special | 100 | 100 | orb
 Future Sight | Psychic | Special | 120 | 100 | orb
 Psycho Boost | Psychic | Special | 140 | 90 | orb | effect=self.spatk-2:100
-Expanding Force | Psychic | Special | 80 | 100 | orb
+Expanding Force | Psychic | Special | 80 | 100 | orb | effect=fpowerpsychicterrain+50
 Esper Wing | Psychic | Special | 80 | 100 | orb | effect=self.speed+1:100
 Lumina Crash | Psychic | Special | 80 | 100 | orb | effect=spdef-2
 Photon Geyser | Psychic | Special | 100 | 100 | orb
@@ -525,3 +528,8 @@ Electric Terrain | Electric | Status | 0 | 100 | self | effect=self.electricterr
 Grassy Terrain | Grass | Status | 0 | 100 | self | effect=self.grassyterrain
 Misty Terrain | Fairy | Status | 0 | 100 | self | effect=self.mistyterrain
 Psychic Terrain | Psychic | Status | 0 | 100 | self | effect=self.psychicterrain
+Morning Sun | Normal | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fhealrain+25/fhealsandstorm+25/fhealsnow+25
+Weather Ball | Normal | Special | 50 | 100 | orb | effect=weatherball
+Terrain Pulse | Normal | Special | 50 | 100 | orb | effect=terrainpulse
+Hydro Steam | Water | Special | 80 | 100 | orb | effect=fpowersun+50
+Rising Voltage | Electric | Special | 70 | 100 | orb | effect=fpowerelectricterrain+100

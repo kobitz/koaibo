@@ -283,6 +283,7 @@ public final class ForcedInteractions
 
     private static void hit(Mascot actor, Mascot target, BattleMath.Move move, int damage, boolean menuCast)
     {
+        move = BattleField.SHARED.adjust(move, System.nanoTime());
         land(actor, target, move, roll(actor, target, move, damage), menuCast);
     }
 
@@ -290,12 +291,14 @@ public final class ForcedInteractions
                                         com.group_finity.mascot.behavior.Behavior reaction)
         throws CantBeAliveException
     {
-        Roll roll = roll(actor, target, move, 1);
+        move = BattleField.SHARED.adjust(move, System.nanoTime());
+        final BattleMath.Move used = move;
+        Roll roll = roll(actor, target, used, 1);
         boolean menuCast = actor.isMenuMoveCast();
         if (!roll.landed()) return;
         if (target.isSubstituteDoll() || target.activeSubstitute() != null)
-            land(actor, target, move, roll, menuCast);
-        else target.setBattleReaction(reaction, () -> land(actor, target, move, roll, menuCast));
+            land(actor, target, used, roll, menuCast);
+        else target.setBattleReaction(reaction, () -> land(actor, target, used, roll, menuCast));
     }
 
     public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion)
@@ -312,7 +315,9 @@ public final class ForcedInteractions
         if (!canAct(actor) || !canHit(actor, target)) return Roll.NONE;
         if (target.battleStatus().protecting(System.nanoTime())) return Roll.NONE;
         var random = java.util.concurrent.ThreadLocalRandom.current();
-        int accuracy = (int) Math.round(move.accuracy() * actor.battleOwner().battleStatus().accuracyMultiplier());
+        long fieldNow = System.nanoTime();
+        int accuracy = (int) Math.round(move.accuracy() * actor.battleOwner().battleStatus().accuracyMultiplier()
+            * BattleData.abilities().fieldEvasion(target.battleStats().ability(), BattleField.SHARED.keys(fieldNow)));
         if (!BattleMath.hits(accuracy, random.nextDouble())) return Roll.NONE;
         if (move.status()) return new Roll(0, true);
         var defender = target.stagedStats();
@@ -383,6 +388,8 @@ public final class ForcedInteractions
             if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
             Mascot subject = effect.self() ? actor.battleOwner() : target;
             if (subject.isDisposed() || subject.isFainted() || subject.isSubstituteDoll()) continue;
+            if (effect.kind().equals("heal"))
+                effect = new MoveEffect("heal", BattleField.SHARED.healFor(effects, effect.delta(), System.nanoTime()), effect.chance(), effect.self());
             subject.receiveEffect(effect, damageDealt);
         }
     }

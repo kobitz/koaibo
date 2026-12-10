@@ -16,6 +16,11 @@
 #   stab: <multiplier>          same-type bonus on the holder's own moves, 1.5 by default.
 #   attack: <pct>%              scales the holder's Attack (Huge Power is 200%).
 #   guts: <pct>%                Attack scaled by pct percent while it has a major status, and burn no longer halves it.
+#   field-set: <field> [seconds]   brings that weather or terrain at spawn, and again every [seconds] (default 60) while that slot is empty.
+#   field-speed: <field> <pct>%[, ...]   movement speed scale while the field runs.   field-heal: <field> <pct>[, ...]   % of max HP every 6 s.
+#   field-power: <field> <pct>% [types|special][, ...]   scales the holder's damage.   field-evasion: <field> <pct>%   scales incoming accuracy.
+#   field-immune: <fields>      takes no chip damage from that field.   field-cure: <fields>   cures a major status every 6 s while it runs.
+#   Fields: rain, sun, sandstorm, snow, electricterrain, grassyterrain, mistyterrain, psychicterrain.
 #   recoil: immune              prevents move recoil.      hits: max   variable multi-hit moves always use the maximum strikes.
 Levitate    | immune: Ground          | text: Immune to Ground moves.
 Earth Eater | absorb: Ground 25%      | text: Ground moves do no damage and heal it for 25% of its maximum HP.
@@ -57,4 +62,27 @@ Water Bubble | status-immune: burn | halve: Fire | text: Cannot be burned and ta
 Magma Armor  | status-immune: freeze    | text: Cannot be frozen.
 Own Tempo    | status-immune: confusion | text: Cannot be confused.
 Inner Focus  | status-immune: flinch    | text: Cannot flinch.
-
+# Bringing weather and terrain
+Drizzle        | field-set: rain             | text: Brings rain when it appears and again after the rain ends.
+Drought        | field-set: sun              | text: Brings sun when it appears and again after the sun fades.
+Sand Stream    | field-set: sandstorm        | text: Brings a sandstorm when it appears and again after it ends.
+Snow Warning   | field-set: snow             | text: Brings snow when it appears and again after it ends.
+Electric Surge | field-set: electricterrain  | text: Brings Electric Terrain when it appears and again after it ends.
+Grassy Surge   | field-set: grassyterrain    | text: Brings Grassy Terrain when it appears and again after it ends.
+Misty Surge    | field-set: mistyterrain     | text: Brings Misty Terrain when it appears and again after it ends.
+Psychic Surge  | field-set: psychicterrain   | text: Brings Psychic Terrain when it appears and again after it ends.
+# Using weather and terrain
+Swift Swim     | field-speed: rain 200%          | text: Moves twice as fast in rain.
+Chlorophyll    | field-speed: sun 200%           | text: Moves twice as fast in sun.
+Sand Rush      | field-speed: sandstorm 200% | field-immune: sandstorm | text: Moves twice as fast in a sandstorm and takes no sandstorm damage.
+Slush Rush     | field-speed: snow 200%          | text: Moves twice as fast in snow.
+Surge Surfer   | field-speed: electricterrain 200% | text: Moves twice as fast on Electric Terrain.
+Rain Dish      | field-heal: rain 6              | text: Recovers 6% HP every 6 seconds in rain.
+Ice Body       | field-heal: snow 6              | text: Recovers 6% HP every 6 seconds in snow.
+Dry Skin       | field-heal: rain 6 | halve: Water | text: Recovers 6% HP every 6 seconds in rain and takes half damage from Water.
+Solar Power    | field-power: sun 150% special   | text: Its special moves do 50% more damage in sun.
+Sand Force     | field-power: sandstorm 130% Rock Ground Steel | field-immune: sandstorm | text: Rock, Ground and Steel moves do 30% more damage in a sandstorm and it takes no sandstorm damage.
+Sand Veil      | field-evasion: sandstorm 80% | field-immune: sandstorm | text: Moves are 20% less likely to hit it in a sandstorm, and it takes no sandstorm damage.
+Snow Cloak     | field-evasion: snow 80%         | text: Moves are 20% less likely to hit it in snow.
+Overcoat       | field-immune: sandstorm         | text: Takes no sandstorm damage.
+Hydration      | field-cure: rain                | text: Cures a status condition every 6 seconds in rain.

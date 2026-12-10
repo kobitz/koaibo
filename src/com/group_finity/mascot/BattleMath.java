@@ -134,7 +134,8 @@ public final class BattleMath
         double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType()))
             ? BattleData.abilities().stab(attacker.ability()) : 1;
         double spread = MIN_ROLL + (1 - MIN_ROLL) * Math.max(0, Math.min(1, roll));
-        return Math.max(1, (int) Math.floor(base * stab * effect * spread * BattleField.SHARED.damageScale(move.type(), now)));
+        return Math.max(1, (int) Math.floor(base * stab * effect * spread * BattleField.SHARED.damageScale(move.type(), now)
+            * BattleData.abilities().fieldPower(attacker.ability(), BattleField.SHARED.keys(now), move.type(), move.special())));
     }
 
     /** Whether the defender's ability stops this move from doing damage. */

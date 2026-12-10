@@ -20,7 +20,24 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
     public static final List<String> STATS = List.of("atk", "def", "spatk", "spdef", "speed", "accuracy");
     private static final Pattern TOKEN = Pattern.compile("(self\\.)?([a-z]+)([+-]\\d{1,3})?(?::(\\d{1,3}))?");
 
-    public boolean isDamageRule() { return kind.equals("hits") || kind.equals("multihit") || kind.equals("recoil") || kind.equals("contact"); }
+    public boolean isDamageRule()
+    {
+        return kind.equals("hits") || kind.equals("multihit") || kind.equals("recoil") || kind.equals("contact") || isFieldRule();
+    }
+
+    /** Rules that change a move with the weather or terrain: {@code fpower<field>+N}, {@code facc<field>+N}, {@code fheal<field>+N}, {@code weatherball}, {@code terrainpulse}. */
+    public boolean isFieldRule() { return fieldRulePrefix(kind) != null || kind.equals("weatherball") || kind.equals("terrainpulse"); }
+
+    /** The prefix (fpower, facc, fheal) when the kind is one of those followed by a real field key, else null. */
+    static String fieldRulePrefix(String kind)
+    {
+        for (String prefix : new String[] { "fpower", "facc", "fheal" })
+            if (kind.startsWith(prefix) && BattleData.field().has(kind.substring(prefix.length()))) return prefix;
+        return null;
+    }
+
+    /** The field key a field rule refers to. */
+    public String fieldKey() { String prefix = fieldRulePrefix(kind); return prefix == null ? "" : kind.substring(prefix.length()); }
 
     /** True for the {@code contact} marker on moves that touch the target, which abilities like Static react to. */
     public boolean isContact() { return kind.equals("contact"); }
@@ -57,6 +74,17 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         int chance = m.group(4) == null ? 100 : Integer.parseInt(m.group(4));
         if (chance < 1 || chance > 100) return null;
         if (m.group(3) == null && chance == 100 && BattleData.field().has(kind)) return new MoveEffect(kind, 0, 100, true);
+        if (m.group(1) == null && chance == 100)
+        {
+            if ((kind.equals("weatherball") || kind.equals("terrainpulse")) && m.group(3) == null) return new MoveEffect(kind, 0, 100, false);
+            String prefix = fieldRulePrefix(kind);
+            if (prefix != null && m.group(3) != null)
+            {
+                int value = Integer.parseInt(m.group(3).replace("+", ""));
+                boolean ok = switch (prefix) { case "fpower" -> value >= -90 && value <= 400 && value != 0; default -> value >= 1 && value <= 100; };
+                return ok ? new MoveEffect(kind, value, 100, false) : null;
+            }
+        }
         if (chance == 100 && m.group(1) == null)
         {
             String value = m.group(3);
@@ -101,6 +129,18 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         if (kind.equals("multihit")) return "Hits 2–5 times";
         if (kind.equals("hits")) return "Hits " + delta + " times";
         if (kind.equals("recoil")) return "User takes 1/" + delta + " of damage dealt as recoil";
+        if (kind.equals("weatherball")) return "Becomes the type of the current weather and doubles in power";
+        if (kind.equals("terrainpulse")) return "Becomes the type of the current terrain and doubles in power";
+        if (isFieldRule())
+        {
+            String name = BattleData.field().get(fieldKey()).name();
+            return switch (fieldRulePrefix(kind))
+            {
+                case "fpower" -> "Power " + (delta > 0 ? "+" : "") + delta + "% in " + name;
+                case "facc" -> "Accuracy becomes " + delta + "% in " + name;
+                default -> "Restores " + delta + "% of the user's max HP in " + name;
+            };
+        }
         if (BattleData.field().has(kind)) return "Brings " + BattleData.field().get(kind).name() + " for " + BattleData.field().get(kind).seconds() + " seconds";
         String who = self ? "the user" : "the target";
         String chanceText = chance >= 100 ? "" : chance + "% chance to ";

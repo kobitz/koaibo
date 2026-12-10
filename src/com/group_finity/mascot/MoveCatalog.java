@@ -71,7 +71,7 @@ public final class MoveCatalog
                     if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
                 }
                 if (!MoveEffect.valid(options.get("effect"))) throw new IllegalArgumentException("unreadable effect " + options.get("effect"));
-                if (category.equals("Status") && MoveEffect.parse(options.get("effect")).stream().anyMatch(MoveEffect::isDamageRule))
+                if (category.equals("Status") && MoveEffect.parse(options.get("effect")).stream().anyMatch(e -> e.isDamageRule() && !e.isFieldRule()))
                     throw new IllegalArgumentException("hit count and recoil require a damaging move");
                 specs.add(new Spec(f[0], f[1], category, power, accuracy, style, options));
             }

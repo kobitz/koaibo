@@ -24,7 +24,20 @@ public final class AbilityBook
     public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, boolean preventsRecoil, boolean maxHits, String text,
                           List<MoveEffect> contact, List<MoveEffect> hit, Map<String, MoveEffect> absorbStat, Set<String> absorbBoost,
                           Map<String, Double> resist, Set<String> statusImmune, Every every, boolean sturdy,
-                          int technicianMax, int technicianPercent, double stab, int attackPercent, int gutsPercent) { }
+                          int technicianMax, int technicianPercent, double stab, int attackPercent, int gutsPercent, FieldRules field) { }
+
+    /** One power rule: scale the holder's damage by {@code percent} in a field, for these types ({@code special} = special moves only). */
+    public record FieldPower(int percent, Set<String> types, boolean special) { }
+
+    /**
+     * What an ability does with weather and terrain. {@code set} is the field key it brings (re-applied every {@code setSeconds}
+     * while that slot is empty); the maps are keyed by field key.
+     */
+    public record FieldRules(String set, int setSeconds, Map<String, Integer> speed, Map<String, Integer> heal, Set<String> immune,
+                             Map<String, FieldPower> power, Set<String> cure, Map<String, Integer> evasion)
+    {
+        static final FieldRules NONE = new FieldRules("", 60, Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of());
+    }
 
     private final Map<String, Ability> abilities;
 
@@ -51,7 +64,11 @@ public final class AbilityBook
             Map<String, Double> resist = new HashMap<>();
             Every every = null;
             boolean sturdy = false;
-            int techMax = 0, techPercent = 100, attackPercent = 100, gutsPercent = 100;
+            int techMax = 0, techPercent = 100, attackPercent = 100, gutsPercent = 100, setSeconds = 60;
+            String fieldSet = "";
+            Map<String, Integer> fieldSpeed = new HashMap<>(), fieldHeal = new HashMap<>(), fieldEvasion = new HashMap<>();
+            Map<String, FieldPower> fieldPower = new HashMap<>();
+            Set<String> fieldImmune = new HashSet<>(), fieldCure = new HashSet<>();
             double stab = BattleMath.STAB;
             for (int i = 1; i < parts.length; i++)
             {
@@ -97,14 +114,50 @@ public final class AbilityBook
                     case "stab" -> { try { stab = Math.max(1, Math.min(3, Double.parseDouble(value))); } catch (NumberFormatException ignored) { } }
                     case "attack" -> attackPercent = percentOver(value, 100);
                     case "guts" -> gutsPercent = percentOver(value, 100);
+                    case "field-set" ->
+                    {
+                        String[] pair = value.split("\\s+");
+                        fieldSet = FieldBook.keyOf(pair[0]);
+                        if (pair.length > 1 && pair[1].matches("\\d{1,3}")) setSeconds = Math.max(5, Integer.parseInt(pair[1]));
+                    }
+                    case "field-speed" -> pairs(value, fieldSpeed);
+                    case "field-heal" -> pairs(value, fieldHeal);
+                    case "field-evasion" -> pairs(value, fieldEvasion);
+                    case "field-immune" -> { for (String key : value.split("[ ,]+")) if (!key.isEmpty()) fieldImmune.add(FieldBook.keyOf(key)); }
+                    case "field-cure" -> { for (String key : value.split("[ ,]+")) if (!key.isEmpty()) fieldCure.add(FieldBook.keyOf(key)); }
+                    case "field-power" ->
+                    {
+                        for (String rule : value.split(","))
+                        {
+                            String[] words = rule.strip().split("\\s+");
+                            if (words.length < 2) continue;
+                            boolean special = false;
+                            Set<String> types = new HashSet<>();
+                            for (int w = 2; w < words.length; w++)
+                                if (words[w].equalsIgnoreCase("special")) special = true; else types.add(TypeChart.key(words[w]));
+                            fieldPower.put(FieldBook.keyOf(words[0]), new FieldPower(percentOver(words[1], 100), Set.copyOf(types), special));
+                        }
+                    }
                     default -> { }
                 }
             }
             found.put(name.toLowerCase(Locale.ROOT), new Ability(name, Set.copyOf(immune), Map.copyOf(absorb), preventsRecoil, maxHits, description,
                 List.copyOf(contact), List.copyOf(hit), Map.copyOf(absorbStat), Set.copyOf(absorbBoost), Map.copyOf(resist), Set.copyOf(statusImmune),
-                every, sturdy, techMax, techPercent, stab, attackPercent, gutsPercent));
+                every, sturdy, techMax, techPercent, stab, attackPercent, gutsPercent,
+                new FieldRules(fieldSet, setSeconds, Map.copyOf(fieldSpeed), Map.copyOf(fieldHeal), Set.copyOf(fieldImmune), Map.copyOf(fieldPower),
+                    Set.copyOf(fieldCure), Map.copyOf(fieldEvasion))));
         }
         return new AbilityBook(found);
+    }
+
+    /** Pairs like {@code rain 200%, sun 150%} into field key to percent. */
+    private static void pairs(String value, Map<String, Integer> into)
+    {
+        for (String pair : value.split(","))
+        {
+            String[] words = pair.strip().split("\\s+");
+            if (words.length == 2) into.put(FieldBook.keyOf(words[0]), percentOver(words[1], 100));
+        }
     }
 
     /** A percent like {@code 150%} between 1 and 500, or the fallback. */
@@ -242,5 +295,56 @@ public final class AbilityBook
         List<MoveEffect> effects = new ArrayList<>(ability.hit());
         if (contact) effects.addAll(ability.contact());
         return effects;
+    }
+
+    private FieldRules rules(String name)
+    {
+        var ability = find(name);
+        return ability == null ? FieldRules.NONE : ability.field();
+    }
+
+    /** The field this ability brings (a key like {@code rain}) or empty, and how often it comes back. */
+    public String fieldSet(String name) { return rules(name).set(); }
+    public int fieldSetSeconds(String name) { return rules(name).setSeconds(); }
+
+    /** Movement scale from the fields in {@code active}. */
+    public double fieldSpeed(String name, java.util.Collection<String> active)
+    {
+        double scale = 1;
+        for (String key : active) scale *= rules(name).speed().getOrDefault(key, 100) / 100.0;
+        return scale;
+    }
+
+    /** Percent of max HP healed per 6 s while these fields run. */
+    public int fieldHeal(String name, java.util.Collection<String> active)
+    {
+        int total = 0;
+        for (String key : active) total += rules(name).heal().getOrDefault(key, 0);
+        return total;
+    }
+
+    public boolean fieldImmune(String name, String key) { return rules(name).immune().contains(key); }
+    public boolean fieldCures(String name, java.util.Collection<String> active) { return active.stream().anyMatch(rules(name).cure()::contains); }
+
+    /** Scale on incoming accuracy (Sand Veil, Snow Cloak). */
+    public double fieldEvasion(String name, java.util.Collection<String> active)
+    {
+        double scale = 1;
+        for (String key : active) scale *= rules(name).evasion().getOrDefault(key, 100) / 100.0;
+        return scale;
+    }
+
+    /** Scale on the holder's damage with a move of this kind. */
+    public double fieldPower(String name, java.util.Collection<String> active, String moveType, boolean special)
+    {
+        double scale = 1;
+        for (String key : active)
+        {
+            FieldPower rule = rules(name).power().get(key);
+            if (rule == null || (rule.special() && !special)) continue;
+            if (!rule.types().isEmpty() && !rule.types().contains(TypeChart.key(BattleMath.normalizeType(moveType)))) continue;
+            scale *= rule.percent() / 100.0;
+        }
+        return scale;
     }
 }

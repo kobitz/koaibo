@@ -126,6 +126,12 @@ Time rule: 1 turn = 6 seconds, so a 30 second field lasts 5 turns, burn and pois
 
 The terrain tints the taskbar strip of every monitor (screen bounds minus screen insets; a thin bottom strip when the taskbar auto-hides). Weather is drawn in a click-through top-level window kept directly above the desktop (the window that hosts the icons) and below every app window, re-stacked about once a second, so it shows mostly when everything is minimized and draws over the desktop icons. (Reparenting into the wallpaper WorkerW was tried first and showed nothing.) Windows only; if the desktop window cannot be found a warning is logged once and weather is not drawn.
 
+### Moves and abilities that use the field
+
+Inside a move's `effect=` list (all non-`self.`, and allowed on Status moves too): `fpower<field>+N` or `-N` changes power by N%, `facc<field>+N` sets accuracy to N%, `fheal<field>+N` replaces the move's `heal+N` while that field runs, and the markers `weatherball` and `terrainpulse` make the move take the active weather's or terrain's `ball:` type from `field.txt` and double its power. A field key is the effect name lowercased with letters only (`rain`, `electricterrain`). The orb colour stays the move's listed type.
+
+Abilities use `field-set`, `field-speed`, `field-heal`, `field-power`, `field-evasion`, `field-immune` and `field-cure` (see the header of `abilities.txt`). `field-set` applies at spawn and then every N seconds (default 60) only while that weather/terrain slot is empty.
+
 ## Battle builds
 
 Right-click a mascot and choose **Build** to inspect its live HP and battle profile, choose an ability and assign up to four distinct moves. The **Moves** menu follows the slot order. Builds are per instance and use the pack's existing **Save Data** setting for persistence across restarts.

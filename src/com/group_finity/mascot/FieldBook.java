@@ -16,7 +16,7 @@ public final class FieldBook
 
     public record Field(String name, String key, boolean weather, int seconds, int color, String visual,
                         Map<String, Integer> boost, Map<String, Integer> defend, Chip chip, int heal,
-                        List<String> block, String text) { }
+                        List<String> block, String ball, String text) { }
 
     private final Map<String, Field> fields;
 
@@ -37,7 +37,7 @@ public final class FieldBook
             String kind = parts[1].strip().toLowerCase(Locale.ROOT);
             if (name.isEmpty() || !(kind.equals("weather") || kind.equals("terrain"))) continue;
             int seconds = 30, color = 0x888888, heal = 0;
-            String visual = "none", description = "";
+            String visual = "none", description = "", ball = "";
             Map<String, Integer> boost = new LinkedHashMap<>(), defend = new LinkedHashMap<>();
             Chip chip = null;
             List<String> block = new ArrayList<>();
@@ -57,6 +57,7 @@ public final class FieldBook
                         case "boost" -> percents(value, boost);
                         case "defend" -> percents(value, defend);
                         case "heal" -> heal = Math.max(0, Math.min(100, Integer.parseInt(value)));
+                        case "ball" -> ball = BattleMath.normalizeType(value);
                         case "text" -> description = value;
                         case "block" ->
                         {
@@ -75,7 +76,7 @@ public final class FieldBook
                 catch (NumberFormatException ignored) { }
             }
             found.put(keyOf(name), new Field(name, keyOf(name), kind.equals("weather"), seconds, color, visual,
-                Map.copyOf(boost), Map.copyOf(defend), chip, heal, List.copyOf(block), description));
+                Map.copyOf(boost), Map.copyOf(defend), chip, heal, List.copyOf(block), ball, description));
         }
         return new FieldBook(found);
     }
