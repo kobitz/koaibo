@@ -11,7 +11,7 @@ public final class BattleMath
     public static final double STAB = 1.5;
     static final double MIN_ROLL = 0.85;
 
-    public record Stats(int attack, int defense, String type, int specialAttack, int specialDefense, int speed, String secondaryType, String ability)
+    public record Stats(int attack, int defense, String type, int specialAttack, int specialDefense, int speed, String secondaryType, String ability, String item)
     {
         public Stats
         {
@@ -24,6 +24,12 @@ public final class BattleMath
             secondaryType = secondaryType == null ? "" : secondaryType.trim();
             if (secondaryType.equalsIgnoreCase(type)) secondaryType = "";
             ability = ability == null ? "" : ability.trim();
+            item = item == null ? "" : item.trim();
+        }
+
+        public Stats(int attack, int defense, String type, int specialAttack, int specialDefense, int speed, String secondaryType, String ability)
+        {
+            this(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, ability, "");
         }
 
         public Stats(int attack, int defense, String type)
@@ -33,7 +39,23 @@ public final class BattleMath
 
         Stats withAbility(String selected)
         {
-            return new Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, selected);
+            return new Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, selected, item);
+        }
+
+        /** These stats holding {@code held}, with the item's stat scaling applied. */
+        Stats holding(String held, java.util.Map<String, Integer> scale)
+        {
+            int at = attack, df = defense, sa = specialAttack, sd = specialDefense;
+            for (var entry : scale.entrySet())
+                switch (entry.getKey())
+                {
+                    case "atk" -> at = at * entry.getValue() / 100;
+                    case "def" -> df = df * entry.getValue() / 100;
+                    case "spatk" -> sa = sa * entry.getValue() / 100;
+                    case "spdef" -> sd = sd * entry.getValue() / 100;
+                    default -> { }
+                }
+            return new Stats(at, df, type, sa, sd, speed, secondaryType, ability, held);
         }
 
         public static final Stats DEFAULT = new Stats(DEFAULT_STAT, DEFAULT_STAT, DEFAULT_TYPE);
@@ -131,10 +153,11 @@ public final class BattleMath
             * BattleField.SHARED.defenseScale(defender.type(), defender.secondaryType(), now)));
         int power = BattleData.abilities().adjustedPower(attacker.ability(), move.power());
         int base = 22 * power * attack / defense / 50 + 2;
+        double itemScale = BattleData.items().damageScale(attacker.item(), move.type(), move.special(), effect > 1);
         double stab = (move.type().equalsIgnoreCase(attacker.type()) || move.type().equalsIgnoreCase(attacker.secondaryType()))
             ? BattleData.abilities().stab(attacker.ability()) : 1;
         double spread = MIN_ROLL + (1 - MIN_ROLL) * Math.max(0, Math.min(1, roll));
-        return Math.max(1, (int) Math.floor(base * stab * effect * spread * BattleField.SHARED.damageScale(move.type(), now)
+        return Math.max(1, (int) Math.floor(base * stab * effect * spread * itemScale * BattleField.SHARED.damageScale(move.type(), now)
             * BattleData.abilities().fieldPower(attacker.ability(), BattleField.SHARED.keys(now), move.type(), move.special())));
     }
 

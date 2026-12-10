@@ -352,7 +352,7 @@ public final class ForcedInteractions
         int damageDealt = Math.min(roll.amount(), recipient.battleHealth().remaining());
         var health = recipient.battleHealth();
         if (damageDealt > 0 && damageDealt >= health.remaining() && health.remaining() == health.maximum() && health.maximum() > 1
-            && BattleData.abilities().sturdy(recipient.battleStats().ability()))
+            && (BattleData.abilities().sturdy(recipient.battleStats().ability()) || recipient.useSash()))
             damageDealt = health.remaining() - 1;
         applyDamage(recipient, damageDealt, menuCast);
         Mascot caster = actor.battleOwner();
@@ -360,7 +360,17 @@ public final class ForcedInteractions
             applyDamage(caster, BattleMath.recoilDamage(move, caster.battleStats().ability(), damageDealt), menuCast);
         if (!recipient.isSubstituteDoll() && !target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
             target.battleStatus().thaw();
+        if (damageDealt > 0 && !recipient.isSubstituteDoll())
+        {
+            var own = caster.heldItem();
+            if (own != null && own.selfDamage() > 0 && !caster.isDisposed() && !caster.isFainted())
+                applyDamage(caster, Math.max(1, caster.battleHealth().maximum() * own.selfDamage() / 100), menuCast);
+            var theirs = recipient.heldItem();
+            if (theirs != null && theirs.retaliate() > 0 && move.makesContact() && !caster.isDisposed() && !caster.isFainted())
+                applyDamage(caster, Math.max(1, caster.battleHealth().maximum() * theirs.retaliate() / 100), menuCast);
+        }
         applyEffects(actor, recipient, move.effects(), true, damageDealt);
+        if (!recipient.isSubstituteDoll()) recipient.checkItemUse();
         if (damageDealt > 0 && !recipient.isSubstituteDoll()) abilityOnHit(caster, recipient, move);
     }
 

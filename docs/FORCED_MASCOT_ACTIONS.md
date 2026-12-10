@@ -132,6 +132,10 @@ Inside a move's `effect=` list (all non-`self.`, and allowed on Status moves too
 
 Abilities use `field-set`, `field-speed`, `field-heal`, `field-power`, `field-evasion`, `field-immune` and `field-cure` (see the header of `abilities.txt`). `field-set` applies at spawn and then every N seconds (default 60) only while that weather/terrain slot is empty.
 
+## Held items
+
+`img/moves/conf/items.txt` (header documents every key) lists the held items; a mascot holds one, picked in the Build window and saved as `battleItem` next to its ability. Rules: `boost` (type damage), `damage` (all, physical or special), `super`, `stat` (atk/def/spatk/spdef scaling), `speed`, `self-damage` (Life Orb), `regen` (Leftovers; with types, other types lose it), `retaliate` (Rocky Helmet, touching moves only), `sash`, `use-when` + `use` (berries), `choice`, `field-immune` and `field-extend`. Used-up items return 60 seconds later. A Choice item locks the Moves menu to the last cast move for 30 seconds.
+
 ## Battle builds
 
 Right-click a mascot and choose **Build** to inspect its live HP and battle profile, choose an ability and assign up to four distinct moves. The **Moves** menu follows the slot order. Builds are per instance and use the pack's existing **Save Data** setting for persistence across restarts.

@@ -24,11 +24,14 @@ public final class BattleField
     private FieldBook book() { return fixedBook != null ? fixedBook : BattleData.field(); }
 
     /** Starts the effect with this key. False when the key is not a weather or terrain. */
-    public synchronized boolean set(String key, long now)
+    public boolean set(String key, long now) { return set(key, now, 100); }
+
+    /** As {@link #set(String, long)} with the duration scaled by {@code durationPercent} (Damp Rock is 160). */
+    public synchronized boolean set(String key, long now, int durationPercent)
     {
         FieldBook.Field field = book().get(key);
         if (field == null) return false;
-        Active active = new Active(field, now + field.seconds() * SECOND);
+        Active active = new Active(field, now + field.seconds() * SECOND * Math.max(1, durationPercent) / 100);
         if (field.weather()) weather = active; else terrain = active;
         return true;
     }

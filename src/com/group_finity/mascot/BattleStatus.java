@@ -136,7 +136,7 @@ final class BattleStatus
         return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def"))),
             base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk"))),
             (int) Math.max(1, base.specialDefense() * stageMultiplier(stage("spdef"))), (int) Math.max(1, speed),
-            base.secondaryType(), base.ability());
+            base.secondaryType(), base.ability(), base.item());
     }
 
     /** Whether the mascot can use a move now. A flinch is used up by the attempt. */

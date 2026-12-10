@@ -687,11 +687,14 @@ final class MascotPopupMenu
             popup.add(build);
 
             JMenu moves = new JMenu("Moves");
+            String locked = m.choiceLockedMove();
             for (String move : m.moveSlots())
             {
                 if (move.isEmpty()) continue;
                 JMenuItem choice = new JMenuItem(move);
+                if (!locked.isEmpty() && !locked.equals(move)) choice.setEnabled(false);
                 choice.addActionListener(e -> SwingUtilities.invokeLater(() -> {
+                    m.noteMoveCast(move);
                     if (m.isSelfMove(move)) m.requestSelfMove(move);
                     else MoveTargeting.arm(m, move);
                 }));

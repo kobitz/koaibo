@@ -1,0 +1,69 @@
+# Held items. One line per item, read at startup (restart to apply edits). Pick one per mascot in the Build window.
+#   <name> | <key>: <value> | <key>: <value> | text: <one line shown in the Build window>
+# A used-up item (Berries, Focus Sash) comes back 60 seconds after it was used. Keys:
+#   boost: <Type> <pct>%[, ...]   the holder's moves of that type do pct percent damage (Charcoal: Fire 120%).
+#   damage: <pct>% [special|physical]   scales the holder's damage, optionally only for physical or special moves.
+#   super: <pct>%                 scales the holder's damage when the move is super effective.
+#   stat: <atk|def|spatk|spdef> <pct>%[, ...]   scales a battle stat.      speed: <pct>%   scales how fast the holder moves.
+#   self-damage: <pct>            the holder loses this % of max HP each time its move deals damage.
+#   regen: <pct> [types]          heals this % of max HP every 6 s; with types, a holder of any other type loses it instead.
+#   retaliate: <pct>              an attacker whose touching move lands on the holder loses this % of its max HP.
+#   sash: yes                     survives a hit that would knock it out from full HP with 1 HP left, then is used up.
+#   use-when: hp<=<pct> | status | status:<kind>   with use: <effects>, the item fires once when this is true and is used up.
+#   use: <effects>                heal+25, cure, atk+1 ... the move effect grammar, applied to the holder.
+#   choice: yes                   the holder is locked to the last move it cast from the Moves menu for 30 seconds.
+#   field-immune: <fields>        no damage from that weather (sandstorm).    field-extend: <field> <pct>%   the holder's weather/terrain lasts longer.
+# Type boosters
+Charcoal      | boost: Fire 120% | text: Fire moves do 20% more damage.
+Mystic Water  | boost: Water 120% | text: Water moves do 20% more damage.
+Magnet        | boost: Electric 120% | text: Electric moves do 20% more damage.
+Miracle Seed  | boost: Grass 120% | text: Grass moves do 20% more damage.
+NeverMeltIce  | boost: Ice 120% | text: Ice moves do 20% more damage.
+Black Belt    | boost: Fighting 120% | text: Fighting moves do 20% more damage.
+Poison Barb   | boost: Poison 120% | text: Poison moves do 20% more damage.
+Soft Sand     | boost: Ground 120% | text: Ground moves do 20% more damage.
+Sharp Beak    | boost: Flying 120% | text: Flying moves do 20% more damage.
+Twisted Spoon | boost: Psychic 120% | text: Psychic moves do 20% more damage.
+Silver Powder | boost: Bug 120% | text: Bug moves do 20% more damage.
+Hard Stone    | boost: Rock 120% | text: Rock moves do 20% more damage.
+Spell Tag     | boost: Ghost 120% | text: Ghost moves do 20% more damage.
+Dragon Fang   | boost: Dragon 120% | text: Dragon moves do 20% more damage.
+Black Glasses | boost: Dark 120% | text: Dark moves do 20% more damage.
+Metal Coat    | boost: Steel 120% | text: Steel moves do 20% more damage.
+Silk Scarf    | boost: Normal 120% | text: Normal moves do 20% more damage.
+Fairy Feather | boost: Fairy 120% | text: Fairy moves do 20% more damage.
+# Damage items
+Choice Band    | damage: 150% physical | choice: yes | text: Physical moves do 50% more damage, but it is locked to the last move it cast for 30 seconds.
+Choice Specs   | damage: 150% special | choice: yes | text: Special moves do 50% more damage, but it is locked to the last move it cast for 30 seconds.
+Choice Scarf   | speed: 150% | choice: yes | text: Moves 50% faster, but it is locked to the last move it cast for 30 seconds.
+Life Orb       | damage: 130% | self-damage: 10 | text: Moves do 30% more damage, and each damaging move costs 10% of max HP.
+Expert Belt    | super: 120%                  | text: Super effective moves do 20% more damage.
+Muscle Band    | damage: 110% physical        | text: Physical moves do 10% more damage.
+Wise Glasses   | damage: 110% special         | text: Special moves do 10% more damage.
+# Recovery
+Leftovers      | regen: 6                     | text: Recovers 6% of max HP every 6 seconds.
+Black Sludge   | regen: 6 Poison              | text: Poison types recover 6% every 6 seconds; any other type loses 6%.
+# Berries (used up, back after a minute)
+Oran Berry     | use-when: hp<=50 | use: heal+20        | text: Restores 20% HP when at half HP or lower.
+Sitrus Berry   | use-when: hp<=50 | use: heal+25        | text: Restores 25% HP when at half HP or lower.
+Lum Berry      | use-when: status | use: cure            | text: Cures any status condition.
+Cheri Berry    | use-when: status:paralysis | use: cure  | text: Cures paralysis.
+Chesto Berry   | use-when: status:sleep | use: cure      | text: Cures sleep.
+Pecha Berry    | use-when: status:poison | use: cure     | text: Cures poison.
+Rawst Berry    | use-when: status:burn | use: cure       | text: Cures a burn.
+Aspear Berry   | use-when: status:freeze | use: cure     | text: Cures freezing.
+Liechi Berry   | use-when: hp<=25 | use: atk+1          | text: Raises Attack at quarter HP or lower.
+Ganlon Berry   | use-when: hp<=25 | use: def+1          | text: Raises Defense at quarter HP or lower.
+Petaya Berry   | use-when: hp<=25 | use: spatk+1        | text: Raises Sp. Atk at quarter HP or lower.
+Apicot Berry   | use-when: hp<=25 | use: spdef+1        | text: Raises Sp. Def at quarter HP or lower.
+Salac Berry    | use-when: hp<=25 | use: speed+1        | text: Raises Speed at quarter HP or lower.
+# Defensive and utility
+Focus Sash     | sash: yes                    | text: Survives one hit from full HP with 1 HP left, then is used up.
+Assault Vest   | stat: spdef 150%             | text: Sp. Def x1.5.
+Rocky Helmet   | retaliate: 16                | text: Attackers that touch it lose 16% of their max HP.
+Safety Goggles | field-immune: sandstorm      | text: Takes no sandstorm damage.
+Damp Rock      | field-extend: rain 160%      | text: Rain it brings lasts 60% longer.
+Heat Rock      | field-extend: sun 160%       | text: Sun it brings lasts 60% longer.
+Smooth Rock    | field-extend: sandstorm 160% | text: A sandstorm it brings lasts 60% longer.
+Icy Rock       | field-extend: snow 160%      | text: Snow it brings lasts 60% longer.
+Terrain Extender | field-extend: electricterrain 160%, grassyterrain 160%, mistyterrain 160%, psychicterrain 160% | text: Terrain it brings lasts 60% longer.

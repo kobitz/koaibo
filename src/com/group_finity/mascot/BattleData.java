@@ -20,6 +20,7 @@ public final class BattleData
     private static volatile AbilityBook abilities;
     private static volatile BattleRoster roster;
     private static volatile FieldBook field;
+    private static volatile ItemBook items;
 
     private BattleData() { }
 
@@ -34,6 +35,13 @@ public final class BattleData
     {
         AbilityBook loaded = abilities;
         if (loaded == null) loaded = abilities = AbilityBook.parse(read("abilities.txt"));
+        return loaded;
+    }
+
+    public static ItemBook items()
+    {
+        ItemBook loaded = items;
+        if (loaded == null) loaded = items = ItemBook.parse(read("items.txt"));
         return loaded;
     }
 
@@ -58,6 +66,7 @@ public final class BattleData
         abilities = null;
         roster = null;
         field = null;
+        items = null;
     }
 
     static String read(String file)

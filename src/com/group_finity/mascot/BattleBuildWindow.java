@@ -20,6 +20,8 @@ final class BattleBuildWindow extends JDialog {
     private final JLabel moveSummary = new JLabel("Select a move to see its details.");
     private final JLabel moveEffects = new JLabel(" ");
     private final JComboBox<String> ability;
+    private final JComboBox<String> item = new JComboBox<>();
+    private final JLabel itemText = new JLabel(" ");
     private final ArrayList<JComboBox<String>> slots = new ArrayList<>();
     private static final String EMPTY_SLOT = "";
 
@@ -41,6 +43,13 @@ final class BattleBuildWindow extends JDialog {
         if (abilities.size() > 1) summary.add(row("Ability", ability));
         else summary.add(new JLabel("Ability  " + (abilities.isEmpty() ? "—" : abilities.get(0))));
         summary.add(abilityText);
+        item.addItem("");
+        BattleData.items().names().forEach(item::addItem);
+        item.setSelectedItem(mascot.battleItemName());
+        summary.add(row("Held item", item));
+        summary.add(itemText);
+        item.addActionListener(e -> showItem());
+        showItem();
         ability.addActionListener(e -> showAbility());
         showAbility();
 
@@ -113,6 +122,12 @@ final class BattleBuildWindow extends JDialog {
         return row;
     }
 
+    private void showItem() {
+        String name = (String) item.getSelectedItem();
+        String text = name == null || name.isEmpty() ? "No held item." : BattleData.items().text(name);
+        itemText.setText(text.isEmpty() ? " " : text);
+    }
+
     private void showAbility() {
         String name = (String) ability.getSelectedItem();
         String text = name == null ? "" : BattleData.abilities().text(name);
@@ -148,7 +163,7 @@ final class BattleBuildWindow extends JDialog {
                 return;
             }
         }
-        mascot.setBattleBuild((String) ability.getSelectedItem(), selected);
+        mascot.setBattleBuild((String) ability.getSelectedItem(), (String) item.getSelectedItem(), selected);
         Main.getInstance().updateConfigFile();
         notice.setText("Saved");
     }

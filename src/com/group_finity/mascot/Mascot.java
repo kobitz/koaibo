@@ -624,7 +624,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             persistentInstanceId=saved.id();
             restoreTransformOrigin(saved.get("transformOrigin"));
             String slots = saved.get("battleMoves");
-            if (slots != null) setBattleBuild(saved.get("battleAbility"), java.util.Arrays.asList(slots.split("\\n", -1)));
+            if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)));
         }
         refreshScaleRenderMode( );
 
@@ -2266,8 +2266,67 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (config == null) return BattleMath.Stats.DEFAULT;
         var stats = config.getBattleStats();
         var build = battleBuild;
-        return build != null && config.getBattleAbilities().contains(build.ability())
-            && !stats.ability().equals(build.ability()) ? stats.withAbility(build.ability()) : stats;
+        if (build != null && config.getBattleAbilities().contains(build.ability()) && !stats.ability().equals(build.ability()))
+            stats = stats.withAbility(build.ability());
+        var item = heldItem();
+        return item == null ? stats : stats.holding(item.name(), item.stat());
+    }
+
+    /** Nano time the held item was used up, 0 while it is in hand. It returns {@link ItemBook#RESTORE_SECONDS} seconds later. */
+    private volatile long itemUsedAt;
+    private long regenAt;
+    private String choiceMove = "";
+    private long choiceUntil;
+
+    /** The move a Choice item holder is locked to, or empty when it can use any. */
+    String choiceLockedMove()
+    {
+        var item = heldItem();
+        if (item == null || !item.choice() || System.nanoTime() >= choiceUntil) return "";
+        return choiceMove;
+    }
+
+    /** Call when a move is cast from the Moves menu, so a Choice item can lock it in. */
+    void noteMoveCast(String move)
+    {
+        var item = heldItem();
+        if (item == null || !item.choice()) return;
+        choiceMove = move;
+        choiceUntil = System.nanoTime() + ItemBook.CHOICE_SECONDS * BattleStatus.SECOND;
+    }
+
+    /** The item this mascot holds right now, or null when it has none or has used it up. */
+    ItemBook.Item heldItem()
+    {
+        var build = battleBuild;
+        return build == null || build.item().isEmpty() || itemUsedAt != 0 ? null : BattleData.items().find(build.item());
+    }
+
+    /** Uses up a Focus Sash. True when this mascot held one. */
+    boolean useSash()
+    {
+        var item = heldItem();
+        if (item == null || !item.sash()) return false;
+        itemUsedAt = System.nanoTime();
+        return true;
+    }
+
+    /** Fires a berry-style item once its condition holds, applying its effects to this mascot and using it up. */
+    void checkItemUse()
+    {
+        var item = heldItem();
+        if (item == null || item.when() == null || isFainted() || isDisposed() || isMoveFainted()) return;
+        var hp = health.snapshot();
+        int percent = (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum()));
+        if (!item.when().met(percent, battleStatus.major().name().toLowerCase(java.util.Locale.ROOT))) return;
+        itemUsedAt = System.nanoTime();
+        for (MoveEffect effect : item.use()) receiveEffect(effect, 0);
+    }
+
+    private int fieldScale(String key)
+    {
+        var item = heldItem();
+        return item == null ? 100 : item.fieldExtend().getOrDefault(key, 100);
     }
 
     private final BattleStatus battleStatus = new BattleStatus();
@@ -2294,7 +2353,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         long now = System.nanoTime();
         if (effect.isField())
         {
-            if (BattleField.SHARED.set(effect.kind(), now)) com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
+            if (BattleField.SHARED.set(effect.kind(), now, fieldScale(effect.kind()))) com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
         }
         else if (effect.kind().equals("heal")) health.heal(effect.delta());
         else if (effect.kind().equals("drain")) { if (damageDealt > 0) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100)); }
@@ -2318,7 +2377,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private void applySpeedStage( final int tickStartX, final int tickStartY )
     {
         double multiplier = ownerId < 0 ? battleStatus.speedMultiplier()
-            * BattleData.abilities().fieldSpeed(battleStats().ability(), BattleField.SHARED.keys(System.nanoTime())) : 1;
+            * BattleData.abilities().fieldSpeed(battleStats().ability(), BattleField.SHARED.keys(System.nanoTime()))
+            * BattleData.items().speedScale(battleStats().item()) : 1;
         if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
             || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
         {
@@ -2343,6 +2403,24 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
             takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
+        if (itemUsedAt != 0 && now - itemUsedAt >= ItemBook.RESTORE_SECONDS * BattleStatus.SECOND) itemUsedAt = 0;
+        checkItemUse();
+        var held = heldItem();
+        if (held != null && held.regen() != null && !isFainted() && !isMoveFainted() && !isDisposed())
+        {
+            if (regenAt == 0) regenAt = now + ItemBook.REGEN_SECONDS * BattleStatus.SECOND;
+            else if (now >= regenAt)
+            {
+                regenAt = now + ItemBook.REGEN_SECONDS * BattleStatus.SECOND;
+                var regen = held.regen();
+                var stats = battleStats();
+                boolean matches = regen.types().isEmpty() || regen.types().contains(TypeChart.key(stats.type()))
+                    || regen.types().contains(TypeChart.key(stats.secondaryType()));
+                if (matches) health.heal(regen.percent());
+                else takeMoveHit(Math.max(1, health.snapshot().maximum() * regen.percent() / 100));
+            }
+        }
+        else regenAt = 0;
         if (fieldTickAt == 0) fieldTickAt = now + FieldBook.CHIP_SECONDS * BattleStatus.SECOND;
         else if (now >= fieldTickAt)
         {
@@ -2352,7 +2430,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 var stats = battleStats();
                 var keys = BattleField.SHARED.keys(now);
                 int chip = BattleField.SHARED.chipPercent(stats.type(), stats.secondaryType(), now,
-                    key -> BattleData.abilities().fieldImmune(stats.ability(), key));
+                    key -> BattleData.abilities().fieldImmune(stats.ability(), key)
+                        || (heldItem() != null && heldItem().fieldImmune().contains(key)));
                 if (chip > 0) takeMoveHit(Math.max(1, health.snapshot().maximum() * chip / 100));
                 int heal = BattleField.SHARED.healPercent(now) + BattleData.abilities().fieldHeal(stats.ability(), keys);
                 if (heal > 0 && !isFainted() && !isDisposed()) health.heal(heal);
@@ -2366,7 +2445,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             fieldSetAt = now + BattleData.abilities().fieldSetSeconds(battleStats().ability()) * BattleStatus.SECOND;
             var slot = BattleData.field().get(brings);
             boolean empty = slot != null && (slot.weather() ? BattleField.SHARED.weather(now) : BattleField.SHARED.terrain(now)) == null;
-            if (slot != null && (first || empty) && BattleField.SHARED.set(brings, now))
+            if (slot != null && (first || empty) && BattleField.SHARED.set(brings, now, fieldScale(brings)))
                 com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
         }
         var every = BattleData.abilities().every(battleStats().ability());
@@ -3334,6 +3413,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var build = battleBuild;
         if (build != null) {
             settings.put("battleAbility", build.ability());
+            settings.put("battleItem", build.item());
             settings.put("battleMoves", String.join("\n", build.slots()));
         }
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
@@ -3450,7 +3530,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         Main.getInstance( ).updateConfigFile( );
     }
 
-    private record BattleBuild(String ability, java.util.List<String> slots) {}
+    private record BattleBuild(String ability, String item, java.util.List<String> slots) {}
     private volatile BattleBuild battleBuild;
     private static final int MOVE_SLOTS = 4;
     private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
@@ -3489,7 +3569,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return config == null ? java.util.List.of() : config.getBattleAbilities();
     }
 
-    void setBattleBuild(String ability, java.util.List<String> choices)
+    /** The held item chosen in the Build window, or empty. */
+    String battleItemName()
+    {
+        var build = battleBuild;
+        return build == null ? "" : build.item();
+    }
+
+    void setBattleBuild(String ability, String item, java.util.List<String> choices)
     {
         var available = availableMoves();
         var unique = new java.util.HashSet<String>();
@@ -3498,7 +3585,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             String move = choices.get(i);
             if (available.contains(move) && unique.add(move)) slots.set(i, move);
         }
-        battleBuild = new BattleBuild(ability != null && battleAbilities().contains(ability) ? ability : "", java.util.List.copyOf(slots));
+        String held = item != null && BattleData.items().find(item) != null ? BattleData.items().find(item).name() : "";
+        if (!held.equals(battleItemName())) { itemUsedAt = 0; regenAt = 0; }
+        battleBuild = new BattleBuild(ability != null && battleAbilities().contains(ability) ? ability : "", held, java.util.List.copyOf(slots));
     }
 
     MascotHealth.Snapshot battleHealth() { return health.snapshot(); }
@@ -3884,6 +3973,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var stats = battleStats();
         out.put("BattleType", stats.secondaryType().isEmpty() ? stats.type() : stats.type() + "/" + stats.secondaryType());
         out.put("BattleAbility", stats.ability());
+        out.put("BattleItem", stats.item());
         out.put("Attack", stats.attack());
         out.put("Defense", stats.defense());
         out.put("SpecialAttack", stats.specialAttack());
