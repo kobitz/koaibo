@@ -743,6 +743,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             @Override
             public void mouseDragged( final MouseEvent e )
             {
+                if (!paused && moveDraggedSubstitute(e)) return;
                 if( paused )
                     refreshCursor( false );
                 else
@@ -842,6 +843,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             try
             {
+                if (isSubstituteDoll() && SwingUtilities.isLeftMouseButton(event))
+                {
+                    Point press = event.getLocationOnScreen();
+                    substituteGrabOffset = new Point(anchor.x - press.x, anchor.y - press.y);
+                    setDragging(true);
+                    return;
+                }
                 getBehavior( ).mousePressed( event );
             }
             catch( final CantBeAliveException e )
@@ -924,6 +932,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
             assistantPressPoint = null;
 
+            if (moveDraggedSubstitute(event))
+            {
+                substituteGrabOffset = null;
+                setDragging(false);
+                return;
+            }
+
             // Drag is active (or hotspot was clicked) — forward release normally
             if( !isPaused( ) && getBehavior( ) != null )
             {
@@ -939,6 +954,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 }
             }
         }
+    }
+
+    private boolean moveDraggedSubstitute(MouseEvent event)
+    {
+        if (substituteGrabOffset == null || !isDragging() || isDisposed()) return false;
+        Point cursor = event.getLocationOnScreen();
+        setAnchor(new Point(cursor.x + substituteGrabOffset.x, cursor.y + substituteGrabOffset.y));
+        return true;
     }
 
     // ── Assistant mode ────────────────────────────────────────────────────────
@@ -1257,7 +1280,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         dispose( );
                         return;
                     }
-                    getBehavior( ).next( );
+                    if (substituteRetreat == null || !substituteRetreat.step(this))
+                    {
+                        substituteRetreat = null;
+                        getBehavior( ).next( );
+                    }
                 }
                 catch( final CantBeAliveException e )
                 {
@@ -2131,6 +2158,28 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     private volatile int ownerId = -1;
+    private volatile Mascot substitute;
+    private Mascot substituteOwner;
+    private Point substituteGrabOffset;
+    private SubstituteRetreat substituteRetreat;
+
+    boolean isSubstituteDoll() { return substituteOwner != null; }
+
+    int battleTargetId() { return isSubstituteDoll() ? substituteOwner.getId() : getId(); }
+
+    Mascot activeSubstitute()
+    {
+        Mascot doll = substitute;
+        return doll != null && !doll.isDisposed() ? doll : null;
+    }
+
+    private void clearSubstitute()
+    {
+        substituteRetreat = null;
+        Mascot doll = substitute;
+        substitute = null;
+        if (doll != null) doll.dispose();
+    }
     private boolean ownedMenuMove;
     private Behavior menuMoveBehavior;
     private record BattleReaction(Behavior behavior, Runnable impact) {}
@@ -2317,6 +2366,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         if (isDisposed() || isFainted()) return true;
         if (!health.hit(amount)) return false;
+        clearSubstitute();
         if (!startFaint()) dispose();
         return true;
     }
@@ -2326,6 +2376,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     void takeMoveHit(int amount)
     {
         if (isDisposed() || isFainted() || !health.hit(amount)) return;
+        clearSubstitute();
         if (dragDelayTimer != null) { dragDelayTimer.stop(); dragDelayTimer = null; }
         if (getBehavior() instanceof ForcedMotion motion && motion.isCarried())
             motion.release();
@@ -2439,6 +2490,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        clearSubstitute();
         log.log( Level.INFO, "destroy mascot ({0})", this );
         statusBadge.clear();
         if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
@@ -3148,6 +3200,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** True when Collision is enabled for this mascot's image set (per-set key, else global). */
     public boolean isCollisionEnabled( )
     {
+        if (isSubstituteDoll()) return false;
         final java.util.Properties props = Main.getInstance( ).getProperties( );
         final String perImageSet = props.getProperty( "Collision.imageset." + getImageSet( ) );
         if( perImageSet != null )
@@ -3359,6 +3412,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     java.util.List<String> availableMoves()
     {
+        if (isSubstituteDoll()) return java.util.List.of();
         var shared = Main.getInstance().getConfiguration("moves");
         var pack = getConfiguration();
         if (pack == null) return java.util.List.of();
@@ -3465,6 +3519,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             }
             if (moves == null || !moves.hasBehavior(move.name())) return;
             var shared = moves.getMoveParams(move.name());
+            if ("true".equalsIgnoreCase(shared.getOrDefault("ForceSubstitute", ""))) {
+                castSubstitute(moves, move, Double.parseDouble(shared.getOrDefault("SubstituteScale", "1")));
+                return;
+            }
             if ("true".equalsIgnoreCase(shared.getOrDefault("ForceSelf", ""))) {
                 ForcedInteractions.applyEffects(this, this, MoveEffect.parse(shared.getOrDefault("ForceEffects", "")), false, 0);
                 return;
@@ -3482,6 +3540,38 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             log.log(Level.WARNING, "Could not start move " + move.name(), failure);
         }
     }
+
+    private void castSubstitute(com.group_finity.mascot.config.Configuration moves, MoveRequest move, double scale)
+        throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        if (getManager() == null) return;
+        Mascot previous = activeSubstitute();
+        var hp = health.snapshot();
+        int cost = substituteCost(hp.maximum());
+        if (hp.remaining() <= cost) return;
+
+        var stand = moves.buildBehavior(move.name());
+        var doll = new Mascot("moves");
+        try {
+            doll.setOwner(this);
+            doll.substituteOwner = this;
+            doll.health.setMaximum(cost);
+            doll.setAnchor(new Point(getAnchor()));
+            doll.setCurrentScale(getCurrentScale() * scale);
+            doll.setLookRight(isLookRight());
+            doll.setBehavior(stand);
+            getManager().add(doll);
+        } catch (CantBeAliveException | RuntimeException failure) {
+            doll.dispose();
+            throw failure;
+        }
+        health.hit(cost);
+        substitute = doll;
+        if (previous != null) previous.dispose();
+        substituteRetreat = SubstituteRetreat.start(this, move.target());
+    }
+
+    static int substituteCost(int maximumHp) { return Math.max(1, maximumHp / 4); }
 
     private void launchSharedMove(com.group_finity.mascot.config.Configuration moves, MoveRequest move)
         throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException

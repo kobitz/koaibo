@@ -99,6 +99,8 @@ public final class ForcedInteractions
 
     private static boolean mayHit(Mascot actor, Mascot target)
     {
+        if (target.isSubstituteDoll())
+            return mayHit(actor.getId(), actor.getOwnerId(), target.battleTargetId(), -1);
         return mayHit(actor.getId(), actor.getOwnerId(), target.getId(), target.getOwnerId());
     }
 
@@ -172,9 +174,11 @@ public final class ForcedInteractions
             trigger.fired = true;
             var center = actor.getAnchor();
             double radius = Math.max(0, trigger.range * actor.statScale());
+            Set<Integer> hit = new HashSet<>();
             for (Target target : geometry)
                 if (withinRadius(target.bounds(), center.x, center.y, radius)
-                    && (trigger.imageSet.isEmpty() || trigger.imageSet.equalsIgnoreCase(target.mascot().getImageSet())))
+                    && (trigger.imageSet.isEmpty() || trigger.imageSet.equalsIgnoreCase(target.mascot().getImageSet())) && canHit(actor, target.mascot())
+                    && hit.add(target.mascot().battleTargetId()))
                     hit(actor, target.mascot(), trigger.move, trigger.damage);
             return;
         }
@@ -197,8 +201,8 @@ public final class ForcedInteractions
             {
                 // Keep a contact latched only after its effect has been applied.
                 // A mascot held by the mouse can become eligible on release.
-                int id = mascot.getId();
-                if (trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
+                int id = mascot.battleTargetId();
+                if (trigger.nextTouches.contains(id) || trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
                         && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
                             trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
                         && landed(actor, trigger)))
@@ -234,13 +238,13 @@ public final class ForcedInteractions
         for (Target target : geometry)
         {
             Mascot mascot = target.mascot();
-            if (!mayHit(beam.actor(), mascot) || beam.hit().contains(mascot.getId()) || !canTarget(mascot, beam.effect())
+            if (!mayHit(beam.actor(), mascot) || beam.hit().contains(mascot.battleTargetId()) || !canTarget(mascot, beam.effect())
                     || !beamHits(beam.frame(), target.bounds(), beam.impactOnly())) continue;
             if (beam.effect() == Effect.Damage) {
                 hit(beam.actor(), mascot, beam.move(), beam.damage(), beam.menuCast());
-                beam.hit().add(mascot.getId());
+                beam.hit().add(mascot.battleTargetId());
             } else if (applyEffect(beam.actor(), mascot, null, beam.effect(), beam.behavior(), 0, 0, beam.damage(), beam.move()))
-                beam.hit().add(mascot.getId());
+                beam.hit().add(mascot.battleTargetId());
         }
     }
 
@@ -252,7 +256,7 @@ public final class ForcedInteractions
 
     private static boolean canTarget(Mascot target, Effect effect)
     {
-        return !target.isDisposed() && !target.isFainted() && target.isAnimating() && !target.isDragging()
+        return (!target.isSubstituteDoll() || effect == Effect.Damage) && !target.isDisposed() && !target.isFainted() && target.isAnimating() && !target.isDragging()
             && target.getBehavior() != null
             && (effect == Effect.Dismiss || effect == Effect.Damage || !(target.getBehavior() instanceof ForcedMotion));
     }
@@ -288,7 +292,10 @@ public final class ForcedInteractions
     {
         Roll roll = roll(actor, target, move, 1);
         boolean menuCast = actor.isMenuMoveCast();
-        if (roll.landed()) target.setBattleReaction(reaction, () -> land(actor, target, move, roll, menuCast));
+        if (!roll.landed()) return;
+        if (target.isSubstituteDoll() || target.activeSubstitute() != null)
+            land(actor, target, move, roll, menuCast);
+        else target.setBattleReaction(reaction, () -> land(actor, target, move, roll, menuCast));
     }
 
     public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion)
@@ -325,14 +332,16 @@ public final class ForcedInteractions
     private static void land(Mascot actor, Mascot target, BattleMath.Move move, Roll roll, boolean menuCast)
     {
         if (!roll.landed() || target.isDisposed() || target.isFainted()) return;
-        int damageDealt = Math.min(roll.amount(), target.battleHealth().remaining());
-        applyDamage(target, damageDealt, menuCast);
+        Mascot doll = target.activeSubstitute();
+        Mascot recipient = doll == null ? target : doll;
+        int damageDealt = Math.min(roll.amount(), recipient.battleHealth().remaining());
+        applyDamage(recipient, damageDealt, menuCast);
         Mascot caster = actor.battleOwner();
         if ((caster != actor || actor.getOwnerId() < 0) && !caster.isDisposed() && !caster.isFainted())
             applyDamage(caster, BattleMath.recoilDamage(move, caster.battleStats().ability(), damageDealt), menuCast);
-        if (!target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
+        if (!recipient.isSubstituteDoll() && !target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
             target.battleStatus().thaw();
-        applyEffects(actor, target, move.effects(), true, damageDealt);
+        applyEffects(actor, recipient, move.effects(), true, damageDealt);
     }
 
     /** Rolls each effect's chance, then applies it to the target or, for a {@code self.} effect, to the caster. */
@@ -344,7 +353,7 @@ public final class ForcedInteractions
             if (effect.isDamageRule()) continue;
             if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
             Mascot subject = effect.self() ? actor.battleOwner() : target;
-            if (subject.isDisposed() || subject.isFainted()) continue;
+            if (subject.isDisposed() || subject.isFainted() || subject.isSubstituteDoll()) continue;
             subject.receiveEffect(effect, damageDealt);
         }
     }
@@ -352,7 +361,7 @@ public final class ForcedInteractions
     private static void applyDamage(Mascot target, int amount, boolean menuCast)
     {
         if (amount <= 0) return;
-        if (menuCast) target.takeMoveHit(amount);
+        if (menuCast && !target.isSubstituteDoll()) target.takeMoveHit(amount);
         else target.takeHit(amount);
     }
 

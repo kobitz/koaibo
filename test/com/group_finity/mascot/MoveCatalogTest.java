@@ -57,6 +57,11 @@ public final class MoveCatalogTest
         var edge = new java.awt.Rectangle(3, 4, 8, 8);
         assert ForcedInteractions.withinRadius(edge, 0, 0, 5);
         assert !ForcedInteractions.withinRadius(edge, 0, 0, 4);
+        var substitute = shipped.stream().filter(sp -> sp.name().equals("Substitute")).findFirst().orElseThrow();
+        String substituteXml = MoveCatalog.actionsXml(List.of(substitute), shippedColors);
+        assert substituteXml.contains("ForceSubstitute=\"true\"") && !substituteXml.contains("ForceSelf=");
+        assert SubstituteRetreat.away(100, 200, -1) == -1;
+        assert SubstituteRetreat.away(200, 100, 1) == 1;
         var wave = shipped.stream().filter(sp -> sp.name().equals("Thunder Wave")).findFirst().get();
         assert wave.category().equals("Status") && wave.options().get("effect").equals("paralysis");
         var actionsXml = MoveCatalog.actionsXml(shipped, shippedColors);

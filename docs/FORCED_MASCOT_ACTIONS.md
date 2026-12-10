@@ -79,6 +79,12 @@ Ember | Fire | Special | 40 | 100 | orb
 
 Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. The `self` style is for Status moves that apply to the caster, such as Swords Dance. Secondary effects are the `effect=` option (see Status effects below). A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
 
+### Substitute
+
+Equip Substitute in **Build**, select it under **Moves**, then click in the direction of the opponent. The caster spends a quarter of its maximum HP, rounded down to a minimum of 1, and leaves a doll with that much HP at its starting position. The caster slides away from the click along the floor, window edge, wall or ceiling it occupies. It can cast in midair, where there is no supporting surface to slide along.
+
+The doll absorbs enemy move damage and blocks target-side status effects while it stands. A hit that breaks it leaves the caster's HP untouched, and the doll disappears if its caster faints or leaves. Drag the doll with the mouse to leave it at another spot. A successful recast pays the usual HP cost and replaces the previous doll. If the caster has too little HP, the current doll stays. A local 250 × 250 sprite at `img/moves/substitute_doll.png` replaces the default green marker.
+
 ## Status effects and stat stages
 
 A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a beam) lists effects joined with `/`. Each is `kind:chance`, for example `burn:10`, `flinch:30/burn:10` or `spdef-1:20`. Put `self.` first to aim at the caster (`self.atk+2`, `self.def-1:100` for Close Combat). Without a chance it is 100. A move with `Status` as its category and power 0 does no damage and only applies its effects.

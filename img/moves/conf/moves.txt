@@ -5,6 +5,7 @@
 #   contact  the same sphere, faster and shorter lived (a stand-in until casters can lunge)
 #   beam     the beam attack, coloured by the type (or a color= option)
 #   area     an orb that hits all eligible mascots within radius=N pixels at the clicked point (default 120)
+#   substitute  creates a decoy and retreats from the aim point
 #   self     a Status move that applies to the caster with no projectile
 # Options: color=#RRGGBB overrides the type colour, speed=N holds each orb frame N ticks (lower is faster),
 #   effect=<kind>:<chance%>/<kind>:<chance%> lists secondary effects, for example effect=burn:10 or effect=flinch:30/burn:10.
@@ -19,6 +20,7 @@
 
 
 # Normal
+Substitute | Normal | Status | 0 | 100 | substitute
 Double Hit | Normal | Physical | 35 | 90 | contact | effect=hits+2
 Tackle | Normal | Physical | 40 | 100 | contact
 Quick Attack | Normal | Physical | 40 | 100 | contact

@@ -51,12 +51,12 @@ public final class MoveCatalog
                     default -> throw new IllegalArgumentException("category must be Physical, Special or Status");
                 };
                 String style = f[5].toLowerCase(Locale.ROOT);
-                if (!List.of("orb", "contact", "beam", "self", "area").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
+                if (!List.of("orb", "contact", "beam", "self", "area", "substitute").contains(style)) throw new IllegalArgumentException("unknown style " + f[5]);
                 int power = Integer.parseInt(f[3]);
                 int accuracy = Integer.parseInt(f[4]);
                 if (power < 0 || accuracy < 1 || accuracy > 100) throw new IllegalArgumentException("power must be 0 or more and accuracy 1-100");
                 if (category.equals("Status") != (power == 0)) throw new IllegalArgumentException("a Status move has power 0 and every other move has power above 0");
-                if (style.equals("self") && !category.equals("Status")) throw new IllegalArgumentException("only Status moves can use the self style");
+                if ((style.equals("self") || style.equals("substitute")) && !category.equals("Status")) throw new IllegalArgumentException("only Status moves can use the self style");
                 if (f[0].matches(".*[\"<>&].*")) throw new IllegalArgumentException("name may not contain quotes, < > or &");
                 Map<String, String> options = new LinkedHashMap<>();
                 if (f.length > 6 && !f[6].isEmpty())
@@ -123,6 +123,17 @@ public final class MoveCatalog
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\" ForceSelf=\"true\" ForceType=\"")
                     .append(s.type()).append("\" ForceCategory=\"Status\"").append(effectAttr)
                     .append(">\n<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"1\"/></Animation></Action>\n");
+                continue;
+            }
+            if (s.style().equals("substitute"))
+            {
+                boolean supplied = java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", "substitute_doll.png"));
+                String image = supplied ? "/substitute_doll.png" : "/orb_grass_0.png";
+                String anchor = supplied ? "125,249" : "32,63";
+                xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.Animate\"")
+                    .append(" ForceSubstitute=\"true\" SubstituteScale=\"").append(supplied ? ".24" : "1").append("\" ForceType=\"").append(s.type()).append("\" ForceCategory=\"Status\">\n")
+                    .append("<Animation><Pose Image=\"").append(image).append("\" ImageAnchor=\"").append(anchor)
+                    .append("\" Velocity=\"0,0\" Duration=\"2147483647\"/></Animation></Action>\n");
                 continue;
             }
             boolean area = s.style().equals("area");
