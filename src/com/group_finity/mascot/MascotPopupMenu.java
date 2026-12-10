@@ -288,7 +288,7 @@ final class MascotPopupMenu
                 }
                 if( !config.isBehaviorHidden( command ) )
                 {
-                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) && !config.isBehaviorToggleable( command ) )
+                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) )
                     {
                         item = new JMenuItem( languageBundle.containsKey( behaviorName ) ? 
                                               languageBundle.getString( behaviorName ) : 
@@ -314,7 +314,7 @@ final class MascotPopupMenu
                     }
                 }
 
-                // Toggleable behaviours always get a checkbox, even when marked Hidden (Hidden only keeps them out of Set Behaviour)
+                // Toggleable behaviours always get a checkbox, even when marked Hidden (Hidden only keeps them out of Set Behaviour; being toggleable does not)
                 {
                     if( config.isBehaviorToggleable( command ) && !command.contains( "/" ) )
                     {
