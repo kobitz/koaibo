@@ -27,11 +27,11 @@ public final class StatusBadge {
     private static final int MAX_WINDOWS = 40;
     private static int activeWindows;
 
-    public static final int SQUARE = 22, PILL_H = 14, WIDTH = 72, GAP = 2;
+    public static final int SQUARE = 22, PILL_H = 14, WIDTH = 84, GAP = 2, BAR_H = 8;
     private static final String[] STAT_LABELS = { "Atk", "Def", "SpA", "SpD", "Spe", "Acc" };
 
     /** What to draw. {@code major} is NONE, BURN, PARALYSIS, POISON or FREEZE. */
-    public record Model(String major, List<String> tags, List<Pill> pills) {
+    public record Model(String major, List<String> tags, List<Pill> pills, int hp) {
         public record Pill(String text, boolean boost) { }
 
         public static Model of(String major, boolean confused, boolean flinched, List<Integer> stages) {
@@ -39,6 +39,11 @@ public final class StatusBadge {
         }
 
         public static Model of(String major, boolean confused, boolean flinched, boolean protecting, List<Integer> stages) {
+            return of(major, confused, flinched, protecting, stages, -1);
+        }
+
+        /** {@code hp} is the health left as a percent from 0 to 100, or -1 to show no health bar. */
+        public static Model of(String major, boolean confused, boolean flinched, boolean protecting, List<Integer> stages, int hp) {
             List<String> tags = new ArrayList<>();
             if (protecting) tags.add("PROTECT");
             if (confused) tags.add("CONF");
@@ -46,7 +51,7 @@ public final class StatusBadge {
             List<Pill> pills = new ArrayList<>();
             for (int i = 0; i < stages.size() && i < STAT_LABELS.length; i++)
                 if (stages.get(i) != 0) pills.add(new Pill(STAT_LABELS[i] + " " + (stages.get(i) > 0 ? "+" : "") + stages.get(i), stages.get(i) > 0));
-            return new Model(major, List.copyOf(tags), List.copyOf(pills));
+            return new Model(major, List.copyOf(tags), List.copyOf(pills), hp < 0 ? -1 : Math.min(100, hp));
         }
 
         public boolean hasMajor() { return !major.equals("NONE"); }
@@ -54,8 +59,11 @@ public final class StatusBadge {
         /** Window size needed for this model: the square or tag row, then one row per pill. */
         public Dimension size() {
             int top = topHeight();
-            return new Dimension(WIDTH, Math.max(1, (top > 0 ? top + GAP : 0) + pills.size() * (PILL_H + GAP)));
+            return new Dimension(WIDTH, Math.max(1, barHeight() + (top > 0 ? top + GAP : 0) + pills.size() * (PILL_H + GAP)));
         }
+
+        /** Room taken by the health bar above everything else. */
+        int barHeight() { return hp < 0 ? 0 : BAR_H + GAP; }
 
         /** Height of the top block: the status square, with condition tags stacked beside it. */
         int topHeight() {
@@ -79,6 +87,18 @@ public final class StatusBadge {
     public static void paint(Graphics2D g, Model model) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        if (model.hp() >= 0) {
+            int inner = WIDTH - 2;
+            g.setColor(new Color(0x202020));
+            g.fill(new RoundRectangle2D.Float(0, 0, WIDTH, BAR_H, 6, 6));
+            g.setColor(model.hp() > 50 ? new Color(0x4CAF50) : model.hp() > 20 ? new Color(0xF0C020) : new Color(0xD03030));
+            int fill = model.hp() == 0 ? 0 : Math.max(2, Math.round(inner * model.hp() / 100f));
+            if (fill > 0) g.fill(new RoundRectangle2D.Float(1, 1, fill, BAR_H - 2, 4, 4));
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(1f));
+            g.draw(new RoundRectangle2D.Float(0.5f, 0.5f, WIDTH - 1, BAR_H - 1, 6, 6));
+            g.translate(0, model.barHeight());
+        }
         int x = 0;
         if (model.hasMajor()) {
             Color base = majorColor(model.major());

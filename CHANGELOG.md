@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Health bar on hurt mascots:** a mascot that has taken damage shows a green, yellow or red health bar on its top-left corner, above any status icon and stat pills.
 - **Protect and more self moves:** Protect and Detect block every move aimed at the user for 2 seconds, and 15 more self buffs join Swords Dance and Agility (Barrier, Cosmic Power, Quiver Dance, Shell Smash and others).
 - **Self moves skip aiming:** choosing a self-targeted move such as Swords Dance or Recover from the Moves submenu applies it at once instead of asking for a target.
 - **Speed stages move mascots:** a Speed boost or drop now changes how far a mascot travels each tick (+2 double, +4 triple, +6 quadruple, -2 half), and paralysis halves it. New sleep status, Rest, healing moves (Recover, Roost and more) and draining moves (Giga Drain, Absorb and more).

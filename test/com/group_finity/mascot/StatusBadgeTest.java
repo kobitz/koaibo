@@ -31,6 +31,23 @@ public final class StatusBadgeTest
         var onlyStages = StatusBadge.Model.of("NONE", false, false, List.of(0, 0, 0, 0, 0, 1));
         assert !onlyStages.hasMajor() && onlyStages.pills().get(0).text().equals("Acc +1");
         assert StatusBadge.render(onlyStages).getHeight() == StatusBadge.PILL_H + StatusBadge.GAP;
+        // Health bar: only when hp is given, on top, green then yellow then red, and it pushes the rest down.
+        var healthy = StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0), 80);
+        assert healthy.hp() == 80 && StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0)).hp() == -1;
+        assert StatusBadge.render(healthy).getHeight() == StatusBadge.BAR_H + StatusBadge.GAP;
+        int[] greens = { 80, 40, 10 };
+        for (int hp : greens)
+        {
+            var bar = StatusBadge.render(StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0), hp));
+            int rgb = bar.getRGB(3, StatusBadge.BAR_H / 2);
+            int red = (rgb >> 16) & 255, green = (rgb >> 8) & 255;
+            assert hp == 80 ? green > red : hp == 40 ? red > 200 && green > 150 : red > green + 100 : "bar colour at " + hp;
+        }
+        var half = StatusBadge.render(StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0), 50));
+        assert (half.getRGB(10, 4) & 0xFF) < 120 && ((half.getRGB(StatusBadge.WIDTH - 6, 4) >> 8) & 255) < 60 : "right half of a 50% bar is empty";
+        var combined = StatusBadge.Model.of("BURN", false, false, false, List.of(2, 0, 0, 0, 0, 0), 30);
+        assert StatusBadge.render(combined).getHeight() == StatusBadge.BAR_H + StatusBadge.GAP + StatusBadge.SQUARE + StatusBadge.GAP + StatusBadge.PILL_H + StatusBadge.GAP;
+        assert (StatusBadge.render(combined).getRGB(11, StatusBadge.BAR_H + StatusBadge.GAP + 3) >>> 24) > 0 : "status square sits below the bar";
         System.out.println("StatusBadgeTest OK");
     }
 

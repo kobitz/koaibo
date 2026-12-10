@@ -2336,13 +2336,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
             takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
         var snapshot = battleStatus.snapshot(now);
-        if (snapshot.empty() || isDisposed() || isMoveFainted()) {
+        var hp = health.snapshot();
+        boolean hurt = hp.damage() > 0;
+        if ((snapshot.empty() && !hurt) || isDisposed() || isMoveFainted()) {
             if (badgeShown) { statusBadge.clear(); badgeShown = false; }
             return;
         }
         badgeShown = true;
         statusBadge.offer(com.group_finity.mascot.effect.StatusBadge.Model.of(
-            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages()), getBounds());
+            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages(),
+            hurt ? (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum())) : -1), getBounds());
     }
 
     /** Heal this percent of maximum HP, from an ability that absorbs a move. */

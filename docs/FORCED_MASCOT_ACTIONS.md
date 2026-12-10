@@ -75,7 +75,8 @@ Ember | Fire | Special | 40 | 100 | orb
 | `orb` | A glowing sphere flies from the caster to the aimed point. A sphere looks the same from every direction, so it works at any angle. |
 | `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
 | eam | The existing beam attack at the caster, coloured by the move's type. |
-| rea | An orb travels to the aimed point and hits each eligible mascot in a circle there. Use adius=N to set its radius at scale 1 (default 120 px). |
+| rea | An orb travels to the aimed point and hits each eligible mascot in a circle there. Use 
+adius=N to set its radius at scale 1 (default 120 px). |
 
 Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. The `self` style is for Status moves that apply to the caster, such as Swords Dance. Secondary effects are the `effect=` option (see Status effects below). A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
 
@@ -115,7 +116,7 @@ In `abilities.txt`, `recoil: immune` prevents the caster from taking move recoil
 
 A mascot has one major status at a time (burn, poison, paralysis, freeze, sleep), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
 
-While a mascot has a status or a stage change it shows a small badge on its top-left corner: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake, grey-blue Z), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
+While a mascot has a status, a stage change or has taken damage it shows a small badge on its top-left corner. A health bar sits on top (green above half, yellow above a fifth, red below) and shows whenever the mascot is hurt, even with no status. Under it: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake, grey-blue Z), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
 
 ## Battle builds
 
