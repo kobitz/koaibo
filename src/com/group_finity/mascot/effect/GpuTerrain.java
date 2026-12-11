@@ -55,7 +55,7 @@ final class GpuTerrain
             if (image == null) return false;
             int id = upload(renderer, field.effect().sprite(), image);
             int[] native_ = new int[4 * 8];
-            int count = renderer.kw_monitors(native_, 8);
+            int count = GpuWeather.monitorRects(native_);
             List<Pointer> order = null;
             for (int i = 0; i < areas.size(); i++)
             {

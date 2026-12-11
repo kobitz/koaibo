@@ -50,6 +50,27 @@ final class GpuWeather
 
     private GpuWeather() { }
 
+    private static final long MONITOR_CACHE_NANOS = 500_000_000L;
+    private static final int[] knownRects = new int[4 * MAX_SCREENS];
+    private static int knownCount;
+    private static long knownAt;
+
+    /**
+     * Native monitor work areas, asked for at most twice a second. The call is a synchronous message to the render
+     * thread, so asking every 33 ms tick made the event thread wait on the GPU thread for something that almost never changes.
+     */
+    static int monitorRects(int[] out)
+    {
+        long now = System.nanoTime();
+        if (renderer != null && (knownAt == 0 || now - knownAt >= MONITOR_CACHE_NANOS))
+        {
+            knownCount = renderer.kw_monitors(knownRects, MAX_SCREENS);
+            knownAt = now;
+        }
+        System.arraycopy(knownRects, 0, out, 0, Math.min(out.length, knownRects.length));
+        return knownCount;
+    }
+
     /** Whether the weather should be drawn natively; loads and starts the renderer the first time. */
     static boolean available() { return enabled("GpuWeather") && start(); }
 
@@ -102,7 +123,7 @@ final class GpuWeather
         try
         {
             int[] rects = new int[4 * MAX_SCREENS];
-            int count = renderer.kw_monitors(rects, MAX_SCREENS);
+            int count = monitorRects(rects);
             while (monitors.size() > count) close(monitors.remove(monitors.size() - 1));
             while (monitors.size() < count) monitors.add(new Monitor());
             boolean changed = field != shown;
@@ -179,6 +200,7 @@ final class GpuWeather
         renderer = null;
         monitors.clear();
         shown = null;
+        knownAt = 0;
         GpuTerrain.reset();
     }
 }
