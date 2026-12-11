@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Settings, Mascot Library and Build are independent windows:** each has its own taskbar button, they can all be open together, and Settings no longer blocks while open. Save/Cancel in one never touches another; after Settings is saved, or the Library applies a selection, the other open windows refresh (restyle, installed/active counts, Build readouts). Opening the Library from Settings no longer closes Settings. One Build window per mascot (opening it again focuses it).
+- **Terrain effects:** Grassy Terrain grows and fades tufts of grass along the floor, Misty Terrain spreads banks of mist, Electric Terrain runs sparks across the floor, Psychic Terrain opens glowing eye glyphs around mascots (`visual:` in `field.txt`).
+- **Weather tints mascots:** `tint`, `screen` and `mascots` keys in `field.txt` set the ambient light colour, how strongly it washes the desktop, and how strongly it colours mascots with Ambient Lighting on (rain dark blue, sun yellow, sandstorm tan, snow pale blue). Sandstorm's desktop haze is now the `screen` key.
 - **Battle profiles:** `img/<set>/conf/battleprofile.txt` lists a mascot's type, stats, abilities, learnset and default build, and any line set there wins over `roster.txt` and the pack XML. It is written once if missing (all lines off). With Save data on, Apply in the Build window rewrites its Ability, HeldItem and Moves.
 - **Default held items** in `roster.txt` with `; item <name>`.
 - **`MaxMoves`** in `conf/settings.properties` sets how many moves can be equipped (default 4).

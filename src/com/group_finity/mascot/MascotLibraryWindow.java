@@ -103,6 +103,13 @@ public final class MascotLibraryWindow extends JFrame
         refreshInstalled();
     }
 
+    /** Called when another management window changed shared state (settings saved, selection applied). */
+    void refreshFromOthers()
+    {
+        navigation.restylePages();
+        refreshInstalled();
+    }
+
     private void navigate( final boolean discover )
     {
         navigation.selectPage( discover ? "discover" : "installed" );
@@ -304,6 +311,7 @@ public final class MascotLibraryWindow extends JFrame
         installedChecks.forEach( ( name, check ) -> { if( check.isSelected() ) selected.add( name ); } );
         Main.getInstance().applyLibrarySelection( selected );
         refreshInstalled();
+        ManagementWindows.refreshAll();
         selectionStatus.setForeground( SettingsLook.ACCENT );
         selectionStatus.setText( "Selection applied. " + selected.size() + " mascot sets requested." );
     }

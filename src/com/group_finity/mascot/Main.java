@@ -882,79 +882,7 @@ public class Main
                             public void actionPerformed( final ActionEvent event )
                             {
                                 form.dispose( );
-                                if( focusSettingsOrChooser( ) )
-                                    return;
-                                // Keep mascots running while Settings is open. Only an
-                                // explicitly paused mascot needs the frozen Ambient Lighting preview.
-                                Mascot.setPreviewWhilePaused( true );
-                                
-                                SettingsWindow dialog = new SettingsWindow( frame, true );
-                                resumeWhileMinimized( dialog );
-                                dialog.init( );
-                                dialog.display( );
-
-                                // Apply the new locale only after Done and only once. If
-                                // images/environment already need a reload below, use the
-                                // new bundle for that same reload rather than respawning twice.
-                                final String chosenLanguage = dialog.getCommittedLanguageTag();
-                                final boolean languageChanged = chosenLanguage != null
-                                        && !chosenLanguage.equalsIgnoreCase(
-                                                properties.getProperty( "Language", "en-GB" ) );
-                                if( languageChanged )
-                                {
-                                    properties.setProperty( "Language", chosenLanguage );
-                                    loadLanguageBundle();
-                                    updateConfigFile();
-                                }
-                                
-                                if( dialog.getEnvironmentReloadRequired( ) )
-                                {
-                                    NativeFactory.getInstance( ).getEnvironment( ).dispose( );
-                                    NativeFactory.resetInstance( );
-                                }
-                                if( dialog.getEnvironmentReloadRequired( ) || dialog.getImageReloadRequired( ) )
-                                {
-                                    // need to reload the shimeji as the images have rescaled
-                                    boolean isExit = getManager( ).isExitOnLastRemoved( );
-                                    getManager( ).setExitOnLastRemoved( false );
-                                    checkpointSavedInstances();
-                                    preservingSavedInstances=true;
-                                    getManager( ).disposeAll( );
-
-                                    // Wipe all loaded data
-                                    ImagePairs.clear( );
-                                    configurations.clear( );
-                                    transformImageSets.clear();
-
-                                    // The global Scaling value is cached statically in two places
-                                    // (Mascot.cachedGlobalScaling for render-anchor math, and
-                                    // ActionBase.scalingConstant for the XML "scaling" constant).
-                                    // Images get reloaded at the new scale above, but without these
-                                    // invalidations the anchor/velocity math keeps using the OLD
-                                    // scale — sprites clip through the floor and teleport on turn
-                                    // until restart. Refresh both so the new Scaling takes effect live.
-                                    Mascot.invalidateGlobalScaling( );
-                                    com.group_finity.mascot.action.ActionBase.invalidateScalingConstant( );
-
-                                    // Load settings
-                                    for( String imageSet : imageSets )
-                                    {
-                                        loadConfiguration( imageSet );
-                                    }
-
-                                    restoreSavedInstances();
-                                    preservingSavedInstances=false;
-                                    Main.this.getManager( ).setExitOnLastRemoved( isExit );
-                                }
-                                else
-                                {
-                                    if( languageChanged ) refreshLanguage();
-                                }
-                                Mascot.setPreviewWhilePaused( false );
-                                if( dialog.getInteractiveWindowReloadRequired( ) )
-                                    NativeFactory.getInstance( ).getEnvironment( ).refreshCache( );
-                                if( dialog.shouldOpenLibraryAfterClose() )
-                                    MascotLibraryWindow.showLibrary( frame, false );
+                                openSettings( frame );
                             }
                         } );
                         
@@ -1881,12 +1809,102 @@ public class Main
         updateConfigFile( );
     }
     
+    /** Opens Settings without blocking; it can sit beside the Library and Build windows. */
+    private void openSettings( final JFrame frame )
+    {
+        if( WindowSupport.focusIfOpen( SettingsWindow.class ) || WindowSupport.focusIfOpen( ImageSetChooser.class ) )
+            return;
+                // Keep mascots running while Settings is open. Only an
+                // explicitly paused mascot needs the frozen Ambient Lighting preview.
+                Mascot.setPreviewWhilePaused( true );
+        
+                final SettingsWindow dialog = new SettingsWindow( frame, true );
+                resumeWhileMinimized( dialog );
+                dialog.init( );
+                dialog.display( );
+                // Non-blocking: Settings, the Library and Build windows live side by side.
+                // What follows Done/Cancel runs when this window closes.
+                dialog.addWindowListener( new java.awt.event.WindowAdapter( )
+                {
+                    @Override public void windowClosed( final java.awt.event.WindowEvent closed )
+                    {
+                        afterSettingsClosed( frame, dialog );
+                    }
+                } );
+    }
+
+    private void afterSettingsClosed( final JFrame frame, final SettingsWindow dialog )
+    {
+
+                // Apply the new locale only after Done and only once. If
+                // images/environment already need a reload below, use the
+                // new bundle for that same reload rather than respawning twice.
+                final String chosenLanguage = dialog.getCommittedLanguageTag();
+                final boolean languageChanged = chosenLanguage != null
+                        && !chosenLanguage.equalsIgnoreCase(
+                                properties.getProperty( "Language", "en-GB" ) );
+                if( languageChanged )
+                {
+                    properties.setProperty( "Language", chosenLanguage );
+                    loadLanguageBundle();
+                    updateConfigFile();
+                }
+        
+                if( dialog.getEnvironmentReloadRequired( ) )
+                {
+                    NativeFactory.getInstance( ).getEnvironment( ).dispose( );
+                    NativeFactory.resetInstance( );
+                }
+                if( dialog.getEnvironmentReloadRequired( ) || dialog.getImageReloadRequired( ) )
+                {
+                    // need to reload the shimeji as the images have rescaled
+                    boolean isExit = getManager( ).isExitOnLastRemoved( );
+                    getManager( ).setExitOnLastRemoved( false );
+                    checkpointSavedInstances();
+                    preservingSavedInstances=true;
+                    getManager( ).disposeAll( );
+
+                    // Wipe all loaded data
+                    ImagePairs.clear( );
+                    configurations.clear( );
+                    transformImageSets.clear();
+
+                    // The global Scaling value is cached statically in two places
+                    // (Mascot.cachedGlobalScaling for render-anchor math, and
+                    // ActionBase.scalingConstant for the XML "scaling" constant).
+                    // Images get reloaded at the new scale above, but without these
+                    // invalidations the anchor/velocity math keeps using the OLD
+                    // scale — sprites clip through the floor and teleport on turn
+                    // until restart. Refresh both so the new Scaling takes effect live.
+                    Mascot.invalidateGlobalScaling( );
+                    com.group_finity.mascot.action.ActionBase.invalidateScalingConstant( );
+
+                    // Load settings
+                    for( String imageSet : imageSets )
+                    {
+                        loadConfiguration( imageSet );
+                    }
+
+                    restoreSavedInstances();
+                    preservingSavedInstances=false;
+                    Main.this.getManager( ).setExitOnLastRemoved( isExit );
+                }
+                else
+                {
+                    if( languageChanged ) refreshLanguage();
+                }
+                Mascot.setPreviewWhilePaused( false );
+                if( dialog.getInteractiveWindowReloadRequired( ) )
+                    NativeFactory.getInstance( ).getEnvironment( ).refreshCache( );
+                if( dialog.shouldOpenLibraryAfterClose() )
+                    MascotLibraryWindow.showLibrary( frame, false );
+        ManagementWindows.refreshAll( );
+    }
+
     /** Focus an existing management window instead of opening a conflicting second one. */
     private static boolean focusSettingsOrChooser( )
     {
-        return WindowSupport.focusIfOpen( SettingsWindow.class )
-                || WindowSupport.focusIfOpen( ImageSetChooser.class )
-                || WindowSupport.focusIfOpen( MascotLibraryWindow.class );
+        return WindowSupport.focusIfOpen( ImageSetChooser.class );
     }
 
     /** Mascots are paused while these windows are up; let them move again while one is minimized. */

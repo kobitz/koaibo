@@ -88,6 +88,39 @@ public class BattleFieldTest
         FieldPainter.paintTerrain(g, 200, 2, 0, 0xF5D030);
         g.dispose();
         assert (line.getRGB(5, 1) >>> 24) >= 170 : "a thin line is stronger than the tint";
+        // Terrain effects draw something at some point in time; weather tint keys parse with sensible defaults.
+        for (String visual : new String[] { "grass", "mist", "spark", "psychic" })
+        {
+            boolean drew = false;
+            for (long t = 0; t < 20000 && !drew; t += 500)
+            {
+                BufferedImage image = new BufferedImage(400, 240, BufferedImage.TYPE_INT_ARGB);
+                var eg = image.createGraphics();
+                FieldPainter.paintTerrainEffect(eg, 400, 240, t, 0xC050FF, visual, java.util.List.of(new java.awt.Point(200, 120)));
+                eg.dispose();
+                for (int y = 0; y < 240 && !drew; y++) for (int x = 0; x < 400 && !drew; x++) drew = (image.getRGB(x, y) >>> 24) != 0;
+            }
+            assert drew : visual;
+        }
+        BufferedImage empty = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
+        var eg = empty.createGraphics();
+        FieldPainter.paintTerrainEffect(eg, 100, 100, 1000, 0xC050FF, "psychic", java.util.List.of());
+        eg.dispose();
+        assert (empty.getRGB(50, 50) >>> 24) == 0 : "psychic glyphs need a mascot to gather around";
+        var tinted = FieldBook.parse("Fog | weather | color: #102030 | tint: #A0B0C0 | screen: 7 | mascots: 15").get("fog");
+        assert tinted.tint() == 0xA0B0C0 && tinted.screen() == 7 && tinted.mascots() == 15;
+        var hazy = FieldBook.parse("Haze | weather | color: #102030").get("haze");
+        assert hazy.tint() == 0x102030 && hazy.screen() == 0 && hazy.mascots() == 0 : "no tint unless asked";
+        var wash = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+        var wg = wash.createGraphics();
+        FieldPainter.paintWash(wg, 10, 10, 0xB08850, 0);
+        assert (wash.getRGB(1, 1) >>> 24) == 0;
+        FieldPainter.paintWash(wg, 10, 10, 0xB08850, 6);
+        wg.dispose();
+        assert (wash.getRGB(1, 1) >>> 24) == 15;
+        var shipped = BattleData.field();
+        assert shipped.get("rain").mascots() > 0 && shipped.get("sandstorm").screen() > 0;
+        assert shipped.get("psychicterrain").visual().equals("psychic");
         System.out.println("BattleFieldTest OK");
     }
 }

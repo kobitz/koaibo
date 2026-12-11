@@ -37,6 +37,9 @@ public final class FieldOverlay
         Rectangle bounds;
         FieldBook.Field field;
         boolean weather, fullscreen;
+        /** Terrain effect layer (grass, mist, sparks, glyphs): drawn like weather, behind the active window. */
+        boolean effect;
+        volatile List<Point> anchors = List.of();
     }
 
     /** Starts watching the shared field state. Safe to call from any thread, any number of times. */
@@ -77,6 +80,34 @@ public final class FieldOverlay
         return new Rectangle(screen.x + screen.width - right - LINE, screen.y, LINE, screen.height);
     }
 
+    /** The part of the monitor above the taskbar, never the whole monitor (that would count as a fullscreen window). */
+    private static Rectangle workArea(Rectangle screen, Insets insets)
+    {
+        Rectangle area = new Rectangle(screen.x + insets.left, screen.y + insets.top,
+            screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
+        if (area.width >= screen.width) area.width = screen.width - 1;
+        if (area.height >= screen.height) area.height = screen.height - 1;
+        return area;
+    }
+
+    /** Mascot centres, in screen coordinates. */
+    private static List<Point> mascotCentres()
+    {
+        List<Point> out = new ArrayList<>();
+        try
+        {
+            var main = com.group_finity.mascot.Main.getInstance();
+            if (main == null) return out;
+            for (var mascot : main.getManager().getMascotList())
+            {
+                Rectangle b = mascot.getBounds();
+                out.add(new Point(b.x + b.width / 2, b.y + b.height / 2));
+            }
+        }
+        catch (RuntimeException ignored) { }
+        return out;
+    }
+
     private static void update()
     {
         try
@@ -101,15 +132,19 @@ public final class FieldOverlay
                     wanted.put("t" + i, terrainLine(screen, full ? new Insets(0, 0, 0, 0) : insets));
                     wantedField.put("t" + i, terrain.field());
                     fullscreen.put("t" + i, full);
+                    if (!terrain.field().visual().equals("none"))
+                    {
+                        Rectangle area = workArea(screen, insets);
+                        wanted.put("e" + i, area);
+                        wantedField.put("e" + i, terrain.field());
+                        fullscreen.put("e" + i, full);
+                    }
                 }
                 if (weather != null)
                 {
                     // Weather never covers the whole monitor: a window the size of the monitor is treated like a fullscreen
                     // application, which disturbs the taskbar. It covers the area above the taskbar and stops a pixel short of the edge.
-                    Rectangle area = new Rectangle(screen.x + insets.left, screen.y + insets.top,
-                        screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
-                    if (area.width >= screen.width) area.width = screen.width - 1;
-                    if (area.height >= screen.height) area.height = screen.height - 1;
+                    Rectangle area = workArea(screen, insets);
                     wanted.put("w" + i, area);
                     wantedField.put("w" + i, weather.field());
                     fullscreen.put("w" + i, full);
@@ -129,7 +164,7 @@ public final class FieldOverlay
                 Surface s = surfaces.get(entry.getKey());
                 if (s == null)
                 {
-                    s = open(entry.getValue(), wantedField.get(entry.getKey()), entry.getKey().startsWith("w"));
+                    s = open(entry.getValue(), wantedField.get(entry.getKey()), !entry.getKey().startsWith("t"), entry.getKey().startsWith("e"));
                     if (s != null) surfaces.put(entry.getKey(), s);
                 }
                 else if (!entry.getValue().equals(s.bounds))
@@ -140,12 +175,20 @@ public final class FieldOverlay
                 }
             }
             tick++;
+            List<Point> centres = surfaces.values().stream().anyMatch(s -> s.effect && s.field.visual().equals("psychic")) ? mascotCentres() : List.of();
             List<Pointer> order = surfaces.values().stream().anyMatch(s -> s.weather) ? ZOrder.stacking() : List.of();
             for (var entry : surfaces.entrySet())
             {
                 Surface s = entry.getValue();
                 boolean full = fullscreen.getOrDefault(entry.getKey(), false);
                 Pointer hwnd = Native.getComponentPointer(s.window);
+                if (s.effect)
+                {
+                    List<Point> mine = new ArrayList<>();
+                    for (Point p : centres)
+                        if (s.bounds.contains(p)) mine.add(new Point(p.x - s.bounds.x, p.y - s.bounds.y));
+                    s.anchors = mine;
+                }
                 if (s.weather)
                 {
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
@@ -171,7 +214,7 @@ public final class FieldOverlay
         }
     }
 
-    private static Surface open(Rectangle bounds, FieldBook.Field field, boolean weather)
+    private static Surface open(Rectangle bounds, FieldBook.Field field, boolean weather, boolean effect)
     {
         if (bounds.width <= 0 || bounds.height <= 0) return null;
         // An unowned dialog: JWindows without an owner all share one hidden owner, so restacking one moved the others.
@@ -181,6 +224,7 @@ public final class FieldOverlay
         window.setAutoRequestFocus(false);
         window.setBackground(new Color(0, 0, 0, 0));
         window.setAlwaysOnTop(!weather);
+        final Surface surface = new Surface();
         window.getRootPane().setOpaque(false);
         JComponent canvas = new JComponent()
         {
@@ -190,7 +234,12 @@ public final class FieldOverlay
                 try
                 {
                     long millis = System.nanoTime() / 1_000_000L;
-                    if (weather) FieldPainter.paintWeather(g, getWidth(), getHeight(), millis, field.color(), field.visual());
+                    if (effect) FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.color(), field.visual(), surface.anchors);
+                    else if (weather)
+                    {
+                        FieldPainter.paintWeather(g, getWidth(), getHeight(), millis, field.color(), field.visual());
+                        FieldPainter.paintWash(g, getWidth(), getHeight(), field.tint(), field.screen());
+                    }
                     else FieldPainter.paintTerrain(g, getWidth(), getHeight(), millis, field.color());
                 }
                 finally { g.dispose(); }
@@ -203,11 +252,11 @@ public final class FieldOverlay
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
         clickThrough(window);
-        Surface surface = new Surface();
         surface.window = window;
         surface.bounds = bounds;
         surface.field = field;
         surface.weather = weather;
+        surface.effect = effect;
         return surface;
     }
 

@@ -683,7 +683,7 @@ final class MascotPopupMenu
         if (m.getOwnerId() < 0)
         {
             JMenuItem build = new JMenuItem("Build");
-            build.addActionListener(e -> SwingUtilities.invokeLater(() -> new BattleBuildWindow(m).setVisible(true)));
+            build.addActionListener(e -> SwingUtilities.invokeLater(() -> BattleBuildWindow.open(m)));
             popup.add(build);
 
             JMenu moves = new JMenu("Moves");

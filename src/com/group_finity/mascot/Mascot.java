@@ -3286,12 +3286,33 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         int local = localLighting.sample(getId(), x, y, lastScreenLight);
         int coverage = local >>> 24;
+        int rgb = local & 0xFFFFFF;
+        float opacity = (float) profile.strength * (coverage / 255f);
+        // Weather adds a small tint of its own (field.txt: tint, mascots) on top of the screen and nearby lights.
+        final var weather = BattleField.SHARED.weather(System.nanoTime());
+        if (weather != null && weather.field().mascots() > 0)
+        {
+            final float extra = (float) profile.strength * weather.field().mascots() / 100f;
+            final int wrgb = weather.field().tint();
+            final float total = opacity + extra;
+            if (total > 0)
+            {
+                int mixed = 0;
+                for (int shift = 16; shift >= 0; shift -= 8)
+                {
+                    final float channel = ( ((rgb >> shift) & 255) * opacity + ((wrgb >> shift) & 255) * extra ) / total;
+                    mixed |= Math.round(Math.max(0f, Math.min(255f, channel))) << shift;
+                }
+                rgb = mixed;
+                opacity = Math.min(1f, total);
+                coverage = Math.max(coverage, 1);
+            }
+        }
         if (coverage == 0) return false;
 
-        int rgb = local & 0xFFFFFF;
         if (tintColor == null || (tintColor.getRGB() & 0xFFFFFF) != rgb)
             tintColor = new java.awt.Color(rgb);
-        tintTargetOpacity = (float) profile.strength * (coverage / 255f);
+        tintTargetOpacity = opacity;
         if (lastAppliedImage == null) tintCurrentOpacity = tintTargetOpacity;
         lightingTintActive = true;
         tintLerpFactor = .75f;

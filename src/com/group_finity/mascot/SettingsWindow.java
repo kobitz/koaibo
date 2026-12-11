@@ -60,6 +60,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private LocalLighting.Emission emission;
     private boolean settingsCommitted = false;   // set by Done
     private boolean openLibraryAfterClose = false;
+    private final javax.swing.JLabel libraryCount = new javax.swing.JLabel();
     private boolean lightingProfilesChanged = false;
     private Boolean windowedMode = false;
     private Dimension windowSize = new Dimension( 600, 500 );
@@ -950,6 +951,7 @@ public class SettingsWindow extends javax.swing.JFrame
         if( selectedAppearancePalette == null ) return;
         SettingsLook.applyPalette( selectedAppearancePalette );
         AppLookAndFeel.applyPalette();
+        ManagementWindows.refreshAll();
         for( int i = 0; i < paletteChips.length; i++ )
         {
             if( paletteChips[i] != null ) paletteChips[i].setBackground( selectedAppearancePalette.get( i ) );
@@ -1145,16 +1147,13 @@ public class SettingsWindow extends javax.swing.JFrame
         addRow( mascots, settingsSection( "Your mascot library" ), 2 );
         final int installed = MascotLibraryWindow.discoverInstalled( Paths.get( "img" ) ).size();
         final int active = Main.getInstance().getImageSets().size();
-        addRow( mascots, new javax.swing.JLabel( installed + " installed  |  " + active + " active" ), 6 );
+        libraryCount.setText( installed + " installed  |  " + active + " active" );
+        addRow( mascots, libraryCount, 6 );
         final javax.swing.JButton openLibrary = new javax.swing.JButton( "Open Mascot Library..." );
         openLibrary.addActionListener( e ->
         {
-            final int answer = JOptionPane.showConfirmDialog( this,
-                    "Open the Mascot Library? Settings will close without saving any pending changes.",
-                    "Open Mascot Library", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE );
-            if( answer != JOptionPane.YES_OPTION ) return;
-            openLibraryAfterClose = true;
-            btnCancel.doClick(); // Use the existing preview/theme rollback path.
+            // Settings stays open; the Library is an independent window.
+            MascotLibraryWindow.showLibrary( this, false );
         } );
         addRow( mascots, openLibrary, 8 );
         addRow( mascots, settingsSection( "At startup" ), 19 );
@@ -1325,6 +1324,13 @@ public class SettingsWindow extends javax.swing.JFrame
     }
 
     /** Main opens the Library after this window has finished its normal Cancel cleanup. */
+    /** Live update after the Library applies a selection or a mascot reload. */
+    void refreshLibraryCount()
+    {
+        final int installed = MascotLibraryWindow.discoverInstalled( Paths.get( "img" ) ).size();
+        libraryCount.setText( installed + " installed  |  " + Main.getInstance().getImageSets().size() + " active" );
+    }
+
     public boolean shouldOpenLibraryAfterClose() { return openLibraryAfterClose; }
 
     /** Null means Cancel/close; language is not applied until Main resumes. */
@@ -1636,8 +1642,7 @@ public class SettingsWindow extends javax.swing.JFrame
         pack( );
         setLocationRelativeTo( null );
         suppressTextChanged = false;
-        WindowSupport.showAndWait( this );
-        suppressTextChanged = true;
+        setVisible( true );   // non-blocking: Settings, Library and Build windows coexist
         
         return true;
     }

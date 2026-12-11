@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import javax.swing.*;
 
-final class BattleBuildWindow extends JDialog {
+final class BattleBuildWindow extends JFrame {
     private final Mascot mascot;
     private final JLabel types = new JLabel();
     private final JLabel hp = new JLabel();
@@ -25,8 +25,28 @@ final class BattleBuildWindow extends JDialog {
     private final ArrayList<JComboBox<String>> slots = new ArrayList<>();
     private static final String EMPTY_SLOT = "";
 
+    /** One Build window per mascot; opening it again just brings it forward. A taskbar button of its own. */
+    static void open(Mascot mascot) {
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w instanceof BattleBuildWindow b && b.mascot == mascot && b.isDisplayable()) {
+                b.setExtendedState(b.getExtendedState() & ~JFrame.ICONIFIED);
+                b.setVisible(true);
+                b.toFront();
+                return;
+            }
+        }
+        new BattleBuildWindow(mascot).setVisible(true);
+    }
+
+    /** Another window changed shared state: restyle and re-read the live readout. */
+    void refreshFromOthers() {
+        SwingUtilities.updateComponentTreeUI(this);
+        updateReadout();
+    }
+
     BattleBuildWindow(Mascot mascot) {
-        super((java.awt.Frame) null, mascot.getImageSet() + " — Build", false);
+        super(mascot.getImageSet() + " — Build");
+        setIconImages(WindowSupport.icons());
         this.mascot = mascot;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
