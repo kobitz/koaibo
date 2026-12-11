@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Terrain line is 2 px**, and weather no longer covers the whole monitor (it stops at the taskbar and a pixel short of the edge): a monitor-sized window is treated like a fullscreen app by Windows, which made the taskbar tint flicker whenever weather started, ended or was re-stacked.
 - **Terrain tint:** a thread now keeps the tint above the taskbar every few milliseconds (the taskbar was putting itself back on top for a frame at random), and under a fullscreen application or video the tint drops to the same thin line along the bottom of the screen that is shown for a hidden taskbar.
 - **Terrain tint flicker with weather:** weather re-stacked itself behind the active window once a second even when already in place, which made the screen redraw (a one-frame flicker). It now only re-stacks when the active window changes or when it is out of place.
 - **Terrain tint no longer flickers:** the taskbar re-raises itself when another window is clicked and covered the tint until the next refresh. The tint is now re-raised above the taskbar every tick, and the thin line shown for a hidden taskbar is stronger.

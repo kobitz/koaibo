@@ -65,7 +65,7 @@ public class BattleFieldTest
         Rectangle screen = new Rectangle(0, 0, 1920, 1080);
         assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 40, 0)).equals(new Rectangle(0, 1040, 1920, 40));
         assert FieldOverlay.taskbarStrip(screen, new Insets(0, 60, 0, 0)).equals(new Rectangle(0, 0, 60, 1080));
-        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 0, 0)).equals(new Rectangle(0, 1074, 1920, 6));
+        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 0, 0)).equals(new Rectangle(0, 1078, 1920, FieldOverlay.LINE));
 
         // Painters draw something and never throw.
         for (String visual : new String[] { "rain", "snow", "sand", "sun", "none" })
@@ -83,11 +83,11 @@ public class BattleFieldTest
         FieldPainter.paintTerrain(g, 200, 40, 0, 0xF5D030);
         g.dispose();
         assert (strip.getRGB(5, 5) >>> 24) >= 70;
-        BufferedImage line = new BufferedImage(200, 6, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage line = new BufferedImage(200, 2, BufferedImage.TYPE_INT_ARGB);
         g = line.createGraphics();
-        FieldPainter.paintTerrain(g, 200, 6, 0, 0xF5D030);
+        FieldPainter.paintTerrain(g, 200, 2, 0, 0xF5D030);
         g.dispose();
-        assert (line.getRGB(5, 2) >>> 24) >= 170 : "the hidden-taskbar line is stronger than the tint";
+        assert (line.getRGB(5, 1) >>> 24) >= 170 : "the hidden-taskbar line is stronger than the tint";
         System.out.println("BattleFieldTest OK");
     }
 }

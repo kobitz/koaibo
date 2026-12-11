@@ -24,6 +24,8 @@ public final class FieldOverlay
     private static final Logger LOG = Logger.getLogger(FieldOverlay.class.getName());
     private static final int NO_ACTIVATE = 0x08000000;
     private static final int MAX_SCREENS = 8;
+    /** Thickness of the line shown instead of the tint when the taskbar is hidden or a fullscreen application is up. */
+    public static final int LINE = 2;
     private static Timer timer;
     private static boolean desktopWarned;
     private static final Map<String, Surface> surfaces = new HashMap<>();
@@ -82,7 +84,7 @@ public final class FieldOverlay
     {
         int top = insets.top, left = insets.left, bottom = insets.bottom, right = insets.right;
         int max = Math.max(Math.max(top, bottom), Math.max(left, right));
-        if (max <= 0) return new Rectangle(screen.x, screen.y + screen.height - 6, screen.width, 6);
+        if (max <= 0) return new Rectangle(screen.x, screen.y + screen.height - LINE, screen.width, LINE);
         if (max == bottom) return new Rectangle(screen.x, screen.y + screen.height - bottom, screen.width, bottom);
         if (max == top) return new Rectangle(screen.x, screen.y, screen.width, top);
         if (max == left) return new Rectangle(screen.x, screen.y, left, screen.height);
@@ -114,7 +116,14 @@ public final class FieldOverlay
                 }
                 if (weather != null)
                 {
-                    wanted.put("w" + i, screen);
+                    // Weather never covers the whole monitor: a window the size of the monitor is treated like a fullscreen
+                    // application, which disturbs the taskbar. It covers the area above the taskbar and stops a pixel short of the edge.
+                    Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
+                    Rectangle area = new Rectangle(screen.x + insets.left, screen.y + insets.top,
+                        screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
+                    if (area.width >= screen.width) area.width = screen.width - 1;
+                    if (area.height >= screen.height) area.height = screen.height - 1;
+                    wanted.put("w" + i, area);
                     wantedField.put("w" + i, weather.field());
                 }
             }
