@@ -1531,7 +1531,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     activeDialog.reposition( ab );
             }
         }
-        if( assistantMode )
+        if( assistantMode && com.group_finity.mascot.assistant.AssistantShared.aiEnabled() )
         {
 
             // Spontaneous window comment — counter advances every tick regardless of bubble

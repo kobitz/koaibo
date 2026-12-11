@@ -51,9 +51,44 @@ public final class AssistantShared
         }
     }
 
+    /** True while AI is on and at least one mascot is in Assistant Mode. */
     public static boolean hasActiveMascots()
     {
-        synchronized( ACTIVITY_LOCK ) { return !activeMascots.isEmpty(); }
+        synchronized( ACTIVITY_LOCK ) { return aiEnabled() && !activeMascots.isEmpty(); }
+    }
+
+    private static volatile Boolean aiOverride = null;
+
+    /** Master AI switch ({@code AiEnabled} in settings.properties, default on). Off: no model calls, no mic or loopback capture, background services sleep. */
+    public static boolean aiEnabled()
+    {
+        final Boolean live = aiOverride;
+        if( live != null ) return live;
+        final com.group_finity.mascot.Main main = com.group_finity.mascot.Main.getInstance();
+        return main == null || Boolean.parseBoolean( main.getProperties().getProperty( "AiEnabled", "true" ).trim() );
+    }
+
+    /** Turns all AI features on or off at run time; background services wake or go back to sleep without a restart. */
+    public static void setAiEnabled( final boolean enabled )
+    {
+        if( aiEnabled() == enabled && aiOverride != null ) return;
+        synchronized( ACTIVITY_LOCK )
+        {
+            aiOverride = enabled;
+            activityGeneration++;
+            ACTIVITY_LOCK.notifyAll();
+        }
+        if( enabled )
+        {
+            VoiceCommandListener.getInstance().resumeIfRegistered();
+            return;
+        }
+        synchronized( AUDIO_LOCK )
+        {
+            if( audioBuffer != null ) { final AudioTranscriptBuffer old = audioBuffer; audioBuffer = null; old.stop(); }
+        }
+        VoiceCommandListener.getInstance().suspend();
+        WhisperProcess.getInstance().stop();
     }
 
     /** Wait without polling while every mascot has Assistant Mode off. */
@@ -61,7 +96,7 @@ public final class AssistantShared
     {
         synchronized( ACTIVITY_LOCK )
         {
-            while( activeMascots.isEmpty() ) ACTIVITY_LOCK.wait();
+            while( !aiEnabled() || activeMascots.isEmpty() ) ACTIVITY_LOCK.wait();
         }
     }
 

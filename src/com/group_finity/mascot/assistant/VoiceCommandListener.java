@@ -204,9 +204,16 @@ public class VoiceCommandListener
 
     // ── Private ───────────────────────────────────────────────────────────────
 
+    /** Stops the microphone without forgetting the registered mascots (AI switched off). */
+    public void suspend() { stop(); }
+
+    /** Starts the microphone again for mascots that are still registered (AI switched back on). */
+    public void resumeIfRegistered() { if( !callbacks.isEmpty() ) startIfNeeded(); }
+
     private synchronized void startIfNeeded()
     {
         if( running.get() ) return;
+        if( !AssistantShared.aiEnabled() ) return;
 
         line = findMicLine();
         if( line == null )

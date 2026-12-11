@@ -430,6 +430,12 @@ public class OllamaClient
      *  (most relevant) request stays in the pipeline. */
     private void enqueue( final Request req )
     {
+        if( !AssistantShared.aiEnabled() )
+        {
+            try { req.callback.onError( "AI is turned off (Settings, Chat & AI)." ); }
+            catch( final Exception ignored ) {}
+            return;
+        }
         if( !requestQueue.offer( req ) )
         {
             // Queue full — drop the oldest pending request and enqueue this one.

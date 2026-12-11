@@ -88,6 +88,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private int    bubbleOffset   = 50;   // percent of mascot height, in front of its anchor
     private String bubbleFontName = "";
     private boolean bubbleBg      = false;
+    private boolean aiEnabled     = true;
     private String ollamaModel    = "gemma4:e2b-it-qat";
     private String visionModel    = "gemma4:e2b-it-qat";
     private String aiProvider     = "ollama";
@@ -252,6 +253,7 @@ public class SettingsWindow extends javax.swing.JFrame
         catch( final NumberFormatException ex ) { bubbleOffset = 50; }
         bubbleFontName = properties.getProperty( "BubbleFontName", "" );
         bubbleBg       = Boolean.parseBoolean( properties.getProperty( "BubbleBackground", "false" ) );
+        aiEnabled      = Boolean.parseBoolean( properties.getProperty( "AiEnabled", "true" ).trim( ) );
         ollamaModel    = properties.getProperty( "OllamaModel",   "gemma4:e2b-it-qat" );
         visionModel    = properties.getProperty( "VisionModel",   "gemma4:e2b-it-qat" );
         aiProvider     = properties.getProperty( "AiProvider",    "ollama" );
@@ -628,6 +630,12 @@ public class SettingsWindow extends javax.swing.JFrame
         onDocumentChange( txtApiKey,         v -> aiApiKey = v );
         onDocumentChange( txtEmbeddingModel, v -> aiEmbeddingModel = v.trim( ) );
 
+        final javax.swing.JCheckBox chkAiEnabled = new javax.swing.JCheckBox("Enable AI (chat replies, reactions, voice, screen and audio listening)", aiEnabled);
+        chkAiEnabled.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        chkAiEnabled.setToolTipText("Off: no model calls, no microphone or audio capture, and the background AI services go idle.");
+        chkAiEnabled.addActionListener(e -> aiEnabled = chkAiEnabled.isSelected());
+        pnlChatBubbles.add(chkAiEnabled);
+        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
         pnlChatBubbles.add(lblProvider);
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
         pnlChatBubbles.add(cmbProvider);
@@ -3263,6 +3271,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "BubbleOffset",   String.valueOf( bubbleOffset ) );
                 properties.setProperty( "BubbleFontName", bubbleFontName );
                 properties.setProperty( "BubbleBackground", String.valueOf( bubbleBg ) );
+                properties.setProperty( "AiEnabled", String.valueOf( aiEnabled ) );
                 properties.setProperty( "OllamaModel",  ollamaModel );
                 properties.setProperty( "VisionModel",  visionModel );
                 if( "openai".equals( aiProvider ) && !"true".equals( properties.getProperty( "AiRemoteAcknowledged" ) ) )
@@ -3314,6 +3323,7 @@ public class SettingsWindow extends javax.swing.JFrame
             // next request uses the new settings without requiring a restart.
             com.group_finity.mascot.assistant.AssistantShared.ollamaClient = null;
             com.group_finity.mascot.assistant.SituationModel.resetConfig( );
+            com.group_finity.mascot.assistant.AssistantShared.setAiEnabled( aiEnabled );
 
         }
         catch( Exception e )

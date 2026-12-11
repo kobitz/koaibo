@@ -70,6 +70,29 @@ public final class AssistantLifecycleTest
         AssistantShared.setMascotActive( first, true );
         check( awoken.await( 1, TimeUnit.SECONDS ), "assistant reactivation wakes services" );
         AssistantShared.setMascotActive( first, false );
+        // Master AI switch: off puts every service back to sleep and stops capture, on wakes them without a restart.
+        final int ai = 201;
+        AssistantShared.setMascotActive( ai, true );
+        final TestAudioBuffer aiCapture = new TestAudioBuffer();
+        AssistantShared.audioBuffer = aiCapture;
+        final long beforeOff = AssistantShared.activityGeneration();
+        AssistantShared.setAiEnabled( false );
+        check( !AssistantShared.aiEnabled(), "AI reports off" );
+        check( !AssistantShared.hasActiveMascots(), "AI off: no active mascots" );
+        check( AssistantShared.activityGeneration() > beforeOff, "AI off wakes services so they can sleep" );
+        check( aiCapture.stopped && AssistantShared.audioBuffer == null, "AI off stops audio capture" );
+        check( AssistantShared.ensureAudioBuffer() == null, "AI off blocks new capture" );
+        final boolean[] replied = new boolean[ 1 ];
+        new OllamaClient( "http://localhost:1/api/generate", "m" ).generate( "s", "u", new OllamaClient.Callback()
+        {
+            @Override public void onResponse( final String text ) { }
+            @Override public void onError( final String error ) { replied[ 0 ] = true; }
+        } );
+        check( replied[ 0 ], "AI off: requests fail immediately" );
+        AssistantShared.setAiEnabled( true );
+        check( AssistantShared.hasActiveMascots(), "AI on again: mascot active" );
+        AssistantShared.setMascotActive( ai, false );
+
         System.out.println( "AssistantLifecycleTest: " + checks + "/" + checks + " passed" );
     }
 }
