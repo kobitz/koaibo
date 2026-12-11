@@ -37,6 +37,9 @@ public final class FieldOverlay
         Rectangle bounds;
         FieldBook.Field field;
         boolean weather, fullscreen;
+        /** When this surface is next redrawn (System.nanoTime), and whether its last frame was empty. */
+        long nextPaint;
+        volatile boolean blank;
         /** Terrain effect layer (grass, mist, sparks, glyphs): drawn like weather, behind the active window. */
         boolean effect;
         volatile List<Point> anchors = List.of();
@@ -49,22 +52,38 @@ public final class FieldOverlay
         EventQueue.invokeLater(() ->
         {
             if (timer != null) return;
-            timer = new Timer(1000 / frameRate(), e -> update());
+            timer = new Timer(1000 / MAX_FPS, e -> update());
             timer.setCoalesce(true);
             timer.start();
         });
     }
 
-    /** {@code WeatherFrameRate} in settings.properties, 5 to 30, default 20. Lower uses less GPU. */
-    private static int frameRate()
+    private static final int MAX_FPS = 30;
+
+    /**
+     * Frames per second for a surface: {@code fps} in field.txt for that field, else {@code WeatherFrameRate} (weather)
+     * or {@code TerrainFrameRate} (terrain effects) in settings.properties, 1 to 30, default 20. The terrain line only
+     * pulses slowly, so it never needs more than 10. Lower uses less GPU.
+     */
+    static int frameRate(FieldBook.Field field, boolean weather, boolean effect)
+    {
+        if (field.fps() > 0) return field.fps();
+        int fallback = weather && !effect ? setting("WeatherFrameRate") : effect ? setting("TerrainFrameRate") : Math.min(10, setting("TerrainFrameRate"));
+        return fallback;
+    }
+
+    private static int setting(String key)
     {
         try
         {
-            return Math.max(5, Math.min(30, Integer.parseInt(com.group_finity.mascot.Main.getInstance()
-                .getProperties().getProperty("WeatherFrameRate", "20").strip())));
+            return Math.max(1, Math.min(MAX_FPS, Integer.parseInt(com.group_finity.mascot.Main.getInstance()
+                .getProperties().getProperty(key, "20").strip())));
         }
-        catch (NumberFormatException invalid) { return 20; }
+        catch (NumberFormatException | NullPointerException invalid) { return 20; }
     }
+
+    /** A surface whose last frame was empty (no spark at the moment, say) is only looked at now and then. */
+    private static final long BLANK_RECHECK_NANOS = 150_000_000L;
 
     /**
      * Where the terrain line goes: just outside the taskbar, on the working side of it, or along the bottom of the
@@ -128,6 +147,19 @@ public final class FieldOverlay
         }
         catch (RuntimeException ignored) { }
         return out;
+    }
+
+    /** Whether a surface is due for a redraw, and if so when the next one is. */
+    private static boolean due(Surface s, long now)
+    {
+        if (now < s.nextPaint) return false;
+        long interval = 1_000_000_000L / frameRate(s.field, s.weather, s.effect);
+        // The sun's glow barely moves, so it is redrawn a third as often.
+        if (s.weather && !s.effect && s.field.visual().equals("sun")) interval *= 3;
+        if (s.effect && s.blank) interval = Math.max(interval, BLANK_RECHECK_NANOS);
+        // Scheduled from the previous due time, so the 33 ms timer tick does not round every rate down to a multiple of 30 fps.
+        s.nextPaint = Math.max(s.nextPaint + interval, now - interval);
+        return true;
     }
 
     private static void update()
@@ -218,13 +250,13 @@ public final class FieldOverlay
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
                     boolean covered = ZOrder.keepBehindTop(hwnd, order) || full;
                     // The sun's glow barely moves, so it is redrawn less often to spare the GPU.
-                    if (!covered && (!s.field.visual().equals("sun") || tick % 3 == 0)) s.window.getContentPane().repaint();
+                    if (!covered && due(s, now)) s.window.getContentPane().repaint();
                 }
                 else
                 {
                     // Nothing else is stacked over the line normally; a fullscreen application can be.
                     if (full && (!s.fullscreen || tick % 20 == 0)) ZOrder.raiseTopmost(hwnd);
-                    s.window.getContentPane().repaint();
+                    if (due(s, now)) s.window.getContentPane().repaint();
                 }
                 s.fullscreen = full;
             }
@@ -258,7 +290,7 @@ public final class FieldOverlay
                 try
                 {
                     long millis = System.nanoTime() / 1_000_000L;
-                    if (effect) FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.effect(), com.group_finity.mascot.BattleData.icon(field.effect().sprite()), surface.anchors);
+                    if (effect) surface.blank = !FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.effect(), com.group_finity.mascot.BattleData.icon(field.effect().sprite()), surface.anchors);
                     else if (weather)
                     {
                         FieldPainter.paintWeather(g, getWidth(), getHeight(), millis, field.color(), field.visual());

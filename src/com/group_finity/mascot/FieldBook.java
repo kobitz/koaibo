@@ -24,7 +24,7 @@ public final class FieldBook
     public record Field(String name, String key, boolean weather, int seconds, int color, String visual,
                         Map<String, Integer> boost, Map<String, Integer> defend, Chip chip, int heal,
                         List<String> block, String ball, String text,
-                        int tint, int screen, int mascots, Effect effect) { }
+                        int tint, int screen, int mascots, int fps, Effect effect) { }
 
     private final Map<String, Field> fields;
 
@@ -44,7 +44,7 @@ public final class FieldBook
             String name = parts[0].strip();
             String kind = parts[1].strip().toLowerCase(Locale.ROOT);
             if (name.isEmpty() || !(kind.equals("weather") || kind.equals("terrain"))) continue;
-            int seconds = 30, color = 0x888888, heal = 0, tint = -1, screen = 0, mascots = 0;
+            int seconds = 30, color = 0x888888, heal = 0, tint = -1, screen = 0, mascots = 0, fps = 0;
             String visual = "none", description = "", ball = "";
             Map<String, Integer> boost = new LinkedHashMap<>(), defend = new LinkedHashMap<>();
             Chip chip = null;
@@ -65,6 +65,7 @@ public final class FieldBook
                         case "visual" -> visual = value.toLowerCase(Locale.ROOT);
                         case "tint" -> tint = Integer.parseInt(value.replace("#", ""), 16) & 0xFFFFFF;
                         case "screen" -> screen = Math.max(0, Math.min(100, Integer.parseInt(value)));
+                        case "fps" -> fps = Math.max(0, Math.min(30, Integer.parseInt(value)));
                         case "mascots" -> mascots = Math.max(0, Math.min(100, Integer.parseInt(value)));
                         case "boost" -> percents(value, boost);
                         case "defend" -> percents(value, defend);
@@ -90,7 +91,7 @@ public final class FieldBook
             }
             found.put(keyOf(name), new Field(name, keyOf(name), kind.equals("weather"), seconds, color, visual,
                 Map.copyOf(boost), Map.copyOf(defend), chip, heal, List.copyOf(block), ball, description,
-                tint < 0 ? color : tint, screen, mascots, effect(fx)));
+                tint < 0 ? color : tint, screen, mascots, fps, effect(fx)));
         }
         return new FieldBook(found);
     }

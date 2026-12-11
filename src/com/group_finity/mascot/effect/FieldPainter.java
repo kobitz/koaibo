@@ -137,15 +137,16 @@ public final class FieldPainter
     /**
      * A terrain effect: sprites from img/moves spawn, move and fade as {@code fx} says (see field.txt). Everything is
      * derived from {@code millis}, so the same moment always draws the same picture. {@code anchors} are mascot centres
-     * in this area's coordinates, used by anchor: mascot.
+     * in this area's coordinates, used by anchor: mascot. Returns whether anything was drawn.
      */
-    public static void paintTerrainEffect(Graphics2D g, int width, int height, long millis, FieldBook.Effect fx,
+    public static boolean paintTerrainEffect(Graphics2D g, int width, int height, long millis, FieldBook.Effect fx,
                                           BufferedImage sprite, List<Point> anchors)
     {
         g.setComposite(AlphaComposite.Clear);
         g.fillRect(0, 0, width, height);
         g.setComposite(AlphaComposite.SrcOver);
-        if (fx == null || sprite == null) return;
+        if (fx == null || sprite == null) return false;
+        boolean drew = false;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         int slots = (int) Math.min(400, Math.ceil(fx.rate() * fx.life()));
@@ -223,7 +224,9 @@ public final class FieldPainter
                         -frameWidth / 2, -sprite.getHeight() / 2, null);
                 }
                 g.setTransform(before);
+                drew = true;
             }
         g.setComposite(AlphaComposite.SrcOver);
+        return drew;
     }
 }

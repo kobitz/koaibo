@@ -147,6 +147,21 @@ public class BattleFieldTest
         assert FieldPainter.stripHeight(grassFx, 1000) < 80 && FieldPainter.stripHeight(grassFx, 30) == 30;
         assert FieldPainter.stripHeight(BattleData.field().get("mistyterrain").effect(), 1000) < 500;
         assert FieldPainter.stripHeight(BattleData.field().get("psychicterrain").effect(), 1000) == 1000;
+        // Per-field frame rate and the "anything drawn" report that lets empty frames be skipped.
+        assert FieldBook.parse("Fast | weather | color: #102030 | fps: 30").get("fast").fps() == 30;
+        assert FieldBook.parse("Slow | weather | color: #102030 | fps: 99").get("slow").fps() == 30 : "clamped";
+        assert FieldBook.parse("Calm | weather | color: #102030").get("calm").fps() == 0 : "0 means use the setting";
+        var quiet = new BufferedImage(100, 60, BufferedImage.TYPE_INT_ARGB);
+        var qg = quiet.createGraphics();
+        var eyes = BattleData.field().get("psychicterrain").effect();
+        boolean everDrew = false, everBlank = false;
+        for (long t = 0; t < 20000; t += 50)
+        {
+            everDrew |= FieldPainter.paintTerrainEffect(qg, 100, 60, t, eyes, BattleData.icon(eyes.sprite()), java.util.List.of(new java.awt.Point(50, 30)));
+            everBlank |= !FieldPainter.paintTerrainEffect(qg, 100, 60, t, eyes, BattleData.icon(eyes.sprite()), java.util.List.of());
+        }
+        qg.dispose();
+        assert everDrew && everBlank : "no mascots means nothing to draw, so empty frames can be skipped";
         System.out.println("BattleFieldTest OK");
     }
 }
