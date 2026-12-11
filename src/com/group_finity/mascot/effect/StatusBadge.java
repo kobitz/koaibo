@@ -195,6 +195,49 @@ public final class StatusBadge {
     private Timer timer;
     private boolean ownsSlot;
     private Model painted;
+    /** Opening order and where this badge was last placed, so badges of nearby mascots stack instead of overlapping. */
+    private static final List<StatusBadge> LIVE = new ArrayList<>();
+    private static long nextOrder;
+    private long order;
+    private Rectangle placed = new Rectangle();
+    public static final int STACK_GAP = 2;
+
+    /**
+     * Moves {@code want} up clear of every rectangle in {@code taken} that it overlaps (the first badge keeps its
+     * place, later ones stack above it, like chat bubbles). Goes below instead when there is no room above the top of
+     * the screen ({@code minY}).
+     */
+    public static Rectangle stack(Rectangle want, List<Rectangle> taken, int minY) {
+        Rectangle r = new Rectangle(want);
+        for (int guard = 0; guard < 64; guard++) {
+            Rectangle hit = firstOverlap(r, taken);
+            if (hit == null) break;
+            r.y = hit.y - r.height - STACK_GAP;
+        }
+        if (r.y >= minY) return r;
+        r = new Rectangle(want);
+        for (int guard = 0; guard < 64; guard++) {
+            Rectangle hit = firstOverlap(r, taken);
+            if (hit == null) break;
+            r.y = hit.y + hit.height + STACK_GAP;
+        }
+        return r;
+    }
+
+    private static Rectangle firstOverlap(Rectangle r, List<Rectangle> taken) {
+        for (Rectangle other : taken) if (r.intersects(other)) return other;
+        return null;
+    }
+
+    private Rectangle stacked(Rectangle b, Dimension d) {
+        List<Rectangle> taken = new ArrayList<>();
+        for (StatusBadge other : LIVE)
+            if (other != this && other.order < order) taken.add(other.placed);
+        Rectangle screen = new Rectangle(0, 0, 0, 0);
+        for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+            if (device.getDefaultConfiguration().getBounds().intersects(b)) screen = device.getDefaultConfiguration().getBounds();
+        return stack(new Rectangle(b.x, b.y, d.width, d.height), taken, screen.y);
+    }
 
     /** Latest state and the mascot's bounds. Called from the mascot tick; the window is made and moved on the EDT. */
     public void offer(Model model, Rectangle mascotBounds) {
@@ -246,7 +289,10 @@ public final class StatusBadge {
             canvas.setOpaque(false);
             window.setContentPane(canvas);
             Dimension d = sample.model().size();
-            window.setBounds(sample.mascotBounds().x, sample.mascotBounds().y, d.width, d.height);
+            order = nextOrder++;
+            LIVE.add(this);
+            placed = stacked(sample.mascotBounds(), d);
+            window.setBounds(placed);
             window.addNotify();
             if (!setClickThrough(window)) { closeOnEdt(); return; }
             painted = sample.model();
@@ -268,12 +314,13 @@ public final class StatusBadge {
         if (sample == null) { closeOnEdt(); return; }
         Dimension d = sample.model().size();
         Rectangle b = sample.mascotBounds();
+        placed = stacked(b, d);
         if (!sample.model().equals(painted) || window.getWidth() != d.width || window.getHeight() != d.height) {
             painted = sample.model();
-            window.setBounds(b.x, b.y, d.width, d.height);
+            window.setBounds(placed);
             window.getContentPane().repaint();
-        } else if (window.getX() != b.x || window.getY() != b.y) {
-            window.setLocation(b.x, b.y);
+        } else if (window.getX() != placed.x || window.getY() != placed.y) {
+            window.setLocation(placed.x, placed.y);
         }
         if (++ticks % 15 == 0) window.toFront();
     }
@@ -283,6 +330,7 @@ public final class StatusBadge {
         if (timer != null) { timer.stop(); timer = null; }
         if (window != null) { window.dispose(); window = null; }
         painted = null;
+        LIVE.remove(this);
         if (ownsSlot) { activeWindows--; ownsSlot = false; }
         // A newer state may have arrived while this window was closing.
         if (newest.get() != null && !opening) { opening = true; EventQueue.invokeLater(this::open); }
