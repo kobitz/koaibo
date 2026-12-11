@@ -169,7 +169,8 @@ public final class FieldPainter
                     }
                 }
                 if (fade <= 0.01) continue;
-                int frame = fx.frames() == 1 ? 0 : (int) ((millis / 55 + roll) % fx.frames());
+                int frame = fx.frames() == 1 ? 0 : fx.motion().equals("grow") ? Math.floorMod(roll, fx.frames())   // a plant keeps its shape
+                    : (int) ((millis / 55 + roll) % fx.frames());
                 g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
                     (float) Math.min(1, fade * fx.alpha() / 100.0)));
                 java.awt.geom.AffineTransform before = g.getTransform();
