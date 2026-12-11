@@ -144,6 +144,16 @@ public final class ZOrder
             && r.left <= area.left + 2 && r.top <= area.top + 2 && r.right >= area.right - 2 && r.bottom >= area.bottom - 2;
     }
 
+    /** Whether the window being worked in, topmost or not, covers all of {@code weather}: a fullscreen game, say. */
+    public static boolean foregroundCovers(Pointer weather)
+    {
+        Pointer front = User32.INSTANCE.GetForegroundWindow();
+        RECT area = new RECT(), r = new RECT();
+        return front != null && !front.equals(weather) && !shell(front) && usable(front)
+            && User32.INSTANCE.GetWindowRect(weather, area) != 0 && User32.INSTANCE.GetWindowRect(front, r) != 0
+            && r.left <= area.left + 2 && r.top <= area.top + 2 && r.right >= area.right - 2 && r.bottom >= area.bottom - 2;
+    }
+
     /** A visible, not always-on-top window that overlaps {@code area}. */
     private static boolean normal(Pointer hwnd, RECT area)
     {

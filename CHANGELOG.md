@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **GPU weather (prototype, off by default):** `GpuWeather=true` in `conf/settings.properties` draws rain, snow, sand, sun and their screen wash with Direct2D (`native/koaibo_gpu.cpp`) instead of Java windows, falling back to Java if it cannot start.
 - **Separate frame rates:** weather uses `WeatherFrameRate` and terrain effects `TerrainFrameRate` (`settings.properties`, 1-30, default 20), and any field can set its own `fps` in `field.txt` (grass 15, mist 10 by default). Frames are paced from the previous due time so 12 fps really is 12, not 10. Terrain effects with nothing on screen (psychic eyes with no mascots nearby) are only checked a few times a second instead of being redrawn.
 - **Health bars and status badges behave like chat bubbles:** they sit centred above the mascot with a small tail pointing at it, drop below the mascot when there is no room above, and clip against the screen edge with the tail sliding toward the mascot. Badges of nearby mascots stack away from the mascot (up when above, down when below).
 - **Grass sways in waves:** nearby blades share a phase, so gusts roll along the floor with a slowly varying strength, with a small difference per blade.

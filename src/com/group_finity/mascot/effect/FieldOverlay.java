@@ -179,6 +179,8 @@ public final class FieldOverlay
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();
+            boolean gpu = weather != null && GpuWeather.available() && GpuWeather.update(weather.field(), now);
+            if (!gpu) GpuWeather.clear();
             for (int i = 0; i < list.size(); i++)
             {
                 Rectangle screen = list.get(i).getBounds();
@@ -197,7 +199,7 @@ public final class FieldOverlay
                         fullscreen.put("e" + i, full);
                     }
                 }
-                if (weather != null)
+                if (weather != null && !gpu)
                 {
                     // Weather never covers the whole monitor: a window the size of the monitor is treated like a fullscreen
                     // application, which disturbs the taskbar. It covers the area above the taskbar and stops a pixel short of the edge.
@@ -265,6 +267,7 @@ public final class FieldOverlay
         {
             LOG.warning("Weather and terrain overlay stopped: " + e);
             if (timer != null) timer.stop();
+            GpuWeather.clear();
             for (Surface s : surfaces.values()) s.window.dispose();
             surfaces.clear();
         }
