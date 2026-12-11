@@ -26,7 +26,9 @@ public final class FieldPainter
         g.fillRect(0, 0, width, height);
         g.setComposite(AlphaComposite.SrcOver);
         double pulse = 0.5 + 0.5 * Math.sin(millis / 600.0);
-        g.setColor(new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, (int) (70 + 40 * pulse)));
+        // A thin strip is the stand-in for a hidden taskbar, so it is stronger than the tint over a real one.
+        int alpha = height <= 8 ? (int) (170 + 60 * pulse) : (int) (70 + 40 * pulse);
+        g.setColor(new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha));
         g.fillRect(0, 0, width, height);
     }
 

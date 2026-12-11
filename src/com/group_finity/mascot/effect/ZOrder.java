@@ -80,6 +80,15 @@ public final class ZOrder
         return true;
     }
 
+    /**
+     * Puts {@code hwnd} at the top of the topmost windows, above the taskbar, without activating it. The taskbar
+     * re-raises itself whenever another window is clicked, so a tint that must stay over it calls this every tick.
+     */
+    public static void raiseTopmost(Pointer hwnd)
+    {
+        if (hwnd != null) User32.INSTANCE.SetWindowPos(hwnd, Pointer.createConstant(-1L), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    }
+
     /** {@link #placeBehind(Pointer, Pointer)} for a Swing window against the current active window. */
     public static void placeBehindActive(java.awt.Window window)
     {

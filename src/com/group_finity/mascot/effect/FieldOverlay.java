@@ -117,7 +117,7 @@ public final class FieldOverlay
             if (moved) for (Surface s : surfaces.values()) if (s.weather) sendToDesktop(s.window, active);
             for (Surface s : surfaces.values())
             {
-                if (!s.weather && tick % 15 == 0) s.window.toFront();
+                if (!s.weather) ZOrder.raiseTopmost(Native.getComponentPointer(s.window));
                 s.window.getContentPane().repaint();
             }
         }

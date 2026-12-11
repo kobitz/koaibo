@@ -83,6 +83,11 @@ public class BattleFieldTest
         FieldPainter.paintTerrain(g, 200, 40, 0, 0xF5D030);
         g.dispose();
         assert (strip.getRGB(5, 5) >>> 24) >= 70;
+        BufferedImage line = new BufferedImage(200, 6, BufferedImage.TYPE_INT_ARGB);
+        g = line.createGraphics();
+        FieldPainter.paintTerrain(g, 200, 6, 0, 0xF5D030);
+        g.dispose();
+        assert (line.getRGB(5, 2) >>> 24) >= 170 : "the hidden-taskbar line is stronger than the tint";
         System.out.println("BattleFieldTest OK");
     }
 }
