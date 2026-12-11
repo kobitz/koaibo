@@ -28,6 +28,28 @@ public final class FieldOverlay
     private static boolean desktopWarned;
     private static final Map<String, Surface> surfaces = new HashMap<>();
     private static int tick;
+    private static volatile List<Pointer> raiseTargets = List.of();
+    private static Thread raiser;
+
+    /**
+     * The taskbar puts itself back on top of other topmost windows whenever the stacking changes, which hid the tint for
+     * a frame. A thread keeps the tint above it every few milliseconds, faster than a frame, so the gap is not seen.
+     */
+    private static void startRaiser()
+    {
+        if (raiser != null) return;
+        raiser = new Thread(() ->
+        {
+            while (true)
+            {
+                List<Pointer> targets = raiseTargets;
+                for (Pointer hwnd : targets) ZOrder.raiseTopmost(hwnd);
+                try { Thread.sleep(targets.isEmpty() ? 100 : 6); } catch (InterruptedException stop) { return; }
+            }
+        }, "FieldOverlay-raise");
+        raiser.setDaemon(true);
+        raiser.start();
+    }
     private static long failedUntil;
     private static Pointer lastActive;
 
@@ -48,6 +70,7 @@ public final class FieldOverlay
         EventQueue.invokeLater(() ->
         {
             if (timer != null) return;
+            startRaiser();
             timer = new Timer(50, e -> update());
             timer.setCoalesce(true);
             timer.start();
@@ -84,7 +107,9 @@ public final class FieldOverlay
                 Rectangle screen = list.get(i).getBounds();
                 if (terrain != null)
                 {
-                    wanted.put("t" + i, taskbarStrip(screen, Toolkit.getDefaultToolkit().getScreenInsets(list.get(i))));
+                    // A fullscreen application hides the taskbar, so the tint drops to the same thin line as an auto-hidden taskbar.
+                    boolean fullscreen = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                    wanted.put("t" + i, taskbarStrip(screen, fullscreen ? new Insets(0, 0, 0, 0) : Toolkit.getDefaultToolkit().getScreenInsets(list.get(i))));
                     wantedField.put("t" + i, terrain.field());
                 }
                 if (weather != null)
@@ -115,11 +140,13 @@ public final class FieldOverlay
             boolean moved = !java.util.Objects.equals(active, lastActive) || tick % 100 == 0;
             lastActive = active;
             if (moved) for (Surface s : surfaces.values()) if (s.weather) sendToDesktop(s.window, active);
+            List<Pointer> tints = new ArrayList<>();
             for (Surface s : surfaces.values())
             {
-                if (!s.weather) ZOrder.raiseTopmost(Native.getComponentPointer(s.window));
+                if (!s.weather) tints.add(Native.getComponentPointer(s.window));
                 s.window.getContentPane().repaint();
             }
+            raiseTargets = List.copyOf(tints);
         }
         catch (RuntimeException | LinkageError e)
         {

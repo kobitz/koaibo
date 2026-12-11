@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Terrain tint:** a thread now keeps the tint above the taskbar every few milliseconds (the taskbar was putting itself back on top for a frame at random), and under a fullscreen application or video the tint drops to the same thin line along the bottom of the screen that is shown for a hidden taskbar.
 - **Terrain tint flicker with weather:** weather re-stacked itself behind the active window once a second even when already in place, which made the screen redraw (a one-frame flicker). It now only re-stacks when the active window changes or when it is out of place.
 - **Terrain tint no longer flickers:** the taskbar re-raises itself when another window is clicked and covered the tint until the next refresh. The tint is now re-raised above the taskbar every tick, and the thin line shown for a hidden taskbar is stronger.
 - **Status numbers and icons are data:** `img/moves/conf/status.txt` sets burn/poison damage and interval, which stats a status changes (burn halves Attack, paralysis halves Speed), paralysis cast failure, thaw chance, sleep/confusion/flinch/Protect durations, confusion self-hit chance and power, and each badge colour and icon. The five badge icons are now images (`img/moves/status_*.png`) you can replace.

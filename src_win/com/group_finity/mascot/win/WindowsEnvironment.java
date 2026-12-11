@@ -102,6 +102,12 @@ public class WindowsEnvironment extends Environment
      */
     private static volatile Set<Rectangle> fullscreenMonitors = Set.of( );
 
+    /** True while a fullscreen application covers the monitor with these bounds (the same test that lowers the floor). */
+    public static boolean isFullscreen( final Rectangle monitorBounds )
+    {
+        return fullscreenMonitors.contains( monitorBounds );
+    }
+
     /** How long a monitor stays "fullscreen" after the scan last saw a fullscreen window on it. */
     private static final long FULLSCREEN_HOLD_MS = 1500;
     /** monitor rect -> last time a fullscreen window was seen on it. Scanner thread only. */
