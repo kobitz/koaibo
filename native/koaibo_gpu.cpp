@@ -38,10 +38,12 @@ static ID2D1Factory1* d2dFactory;
 static ID2D1Device* d2d;
 static IDCompositionDevice* dcomp;
 static ID2D1StrokeStyle* square;
+static ID2D1DeviceContext* util;   // owns the sprite bitmaps (bitmaps are shared by every context of the device)
+static std::map<int, ID2D1Bitmap1*> sprites;
 static std::map<HWND, Surface> surfaces;
 
-enum Op { MONITORS, OPEN, MOVE, DRAW, CLOSE, STOP };
-struct Command { Op op; HWND hwnd; int x, y, w, h, visual, color, tint, wash; double seconds; int* rects; int max; };
+enum Op { MONITORS, OPEN, MOVE, DRAW, CLOSE, STOP, SPRITE, PAINT };
+struct Command { Op op; HWND hwnd; int x, y, w, h, visual, color, tint, wash; double seconds; int* rects; int max; int* pixels; float* ops; int count; };
 
 static bool createDevices()
 {
@@ -59,7 +61,8 @@ static bool createDevices()
     if (FAILED(d2dFactory->CreateDevice(dxgi, &d2d))) return false;
     if (FAILED(DCompositionCreateDevice(dxgi, __uuidof(IDCompositionDevice), (void**)&dcomp))) return false;
     D2D1_STROKE_STYLE_PROPERTIES caps = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_SQUARE, D2D1_CAP_STYLE_SQUARE);
-    return SUCCEEDED(d2dFactory->CreateStrokeStyle(caps, nullptr, 0, &square));
+    if (FAILED(d2dFactory->CreateStrokeStyle(caps, nullptr, 0, &square))) return false;
+    return SUCCEEDED(d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &util));
 }
 
 static void releaseSurface(Surface& s)
@@ -215,6 +218,63 @@ static bool drawSurface(Surface& s, const Command& c)
     return true;
 }
 
+// A sprite sheet (premultiplied BGRA, w x h) kept on the GPU under a number chosen by the caller.
+static bool uploadSprite(int id, int w, int h, const int* pixels)
+{
+    if (w <= 0 || h <= 0 || !pixels) return false;
+    auto old = sprites.find(id);
+    if (old != sprites.end()) { drop(old->second); sprites.erase(old); }
+    D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f);
+    ID2D1Bitmap1* bitmap = nullptr;
+    if (FAILED(util->CreateBitmap(D2D1::SizeU(w, h), pixels, w * 4, &props, &bitmap))) return false;
+    sprites[id] = bitmap;
+    return true;
+}
+
+// Draws a list of operations, 11 floats each: { code, a1 .. a10 }.
+//   1 fill   x, y, w, h, r, g, b, alpha (0..1)
+//   2 sprite id, frame, frames, x, y, scaleX, scaleY, shear, alpha, bottom (1: bottom centre at x,y; 0: centre)
+// Same transform order as Java: translate, shear, scale.
+static bool paintSurface(Surface& s, const Command& c)
+{
+    ID2D1DeviceContext* ctx = s.ctx;
+    ID2D1SolidColorBrush* brush = nullptr;
+    if (FAILED(ctx->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &brush))) return false;
+    ctx->BeginDraw();
+    ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
+    ctx->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    for (int i = 0; i < c.count; i++)
+    {
+        const float* o = c.ops + 11 * i;
+        if (o[0] == 1)
+        {
+            brush->SetColor(D2D1::ColorF(o[5] / 255.f, o[6] / 255.f, o[7] / 255.f, o[8]));
+            ctx->FillRectangle(D2D1::RectF(o[1], o[2], o[1] + o[3], o[2] + o[4]), brush);
+        }
+        else if (o[0] == 2)
+        {
+            auto found = sprites.find((int)o[1]);
+            if (found == sprites.end()) continue;
+            ID2D1Bitmap1* sheet = found->second;
+            float frames = std::max(1.f, o[3]);
+            float sheetW = (float)sheet->GetPixelSize().width, sheetH = (float)sheet->GetPixelSize().height;
+            float fw = floorf(sheetW / frames), left = o[2] * fw;
+            float top = o[10] != 0 ? -sheetH : -sheetH / 2;
+            D2D1_MATRIX_3X2_F m = D2D1::Matrix3x2F(o[6], 0.f, o[8] * o[7], o[7], o[4], o[5]);
+            ctx->SetTransform(m);
+            ctx->DrawBitmap(sheet, D2D1::RectF(-fw / 2, top, fw / 2, top + sheetH), o[9],
+                D2D1_INTERPOLATION_MODE_LINEAR, D2D1::RectF(left, 0, left + fw, sheetH));
+            ctx->SetTransform(D2D1::Matrix3x2F::Identity());
+        }
+    }
+    HRESULT hr = ctx->EndDraw();
+    brush->Release();
+    if (FAILED(hr) || FAILED(s.chain->Present(0, 0))) return false;
+    if (!IsWindowVisible(s.hwnd)) ShowWindow(s.hwnd, SW_SHOWNOACTIVATE);
+    return true;
+}
+
 struct Monitors { int* rects; int max, count; };
 
 static BOOL CALLBACK eachMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM data)
@@ -244,10 +304,12 @@ static LRESULT run(Command& c)
     }
     if (c.op == OPEN) return (LRESULT)openSurface(c.x, c.y, c.w, c.h);
     if (c.op == STOP) { PostQuitMessage(0); return 1; }
+    if (c.op == SPRITE) return uploadSprite(c.x, c.w, c.h, c.pixels);
     auto found = surfaces.find(c.hwnd);
     if (found == surfaces.end()) return 0;
     if (c.op == MOVE) return moveSurface(found->second, c.x, c.y, c.w, c.h);
     if (c.op == DRAW) return drawSurface(found->second, c);
+    if (c.op == PAINT) return paintSurface(found->second, c);
     releaseSurface(found->second);
     surfaces.erase(found);
     return 1;
@@ -280,8 +342,10 @@ static DWORD WINAPI renderThread(void*)
     while (started && GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
     for (auto& entry : surfaces) releaseSurface(entry.second);
     surfaces.clear();
+    for (auto& entry : sprites) drop(entry.second);
+    sprites.clear();
     if (control) { DestroyWindow(control); control = nullptr; }
-    drop(square); drop(dcomp); drop(d2d); drop(d2dFactory); drop(factory); drop(dxgi); drop(d3d);
+    drop(square); drop(util); drop(dcomp); drop(d2d); drop(d2dFactory); drop(factory); drop(dxgi); drop(d3d);
     UnregisterClassW(type.lpszClassName, module);
     return 0;
 }
@@ -318,6 +382,8 @@ API int kw_draw(void* hwnd, int visual, int color, int tint, int wash, double se
     Command c = { DRAW, (HWND)hwnd, 0, 0, 0, 0, visual, color, tint, wash, seconds };
     return (int)call(c);
 }
+API int kw_sprite(int id, int w, int h, int* pixels) { Command c = { SPRITE, nullptr, id, 0, w, h }; c.pixels = pixels; return (int)call(c); }
+API int kw_paint(void* hwnd, float* ops, int count) { Command c = { PAINT, (HWND)hwnd }; c.ops = ops; c.count = count; return (int)call(c); }
 API void kw_close(void* hwnd) { Command c = { CLOSE, (HWND)hwnd }; call(c); }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)

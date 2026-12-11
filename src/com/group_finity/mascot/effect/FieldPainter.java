@@ -146,15 +146,45 @@ public final class FieldPainter
         g.fillRect(0, 0, width, height);
         g.setComposite(AlphaComposite.SrcOver);
         if (fx == null || sprite == null) return false;
-        boolean drew = false;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        int frameWidth = Math.max(1, sprite.getWidth() / fx.frames());
+        boolean drew = layoutTerrainEffect(width, height, millis, fx, sprite.getWidth(), sprite.getHeight(), anchors,
+            (frame, x, y, scaleX, scaleY, shear, alpha, bottom) ->
+            {
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
+                java.awt.geom.AffineTransform before = g.getTransform();
+                g.translate(x, y);
+                if (shear != 0) g.shear(shear, 0);
+                g.scale(scaleX, scaleY);
+                g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
+                    -frameWidth / 2, bottom ? -sprite.getHeight() : -sprite.getHeight() / 2, null);
+                g.setTransform(before);
+            });
+        g.setComposite(AlphaComposite.SrcOver);
+        return drew;
+    }
+
+    /** One sprite to draw: translate to (x, y), shear, scale, then draw frame {@code frame} centred (bottom centre when {@code bottom}). */
+    @FunctionalInterface
+    public interface SpriteSink
+    {
+        void sprite(int frame, double x, double y, double scaleX, double scaleY, double shear, double alpha, boolean bottom);
+    }
+
+    /**
+     * Works out every sprite of a terrain effect at {@code millis} and hands each to {@code out}. Pure arithmetic, no
+     * drawing, so the CPU renderer and the GPU one show the same picture. Returns whether anything was emitted.
+     */
+    public static boolean layoutTerrainEffect(int width, int height, long millis, FieldBook.Effect fx,
+                                              int spriteWidth, int spriteHeight, List<Point> anchors, SpriteSink out)
+    {
+        boolean drew = false;
         int slots = (int) Math.min(400, Math.ceil(fx.rate() * fx.life()));
         double periodMs = slots / fx.rate() * 1000.0, lifeMs = fx.life() * 1000.0;
         // Grass is a bed along the floor: rate is per 1000 px of width, so a wide monitor is as thick as a narrow one.
         if (fx.motion().equals("grow")) slots = (int) Math.min(900, Math.ceil(slots * Math.max(1.0, width / 1000.0)));
         int groups = fx.anchor().equals("mascot") ? Math.min(8, anchors == null ? 0 : anchors.size()) : 1;
-        int frameWidth = Math.max(1, sprite.getWidth() / fx.frames());
         for (int group = 0; group < groups; group++)
             for (int slot = 0; slot < slots; slot++)
             {
@@ -167,7 +197,7 @@ public final class FieldPainter
                 int n = (int) cycle;
                 int roll = id * 131 + n;
                 double size = fx.minSize() + (fx.maxSize() - fx.minSize()) * unit(roll, 62);
-                double scale = size / sprite.getHeight();
+                double scale = size / spriteHeight;
                 double fade = Math.min(1, Math.min(u / 0.12, (1 - u) / 0.35));
                 double scaleX = 1, scaleY = 1, x, y;
                 switch (fx.motion())
@@ -206,27 +236,12 @@ public final class FieldPainter
                 if (fade <= 0.01) continue;
                 int frame = fx.frames() == 1 ? 0 : fx.motion().equals("grow") ? Math.floorMod(roll, fx.frames())   // a plant keeps its shape
                     : (int) ((millis / 55 + roll) % fx.frames());
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
-                    (float) Math.min(1, fade * fx.alpha() / 100.0)));
-                java.awt.geom.AffineTransform before = g.getTransform();
-                g.translate(x, y);
-                if (fx.motion().equals("grow") || fx.motion().equals("travel"))
-                {
-                    if (fx.motion().equals("grow")) g.shear(wave(x, millis, unit(roll, 67)) * fx.sway() / Math.max(1, size), 0);
-                    g.scale(scale * scaleX, scale * scaleY);
-                    g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
-                        -frameWidth / 2, -sprite.getHeight(), null);
-                }
-                else
-                {
-                    g.scale(scale * scaleX, scale * scaleY);
-                    g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
-                        -frameWidth / 2, -sprite.getHeight() / 2, null);
-                }
-                g.setTransform(before);
+                boolean grow = fx.motion().equals("grow"), bottom = grow || fx.motion().equals("travel");
+                out.sprite(frame, x, y, scale * scaleX, scale * scaleY,
+                    grow ? wave(x, millis, unit(roll, 67)) * fx.sway() / Math.max(1, size) : 0,
+                    Math.min(1, fade * fx.alpha() / 100.0), bottom);
                 drew = true;
             }
-        g.setComposite(AlphaComposite.SrcOver);
         return drew;
     }
 }

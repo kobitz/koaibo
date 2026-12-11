@@ -181,6 +181,10 @@ public final class FieldOverlay
             Map<String, Boolean> fullscreen = new HashMap<>();
             boolean gpu = weather != null && GpuWeather.available() && GpuWeather.update(weather.field(), now);
             if (!gpu) GpuWeather.clear();
+            boolean gpuFx = terrain != null && terrain.field().effect() != null
+                && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null && GpuTerrain.available();
+            List<Rectangle> fxAreas = new ArrayList<>();
+            List<GraphicsConfiguration> fxScreens = new ArrayList<>();
             for (int i = 0; i < list.size(); i++)
             {
                 Rectangle screen = list.get(i).getBounds();
@@ -194,9 +198,13 @@ public final class FieldOverlay
                     if (terrain.field().effect() != null && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null)
                     {
                         Rectangle area = workArea(screen, insets);
-                        wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
-                        wantedField.put("e" + i, terrain.field());
-                        fullscreen.put("e" + i, full);
+                        if (gpuFx) { fxAreas.add(area); fxScreens.add(list.get(i)); }
+                        else
+                        {
+                            wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
+                            wantedField.put("e" + i, terrain.field());
+                            fullscreen.put("e" + i, full);
+                        }
                     }
                 }
                 if (weather != null && !gpu)
@@ -209,6 +217,18 @@ public final class FieldOverlay
                     fullscreen.put("w" + i, full);
                 }
             }
+            if (gpuFx) gpuFx = GpuTerrain.update(terrain.field(), fxAreas, fxScreens, centres, now);
+            else GpuTerrain.clear();
+            if (!gpuFx && terrain != null && terrain.field().effect() != null && !fxAreas.isEmpty())
+                for (int i = 0; i < list.size(); i++)
+                {
+                    Rectangle screen = list.get(i).getBounds();
+                    boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                    Rectangle area = workArea(screen, Toolkit.getDefaultToolkit().getScreenInsets(list.get(i)));
+                    wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
+                    wantedField.put("e" + i, terrain.field());
+                    fullscreen.put("e" + i, full);
+                }
             for (var it = surfaces.entrySet().iterator(); it.hasNext(); )
             {
                 var entry = it.next();
@@ -268,6 +288,7 @@ public final class FieldOverlay
             LOG.warning("Weather and terrain overlay stopped: " + e);
             if (timer != null) timer.stop();
             GpuWeather.clear();
+            GpuTerrain.clear();
             for (Surface s : surfaces.values()) s.window.dispose();
             surfaces.clear();
         }

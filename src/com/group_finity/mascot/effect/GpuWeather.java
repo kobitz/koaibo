@@ -31,6 +31,8 @@ final class GpuWeather
         int kw_move(Pointer hwnd, int x, int y, int width, int height);
         int kw_draw(Pointer hwnd, int visual, int color, int tint, int wash, double seconds);
         void kw_close(Pointer hwnd);
+        int kw_sprite(int id, int width, int height, int[] pixels);
+        int kw_paint(Pointer hwnd, float[] ops, int count);
         int kw_stop();
     }
 
@@ -49,11 +51,20 @@ final class GpuWeather
     private GpuWeather() { }
 
     /** Whether the weather should be drawn natively; loads and starts the renderer the first time. */
-    static boolean available()
+    static boolean available() { return enabled("GpuWeather") && start(); }
+
+    static boolean enabled(String key)
     {
         var main = com.group_finity.mascot.Main.getInstance();
-        if (broken || main == null || !Boolean.parseBoolean(main.getProperties().getProperty("GpuWeather", "false").strip()))
-            return false;
+        return !broken && main != null && Boolean.parseBoolean(main.getProperties().getProperty(key, "false").strip());
+    }
+
+    static Renderer renderer() { return renderer; }
+
+    /** Loads and starts the native renderer if it is not running yet (shared by GpuWeather and GpuTerrain). */
+    static boolean start()
+    {
+        if (broken) return false;
         if (renderer != null) return true;
         try
         {
@@ -159,7 +170,7 @@ final class GpuWeather
         m.hwnd = null;
     }
 
-    private static void fail(Throwable e)
+    static void fail(Throwable e)
     {
         broken = true;
         LOG.log(Level.WARNING, "GPU weather renderer unavailable, using the Java one", e);
@@ -168,5 +179,6 @@ final class GpuWeather
         renderer = null;
         monitors.clear();
         shown = null;
+        GpuTerrain.reset();
     }
 }
