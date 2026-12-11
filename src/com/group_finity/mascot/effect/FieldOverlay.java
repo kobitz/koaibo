@@ -112,7 +112,7 @@ public final class FieldOverlay
             tick++;
             // Weather stays directly behind the active window: re-stack whenever focus moves, and now and then regardless.
             Pointer active = ZOrder.activeWindow();
-            boolean moved = !java.util.Objects.equals(active, lastActive) || tick % 20 == 0;
+            boolean moved = !java.util.Objects.equals(active, lastActive) || tick % 100 == 0;
             lastActive = active;
             if (moved) for (Surface s : surfaces.values()) if (s.weather) sendToDesktop(s.window, active);
             for (Surface s : surfaces.values())

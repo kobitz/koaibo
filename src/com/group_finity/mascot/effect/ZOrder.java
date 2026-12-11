@@ -76,6 +76,8 @@ public final class ZOrder
         if (anchor != null && (User32.INSTANCE.GetWindowLongW(anchor, User32.GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) anchor = Pointer.createConstant(0);
         if (anchor == null) anchor = desktopHost();
         if (anchor == null) return false;
+        // Already directly behind the anchor: leave it alone. Re-stacking an unchanged window makes the compositor redraw it.
+        if (active != null && anchor == active && hwnd.equals(User32.INSTANCE.GetWindow(anchor, User32.GW_HWNDNEXT))) return true;
         User32.INSTANCE.SetWindowPos(hwnd, anchor, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
         return true;
     }
