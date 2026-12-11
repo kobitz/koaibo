@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Weather default 15 fps:** `WeatherFrameRate` now ships as 15. It divides evenly into the 30 Hz overlay timer, so frames are evenly spaced, and it costs noticeably less Desktop Window Manager GPU than 20.
 - **Partial updates for GPU effects:** weather and terrain tell Windows which parts of their window changed each frame (old and new position of every flake, streak, sand grain or sprite) so Desktop Window Manager recomposites only those. The sun glow and any settings change still update the whole window. `GpuDirtyRects=false` in `settings.properties` turns it off if a stale streak ever lingers on screen.
 - **Less waiting on the GPU thread:** the GPU weather and terrain renderers ask Windows for the monitor layout twice a second instead of every 33 ms tick (it was a blocking call into the render thread each time).
 - **Enable AI switch (Settings, Chat & AI):** `AiEnabled` (default on). Off means no model calls (requests fail at once with a message), the microphone, audio loopback and whisper process are stopped, and the situation model, drive indexer and reactions go back to sleep through the same path used when no mascot is in Assistant Mode. Takes effect when you press Done, no restart needed, and turning it back on wakes everything.
