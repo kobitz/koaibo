@@ -63,6 +63,15 @@ final class GpuTerrain
                 var t = screens.get(i).getDefaultTransform();
                 int[] rect = nearest(native_, count, area.x * t.getScaleX(), area.y * t.getScaleY());
                 if (rect == null) continue;
+                // Floor effects only reach a strip along the bottom, and DWM composites the whole window every frame, so
+                // the window is just that strip. Effects around mascots need the whole area.
+                int logicalHeight = area.height;
+                if (!field.effect().anchor().equals("mascot"))
+                {
+                    logicalHeight = FieldPainter.stripHeight(field.effect(), area.height);
+                    int strip = Math.max(1, (int) Math.round(logicalHeight * rect[3] / (double) area.height));
+                    rect = new int[] { rect[0], rect[1] + rect[3] - strip, rect[2], strip };
+                }
                 Monitor m = monitors.computeIfAbsent(i, k -> new Monitor());
                 boolean opened = false;
                 if (m.hwnd == null)
@@ -85,7 +94,7 @@ final class GpuTerrain
                 boolean due = opened || now >= m.nextPaint;
                 if (!due || (covered && !opened)) continue;
                 m.nextPaint = Math.max(m.nextPaint + interval, now - interval);
-                draw(renderer, m, field, id, image, area, centres, now);
+                draw(renderer, m, field, id, image, area, logicalHeight, centres, now);
             }
             for (var it = monitors.entrySet().iterator(); it.hasNext(); )
             {
@@ -103,14 +112,14 @@ final class GpuTerrain
     }
 
     private static void draw(GpuWeather.Renderer renderer, Monitor m, FieldBook.Field field, int id, BufferedImage image,
-                             Rectangle area, List<Point> centres, long now)
+                             Rectangle area, int height, List<Point> centres, long now)
     {
         List<Point> mine = new ArrayList<>();
         for (Point p : centres)
             if (area.contains(p)) mine.add(new Point(p.x - area.x, p.y - area.y));
         int[] count = {0};
         long millis = now / 1_000_000L;
-        boolean drew = FieldPainter.layoutTerrainEffect(area.width, area.height, millis, field.effect(), image.getWidth(),
+        boolean drew = FieldPainter.layoutTerrainEffect(area.width, height, millis, field.effect(), image.getWidth(),
             image.getHeight(), mine, (frame, x, y, scaleX, scaleY, shear, alpha, bottom) ->
             {
                 if ((count[0] + 1) * 11 > ops.length) ops = Arrays.copyOf(ops, ops.length * 2);

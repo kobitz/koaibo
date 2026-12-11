@@ -332,12 +332,25 @@ public final class FieldOverlay
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
         clickThrough(window);
+        excludeFromCapture(window);
         surface.window = window;
         surface.bounds = bounds;
         surface.field = field;
         surface.weather = weather;
         surface.effect = effect;
         return surface;
+    }
+
+    /** Keeps the overlay out of screen capture so ambient lighting does not re-read the whole screen at every animation frame. */
+    private static void excludeFromCapture(Window w)
+    {
+        try
+        {
+            Pointer hwnd = Native.getComponentPointer(w);
+            if (hwnd != null)
+                com.sun.jna.Function.getFunction("user32", "SetWindowDisplayAffinity").invokeInt(new Object[] { hwnd, 0x11 });
+        }
+        catch (RuntimeException | LinkageError ignored) { }
     }
 
     private static boolean clickThrough(Window w)

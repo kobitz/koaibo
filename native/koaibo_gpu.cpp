@@ -104,6 +104,11 @@ static HWND openSurface(int x, int y, int w, int h)
         L"KoaiboGpuWeather", L"", WS_POPUP, x, y, w, h, nullptr, nullptr, module, nullptr);
     if (!s.hwnd) return nullptr;
     SetLayeredWindowAttributes(s.hwnd, 0, 255, LWA_ALPHA);
+    // Keep the effects out of screen capture. Ambient lighting reads the desktop; if it saw these full-screen animations it
+    // would recompute every frame, and it would tint itself with the weather. (Windows 10 2004 or later; ignored otherwise.)
+    typedef BOOL (WINAPI *Affinity)(HWND, DWORD);
+    static Affinity affinity = (Affinity)(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowDisplayAffinity");
+    if (affinity) affinity(s.hwnd, 0x11);   // WDA_EXCLUDEFROMCAPTURE
     DXGI_SWAP_CHAIN_DESC1 desc = {};
     desc.Width = w; desc.Height = h;
     desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
