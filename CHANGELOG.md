@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Misty Terrain is twice as frequent and paler:** the mist spawns twice as often (so about twice as much of the screen is misty at once) and the sprite is half as saturated, closer to white than pink.
 - **Grass lasts longer:** each blade stays 8 s (was 2.5 s) and they spawn about a third as often, keeping the same thickness but changing much more slowly.
 - **Grassy Terrain is a low bed of grass:** blades are 5-12 px tall and far denser, and their count scales with the width of the monitor, so the grass blends into the terrain line instead of sprouting up from it.
 - **Grassy Terrain grass is single blades:** short, sharp, tapered blades that spawn far more often and sway independently, instead of tall reed-like tufts (`fx_grass.png` is now a 3-frame strip of blades; `rate`, `life` and `size` in `field.txt`).
