@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <map>
 #include <algorithm>
+#include <vector>
 
 #define API extern "C" __declspec(dllexport)
 
@@ -26,7 +27,12 @@ struct Surface
     ID2D1Bitmap1* back = nullptr;
     IDCompositionTarget* target = nullptr;
     IDCompositionVisual* visual = nullptr;
+    // Dirty-region presents: what the previous frame covered, and the settings it was drawn with.
+    std::vector<RECT> prev;
+    bool havePrev = false;
+    int lastVisual = -1, lastColor = 0, lastTint = 0, lastWash = 0;
 };
+static bool dirtyRects = true;
 
 static HINSTANCE module;
 static HANDLE thread, ready;
@@ -138,7 +144,41 @@ static bool moveSurface(Surface& s, int x, int y, int w, int h)
     drop(s.back);
     if ((w != s.w || h != s.h) && FAILED(s.chain->ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, 0))) return false;
     s.w = w; s.h = h;
+    s.havePrev = false;
     return makeTarget(s);   // also picks up a changed DPI
+}
+
+// The area a primitive can touch, in back-buffer pixels (logical units times scale, a little extra for antialiasing).
+static void cover(std::vector<RECT>& out, const Surface& s, float scale, float l, float t, float r, float b)
+{
+    RECT box = { (LONG)floorf(l * scale) - 2, (LONG)floorf(t * scale) - 2, (LONG)ceilf(r * scale) + 2, (LONG)ceilf(b * scale) + 2 };
+    box.left = std::max<LONG>(0, box.left); box.top = std::max<LONG>(0, box.top);
+    box.right = std::min<LONG>(s.w, box.right); box.bottom = std::min<LONG>(s.h, box.bottom);
+    if (box.right > box.left && box.bottom > box.top) out.push_back(box);
+}
+
+// Presents the frame. When only part of the window changed since the last presented frame, Windows is told which parts
+// (old and new positions of every moving thing), so it recomposites those instead of the whole window. `full` forces a
+// complete update (first frame, new settings, anything that is not a set of small pieces).
+static bool present(Surface& s, std::vector<RECT>& cur, bool full)
+{
+    bool partial = dirtyRects && !full && s.havePrev && s.prev.size() + cur.size() <= 1000;
+    HRESULT hr;
+    if (partial)
+    {
+        std::vector<RECT> all(s.prev);
+        all.insert(all.end(), cur.begin(), cur.end());
+        if (all.empty()) { s.prev.clear(); return true; }   // nothing was or is drawn: the window is already clear
+        DXGI_PRESENT_PARAMETERS params = {};
+        params.DirtyRectsCount = (UINT)all.size();
+        params.pDirtyRects = all.data();
+        hr = s.chain->Present1(0, 0, &params);
+    }
+    else hr = s.chain->Present(0, 0);
+    if (FAILED(hr)) return false;
+    s.prev = cur;
+    s.havePrev = true;
+    return true;
 }
 
 // The same pseudo random numbers as FieldPainter.unit.
@@ -161,6 +201,11 @@ static bool drawSurface(Surface& s, const Command& c)
     ID2D1DeviceContext* ctx = s.ctx;
     ID2D1SolidColorBrush* brush = nullptr;
     if (FAILED(ctx->CreateSolidColorBrush(rgba(r, g, b, 255), &brush))) return false;
+    float scale = dpi / 96.f;
+    std::vector<RECT> cur;
+    bool full = c.visual == 4 || c.visual < 1 || c.visual > 4 || c.visual != s.lastVisual || c.color != s.lastColor
+        || c.tint != s.lastTint || c.wash != s.lastWash;
+    s.lastVisual = c.visual; s.lastColor = c.color; s.lastTint = c.tint; s.lastWash = c.wash;
     ctx->BeginDraw();
     ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
     ctx->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -173,6 +218,7 @@ static bool drawSurface(Surface& s, const Command& c)
             int x = (int)(fmod(unit(i, 2) * (width + 200) + t * 120, width + 200) - 100);
             int y = (int)fmod(unit(i, 3) * height + t * speed, height);
             ctx->DrawLine(D2D1::Point2F(x + .5f, y + .5f), D2D1::Point2F(x - 4.5f, y + 18.5f), brush, 1.5f, square);
+            cover(cur, s, scale, x - 6.5f, y - 1.5f, x + 2.5f, y + 20.5f);
         }
     }
     else if (c.visual == 2)
@@ -185,6 +231,7 @@ static bool drawSurface(Surface& s, const Command& c)
             int y = (int)fmod(unit(i, 3) * height + t * speed, height);
             float radius = (3 + (int)(4 * unit(i, 4))) / 2.f;
             ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x + radius, y + radius), radius, radius), brush);
+            cover(cur, s, scale, x - 1.f, y - 1.f, x + 2 * radius + 1.f, y + 2 * radius + 1.f);
         }
     }
     else if (c.visual == 3)
@@ -196,6 +243,7 @@ static bool drawSurface(Surface& s, const Command& c)
             int x = (int)fmod(unit(i, 2) * width + t * (400 + 300 * unit(i, 1)), width);
             int y = (int)(unit(i, 3) * height + 10 * sin(t * 3 + i));
             ctx->FillRectangle(D2D1::RectF((float)x, (float)y, x + 4.f, y + 2.f), brush);
+            cover(cur, s, scale, (float)x - 1, (float)y - 1, x + 5.f, y + 3.f);
         }
     }
     else if (c.visual == 4)
@@ -218,7 +266,7 @@ static bool drawSurface(Surface& s, const Command& c)
     }
     HRESULT hr = ctx->EndDraw();
     brush->Release();
-    if (FAILED(hr) || FAILED(s.chain->Present(0, 0))) return false;
+    if (FAILED(hr) || !present(s, cur, full)) return false;
     if (!IsWindowVisible(s.hwnd)) ShowWindow(s.hwnd, SW_SHOWNOACTIVATE);
     return true;
 }
@@ -246,6 +294,9 @@ static bool paintSurface(Surface& s, const Command& c)
     ID2D1DeviceContext* ctx = s.ctx;
     ID2D1SolidColorBrush* brush = nullptr;
     if (FAILED(ctx->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &brush))) return false;
+    float scale = (float)dpiOf(s.hwnd) / 96.f;
+    std::vector<RECT> cur;
+    bool full = false;
     ctx->BeginDraw();
     ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
     ctx->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -256,6 +307,7 @@ static bool paintSurface(Surface& s, const Command& c)
         {
             brush->SetColor(D2D1::ColorF(o[5] / 255.f, o[6] / 255.f, o[7] / 255.f, o[8]));
             ctx->FillRectangle(D2D1::RectF(o[1], o[2], o[1] + o[3], o[2] + o[4]), brush);
+            full = true;
         }
         else if (o[0] == 2)
         {
@@ -271,11 +323,21 @@ static bool paintSurface(Surface& s, const Command& c)
             ctx->DrawBitmap(sheet, D2D1::RectF(-fw / 2, top, fw / 2, top + sheetH), o[9],
                 D2D1_INTERPOLATION_MODE_LINEAR, D2D1::RectF(left, 0, left + fw, sheetH));
             ctx->SetTransform(D2D1::Matrix3x2F::Identity());
+            // Bounding box of the transformed sprite rectangle.
+            float lx[2] = { -fw / 2, fw / 2 }, ly[2] = { top, top + sheetH };
+            float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+            for (int a = 0; a < 2; a++)
+                for (int b2 = 0; b2 < 2; b2++)
+                {
+                    float px = lx[a] * m.m11 + ly[b2] * m.m21 + m.dx, py = lx[a] * m.m12 + ly[b2] * m.m22 + m.dy;
+                    minX = std::min(minX, px); maxX = std::max(maxX, px); minY = std::min(minY, py); maxY = std::max(maxY, py);
+                }
+            cover(cur, s, scale, minX, minY, maxX, maxY);
         }
     }
     HRESULT hr = ctx->EndDraw();
     brush->Release();
-    if (FAILED(hr) || FAILED(s.chain->Present(0, 0))) return false;
+    if (FAILED(hr) || !present(s, cur, full)) return false;
     if (!IsWindowVisible(s.hwnd)) ShowWindow(s.hwnd, SW_SHOWNOACTIVATE);
     return true;
 }
@@ -389,6 +451,7 @@ API int kw_draw(void* hwnd, int visual, int color, int tint, int wash, double se
 }
 API int kw_sprite(int id, int w, int h, int* pixels) { Command c = { SPRITE, nullptr, id, 0, w, h }; c.pixels = pixels; return (int)call(c); }
 API int kw_paint(void* hwnd, float* ops, int count) { Command c = { PAINT, (HWND)hwnd }; c.ops = ops; c.count = count; return (int)call(c); }
+API void kw_dirty(int on) { dirtyRects = on != 0; }
 API void kw_close(void* hwnd) { Command c = { CLOSE, (HWND)hwnd }; call(c); }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)

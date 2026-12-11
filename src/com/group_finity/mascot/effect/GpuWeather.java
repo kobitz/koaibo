@@ -33,6 +33,7 @@ final class GpuWeather
         void kw_close(Pointer hwnd);
         int kw_sprite(int id, int width, int height, int[] pixels);
         int kw_paint(Pointer hwnd, float[] ops, int count);
+        void kw_dirty(int on);
         int kw_stop();
     }
 
@@ -91,6 +92,9 @@ final class GpuWeather
         {
             Renderer loaded = (Renderer) Native.loadLibrary(extract().toString(), Renderer.class);
             if (loaded.kw_start() == 0) throw new IllegalStateException("Direct3D or DirectComposition did not start");
+            // GpuDirtyRects=false turns off partial updates if a stale streak ever shows up on screen.
+            var main = com.group_finity.mascot.Main.getInstance();
+            loaded.kw_dirty(main != null && "false".equalsIgnoreCase(main.getProperties().getProperty("GpuDirtyRects", "true").strip()) ? 0 : 1);
             Runtime.getRuntime().addShutdownHook(new Thread(loaded::kw_stop));
             renderer = loaded;
             LOG.info("GPU weather renderer started");
