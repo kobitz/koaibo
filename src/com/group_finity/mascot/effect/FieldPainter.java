@@ -155,7 +155,7 @@ public final class FieldPainter
                     case "travel" ->
                     {
                         x = unit(roll, 63) * width + fx.speed() * u * fx.life();
-                        y = height - sprite.getHeight() * scale / 2 - unit(roll, 64) * 6;
+                        y = height;   // the bolt's base runs along the terrain line
                     }
                     default -> // blink
                     {
@@ -174,9 +174,9 @@ public final class FieldPainter
                     (float) Math.min(1, fade * fx.alpha() / 100.0)));
                 java.awt.geom.AffineTransform before = g.getTransform();
                 g.translate(x, y);
-                if (fx.motion().equals("grow"))
+                if (fx.motion().equals("grow") || fx.motion().equals("travel"))
                 {
-                    g.shear(Math.sin(millis / 450.0 + id) * fx.sway() / Math.max(1, size), 0);
+                    if (fx.motion().equals("grow")) g.shear(Math.sin(millis / 450.0 + id) * fx.sway() / Math.max(1, size), 0);
                     g.scale(scale * scaleX, scale * scaleY);
                     g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
                         -frameWidth / 2, -sprite.getHeight(), null);

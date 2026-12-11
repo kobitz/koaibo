@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Electric Terrain sparks sit on the terrain line:** each bolt now starts and ends on the floor line and jags upward from it instead of floating above.
 - **Settings, Mascot Library and Build are independent windows:** each has its own taskbar button, they can all be open together, and Settings no longer blocks while open. Save/Cancel in one never touches another; after Settings is saved, or the Library applies a selection, the other open windows refresh (restyle, installed/active counts, Build readouts). Opening the Library from Settings no longer closes Settings. One Build window per mascot (opening it again focuses it).
 - **Terrain effects:** Grassy Terrain grows and fades tufts of grass along the floor, Misty Terrain spreads banks of mist, Electric Terrain runs sparks across the floor, Psychic Terrain opens glowing eyes around mascots. Each is an image in `img/moves` (`fx_*.png`, regenerate with `tools/make_fx.py` or replace with your own) and `field.txt` sets its `sprite`, `motion`, `anchor`, `rate`, `life`, `size`, `alpha`, `frames`, `speed`, `range` and `sway`.
 - **Weather tints mascots:** `tint`, `screen` and `mascots` keys in `field.txt` set the ambient light colour, how strongly it washes the desktop, and how strongly it colours mascots with Ambient Lighting on (rain dark blue, sun yellow, sandstorm tan, snow pale blue). Sandstorm's desktop haze is now the `screen` key.
