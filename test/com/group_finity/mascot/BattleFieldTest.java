@@ -61,11 +61,11 @@ public class BattleFieldTest
         BattleField.SHARED.clear();
         assert rainy > plain && rainy <= plain * 1.5 + 1 : plain + " -> " + rainy;
 
-        // Taskbar strip placement.
+        // Terrain line placement: beside the taskbar, or on the screen edge without one.
         Rectangle screen = new Rectangle(0, 0, 1920, 1080);
-        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 40, 0)).equals(new Rectangle(0, 1040, 1920, 40));
-        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 60, 0, 0)).equals(new Rectangle(0, 0, 60, 1080));
-        assert FieldOverlay.taskbarStrip(screen, new Insets(0, 0, 0, 0)).equals(new Rectangle(0, 1078, 1920, FieldOverlay.LINE));
+        assert FieldOverlay.terrainLine(screen, new Insets(0, 0, 40, 0)).equals(new Rectangle(0, 1038, 1920, FieldOverlay.LINE));
+        assert FieldOverlay.terrainLine(screen, new Insets(0, 60, 0, 0)).equals(new Rectangle(60, 0, FieldOverlay.LINE, 1080));
+        assert FieldOverlay.terrainLine(screen, new Insets(0, 0, 0, 0)).equals(new Rectangle(0, 1078, 1920, FieldOverlay.LINE));
 
         // Painters draw something and never throw.
         for (String visual : new String[] { "rain", "snow", "sand", "sun", "none" })
@@ -87,7 +87,7 @@ public class BattleFieldTest
         g = line.createGraphics();
         FieldPainter.paintTerrain(g, 200, 2, 0, 0xF5D030);
         g.dispose();
-        assert (line.getRGB(5, 1) >>> 24) >= 170 : "the hidden-taskbar line is stronger than the tint";
+        assert (line.getRGB(5, 1) >>> 24) >= 170 : "a thin line is stronger than the tint";
         System.out.println("BattleFieldTest OK");
     }
 }

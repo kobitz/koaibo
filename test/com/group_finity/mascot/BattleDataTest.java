@@ -28,7 +28,7 @@ public final class BattleDataTest
         assert !abilities.blocks("Shy", "Ground") && !abilities.blocks(null, "Ground") && !abilities.blocks("", "Ground");
 
         var roster = BattleRoster.parse("Alpha, Beta Gamma = Fire / Dark ; ability One, Two\nSolo = Water\nbroken line\n");
-        assert roster.find("alpha").equals(new BattleRoster.Entry("Fire", "Dark", List.of("One", "Two")));
+        assert roster.find("alpha").equals(new BattleRoster.Entry("Fire", "Dark", List.of("One", "Two"), ""));
         assert roster.find("beta-gamma").type().equals("Fire");
         assert roster.find("SOLO").secondaryType().isEmpty() && roster.find("Solo").abilities().isEmpty();
         assert roster.find("missing") == null && roster.find(null) == null;

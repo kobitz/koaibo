@@ -11,12 +11,11 @@ import com.group_finity.mascot.BattleField;
 import com.group_finity.mascot.FieldBook;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
-import com.sun.jna.WString;
 import com.group_finity.mascot.win.jna.User32;
 
 /**
- * Shows the current terrain as a tint over the taskbar and the current weather as particles on the desktop
- * layer, behind every app window and the desktop icons, so weather is only seen with everything minimized.
+ * Shows the current terrain as a thin line along the taskbar (at the screen edge under a fullscreen application)
+ * and the current weather as particles directly behind the highest normal window on each monitor.
  * Windows only; elsewhere and when headless this does nothing. All windows are click-through and live on the EDT.
  */
 public final class FieldOverlay
@@ -24,45 +23,20 @@ public final class FieldOverlay
     private static final Logger LOG = Logger.getLogger(FieldOverlay.class.getName());
     private static final int NO_ACTIVATE = 0x08000000;
     private static final int MAX_SCREENS = 8;
-    /** Thickness of the line shown instead of the tint when the taskbar is hidden or a fullscreen application is up. */
+    /** Thickness of the terrain line. */
     public static final int LINE = 2;
     private static Timer timer;
-    private static boolean desktopWarned;
     private static final Map<String, Surface> surfaces = new HashMap<>();
     private static int tick;
-    private static volatile List<Pointer> raiseTargets = List.of();
-    private static Thread raiser;
-
-    /**
-     * The taskbar puts itself back on top of other topmost windows whenever the stacking changes, which hid the tint for
-     * a frame. A thread keeps the tint above it every few milliseconds, faster than a frame, so the gap is not seen.
-     */
-    private static void startRaiser()
-    {
-        if (raiser != null) return;
-        raiser = new Thread(() ->
-        {
-            while (true)
-            {
-                List<Pointer> targets = raiseTargets;
-                for (Pointer hwnd : targets) ZOrder.raiseTopmost(hwnd);
-                try { Thread.sleep(targets.isEmpty() ? 100 : 6); } catch (InterruptedException stop) { return; }
-            }
-        }, "FieldOverlay-raise");
-        raiser.setDaemon(true);
-        raiser.start();
-    }
-    private static long failedUntil;
-    private static Pointer lastActive;
 
     private FieldOverlay() { }
 
     private static final class Surface
     {
-        JWindow window;
+        JDialog window;
         Rectangle bounds;
         FieldBook.Field field;
-        boolean weather;
+        boolean weather, fullscreen;
     }
 
     /** Starts watching the shared field state. Safe to call from any thread, any number of times. */
@@ -72,23 +46,35 @@ public final class FieldOverlay
         EventQueue.invokeLater(() ->
         {
             if (timer != null) return;
-            startRaiser();
-            timer = new Timer(50, e -> update());
+            timer = new Timer(1000 / frameRate(), e -> update());
             timer.setCoalesce(true);
             timer.start();
         });
     }
 
-    /** The strip of a screen the taskbar occupies: its largest inset, or a thin bottom strip when auto-hidden. */
-    public static Rectangle taskbarStrip(Rectangle screen, Insets insets)
+    /** {@code WeatherFrameRate} in settings.properties, 5 to 30, default 20. Lower uses less GPU. */
+    private static int frameRate()
+    {
+        try
+        {
+            return Math.max(5, Math.min(30, Integer.parseInt(com.group_finity.mascot.Main.getInstance()
+                .getProperties().getProperty("WeatherFrameRate", "20").strip())));
+        }
+        catch (NumberFormatException invalid) { return 20; }
+    }
+
+    /**
+     * Where the terrain line goes: just outside the taskbar, on the working side of it, or along the bottom of the
+     * screen when there is no visible taskbar (auto-hidden or under a fullscreen application).
+     */
+    public static Rectangle terrainLine(Rectangle screen, Insets insets)
     {
         int top = insets.top, left = insets.left, bottom = insets.bottom, right = insets.right;
         int max = Math.max(Math.max(top, bottom), Math.max(left, right));
-        if (max <= 0) return new Rectangle(screen.x, screen.y + screen.height - LINE, screen.width, LINE);
-        if (max == bottom) return new Rectangle(screen.x, screen.y + screen.height - bottom, screen.width, bottom);
-        if (max == top) return new Rectangle(screen.x, screen.y, screen.width, top);
-        if (max == left) return new Rectangle(screen.x, screen.y, left, screen.height);
-        return new Rectangle(screen.x + screen.width - right, screen.y, right, screen.height);
+        if (max <= 0 || max == bottom) return new Rectangle(screen.x, screen.y + screen.height - Math.max(0, bottom) - LINE, screen.width, LINE);
+        if (max == top) return new Rectangle(screen.x, screen.y + top, screen.width, LINE);
+        if (max == left) return new Rectangle(screen.x + left, screen.y, LINE, screen.height);
+        return new Rectangle(screen.x + screen.width - right - LINE, screen.y, LINE, screen.height);
     }
 
     private static void update()
@@ -104,58 +90,77 @@ public final class FieldOverlay
                     if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
+            Map<String, Boolean> fullscreen = new HashMap<>();
             for (int i = 0; i < list.size(); i++)
             {
                 Rectangle screen = list.get(i).getBounds();
+                boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
                 if (terrain != null)
                 {
-                    // A fullscreen application hides the taskbar, so the tint drops to the same thin line as an auto-hidden taskbar.
-                    boolean fullscreen = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
-                    wanted.put("t" + i, taskbarStrip(screen, fullscreen ? new Insets(0, 0, 0, 0) : Toolkit.getDefaultToolkit().getScreenInsets(list.get(i))));
+                    wanted.put("t" + i, terrainLine(screen, full ? new Insets(0, 0, 0, 0) : insets));
                     wantedField.put("t" + i, terrain.field());
+                    fullscreen.put("t" + i, full);
                 }
                 if (weather != null)
                 {
                     // Weather never covers the whole monitor: a window the size of the monitor is treated like a fullscreen
                     // application, which disturbs the taskbar. It covers the area above the taskbar and stops a pixel short of the edge.
-                    Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
                     Rectangle area = new Rectangle(screen.x + insets.left, screen.y + insets.top,
                         screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
                     if (area.width >= screen.width) area.width = screen.width - 1;
                     if (area.height >= screen.height) area.height = screen.height - 1;
                     wanted.put("w" + i, area);
                     wantedField.put("w" + i, weather.field());
+                    fullscreen.put("w" + i, full);
                 }
             }
             for (var it = surfaces.entrySet().iterator(); it.hasNext(); )
             {
                 var entry = it.next();
-                Rectangle target = wanted.get(entry.getKey());
-                if (target == null || !target.equals(entry.getValue().bounds) || wantedField.get(entry.getKey()) != entry.getValue().field)
+                if (!wanted.containsKey(entry.getKey()) || wantedField.get(entry.getKey()) != entry.getValue().field)
                 {
                     entry.getValue().window.dispose();
                     it.remove();
                 }
             }
             for (var entry : wanted.entrySet())
-                if (!surfaces.containsKey(entry.getKey()) && (!entry.getKey().startsWith("w") || now >= failedUntil))
+            {
+                Surface s = surfaces.get(entry.getKey());
+                if (s == null)
                 {
-                    Surface s = open(entry.getValue(), wantedField.get(entry.getKey()), entry.getKey().startsWith("w"));
+                    s = open(entry.getValue(), wantedField.get(entry.getKey()), entry.getKey().startsWith("w"));
                     if (s != null) surfaces.put(entry.getKey(), s);
                 }
-            tick++;
-            // Weather stays directly behind the active window: re-stack whenever focus moves, and now and then regardless.
-            Pointer active = ZOrder.activeWindow();
-            boolean moved = !java.util.Objects.equals(active, lastActive) || tick % 100 == 0;
-            lastActive = active;
-            if (moved) for (Surface s : surfaces.values()) if (s.weather) sendToDesktop(s.window, active);
-            List<Pointer> tints = new ArrayList<>();
-            for (Surface s : surfaces.values())
-            {
-                if (!s.weather) tints.add(Native.getComponentPointer(s.window));
-                s.window.getContentPane().repaint();
+                else if (!entry.getValue().equals(s.bounds))
+                {
+                    // Move the line in place; recreating the window would blink.
+                    s.window.setBounds(entry.getValue());
+                    s.bounds = entry.getValue();
+                }
             }
-            raiseTargets = List.copyOf(tints);
+            tick++;
+            List<Pointer> order = surfaces.values().stream().anyMatch(s -> s.weather) ? ZOrder.stacking() : List.of();
+            for (var entry : surfaces.entrySet())
+            {
+                Surface s = entry.getValue();
+                boolean full = fullscreen.getOrDefault(entry.getKey(), false);
+                Pointer hwnd = Native.getComponentPointer(s.window);
+                if (s.weather)
+                {
+                    // Checked every frame: focus events can arrive before Windows finishes raising a window.
+                    boolean covered = ZOrder.keepBehindTop(hwnd, order) || full;
+                    // The sun's glow barely moves, so it is redrawn less often to spare the GPU.
+                    if (!covered && (!s.field.visual().equals("sun") || tick % 3 == 0)) s.window.getContentPane().repaint();
+                }
+                else
+                {
+                    // Nothing else is stacked over the line normally; a fullscreen application can be.
+                    if (full && (!s.fullscreen || tick % 20 == 0)) ZOrder.raiseTopmost(hwnd);
+                    s.window.getContentPane().repaint();
+                }
+                s.fullscreen = full;
+            }
         }
         catch (RuntimeException | LinkageError e)
         {
@@ -169,13 +174,14 @@ public final class FieldOverlay
     private static Surface open(Rectangle bounds, FieldBook.Field field, boolean weather)
     {
         if (bounds.width <= 0 || bounds.height <= 0) return null;
-        JWindow window = new JWindow();
-        window.setType(Window.Type.UTILITY);
+        // An unowned dialog: JWindows without an owner all share one hidden owner, so restacking one moved the others.
+        JDialog window = new JDialog((Window) null);
+        window.setUndecorated(true);
         window.setFocusableWindowState(false);
         window.setAutoRequestFocus(false);
         window.setBackground(new Color(0, 0, 0, 0));
         window.setAlwaysOnTop(!weather);
-        if (weather) window.setFocusableWindowState(false);
+        window.getRootPane().setOpaque(false);
         JComponent canvas = new JComponent()
         {
             @Override protected void paintComponent(Graphics graphics)
@@ -196,13 +202,6 @@ public final class FieldOverlay
         window.addNotify();
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
-        if (weather && !sendToDesktop(window, ZOrder.activeWindow()))
-        {
-            window.dispose();
-            failedUntil = System.nanoTime() + 10_000_000_000L;
-            return null;
-        }
-        if (weather) LOG.info("Weather window placed above the desktop at " + bounds);
         clickThrough(window);
         Surface surface = new Surface();
         surface.window = window;
@@ -212,7 +211,7 @@ public final class FieldOverlay
         return surface;
     }
 
-    private static boolean clickThrough(JWindow w)
+    private static boolean clickThrough(Window w)
     {
         Pointer hwnd = Native.getComponentPointer(w);
         if (hwnd == null) return false;
@@ -220,29 +219,5 @@ public final class FieldOverlay
         int style = User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_EXSTYLE);
         User32.INSTANCE.SetWindowLongW(hwnd, User32.GWL_EXSTYLE, style | mask);
         return (User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_EXSTYLE) & mask) == mask;
-    }
-
-    private static String className(Pointer hwnd)
-    {
-        char[] buffer = new char[128];
-        int n = User32.INSTANCE.GetClassNameW(hwnd, buffer, buffer.length);
-        return new String(buffer, 0, Math.max(0, n));
-    }
-
-    private static boolean hasChild(Pointer parent, String child)
-    {
-        return User32.INSTANCE.FindWindowExW(parent, null, new WString(child), null) != null;
-    }
-
-    /** Puts a weather window behind the window being worked in, or just above the desktop when none is active. */
-    private static boolean sendToDesktop(JWindow window, Pointer active)
-    {
-        Pointer hwnd = Native.getComponentPointer(window);
-        if (!ZOrder.placeBehind(hwnd, active))
-        {
-            if (!desktopWarned) { desktopWarned = true; LOG.warning("Weather needs the desktop window, which was not found; weather is not shown."); }
-            return false;
-        }
-        return true;
     }
 }

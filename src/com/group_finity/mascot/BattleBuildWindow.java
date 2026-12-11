@@ -53,6 +53,7 @@ final class BattleBuildWindow extends JDialog {
         ability.addActionListener(e -> showAbility());
         showAbility();
 
+        mascot.ensureBattleProfile();
         var moves = mascot.availableMoves();
         var equipped = mascot.moveSlots();
         JPanel choices = new JPanel(new GridLayout(0, 1, 0, 5));
@@ -78,7 +79,13 @@ final class BattleBuildWindow extends JDialog {
 
         JPanel lists = new JPanel(new GridLayout(1, 2, 10, 0));
         lists.add(learned);
-        lists.add(choices);
+        JScrollPane chosen = new JScrollPane(choices);
+        chosen.setBorder(BorderFactory.createEmptyBorder());
+        chosen.getVerticalScrollBar().setUnitIncrement(16);
+        // A large MaxMoves scrolls instead of making the window taller than the screen.
+        var size = choices.getPreferredSize();
+        chosen.setPreferredSize(new java.awt.Dimension(size.width + 20, Math.min(size.height + 4, 280)));
+        lists.add(chosen);
         JPanel details = new JPanel(new GridLayout(0, 1, 0, 3));
         details.setBorder(BorderFactory.createTitledBorder("Move details"));
         details.add(moveSummary);
@@ -164,6 +171,7 @@ final class BattleBuildWindow extends JDialog {
             }
         }
         mascot.setBattleBuild((String) ability.getSelectedItem(), (String) item.getSelectedItem(), selected);
+        mascot.saveBattleProfile();
         Main.getInstance().updateConfigFile();
         notice.setText("Saved");
     }

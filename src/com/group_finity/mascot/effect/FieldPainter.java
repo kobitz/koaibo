@@ -19,15 +19,15 @@ public final class FieldPainter
         return (h & 0xFFFFFFL) / (double) 0x1000000;
     }
 
-    /** Tint for the taskbar strip. Pulses gently. {@code millis} is any increasing clock. */
+    /** The terrain line. Pulses gently. {@code millis} is any increasing clock. */
     public static void paintTerrain(Graphics2D g, int width, int height, long millis, int rgb)
     {
         g.setComposite(AlphaComposite.Clear);
         g.fillRect(0, 0, width, height);
         g.setComposite(AlphaComposite.SrcOver);
         double pulse = 0.5 + 0.5 * Math.sin(millis / 600.0);
-        // A thin strip is the stand-in for a hidden taskbar, so it is stronger than the tint over a real one.
-        int alpha = height <= 8 ? (int) (170 + 60 * pulse) : (int) (70 + 40 * pulse);
+        // A thin line needs to be nearly solid to read; anything larger stays a light tint.
+        int alpha = Math.min(width, height) <= 8 ? (int) (170 + 60 * pulse) : (int) (70 + 40 * pulse);
         g.setColor(new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha));
         g.fillRect(0, 0, width, height);
     }
@@ -69,7 +69,7 @@ public final class FieldPainter
             }
             case "sand" ->
             {
-                g.setColor(new Color(r, gr, b, 90));
+                g.setColor(new Color(r, gr, b, 16));
                 g.fillRect(0, 0, width, height);
                 g.setColor(new Color(r - 30 < 0 ? 0 : r - 30, gr - 40 < 0 ? 0 : gr - 40, b, 170));
                 for (int i = 0; i < 320; i++)

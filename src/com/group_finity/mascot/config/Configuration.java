@@ -70,9 +70,16 @@ public class Configuration
     /** Ability choices: the pack's own list, else the roster's for this image set. */
     public List<String> getBattleAbilities()
     {
-        if (!abilities.isEmpty()) return List.copyOf(abilities);
+        var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
+        String own = profile.get("Abilities");
         var listed = BattleData.roster().find(spriteSet);
-        return listed == null ? List.of() : listed.abilities();
+        var names = new ArrayList<String>(own != null && !own.isEmpty() ? profile.list("Abilities")
+            : !abilities.isEmpty() ? abilities : listed == null ? List.<String>of() : listed.abilities());
+        names.removeIf(String::isEmpty);
+        // A chosen ability is always offered, even when the list does not mention it.
+        String chosen = profile.get("Ability");
+        if (chosen != null && !chosen.isEmpty() && !names.contains(chosen)) names.add(chosen);
+        return List.copyOf(names);
     }
 
     /** The action attributes of a move's behavior, for showing its power, type and effects. Empty when unknown. */
@@ -85,11 +92,18 @@ public class Configuration
 
     public boolean canLearnMove(String name)
     {
+        var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
+        String own = profile.get("Learnset");
+        if (own != null && !own.isEmpty()) return profile.list("Learnset").stream().anyMatch(name::equalsIgnoreCase);
         return !restrictedMoves || learnableMoves.contains(name);
     }
     private String spriteSet = "";
 
-    public int getHitPoints() { return hitPoints; }
+    public int getHitPoints()
+    {
+        var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
+        return Math.max(1, profile.number("HP", hitPoints) + profile.number("HPChange", 0));
+    }
 
     /** Behavior that plays when a forced action or beam takes the last hit point, or empty to remove at once. */
     public String getFaintBehavior() { return faintBehavior; }
@@ -123,9 +137,21 @@ public class Configuration
                     type = BattleMath.DEFAULT_TYPE;
                 }
             }
-            battleStats = stats = new BattleMath.Stats(attack, defense, type, specialAttack, specialDefense, speed, second, getBattleAbilities().isEmpty() ? "" : getBattleAbilities().get(0));
+            var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
+            String ownType = profile.get("Type");
+            if (ownType != null && !ownType.isEmpty()) type = ownType;
+            if (profile.get("SecondType") != null) second = profile.get("SecondType");
+            var names = getBattleAbilities();
+            battleStats = stats = new BattleMath.Stats(changed(profile, "Attack", attack), changed(profile, "Defense", defense), type,
+                changed(profile, "SpecialAttack", specialAttack), changed(profile, "SpecialDefense", specialDefense),
+                changed(profile, "Speed", speed), second, names.isEmpty() ? "" : names.get(0));
         }
         return stats;
+    }
+
+    private static int changed(com.group_finity.mascot.BattleProfile profile, String stat, int base)
+    {
+        return profile.number(stat, base) + profile.number(stat + "Change", 0);
     }
 
     private static void addBattleName(java.util.Set<String> names, Entry entry)

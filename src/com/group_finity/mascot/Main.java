@@ -1627,6 +1627,9 @@ public class Main
     }
     public void setSaveDataEnabled(String set,boolean enabled) {
         com.group_finity.mascot.config.SavedMascotData.setEnabled(properties,set,enabled);
+        if(enabled)
+            for(Mascot mascot:getManager().persistenceSnapshot())
+                if(mascot.getImageSet().equals(set)) mascot.saveBattleProfile();
         updateConfigFile();
     }
     boolean preservingSavedInstances() { return preservingSavedInstances; }

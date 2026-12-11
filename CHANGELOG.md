@@ -4,6 +4,12 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Battle profiles:** `img/<set>/conf/battleprofile.txt` lists a mascot's type, stats, abilities, learnset and default build, and any line set there wins over `roster.txt` and the pack XML. It is written once if missing (all lines off). With Save data on, Apply in the Build window rewrites its Ability, HeldItem and Moves.
+- **Default held items** in `roster.txt` with `; item <name>`.
+- **`MaxMoves`** in `conf/settings.properties` sets how many moves can be equipped (default 4).
+- **Terrain** is now a 2 px line just above the taskbar, moving to the screen edge under fullscreen, instead of a tint over the taskbar.
+- **Weather stacking** is checked every frame: directly behind the highest normal window on each monitor. It stops redrawing while that window covers it, and `WeatherFrameRate` (default 20) can lower GPU use further. Overlay windows no longer share an owner, so restacking rain no longer disturbs the terrain line.
+- **Sandstorm** screen tint is far fainter.
 - **Terrain line is 2 px**, and weather no longer covers the whole monitor (it stops at the taskbar and a pixel short of the edge): a monitor-sized window is treated like a fullscreen app by Windows, which made the taskbar tint flicker whenever weather started, ended or was re-stacked.
 - **Terrain tint:** a thread now keeps the tint above the taskbar every few milliseconds (the taskbar was putting itself back on top for a frame at random), and under a fullscreen application or video the tint drops to the same thin line along the bottom of the screen that is shown for a hidden taskbar.
 - **Terrain tint flicker with weather:** weather re-stacked itself behind the active window once a second even when already in place, which made the screen redraw (a one-frame flicker). It now only re-stacks when the active window changes or when it is out of place.

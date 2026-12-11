@@ -1,5 +1,7 @@
 # Types and abilities for mascots, by image set (folder name in img). Read at startup (restart to apply edits).
-#   <image set>[, <other names>] = <type> [/ <second type>] [; ability <name>[, <name>]]
+#   <image set>[, <other names>] = <type> [/ <second type>] [; ability <name>[, <name>]] [; item <held item>]
+# Item names are the ones in items.txt, for example:  Charmander = Fire ; ability Blaze ; item Charcoal
+# A mascot's own img/<set>/conf/battleprofile.txt takes priority over this file.
 # Names ignore case, spaces and punctuation. A pack's own Type, SecondaryType and Ability in its actions.xml
 # take priority over this file. A mascot listed nowhere gets a type guessed from the colour of its shime1.png.
 Paimon                 = Fairy / Flying

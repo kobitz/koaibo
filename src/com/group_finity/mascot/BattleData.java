@@ -76,6 +76,7 @@ public final class BattleData
         field = null;
         items = null;
         status = null;
+        BattleProfile.reload();
     }
 
     private static final java.util.Map<String, java.awt.image.BufferedImage> ICONS = new java.util.concurrent.ConcurrentHashMap<>();

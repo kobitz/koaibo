@@ -2267,8 +2267,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final var config = Main.getInstance().getConfiguration(getImageSet());
         if (config == null) return BattleMath.Stats.DEFAULT;
         var stats = config.getBattleStats();
-        var build = battleBuild;
-        if (build != null && config.getBattleAbilities().contains(build.ability()) && !stats.ability().equals(build.ability()))
+        var build = build();
+        if (!build.ability().isEmpty() && !stats.ability().equals(build.ability()) && config.getBattleAbilities().contains(build.ability()))
             stats = stats.withAbility(build.ability());
         var item = heldItem();
         return item == null ? stats : stats.holding(item.name(), item.stat());
@@ -2300,8 +2300,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** The item this mascot holds right now, or null when it has none or has used it up. */
     ItemBook.Item heldItem()
     {
-        var build = battleBuild;
-        return build == null || build.item().isEmpty() || itemUsedAt != 0 ? null : BattleData.items().find(build.item());
+        var build = build();
+        return build.item().isEmpty() || itemUsedAt != 0 ? null : BattleData.items().find(build.item());
     }
 
     /** Uses up a Focus Sash. True when this mascot held one. */
@@ -2401,6 +2401,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Burn and poison damage, thawing and the on-screen badge. Runs once per tick. */
     private void battleTick()
     {
+        ensureBattleProfile();
         if (ownerId >= 0) return;
         long now = System.nanoTime();
         int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
@@ -3541,7 +3542,123 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     private record BattleBuild(String ability, String item, java.util.List<String> slots) {}
     private volatile BattleBuild battleBuild;
-    private static final int MOVE_SLOTS = 4;
+
+    /** {@code MaxMoves} in settings.properties: how many moves a mascot can have equipped. */
+    private static int moveSlotCount()
+    {
+        try
+        {
+            return Math.max(1, Math.min(32, Integer.parseInt(Main.getInstance().getProperties().getProperty("MaxMoves", "4").strip())));
+        }
+        catch (NumberFormatException invalid) { return 4; }
+    }
+
+    private BattleBuild defaultBuild;
+    private BattleProfile defaultProfile;
+    private String defaultSet;
+
+    /** The build chosen for this instance, else the default from its battle profile and the roster. */
+    private BattleBuild build()
+    {
+        var chosen = battleBuild;
+        if (chosen != null) return chosen;
+        var profile = BattleProfile.forSet(imageSet);
+        if (defaultBuild == null || defaultProfile != profile || !java.util.Objects.equals(defaultSet, imageSet))
+        {
+            var listed = BattleData.roster().find(imageSet);
+            String ability = profile.get("Ability");
+            String item = profile.get("HeldItem");
+            if (item == null) item = listed == null ? "" : listed.item();
+            var held = BattleData.items().find(item);
+            defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), profile.list("Moves"));
+            defaultProfile = profile;
+            defaultSet = imageSet;
+        }
+        return defaultBuild;
+    }
+
+    private static final java.util.Set<String> PROFILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Writes this image set's battle profile, listing its game data, when it has none yet. */
+    void ensureBattleProfile()
+    {
+        String set = imageSet;
+        if (set.equals("moves") || ownerId >= 0 || !PROFILED.add(set)) return;
+        var config = getConfiguration();
+        if (config == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of("img", set))
+            || java.nio.file.Files.exists(BattleProfile.path(set))) return;
+        BattleProfile.write(set, battleProfileTemplate(config));
+    }
+
+    private String battleProfileTemplate(com.group_finity.mascot.config.Configuration config)
+    {
+        var stats = config.getBattleStats();
+        var abilities = config.getBattleAbilities();
+        var moves = availableMoves();
+        var listed = BattleData.roster().find(imageSet);
+        var text = new StringBuilder();
+        text.append("# Battle profile of ").append(imageSet).append(": its species data and default build.\n")
+            .append("# A line starting with # is off and shows the value in use when this file was written.\n")
+            .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Restart to apply edits.\n")
+            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem and Moves.\n")
+            .append("# Delete this file to have it written again.\n\n# --- Species data ---\n");
+        line(text, "Type", stats.type());
+        line(text, "SecondType", stats.secondaryType());
+        line(text, "Abilities", String.join(", ", abilities));
+        line(text, "HP", config.getHitPoints());
+        line(text, "Attack", stats.attack());
+        line(text, "Defense", stats.defense());
+        line(text, "SpecialAttack", stats.specialAttack());
+        line(text, "SpecialDefense", stats.specialDefense());
+        line(text, "Speed", stats.speed());
+        text.append("\n# --- Stat changes, added to the stats above ---\n");
+        for (String stat : new String[] { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" })
+            line(text, stat + "Change", 0);
+        text.append("\n# --- Default build ---\n");
+        line(text, "Ability", abilities.isEmpty() ? "" : abilities.get(0));
+        line(text, "HeldItem", listed == null ? "" : listed.item());
+        line(text, "Moves", String.join(", ", moves.subList(0, Math.min(moveSlotCount(), moves.size()))));
+        text.append("\n# --- Learnset. Set it to limit or choose which moves this mascot can learn ---\n");
+        line(text, "Learnset", String.join(", ", moves));
+        text.append('\n');
+        for (String move : moves)
+        {
+            var info = moveInfo(move);
+            if (info != null) text.append("#   ").append(move).append(": ").append(info.summary()).append("; ").append(info.effectText()).append('\n');
+        }
+        return text.toString();
+    }
+
+    private static void line(StringBuilder text, String key, Object value)
+    {
+        text.append("# ").append(key).append(" = ").append(value).append('\n');
+    }
+
+    /** With Save data on, makes the chosen build the default in this image set's battle profile. */
+    void saveBattleProfile()
+    {
+        var build = battleBuild;
+        var config = getConfiguration();
+        if (build == null || config == null || ownerId >= 0
+            || !com.group_finity.mascot.config.SavedMascotData.enabled(Main.getInstance().getProperties(), imageSet)) return;
+        var file = BattleProfile.path(imageSet);
+        String text;
+        try
+        {
+            text = java.nio.file.Files.exists(file) ? java.nio.file.Files.readString(file) : battleProfileTemplate(config);
+        }
+        catch (java.io.IOException unreadable)
+        {
+            // Never replace a creator's file that could not be read.
+            log.log(Level.WARNING, "Battle profile left unchanged: " + file, unreadable);
+            return;
+        }
+        var changes = new java.util.LinkedHashMap<String, String>();
+        if (!build.ability().isEmpty()) changes.put("Ability", build.ability());
+        changes.put("HeldItem", build.item());
+        changes.put("Moves", String.join(", ", build.slots()));
+        BattleProfile.write(imageSet, BattleProfile.update(text, changes));
+    }
     private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
 
     java.util.List<String> availableMoves()
@@ -3564,11 +3681,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     java.util.List<String> moveSlots()
     {
         var available = availableMoves();
-        var build = battleBuild;
-        if (build != null)
-            return build.slots().stream().map(name -> available.contains(name) ? name : "").toList();
-        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(MOVE_SLOTS, ""));
-        for (int i = 0; i < slots.size() && i < available.size(); i++) slots.set(i, available.get(i));
+        var chosen = build().slots();
+        var source = chosen == null ? available : chosen;
+        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(moveSlotCount(), ""));
+        for (int i = 0; i < slots.size() && i < source.size(); i++)
+        {
+            String wanted = source.get(i);
+            slots.set(i, available.stream().filter(wanted::equalsIgnoreCase).findFirst().orElse(""));
+        }
         return java.util.List.copyOf(slots);
     }
 
@@ -3581,15 +3701,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** The held item chosen in the Build window, or empty. */
     String battleItemName()
     {
-        var build = battleBuild;
-        return build == null ? "" : build.item();
+        return build().item();
     }
 
     void setBattleBuild(String ability, String item, java.util.List<String> choices)
     {
         var available = availableMoves();
         var unique = new java.util.HashSet<String>();
-        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(MOVE_SLOTS, ""));
+        var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(moveSlotCount(), ""));
         for (int i = 0; i < slots.size() && i < choices.size(); i++) {
             String move = choices.get(i);
             if (available.contains(move) && unique.add(move)) slots.set(i, move);
