@@ -132,7 +132,7 @@ public final class FieldOverlay
                     wanted.put("t" + i, terrainLine(screen, full ? new Insets(0, 0, 0, 0) : insets));
                     wantedField.put("t" + i, terrain.field());
                     fullscreen.put("t" + i, full);
-                    if (!terrain.field().visual().equals("none"))
+                    if (terrain.field().effect() != null && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null)
                     {
                         Rectangle area = workArea(screen, insets);
                         wanted.put("e" + i, area);
@@ -175,7 +175,7 @@ public final class FieldOverlay
                 }
             }
             tick++;
-            List<Point> centres = surfaces.values().stream().anyMatch(s -> s.effect && s.field.visual().equals("psychic")) ? mascotCentres() : List.of();
+            List<Point> centres = surfaces.values().stream().anyMatch(s -> s.effect && s.field.effect().anchor().equals("mascot")) ? mascotCentres() : List.of();
             List<Pointer> order = surfaces.values().stream().anyMatch(s -> s.weather) ? ZOrder.stacking() : List.of();
             for (var entry : surfaces.entrySet())
             {
@@ -234,7 +234,7 @@ public final class FieldOverlay
                 try
                 {
                     long millis = System.nanoTime() / 1_000_000L;
-                    if (effect) FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.color(), field.visual(), surface.anchors);
+                    if (effect) FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.effect(), com.group_finity.mascot.BattleData.icon(field.effect().sprite()), surface.anchors);
                     else if (weather)
                     {
                         FieldPainter.paintWeather(g, getWidth(), getHeight(), millis, field.color(), field.visual());

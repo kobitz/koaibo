@@ -6,8 +6,19 @@
 # Keys:
 #   seconds: how long it lasts (default 30)
 #   color: #RRGGBB tint used by the overlay
-#   visual: rain, sun, sand, snow (weather) or grass, mist, spark, psychic (terrain effects drawn on the desktop floor) or none;
-#           the terrain colour is also drawn as a thin line above the taskbar
+#   visual: rain, sun, sand, snow (weather particles) or none; the terrain colour is also drawn as a thin line above the taskbar
+#   Terrain effect (an image from img/moves drawn over the desktop floor, behind the active window):
+#   sprite: <file.png>   the image; a strip of several frames side by side works with frames:
+#   motion: grow (sprouts up from the floor) | expand (spreads from a point, then thins) | travel (runs along the floor) | blink (opens and closes)
+#   anchor: floor | mascot   where they appear (mascot: around every mascot; default floor, blink defaults to mascot)
+#   rate: <per second>   how often a new one appears (per mascot when anchor is mascot)
+#   life: <seconds>      how long each one lasts, fading in and out
+#   size: <min> <max>    height in pixels, picked at random
+#   alpha: <percent>     peak opacity
+#   frames: <n>          frames in the sprite strip (animated at about 18 per second)
+#   speed: <px/s>        travel speed along the floor
+#   range: <min> <max>   distance from the mascot in pixels (mascot anchor)
+#   sway: <pixels>       how far grass sways
 #   tint: #RRGGBB ambient light colour of the effect (default: color)
 #   screen: <percent>   how strongly the tint washes over the whole desktop (0 = not at all)
 #   mascots: <percent>  how strongly the tint colours mascots that have Ambient Lighting on (0 = not at all)
@@ -22,7 +33,7 @@ Rain             | weather | seconds: 30 | color: #3A6FB0 | tint: #1B3A8C | masc
 Sun              | weather | seconds: 30 | color: #F0B030 | tint: #FFE23A | mascots: 12 | visual: sun  | boost: Fire 150, Water 50 | block: freeze | ball: Fire | text: Fire moves hit 50% harder, Water moves are halved and nothing can be frozen.
 Sandstorm        | weather | seconds: 30 | color: #C2A060 | tint: #B08850 | screen: 6 | mascots: 12 | visual: sand | chip: 6 Rock Ground Steel | ball: Rock | text: Every 6 s all mascots except Rock, Ground and Steel lose 6% HP.
 Snow             | weather | seconds: 30 | color: #CFE8F5 | tint: #E4F4FF | mascots: 12 | visual: snow | defend: Ice 150 | ball: Ice | text: Ice mascots have 50% more Defense and Sp. Def.
-Electric Terrain | terrain | seconds: 30 | color: #F5D030 | visual: spark | boost: Electric 130 | block: sleep | ball: Electric | text: Electric moves hit 30% harder and nothing can fall asleep.
-Grassy Terrain   | terrain | seconds: 30 | color: #5DBB4A | visual: grass | boost: Grass 130 | heal: 6 | ball: Grass | text: Grass moves hit 30% harder and every mascot heals 6% HP every 6 s.
-Misty Terrain    | terrain | seconds: 30 | color: #F29AC8 | visual: mist | boost: Dragon 50 | block: all | ball: Fairy | text: Dragon moves are halved and no new status conditions can be inflicted.
-Psychic Terrain  | terrain | seconds: 30 | color: #C050FF | visual: psychic | boost: Psychic 130 | ball: Psychic | text: Psychic moves hit 30% harder.
+Electric Terrain | terrain | seconds: 30 | color: #F5D030 | sprite: fx_spark.png | motion: travel | rate: 2.5 | life: 1.0 | size: 24 40 | speed: 260 | frames: 4 | alpha: 100 | boost: Electric 130 | block: sleep | ball: Electric | text: Electric moves hit 30% harder and nothing can fall asleep.
+Grassy Terrain   | terrain | seconds: 30 | color: #5DBB4A | sprite: fx_grass.png | motion: grow | rate: 6 | life: 4 | size: 28 56 | sway: 5 | alpha: 90 | boost: Grass 130 | heal: 6 | ball: Grass | text: Grass moves hit 30% harder and every mascot heals 6% HP every 6 s.
+Misty Terrain    | terrain | seconds: 30 | color: #F29AC8 | sprite: fx_mist.png | motion: expand | rate: 1.2 | life: 6 | size: 90 190 | alpha: 45 | boost: Dragon 50 | block: all | ball: Fairy | text: Dragon moves are halved and no new status conditions can be inflicted.
+Psychic Terrain  | terrain | seconds: 30 | color: #C050FF | sprite: fx_eye.png | motion: blink | anchor: mascot | rate: 1.1 | life: 2.8 | size: 22 36 | range: 55 145 | alpha: 100 | boost: Psychic 130 | ball: Psychic | text: Psychic moves hit 30% harder.

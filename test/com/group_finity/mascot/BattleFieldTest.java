@@ -88,25 +88,34 @@ public class BattleFieldTest
         FieldPainter.paintTerrain(g, 200, 2, 0, 0xF5D030);
         g.dispose();
         assert (line.getRGB(5, 1) >>> 24) >= 170 : "a thin line is stronger than the tint";
-        // Terrain effects draw something at some point in time; weather tint keys parse with sensible defaults.
-        for (String visual : new String[] { "grass", "mist", "spark", "psychic" })
+        // Every shipped terrain effect reads its sprite from img/moves and draws something at some point in time.
+        for (String key : new String[] { "electricterrain", "grassyterrain", "mistyterrain", "psychicterrain" })
         {
+            var fx = BattleData.field().get(key).effect();
+            var sprite = BattleData.icon(fx.sprite());
+            assert fx != null && sprite != null : key;
             boolean drew = false;
             for (long t = 0; t < 20000 && !drew; t += 500)
             {
                 BufferedImage image = new BufferedImage(400, 240, BufferedImage.TYPE_INT_ARGB);
                 var eg = image.createGraphics();
-                FieldPainter.paintTerrainEffect(eg, 400, 240, t, 0xC050FF, visual, java.util.List.of(new java.awt.Point(200, 120)));
+                FieldPainter.paintTerrainEffect(eg, 400, 240, t, fx, sprite, java.util.List.of(new java.awt.Point(200, 120)));
                 eg.dispose();
                 for (int y = 0; y < 240 && !drew; y++) for (int x = 0; x < 400 && !drew; x++) drew = (image.getRGB(x, y) >>> 24) != 0;
             }
-            assert drew : visual;
+            assert drew : key;
         }
+        var blink = BattleData.field().get("psychicterrain").effect();
         BufferedImage empty = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
         var eg = empty.createGraphics();
-        FieldPainter.paintTerrainEffect(eg, 100, 100, 1000, 0xC050FF, "psychic", java.util.List.of());
+        FieldPainter.paintTerrainEffect(eg, 100, 100, 1000, blink, BattleData.icon(blink.sprite()), java.util.List.of());
         eg.dispose();
-        assert (empty.getRGB(50, 50) >>> 24) == 0 : "psychic glyphs need a mascot to gather around";
+        assert (empty.getRGB(50, 50) >>> 24) == 0 : "mascot-anchored effects need a mascot";
+        var custom = FieldBook.parse("Dust | terrain | sprite: a.png | motion: travel | rate: 3 | life: 2 | size: 50 20 | alpha: 40 | frames: 3 | speed: 90 | range: 10 30").get("dust").effect();
+        assert custom.motion().equals("travel") && custom.rate() == 3 && custom.life() == 2 && custom.minSize() == 20
+            && custom.maxSize() == 50 && custom.alpha() == 40 && custom.frames() == 3 && custom.speed() == 90 && custom.maxRange() == 30;
+        assert FieldBook.parse("Plain | terrain | color: #112233").get("plain").effect() == null;
+        assert FieldBook.parse("Odd | terrain | sprite: a.png | motion: warp").get("odd").effect().motion().equals("grow");
         var tinted = FieldBook.parse("Fog | weather | color: #102030 | tint: #A0B0C0 | screen: 7 | mascots: 15").get("fog");
         assert tinted.tint() == 0xA0B0C0 && tinted.screen() == 7 && tinted.mascots() == 15;
         var hazy = FieldBook.parse("Haze | weather | color: #102030").get("haze");
@@ -120,7 +129,7 @@ public class BattleFieldTest
         assert (wash.getRGB(1, 1) >>> 24) == 15;
         var shipped = BattleData.field();
         assert shipped.get("rain").mascots() > 0 && shipped.get("sandstorm").screen() > 0;
-        assert shipped.get("psychicterrain").visual().equals("psychic");
+        assert shipped.get("psychicterrain").effect().motion().equals("blink");
         System.out.println("BattleFieldTest OK");
     }
 }

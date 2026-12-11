@@ -124,7 +124,7 @@ Time rule: 1 turn = 6 seconds, so a 30 second field lasts 5 turns, burn and pois
 
 `img/moves/conf/field.txt` (header documents every key) defines the weather (`Rain`, `Sun`, `Sandstorm`, `Snow`) and terrain (`Electric`, `Grassy`, `Misty`, `Psychic`). A move starts one with `effect=self.<name>`, where the name is the effect name lowercased with letters only (`self.rain`, `self.electricterrain`). Only one weather and one terrain are active; a new one replaces the old of the same kind, and everything is global. Rules: `boost` scales damage by move type, `defend` scales Defense by the defender's type, `chip` and `heal` apply every 6 seconds, `block` stops new status conditions.
 
-Terrain `visual:` (grass, mist, spark, psychic) adds an effect layer over the desktop floor, stacked like weather; the terrain colour is also a thin line above the taskbar. Weather `tint`/`screen`/`mascots` keys wash the desktop and add a small tint to mascots with Ambient Lighting on (`Mascot.updateAmbientTint`). The terrain line goes just above the taskbar edge (or the screen bottom when the taskbar is hidden or a fullscreen app is up).
+Terrain `sprite:` (an image in `img/moves`, plus `motion`, `rate`, `life`, `size`, `alpha`, `frames`, `speed`, `range`, `sway`; see the header of `field.txt`) adds an effect layer over the desktop floor, stacked like weather; the terrain colour is also a thin line above the taskbar. Weather `tint`/`screen`/`mascots` keys wash the desktop and add a small tint to mascots with Ambient Lighting on (`Mascot.updateAmbientTint`). The terrain line goes just above the taskbar edge (or the screen bottom when the taskbar is hidden or a fullscreen app is up).
 
 ### Moves and abilities that use the field
 
