@@ -693,6 +693,7 @@ final class MascotPopupMenu
                 if (move.isEmpty()) continue;
                 JMenuItem choice = new JMenuItem(move);
                 if (!locked.isEmpty() && !locked.equals(move)) choice.setEnabled(false);
+                if (m.itemBlocksMove(move)) { choice.setEnabled(false); choice.setToolTipText("Its held item stops it using moves that do no direct damage."); }
                 choice.addActionListener(e -> SwingUtilities.invokeLater(() -> {
                     m.noteMoveCast(move);
                     if (m.isSelfMove(move)) m.requestSelfMove(move);

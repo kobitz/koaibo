@@ -40,7 +40,7 @@ public final class ItemBook
 
     public record Item(String name, String text, Map<String, Integer> boost, int damagePercent, String damageKind, int superPercent,
                        Map<String, Integer> stat, int speedPercent, int selfDamage, Regen regen, int retaliate, boolean sash,
-                       When when, List<MoveEffect> use, Set<String> fieldImmune, Map<String, Integer> fieldExtend, boolean choice)
+                       When when, List<MoveEffect> use, Set<String> fieldImmune, Map<String, Integer> fieldExtend, boolean choice, boolean noStatus)
     {
         /** True for an item that is used up. */
         public boolean consumable() { return sash || when != null; }
@@ -66,7 +66,7 @@ public final class ItemBook
             int damage = 100, sup = 100, speed = 100, selfDamage = 0, retaliate = 0;
             String kind = "any", description = "";
             Regen regen = null;
-            boolean sash = false, choice = false;
+            boolean sash = false, choice = false, noStatus = false;
             When when = null;
             for (int i = 1; i < parts.length; i++)
             {
@@ -94,6 +94,7 @@ public final class ItemBook
                         case "self-damage" -> selfDamage = Math.max(0, Math.min(50, Integer.parseInt(words[0])));
                         case "retaliate" -> retaliate = Math.max(0, Math.min(50, Integer.parseInt(words[0])));
                         case "sash" -> sash = value.equalsIgnoreCase("yes");
+                        case "no-status" -> noStatus = value.equalsIgnoreCase("yes");
                         case "choice" -> choice = value.equalsIgnoreCase("yes");
                         case "field-immune" -> { for (String key : words) if (!key.isEmpty()) fieldImmune.add(FieldBook.keyOf(key)); }
                         case "regen" ->
@@ -116,7 +117,7 @@ public final class ItemBook
                 catch (RuntimeException ignored) { }
             }
             found.put(name.toLowerCase(Locale.ROOT), new Item(name, description, Map.copyOf(boost), damage, kind, sup, Map.copyOf(stat), speed,
-                selfDamage, regen, retaliate, sash, when, List.copyOf(use), Set.copyOf(fieldImmune), Map.copyOf(extend), choice));
+                selfDamage, regen, retaliate, sash, when, List.copyOf(use), Set.copyOf(fieldImmune), Map.copyOf(extend), choice, noStatus));
         }
         return new ItemBook(found);
     }

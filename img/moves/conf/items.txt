@@ -11,8 +11,9 @@
 #   sash: yes                     survives a hit that would knock it out from full HP with 1 HP left, then is used up.
 #   use-when: hp<=<pct> | status | status:<kind>   with use: <effects>, the item fires once when this is true and is used up.
 #   use: <effects>                heal+25, cure, atk+1 ... the move effect grammar, applied to the holder.
+#   no-status: yes                the holder cannot use moves that do no direct damage (Status moves). Burn, poison and weather damage are not moves.
 #   choice: yes                   the holder is locked to the last move it cast from the Moves menu for 30 seconds.
-#   field-immune: <fields>        no damage from that weather (sandstorm).    field-extend: <field> <pct>%   the holder's weather/terrain lasts longer.
+#   field-immune: <fields>        no damage from that weather (sandstorm).    field-extend: <field> <pct>%   the holder's weather/terrain lasts that percent as long (200% = twice, so a 30 s field lasts 60 s).
 # Type boosters
 Charcoal      | boost: Fire 120% | text: Fire moves do 20% more damage.
 Mystic Water  | boost: Water 120% | text: Water moves do 20% more damage.
@@ -59,11 +60,11 @@ Apicot Berry   | use-when: hp<=25 | use: spdef+1        | text: Raises Sp. Def a
 Salac Berry    | use-when: hp<=25 | use: speed+1        | text: Raises Speed at quarter HP or lower.
 # Defensive and utility
 Focus Sash     | sash: yes                    | text: Survives one hit from full HP with 1 HP left, then is used up.
-Assault Vest   | stat: spdef 150%             | text: Sp. Def x1.5.
+Assault Vest   | stat: spdef 150% | no-status: yes | text: Sp. Def x1.5, but it cannot use Status moves.
 Rocky Helmet   | retaliate: 16                | text: Attackers that touch it lose 16% of their max HP.
 Safety Goggles | field-immune: sandstorm      | text: Takes no sandstorm damage.
-Damp Rock      | field-extend: rain 160%      | text: Rain it brings lasts 60% longer.
-Heat Rock      | field-extend: sun 160%       | text: Sun it brings lasts 60% longer.
-Smooth Rock    | field-extend: sandstorm 160% | text: A sandstorm it brings lasts 60% longer.
-Icy Rock       | field-extend: snow 160%      | text: Snow it brings lasts 60% longer.
-Terrain Extender | field-extend: electricterrain 160%, grassyterrain 160%, mistyterrain 160%, psychicterrain 160% | text: Terrain it brings lasts 60% longer.
+Damp Rock      | field-extend: rain 200%      | text: Rain it brings lasts twice as long.
+Heat Rock      | field-extend: sun 200%       | text: Sun it brings lasts twice as long.
+Smooth Rock    | field-extend: sandstorm 200% | text: A sandstorm it brings lasts twice as long.
+Icy Rock       | field-extend: snow 200%      | text: Snow it brings lasts twice as long.
+Terrain Extender | field-extend: electricterrain 200%, grassyterrain 200%, mistyterrain 200%, psychicterrain 200% | text: Terrain it brings lasts twice as long.

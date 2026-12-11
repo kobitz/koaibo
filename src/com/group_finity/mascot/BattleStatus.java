@@ -25,9 +25,15 @@ final class BattleStatus
     }
 
     static final long SECOND = 1_000_000_000L;
-    static final long TICK = 6 * SECOND, THAW_CHECK = SECOND, CONFUSION = 5 * SECOND, SLEEP = 4 * SECOND, PROTECT = 6 * SECOND, FLINCH = 3 * SECOND / 2;
-    static final int BURN_PERCENT = 6, POISON_PERCENT = 12, FULL_PARALYSIS = 25, THAW_CHANCE = 20, CONFUSED_HITS_SELF = 33;
-    static final int CONFUSION_POWER = 40;
+    static final long THAW_CHECK = SECOND;
+
+    /** The numbers for a status, from {@code conf/status.txt}. */
+    static StatusBook.Rule rule(String kind) { return BattleData.status().get(kind); }
+
+    /** Power of the hit a confused mascot deals to itself. */
+    static int confusionPower() { return rule("confusion").power(); }
+
+    private StatusBook.Rule rule(Major major) { return rule(major.name()); }
 
     private Major major = Major.NONE;
     private long nextTick, nextThaw, wakeAt, protectedUntil, confusedUntil, flinchedUntil;
@@ -73,23 +79,23 @@ final class BattleStatus
         {
             case "confusion":
                 if (confusedUntil > now) return false;
-                confusedUntil = now + CONFUSION;
+                confusedUntil = now + rule("confusion").nanos();
                 return true;
             case "protect":
-                protectedUntil = now + PROTECT;
+                protectedUntil = now + rule("protect").nanos();
                 return true;
             case "cure":
                 major = Major.NONE;
                 return true;
             case "flinch":
-                flinchedUntil = now + FLINCH;
+                flinchedUntil = now + rule("flinch").nanos();
                 return true;
             case "burn", "paralysis", "poison", "freeze", "sleep":
                 if (major != Major.NONE || immune(kind, defenderTypes)) return false;
                 major = Major.valueOf(kind.toUpperCase(Locale.ROOT));
-                nextTick = now + TICK;
+                nextTick = now + rule(kind).intervalNanos();
                 nextThaw = now + THAW_CHECK;
-                wakeAt = now + SLEEP;
+                wakeAt = now + rule("sleep").nanos();
                 return true;
             default:
                 return false;
@@ -122,7 +128,7 @@ final class BattleStatus
     /** How fast the mascot moves: its Speed stage (+2 is double, -2 half, +6 quadruple) halved by paralysis. */
     synchronized double speedMultiplier()
     {
-        return stageMultiplier(stage("speed")) * (major == Major.PARALYSIS ? .5 : 1);
+        return stageMultiplier(stage("speed")) * statusScale("speed");
     }
 
     /** Battle stats with stages applied, burn halving Attack and paralysis halving Speed. */
@@ -131,12 +137,18 @@ final class BattleStatus
         double attack = base.attack() * stageMultiplier(stage("atk")) * BattleData.abilities().attackPercent(base.ability()) / 100.0;
         int guts = BattleData.abilities().gutsPercent(base.ability());
         if (major != Major.NONE && guts > 100) attack = attack * guts / 100.0;
-        else if (major == Major.BURN) attack *= .5;
-        double speed = base.speed() * stageMultiplier(stage("speed")) * (major == Major.PARALYSIS ? .5 : 1);
-        return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def"))),
-            base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk"))),
-            (int) Math.max(1, base.specialDefense() * stageMultiplier(stage("spdef"))), (int) Math.max(1, speed),
+        else attack *= statusScale("atk");
+        double speed = base.speed() * stageMultiplier(stage("speed")) * statusScale("speed");
+        return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def")) * statusScale("def")),
+            base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk")) * statusScale("spatk")),
+            (int) Math.max(1, base.specialDefense() * stageMultiplier(stage("spdef")) * statusScale("spdef")), (int) Math.max(1, speed),
             base.secondaryType(), base.ability(), base.item());
+    }
+
+    /** The current major status's scale for a stat (burn halves atk, paralysis halves speed by default), as a fraction. */
+    private double statusScale(String stat)
+    {
+        return major == Major.NONE ? 1 : rule(major).statPercent(stat) / 100.0;
     }
 
     /** Whether the mascot can use a move now. A flinch is used up by the attempt. */
@@ -149,8 +161,8 @@ final class BattleStatus
             flinchedUntil = 0;
             return Attempt.FLINCHED;
         }
-        if (major == Major.PARALYSIS && random.getAsDouble() * 100 < FULL_PARALYSIS) return Attempt.PARALYSED;
-        if (confusedUntil > now && random.getAsDouble() * 100 < CONFUSED_HITS_SELF) return Attempt.CONFUSED;
+        if (major != Major.NONE && rule(major).fail() > 0 && random.getAsDouble() * 100 < rule(major).fail()) return Attempt.PARALYSED;
+        if (confusedUntil > now && random.getAsDouble() * 100 < rule("confusion").selfHit()) return Attempt.CONFUSED;
         return Attempt.ACT;
     }
 
@@ -174,13 +186,13 @@ final class BattleStatus
             if (now >= nextThaw)
             {
                 nextThaw = now + THAW_CHECK;
-                if (random.getAsDouble() * 100 < THAW_CHANCE) major = Major.NONE;
+                if (random.getAsDouble() * 100 < rule(major).thaw()) major = Major.NONE;
             }
             return 0;
         }
-        if (now < nextTick || major == Major.PARALYSIS) return 0;
-        nextTick = now + TICK;
-        return major == Major.BURN ? BURN_PERCENT : POISON_PERCENT;
+        if (now < nextTick || rule(major).damage() <= 0) return 0;
+        nextTick = now + rule(major).intervalNanos();
+        return rule(major).damage();
     }
 
     /** A Fire hit melts ice. True when something thawed. */

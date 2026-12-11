@@ -21,9 +21,9 @@ public class ItemBookTest
         assert items.find("Choice Band").choice() && items.find("Choice Scarf").choice() && !items.find("Life Orb").choice();
         assert items.find("Leftovers").regen().percent() == 6 && items.find("Black Sludge").regen().types().contains("poison");
         assert items.find("Rocky Helmet").retaliate() == 16;
-        assert items.find("Assault Vest").stat().get("spdef") == 150;
+        assert items.find("Assault Vest").stat().get("spdef") == 150 && items.find("Assault Vest").noStatus() && !items.find("Choice Band").noStatus();
         assert items.find("Safety Goggles").fieldImmune().contains("sandstorm");
-        assert items.find("Damp Rock").fieldExtend().get("rain") == 160 && items.find("Terrain Extender").fieldExtend().size() == 4;
+        assert items.find("Damp Rock").fieldExtend().get("rain") == 200 && items.find("Terrain Extender").fieldExtend().size() == 4;
 
         var sash = items.find("Focus Sash");
         assert sash.sash() && sash.consumable();

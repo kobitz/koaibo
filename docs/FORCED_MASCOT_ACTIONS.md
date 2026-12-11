@@ -132,6 +132,10 @@ Inside a move's `effect=` list (all non-`self.`, and allowed on Status moves too
 
 Abilities use `field-set`, `field-speed`, `field-heal`, `field-power`, `field-evasion`, `field-immune` and `field-cure` (see the header of `abilities.txt`). `field-set` applies at spawn and then every N seconds (default 60) only while that weather/terrain slot is empty.
 
+## Status configuration
+
+`img/moves/conf/status.txt` (header documents every key) holds each status's numbers: `damage` and `interval` (burn, poison), `stat` scaling (burn `atk 50%`, paralysis `speed 50%`), `fail` (paralysis cast failure), `thaw`, `seconds` (sleep, confusion, flinch, Protect), `self-hit` and `power` (confusion), plus `color` and `icon`. Icons are 22x22 white-on-transparent PNGs in `img/moves` (`status_burn.png` and so on); a status without a file draws the built-in glyph. Speed stages change how many behavior steps run per tick, so transitions and animations keep their timing.
+
 ## Held items
 
 `img/moves/conf/items.txt` (header documents every key) lists the held items; a mascot holds one, picked in the Build window and saved as `battleItem` next to its ability. Rules: `boost` (type damage), `damage` (all, physical or special), `super`, `stat` (atk/def/spatk/spdef scaling), `speed`, `self-damage` (Life Orb), `regen` (Leftovers; with types, other types lose it), `retaliate` (Rocky Helmet, touching moves only), `sash`, `use-when` + `use` (berries), `choice`, `field-immune` and `field-extend`. Used-up items return 60 seconds later. A Choice item locks the Moves menu to the last cast move for 30 seconds.

@@ -73,15 +73,14 @@ public final class StatusBadge {
 
     // ── Painting (static, so it can be tested without a window) ──────────────────────────────────
 
+    /** Square colour for a major status, from {@code conf/status.txt}. */
     public static Color majorColor(String major) {
-        return switch (major) {
-            case "PARALYSIS" -> new Color(0xF8C820);
-            case "BURN" -> new Color(0xE8502A);
-            case "POISON" -> new Color(0x9B4FC0);
-            case "FREEZE" -> new Color(0x62C8E8);
-            case "SLEEP" -> new Color(0x7C8FB8);
-            default -> new Color(0x888888);
-        };
+        return new Color(com.group_finity.mascot.BattleData.status().get(major).color());
+    }
+
+    private static Color tagColor(String tag) {
+        String kind = switch (tag) { case "PROTECT" -> "protect"; case "FLINCH" -> "flinch"; default -> "confusion"; };
+        return new Color(com.group_finity.mascot.BattleData.status().get(kind).color());
     }
 
     public static void paint(Graphics2D g, Model model) {
@@ -107,7 +106,9 @@ public final class StatusBadge {
             g.setColor(Color.WHITE);
             g.setStroke(new BasicStroke(2f));
             g.draw(new RoundRectangle2D.Float(1, 1, SQUARE - 2, SQUARE - 2, 6, 6));
-            icon(g, model.major());
+            var file = com.group_finity.mascot.BattleData.icon(com.group_finity.mascot.BattleData.status().get(model.major()).icon());
+            if (file != null) g.drawImage(file, 0, 0, SQUARE, SQUARE, null);
+            else glyph(g, model.major());
             x = SQUARE + 3;
         }
         Font tagFont = new Font(Font.SANS_SERIF, Font.BOLD, 9);
@@ -116,7 +117,7 @@ public final class StatusBadge {
         int y = 0;
         for (String tag : model.tags()) {
             int w = fm.stringWidth(tag) + 8;
-            pill(g, x, y, w, tag, tag.equals("PROTECT") ? new Color(0x3F7FD0) : new Color(0xB07CD8), Color.WHITE);
+            pill(g, x, y, w, tag, tagColor(tag), Color.WHITE);
             y += PILL_H + GAP;
         }
         y = model.topHeight() > 0 ? model.topHeight() + GAP : 0;
@@ -135,7 +136,8 @@ public final class StatusBadge {
         g.drawString(text, x + (w - fm.stringWidth(text)) / 2, y + (PILL_H + fm.getAscent() - fm.getDescent()) / 2);
     }
 
-    private static void icon(Graphics2D g, String major) {
+    /** The built-in glyph, used when a status has no icon file. Also what the shipped icon files were made from. */
+    public static void glyph(Graphics2D g, String major) {
         g.setColor(Color.WHITE);
         switch (major) {
             case "PARALYSIS" -> {

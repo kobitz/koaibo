@@ -62,3 +62,4 @@ com.group_finity.mascot.AbilityEffectsTest
 com.group_finity.mascot.BattleFieldTest
 com.group_finity.mascot.FieldAbilitiesTest
 com.group_finity.mascot.ItemBookTest
+com.group_finity.mascot.StatusBookTest

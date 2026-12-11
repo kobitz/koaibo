@@ -21,6 +21,7 @@ public final class BattleData
     private static volatile BattleRoster roster;
     private static volatile FieldBook field;
     private static volatile ItemBook items;
+    private static volatile StatusBook status;
 
     private BattleData() { }
 
@@ -35,6 +36,13 @@ public final class BattleData
     {
         AbilityBook loaded = abilities;
         if (loaded == null) loaded = abilities = AbilityBook.parse(read("abilities.txt"));
+        return loaded;
+    }
+
+    public static StatusBook status()
+    {
+        StatusBook loaded = status;
+        if (loaded == null) loaded = status = StatusBook.parse(read("status.txt"));
         return loaded;
     }
 
@@ -67,6 +75,26 @@ public final class BattleData
         roster = null;
         field = null;
         items = null;
+        status = null;
+    }
+
+    private static final java.util.Map<String, java.awt.image.BufferedImage> ICONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** An image from {@code img/moves} (a status icon), or null when it is not there. Cached. */
+    public static java.awt.image.BufferedImage icon(String file)
+    {
+        if (file == null || file.isBlank()) return null;
+        return ICONS.computeIfAbsent(file, name ->
+        {
+            try
+            {
+                return javax.imageio.ImageIO.read(DIRECTORY.resolveSibling(name).toFile());
+            }
+            catch (IOException | RuntimeException missing)
+            {
+                return null;
+            }
+        });
     }
 
     static String read(String file)

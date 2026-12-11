@@ -1,0 +1,22 @@
+# Status conditions. Read at startup (restart to apply edits). One line per status:
+#   <name> | <key>: <value> | ...
+# Names: burn, paralysis, poison, freeze, sleep (one of these at a time), confusion, flinch, protect.
+# The icon is img/moves/<icon> (white-on-transparent glyph, 22x22) drawn over a square of the status colour in the badge.
+# Keys:
+#   color: #RRGGBB          badge colour.
+#   icon: <file.png>        glyph file in img/moves; blank draws a built-in glyph.
+#   damage: <pct>           percent of max HP lost each interval (burn, poison).
+#   interval: <seconds>     seconds between damage ticks (1 turn = 6 s).
+#   stat: <atk|def|spatk|spdef|speed> <pct>%[, ...]   multiplies that stat while afflicted (burn: atk 50%, paralysis: speed 50%).
+#   fail: <pct>             chance a cast fails outright each time the mascot tries a move (paralysis).
+#   thaw: <pct>             chance per second to thaw out on its own (freeze); a Fire hit always thaws.
+#   seconds: <n>            how long it lasts: sleep, confusion, flinch and protect.
+#   self-hit: <pct>         confusion: chance a cast hurts the caster instead.   power: <n>  the power of that hit (typeless).
+Burn      | color: #E8502A | icon: status_burn.png      | damage: 6  | interval: 6 | stat: atk 50%
+Paralysis | color: #F8C820 | icon: status_paralysis.png | stat: speed 50% | fail: 25
+Poison    | color: #9B4FC0 | icon: status_poison.png    | damage: 12 | interval: 6
+Freeze    | color: #62C8E8 | icon: status_freeze.png    | thaw: 20
+Sleep     | color: #7C8FB8 | icon: status_sleep.png     | seconds: 4
+Confusion | seconds: 5   | self-hit: 33 | power: 40
+Flinch    | seconds: 1.5
+Protect   | seconds: 6

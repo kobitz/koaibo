@@ -29,6 +29,7 @@ public final class FieldOverlay
     private static final Map<String, Surface> surfaces = new HashMap<>();
     private static int tick;
     private static long failedUntil;
+    private static Pointer lastActive;
 
     private FieldOverlay() { }
 
@@ -109,9 +110,14 @@ public final class FieldOverlay
                     if (s != null) surfaces.put(entry.getKey(), s);
                 }
             tick++;
+            // Weather stays directly behind the active window: re-stack whenever focus moves, and now and then regardless.
+            Pointer active = ZOrder.activeWindow();
+            boolean moved = !java.util.Objects.equals(active, lastActive) || tick % 20 == 0;
+            lastActive = active;
+            if (moved) for (Surface s : surfaces.values()) if (s.weather) sendToDesktop(s.window, active);
             for (Surface s : surfaces.values())
             {
-                if (tick % 15 == 0) { if (s.weather) sendToDesktop(s.window); else s.window.toFront(); }
+                if (!s.weather && tick % 15 == 0) s.window.toFront();
                 s.window.getContentPane().repaint();
             }
         }
@@ -154,7 +160,7 @@ public final class FieldOverlay
         window.addNotify();
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
-        if (weather && !sendToDesktop(window))
+        if (weather && !sendToDesktop(window, ZOrder.activeWindow()))
         {
             window.dispose();
             failedUntil = System.nanoTime() + 10_000_000_000L;
@@ -192,36 +198,15 @@ public final class FieldOverlay
         return User32.INSTANCE.FindWindowExW(parent, null, new WString(child), null) != null;
     }
 
-    /**
-     * The top-level window that holds the desktop icons (Progman, or the WorkerW that hosts them), or null. Weather
-     * is a normal top-level window kept directly above it, so every app window and the taskbar stay in front.
-     */
-    static Pointer desktopHost()
+    /** Puts a weather window behind the window being worked in, or just above the desktop when none is active. */
+    private static boolean sendToDesktop(JWindow window, Pointer active)
     {
-        User32 user = User32.INSTANCE;
-        Pointer progman = user.FindWindowW(new WString("Progman"), null);
-        Pointer[] found = new Pointer[1];
-        user.EnumWindows((hwnd, arg) ->
-        {
-            if (hasChild(hwnd, "SHELLDLL_DefView")) found[0] = hwnd;
-            return found[0] == null;
-        }, null);
-        return found[0] != null ? found[0] : progman;
-    }
-
-    /** Puts the weather window directly above the desktop. False when there is no desktop window to anchor to. */
-    private static boolean sendToDesktop(JWindow window)
-    {
-        Pointer host = desktopHost();
         Pointer hwnd = Native.getComponentPointer(window);
-        if (host == null || hwnd == null)
+        if (!ZOrder.placeBehind(hwnd, active))
         {
             if (!desktopWarned) { desktopWarned = true; LOG.warning("Weather needs the desktop window, which was not found; weather is not shown."); }
             return false;
         }
-        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE: only the stacking order changes. Inserting after the desktop puts
-        // the window just above it and below everything else.
-        User32.INSTANCE.SetWindowPos(hwnd, host, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         return true;
     }
 }

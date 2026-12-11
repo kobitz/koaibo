@@ -33,8 +33,8 @@ public final class BattleStatusTest
 
         // Burn takes 6% every 6 seconds (one turn) and halves Attack.
         assert status.tick(S, () -> 0) == 0;
-        assert status.tick(6 * S, () -> 0) == BattleStatus.BURN_PERCENT;
-        assert status.tick(8 * S, () -> 0) == 0 && status.tick(12 * S, () -> 0) == BattleStatus.BURN_PERCENT;
+        assert status.tick(6 * S, () -> 0) == BattleStatus.rule("burn").damage();
+        assert status.tick(8 * S, () -> 0) == 0 && status.tick(12 * S, () -> 0) == BattleStatus.rule("burn").damage();
         var base = new BattleMath.Stats(100, 80, "Normal", 90, 70, 60, "", "");
         var burned = status.apply(base);
         assert burned.attack() == 50 && burned.specialAttack() == 90 && burned.defense() == 80;
@@ -62,7 +62,7 @@ public final class BattleStatusTest
         // Poison is heavier than burn.
         var poison = new BattleStatus();
         poison.inflict("poison", List.of("Normal", ""), 0);
-        assert poison.tick(6 * S, () -> 0) == BattleStatus.POISON_PERCENT;
+        assert poison.tick(6 * S, () -> 0) == BattleStatus.rule("poison").damage();
 
         // Freeze: cannot act, thaws by chance each second or from a Fire hit.
         var frozen = new BattleStatus();

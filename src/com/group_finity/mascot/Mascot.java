@@ -1280,11 +1280,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         dispose( );
                         return;
                     }
-                    if (substituteRetreat == null || !substituteRetreat.step(this))
-                    {
-                        substituteRetreat = null;
-                        getBehavior( ).next( );
-                    }
+                    // Speed stages run the behavior faster or slower in time, so animations, transitions and
+                    // movement all stay in step with each other instead of the mascot being nudged along.
+                    for (int step = 0, steps = speedSteps(); step < steps && !isDisposed(); step++)
+                        if (substituteRetreat == null || !substituteRetreat.step(this))
+                        {
+                            substituteRetreat = null;
+                            getBehavior( ).next( );
+                        }
                 }
                 catch( final CantBeAliveException e )
                 {
@@ -1300,7 +1303,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     sitTickAcc = 0;
                     recordStat( com.group_finity.mascot.assistant.MascotStats.SAT, 1 );
                 }
-                applySpeedStage( tickStartX, tickStartY );
                 lastDeltaX = anchor.x - tickStartX;
                 lastDeltaY = anchor.y - tickStartY;
 
@@ -2367,14 +2369,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     private long abilityTickAt, fieldTickAt, fieldSetAt;
-    private double speedCarryX, speedCarryY;
 
     /**
      * Makes movement follow the Speed stage: after the behavior has moved the mascot this tick, adds or takes
      * back the difference so +2 walks twice as far and -2 half as far. Dragging, being carried, falling and
      * a thrown mascot are left alone, and so is a spawned move effect.
      */
-    private void applySpeedStage( final int tickStartX, final int tickStartY )
+    private double speedStepCarry;
+
+    /**
+     * How many times the behavior advances this tick: 1 normally, 2 at double speed, none on some ticks at half speed.
+     * Fractions carry over to the next tick.
+     */
+    private int speedSteps()
     {
         double multiplier = ownerId < 0 ? battleStatus.speedMultiplier()
             * BattleData.abilities().fieldSpeed(battleStats().ability(), BattleField.SHARED.keys(System.nanoTime()))
@@ -2382,17 +2389,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
             || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
         {
-            speedCarryX = speedCarryY = 0;
-            return;
+            speedStepCarry = 0;
+            return 1;
         }
-        int dx = anchor.x - tickStartX, dy = anchor.y - tickStartY;
-        if( dx == 0 && dy == 0 ) return;
-        speedCarryX += dx * ( multiplier - 1 );
-        speedCarryY += dy * ( multiplier - 1 );
-        int extraX = (int) speedCarryX, extraY = (int) speedCarryY;
-        speedCarryX -= extraX;
-        speedCarryY -= extraY;
-        if( extraX != 0 || extraY != 0 ) setAnchorXY( anchor.x + extraX, anchor.y + extraY );
+        speedStepCarry += Math.max(0.1, Math.min(6, multiplier));
+        int steps = (int) speedStepCarry;
+        speedStepCarry -= steps;
+        return steps;
     }
 
     /** Burn and poison damage, thawing and the on-screen badge. Runs once per tick. */
@@ -2444,7 +2447,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             boolean first = fieldSetAt == 0;
             fieldSetAt = now + BattleData.abilities().fieldSetSeconds(battleStats().ability()) * BattleStatus.SECOND;
             var slot = BattleData.field().get(brings);
-            boolean empty = slot != null && (slot.weather() ? BattleField.SHARED.weather(now) : BattleField.SHARED.terrain(now)) == null;
+            var running = slot == null ? null : slot.weather() ? BattleField.SHARED.weather(now) : BattleField.SHARED.terrain(now);
+            // Brings it back when the slot is empty, and renews its own field so a long-lasting one never lapses.
+            boolean empty = running == null || running.field().key().equals(brings);
             if (slot != null && (first || empty) && BattleField.SHARED.set(brings, now, fieldScale(brings)))
                 com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
         }
@@ -3133,7 +3138,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final boolean globalOnTop = Boolean.parseBoolean( props.getProperty( "AlwaysOnTop", "true" ) );
         final boolean perImageSet = Boolean.parseBoolean(
             props.getProperty( "AlwaysOnTop.imageset." + getImageSet( ), "true" ) );
-        getWindow( ).setAlwaysOnTop( globalOnTop && perImageSet );
+        final boolean onTop = globalOnTop && perImageSet;
+        getWindow( ).setAlwaysOnTop( onTop );
+        // Java drops a window it takes off 'always on top' to the top of every normal window; put it back behind the one in use.
+        if( !onTop && getWindow( ).asComponent( ) instanceof java.awt.Window w && w.isShowing( ) )
+            com.group_finity.mascot.effect.ZOrder.placeBehindActive( w );
     }
 
     public ArrayList<String> getAffordances( )
@@ -3628,6 +3637,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         requestedMove.set(new MoveRequest(name, new Point(target)));
     }
 
+    /** True when the held item (Assault Vest) stops this mascot using the named move because it does no direct damage. */
+    boolean itemBlocksMove(String name)
+    {
+        var item = heldItem();
+        if (item == null || !item.noStatus()) return false;
+        var info = moveInfo(name);
+        return info != null && info.category().equals("Status");
+    }
+
     private void startRequestedMove()
     {
         if (requestedMove.get() == null) return;
@@ -3635,11 +3653,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var config = getConfiguration();
         var moves = Main.getInstance().getConfiguration("moves");
         if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
-            || isFainted() || config == null || !moveSlots().contains(move.name())) return;
+            || isFainted() || config == null || !moveSlots().contains(move.name()) || itemBlocksMove(move.name())) return;
         var attempt = battleStatus.attempt(System.nanoTime(), java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (attempt == BattleStatus.Attempt.CONFUSED) {
             var stats = battleStats();
-            takeMoveHit(BattleMath.damage(stats, stats, new BattleMath.Move(BattleStatus.CONFUSION_POWER, "Typeless", 100),
+            takeMoveHit(BattleMath.damage(stats, stats, new BattleMath.Move(BattleStatus.confusionPower(), "Typeless", 100),
                 1, java.util.concurrent.ThreadLocalRandom.current().nextDouble()));
             return;
         }
