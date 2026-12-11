@@ -59,7 +59,7 @@ public final class ScreenLight
                         gpuReady = true;
                         publish(this, color, true);
                         // Bound work even on a high-refresh display.
-                        long remaining = 16_666_667L - (System.nanoTime() - start);
+                        long remaining = frameNanos() - (System.nanoTime() - start);
                         if (remaining > 0) LockSupport.parkNanos(remaining);
                     }
                 }
@@ -80,6 +80,19 @@ public final class ScreenLight
             scaleX = transform.getScaleX();
             scaleY = transform.getScaleY();
         }
+    }
+
+    /** Longest wait between captures: 1 / AmbientLightingFps (settings.properties, 10 to 120, default 60). */
+    private static long frameNanos()
+    {
+        int fps = 60;
+        var main = com.group_finity.mascot.Main.getInstance();
+        if (main != null)
+        {
+            try { fps = Integer.parseInt(main.getProperties().getProperty("AmbientLightingFps", "60").strip()); }
+            catch (NumberFormatException ignored) { }
+        }
+        return 1_000_000_000L / Math.max(10, Math.min(120, fps));
     }
 
     private record Request(int x, int y, long time) { }

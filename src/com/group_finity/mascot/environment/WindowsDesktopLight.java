@@ -26,7 +26,10 @@ final class WindowsDesktopLight implements AutoCloseable
     private static final int QUERY_INTERFACE = 0, RELEASE = 2;
     private static final int ENUM_ADAPTERS = 12, ENUM_OUTPUTS = 7, OUTPUT_GET_DESC = 7;
     private static final int DUPLICATE_OUTPUT = 22, DUPLICATION_GET_DESC = 7;
-    private static final int ACQUIRE_FRAME = 8, RELEASE_FRAME = 14;
+    private static final int ACQUIRE_FRAME = 8, GET_DIRTY_RECTS = 9, GET_MOVE_RECTS = 10, RELEASE_FRAME = 14;
+    // Changes smaller than this share of the screen wait (up to REFRESH_MS) before the average is recomputed.
+    private static final double SMALL_CHANGE = 0.005;
+    private static final long REFRESH_MS = 250;
     private static final int CREATE_TEXTURE = 5, CREATE_VIEW = 7;
     private static final int MAP = 14, UNMAP = 15, COPY_REGION = 46, GENERATE_MIPS = 54;
 
@@ -41,8 +44,11 @@ final class WindowsDesktopLight implements AutoCloseable
     private final PointerByReference frameResource = new PointerByReference();
     private final PointerByReference frameTexture = new PointerByReference();
     private Pointer duplication, context, mipTexture, view, staging;
-    private int lastMip;
-    private boolean frameHeld;
+    private final Memory box = new Memory(24), needed = new Memory(4);
+    private Memory rects = new Memory(4096);
+    private int lastMip, width, height;
+    private boolean frameHeld, primed;
+    private long pendingArea, processedAt;
 
     static WindowsDesktopLight open(Rectangle bounds, double scaleX, double scaleY)
     {
@@ -106,7 +112,8 @@ final class WindowsDesktopLight implements AutoCloseable
                         check(call(output1, DUPLICATE_OUTPUT, device, out));
                         duplication = keep(out);
                         invoke(duplication, DUPLICATION_GET_DESC, duplicationDesc);
-                        int width = duplicationDesc.getInt(0), height = duplicationDesc.getInt(4);
+                        width = duplicationDesc.getInt(0);
+                        height = duplicationDesc.getInt(4);
                         if (width <= 0 || height <= 0 || duplicationDesc.getInt(16) != BGRA8)
                             throw new IllegalStateException("Unsupported desktop texture");
                         lastMip = 31 - Integer.numberOfLeadingZeros(Math.max(width, height));
@@ -143,7 +150,9 @@ final class WindowsDesktopLight implements AutoCloseable
             Pointer texture = frameTexture.getValue();
             try
             {
-                invoke(context, COPY_REGION, mipTexture, 0, 0, 0, 0, texture, 0, null);
+                if (!copyChanges(texture, frameInfo.getInt(40))) return -1;
+                pendingArea = 0;
+                processedAt = System.nanoTime();
                 invoke(context, GENERATE_MIPS, view);
                 invoke(context, COPY_REGION, staging, 0, 0, 0, 0, mipTexture, lastMip, null);
                 check(call(context, MAP, staging, 0, MAP_READ, 0, mappedResource));
@@ -156,6 +165,42 @@ final class WindowsDesktopLight implements AutoCloseable
             finally { release(texture); }
         }
         finally { release(resource); }
+    }
+
+    /**
+     * Brings the working texture up to date, copying only the regions Windows says changed (the texture keeps the rest
+     * from earlier frames, so the result is identical to a full copy). Falls back to a full copy for the first frame,
+     * moved regions or any trouble. False when the change was too small to be worth recomputing the average yet.
+     */
+    private boolean copyChanges(Pointer texture, int metadataSize)
+    {
+        if (primed && metadataSize > 0)
+        {
+            if (rects.size() < metadataSize) rects = new Memory(metadataSize);
+            int moves = call(duplication, GET_MOVE_RECTS, (int) rects.size(), rects, needed);
+            if (moves >= 0 && needed.getInt(0) == 0
+                && call(duplication, GET_DIRTY_RECTS, (int) rects.size(), rects, needed) >= 0)
+            {
+                int count = needed.getInt(0) / 16;
+                long area = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    int left = Math.max(0, rects.getInt(i * 16L)), top = Math.max(0, rects.getInt(i * 16L + 4));
+                    int right = Math.min(width, rects.getInt(i * 16L + 8)), bottom = Math.min(height, rects.getInt(i * 16L + 12));
+                    if (right <= left || bottom <= top) continue;
+                    int[] fields = {left, top, 0, right, bottom, 1};
+                    box.write(0, fields, 0, 6);
+                    invoke(context, COPY_REGION, mipTexture, 0, left, top, 0, texture, 0, box);
+                    area += (long) (right - left) * (bottom - top);
+                }
+                pendingArea += area;
+                return pendingArea >= SMALL_CHANGE * width * height
+                    || (System.nanoTime() - processedAt) / 1_000_000L >= REFRESH_MS;
+            }
+        }
+        invoke(context, COPY_REGION, mipTexture, 0, 0, 0, 0, texture, 0, null);
+        primed = true;
+        return true;
     }
 
     private int releaseFrame()
