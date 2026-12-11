@@ -116,8 +116,10 @@ public final class FieldPainter
         if (fx == null || sprite == null) return;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        int slots = (int) Math.min(80, Math.ceil(fx.rate() * fx.life()));
+        int slots = (int) Math.min(400, Math.ceil(fx.rate() * fx.life()));
         double periodMs = slots / fx.rate() * 1000.0, lifeMs = fx.life() * 1000.0;
+        // Grass is a bed along the floor: rate is per 1000 px of width, so a wide monitor is as thick as a narrow one.
+        if (fx.motion().equals("grow")) slots = (int) Math.min(900, Math.ceil(slots * Math.max(1.0, width / 1000.0)));
         int groups = fx.anchor().equals("mascot") ? Math.min(8, anchors == null ? 0 : anchors.size()) : 1;
         int frameWidth = Math.max(1, sprite.getWidth() / fx.frames());
         for (int group = 0; group < groups; group++)

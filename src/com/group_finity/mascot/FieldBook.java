@@ -123,7 +123,7 @@ public final class FieldBook
         String anchor = fx.getOrDefault("anchor", motion.equals("blink") ? "mascot" : "floor").toLowerCase(Locale.ROOT);
         if (!anchor.equals("mascot")) anchor = "floor";
         int[] size = pair(fx, "size", 30, 60), range = pair(fx, "range", 55, 145);
-        return new Effect(file.strip(), motion, anchor, Math.max(0.05, Math.min(30, number(fx, "rate", 2))),
+        return new Effect(file.strip(), motion, anchor, Math.max(0.05, Math.min(200, number(fx, "rate", 2))),
             Math.max(0.2, Math.min(60, number(fx, "life", 4))), Math.max(4, size[0]), Math.max(4, size[1]),
             (int) Math.max(0, Math.min(100, number(fx, "alpha", 100))), (int) Math.max(1, Math.min(32, number(fx, "frames", 1))),
             (int) Math.max(0, Math.min(2000, number(fx, "speed", 200))), range[0], range[1],

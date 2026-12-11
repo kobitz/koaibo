@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Grassy Terrain is a low bed of grass:** blades are 5-12 px tall and far denser, and their count scales with the width of the monitor, so the grass blends into the terrain line instead of sprouting up from it.
 - **Grassy Terrain grass is single blades:** short, sharp, tapered blades that spawn far more often and sway independently, instead of tall reed-like tufts (`fx_grass.png` is now a 3-frame strip of blades; `rate`, `life` and `size` in `field.txt`).
 - **Electric sparks run on the terrain line:** the bolt's baseline now lies exactly on the line (it floated a few pixels above it) and jags upward from there.
 - **Electric Terrain sparks sit on the terrain line:** each bolt now starts and ends on the floor line and jags upward from it instead of floating above.
