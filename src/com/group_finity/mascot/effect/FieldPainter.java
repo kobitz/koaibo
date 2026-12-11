@@ -155,7 +155,7 @@ public final class FieldPainter
                     case "travel" ->
                     {
                         x = unit(roll, 63) * width + fx.speed() * u * fx.life();
-                        y = height;   // the bolt's base runs along the terrain line
+                        y = height - 1 + 2 * scale;   // the sprite's baseline (2 px above its bottom edge) lies on the terrain line
                     }
                     default -> // blink
                     {
