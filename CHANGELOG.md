@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Health bars and status badges behave like chat bubbles:** they sit centred above the mascot with a small tail pointing at it, drop below the mascot when there is no room above, and clip against the screen edge with the tail sliding toward the mascot. Badges of nearby mascots stack away from the mascot (up when above, down when below).
+- **Grass sways in waves:** nearby blades share a phase, so gusts roll along the floor with a slowly varying strength, with a small difference per blade.
+- **Lighter terrain effects on the GPU:** floor effects (grass, mist, sparks) now use a thin window along the bottom instead of the whole monitor, and mascot effects (psychic eyes) only a box around the mascots on that monitor. Weather still covers the monitor; `WeatherFrameRate` in `settings.properties` (5-30, default 20) lowers its cost.
 - **Health bars and status badges stack:** when mascots stand close together their badges no longer overlap; the older badge keeps its place and newer ones stack above it (below it when there is no room at the top of the screen), like chat bubbles.
 - **Misty Terrain is twice as frequent and paler:** the mist spawns twice as often (so about twice as much of the screen is misty at once) and the sprite is half as saturated, closer to white than pink.
 - **Grass lasts longer:** each blade stays 8 s (was 2.5 s) and they spawn about a third as often, keeping the same thickness but changing much more slowly.

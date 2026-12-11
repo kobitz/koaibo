@@ -102,6 +102,38 @@ public final class FieldPainter
         g.fillRect(0, 0, width, height);
     }
 
+    /** How high above the floor expanding sprites (mist) may appear. */
+    public static final int MIST_BAND = 160;
+
+    /**
+     * Sway of a blade of grass at floor position {@code x}, -1 to 1. Neighbouring blades share a phase so gusts roll
+     * along the floor as waves (two wavelengths and a slowly changing strength); {@code jitter} (0..1) gives each blade
+     * a small personal difference.
+     */
+    public static double wave(double x, long millis, double jitter)
+    {
+        double t = millis / 1000.0;
+        double gust = 0.65 + 0.35 * Math.sin(x / 640.0 - t * 0.9);
+        double swell = Math.sin(x / 150.0 - t * 2.2) * 0.7 + Math.sin(x / 55.0 - t * 3.1 + 1.3) * 0.3;
+        return Math.max(-1, Math.min(1, gust * swell + (jitter - 0.5) * 0.35));
+    }
+
+    /**
+     * The height of the strip, measured up from the bottom of the area, that an effect can reach. Floor effects only
+     * need this much window (a small window is much cheaper to composite); mascot effects use the whole area.
+     */
+    public static int stripHeight(FieldBook.Effect fx, int areaHeight)
+    {
+        int need = switch (fx.motion())
+        {
+            case "grow" -> fx.maxSize() + fx.sway() + 6;
+            case "travel" -> fx.maxSize() + 6;
+            case "expand" -> 10 + MIST_BAND + fx.maxSize() + 6;
+            default -> areaHeight;
+        };
+        return Math.max(8, Math.min(areaHeight, need));
+    }
+
     /**
      * A terrain effect: sprites from img/moves spawn, move and fade as {@code fx} says (see field.txt). Everything is
      * derived from {@code millis}, so the same moment always draws the same picture. {@code anchors} are mascot centres
@@ -152,7 +184,7 @@ public final class FieldPainter
                         scaleX = scaleY = 0.35 + 0.65 * Math.sqrt(u);
                         fade = Math.sin(Math.PI * u);
                         x = unit(roll, 63) * width;
-                        y = height - 10 - unit(roll, 64) * Math.min(160, height * 0.25);
+                        y = height - 10 - unit(roll, 64) * Math.min(MIST_BAND, Math.max(0, height - 10 - fx.maxSize() / 2));
                     }
                     case "travel" ->
                     {
@@ -179,7 +211,7 @@ public final class FieldPainter
                 g.translate(x, y);
                 if (fx.motion().equals("grow") || fx.motion().equals("travel"))
                 {
-                    if (fx.motion().equals("grow")) g.shear(Math.sin(millis / 450.0 + id) * fx.sway() / Math.max(1, size), 0);
+                    if (fx.motion().equals("grow")) g.shear(wave(x, millis, unit(roll, 67)) * fx.sway() / Math.max(1, size), 0);
                     g.scale(scale * scaleX, scale * scaleY);
                     g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
                         -frameWidth / 2, -sprite.getHeight(), null);

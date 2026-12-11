@@ -130,6 +130,23 @@ public class BattleFieldTest
         var shipped = BattleData.field();
         assert shipped.get("rain").mascots() > 0 && shipped.get("sandstorm").screen() > 0;
         assert shipped.get("psychicterrain").effect().motion().equals("blink");
+        // Grass sways in waves: close neighbours move together, distant ones need not, and everything stays in range.
+        double closest = 0, spread = 0;
+        for (long t = 0; t < 20000; t += 137)
+            for (int x = 0; x < 1900; x += 97)
+            {
+                double a = FieldPainter.wave(x, t, 0.5), b = FieldPainter.wave(x + 3, t, 0.5);
+                assert Math.abs(a) <= 1 && Math.abs(b) <= 1;
+                closest = Math.max(closest, Math.abs(a - b));
+                spread = Math.max(spread, Math.abs(a - FieldPainter.wave(x + 400, t, 0.5)));
+            }
+        assert closest < 0.25 : "neighbouring blades sway together: " + closest;
+        assert spread > 0.8 : "far apart blades differ, so there are visible waves: " + spread;
+        // Floor effects get a thin strip of window, not the whole monitor.
+        var grassFx = BattleData.field().get("grassyterrain").effect();
+        assert FieldPainter.stripHeight(grassFx, 1000) < 80 && FieldPainter.stripHeight(grassFx, 30) == 30;
+        assert FieldPainter.stripHeight(BattleData.field().get("mistyterrain").effect(), 1000) < 500;
+        assert FieldPainter.stripHeight(BattleData.field().get("psychicterrain").effect(), 1000) == 1000;
         System.out.println("BattleFieldTest OK");
     }
 }

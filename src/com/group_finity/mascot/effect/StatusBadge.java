@@ -27,7 +27,7 @@ public final class StatusBadge {
     private static final int MAX_WINDOWS = 40;
     private static int activeWindows;
 
-    public static final int SQUARE = 22, PILL_H = 14, WIDTH = 84, GAP = 2, BAR_H = 8;
+    public static final int SQUARE = 22, PILL_H = 14, WIDTH = 84, GAP = 2, BAR_H = 8, TAIL_H = 6, TAIL_W = 5, Y_GAP = 4;
     private static final String[] STAT_LABELS = { "Atk", "Def", "SpA", "SpD", "Spe", "Acc" };
 
     /** What to draw. {@code major} is NONE, BURN, PARALYSIS, POISON or FREEZE. */
@@ -200,26 +200,20 @@ public final class StatusBadge {
     private static long nextOrder;
     private long order;
     private Rectangle placed = new Rectangle();
+    private boolean above = true;
+    private int tailX = WIDTH / 2;
     public static final int STACK_GAP = 2;
 
     /**
-     * Moves {@code want} up clear of every rectangle in {@code taken} that it overlaps (the first badge keeps its
-     * place, later ones stack above it, like chat bubbles). Goes below instead when there is no room above the top of
-     * the screen ({@code minY}).
+     * Moves {@code want} clear of every rectangle in {@code taken} that it overlaps, like chat bubbles: the first badge
+     * keeps its place and later ones stack away from the mascot (up when the badge sits above it, down when below).
      */
-    public static Rectangle stack(Rectangle want, List<Rectangle> taken, int minY) {
+    public static Rectangle stack(Rectangle want, List<Rectangle> taken, boolean above) {
         Rectangle r = new Rectangle(want);
         for (int guard = 0; guard < 64; guard++) {
             Rectangle hit = firstOverlap(r, taken);
             if (hit == null) break;
-            r.y = hit.y - r.height - STACK_GAP;
-        }
-        if (r.y >= minY) return r;
-        r = new Rectangle(want);
-        for (int guard = 0; guard < 64; guard++) {
-            Rectangle hit = firstOverlap(r, taken);
-            if (hit == null) break;
-            r.y = hit.y + hit.height + STACK_GAP;
+            r.y = above ? hit.y - r.height - STACK_GAP : hit.y + hit.height + STACK_GAP;
         }
         return r;
     }
@@ -229,14 +223,60 @@ public final class StatusBadge {
         return null;
     }
 
-    private Rectangle stacked(Rectangle b, Dimension d) {
+    /** Where a badge of {@code size} goes for a mascot: centred over it, below it when there is no room above, kept on screen. */
+    public static Rectangle place(Rectangle mascot, Dimension size, Rectangle screen, boolean[] aboveOut) {
+        boolean above = mascot.y - size.height - Y_GAP >= screen.y;
+        int x = mascot.x + mascot.width / 2 - size.width / 2;
+        int y = above ? mascot.y - size.height - Y_GAP : mascot.y + mascot.height + Y_GAP;
+        x = Math.max(screen.x, Math.min(x, screen.x + screen.width - size.width));
+        y = Math.max(screen.y, Math.min(y, screen.y + screen.height - size.height));
+        if (aboveOut != null) aboveOut[0] = above;
+        return new Rectangle(x, y, size.width, size.height);
+    }
+
+    /** The x (inside the window) the tail points at: the mascot's centre, kept clear of the corners. */
+    public static int tailX(Rectangle window, Rectangle mascot) {
+        return Math.max(TAIL_W + 4, Math.min(window.width - TAIL_W - 4, mascot.x + mascot.width / 2 - window.x));
+    }
+
+    /** Paints the badge with its tail: below the content when above the mascot, above it when below. */
+    public static void paintWithTail(Graphics2D g, Model model, boolean above, int tailX) {
+        Dimension content = model.size();
+        Graphics2D c = (Graphics2D) g.create();
+        try {
+            if (!above) c.translate(0, TAIL_H);
+            paint(c, model);
+        } finally { c.dispose(); }
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int base = above ? content.height : TAIL_H, tip = above ? content.height + TAIL_H : 0;
+        Path2D tail = new Path2D.Float();
+        tail.moveTo(tailX - TAIL_W, base);
+        tail.lineTo(tailX, tip);
+        tail.lineTo(tailX + TAIL_W, base);
+        tail.closePath();
+        g.setColor(new Color(0x202020));
+        g.fill(tail);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(tail);
+    }
+
+    private Rectangle stacked(Rectangle mascot, Dimension content) {
+        Rectangle screen = new Rectangle(0, 0, 1920, 1080);
+        Point centre = new Point(mascot.x + mascot.width / 2, mascot.y + mascot.height / 2);
+        for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+            if (device.getDefaultConfiguration().getBounds().contains(centre)) screen = device.getDefaultConfiguration().getBounds();
+        boolean[] above = new boolean[1];
+        Dimension size = new Dimension(content.width, content.height + TAIL_H);
+        Rectangle want = place(mascot, size, screen, above);
+        this.above = above[0];
         List<Rectangle> taken = new ArrayList<>();
         for (StatusBadge other : LIVE)
             if (other != this && other.order < order) taken.add(other.placed);
-        Rectangle screen = new Rectangle(0, 0, 0, 0);
-        for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
-            if (device.getDefaultConfiguration().getBounds().intersects(b)) screen = device.getDefaultConfiguration().getBounds();
-        return stack(new Rectangle(b.x, b.y, d.width, d.height), taken, screen.y);
+        Rectangle r = stack(want, taken, this.above);
+        r.y = Math.max(screen.y, Math.min(r.y, screen.y + screen.height - r.height));   // clip against the screen edge like a bubble
+        tailX = tailX(r, mascot);
+        return r;
     }
 
     /** Latest state and the mascot's bounds. Called from the mascot tick; the window is made and moved on the EDT. */
@@ -282,7 +322,7 @@ public final class StatusBadge {
                         g.setComposite(AlphaComposite.Clear);
                         g.fillRect(0, 0, getWidth(), getHeight());
                         g.setComposite(AlphaComposite.SrcOver);
-                        if (painted != null) StatusBadge.paint(g, painted);
+                        if (painted != null) StatusBadge.paintWithTail(g, painted, above, tailX);
                     } finally { g.dispose(); }
                 }
             };
@@ -314,14 +354,14 @@ public final class StatusBadge {
         if (sample == null) { closeOnEdt(); return; }
         Dimension d = sample.model().size();
         Rectangle b = sample.mascotBounds();
+        boolean wasAbove = above;
+        int wasTail = tailX;
         placed = stacked(b, d);
-        if (!sample.model().equals(painted) || window.getWidth() != d.width || window.getHeight() != d.height) {
-            painted = sample.model();
-            window.setBounds(placed);
-            window.getContentPane().repaint();
-        } else if (window.getX() != placed.x || window.getY() != placed.y) {
-            window.setLocation(placed.x, placed.y);
-        }
+        boolean look = !sample.model().equals(painted) || wasAbove != above || wasTail != tailX;
+        painted = sample.model();
+        if (window.getWidth() != placed.width || window.getHeight() != placed.height) window.setBounds(placed);
+        else if (window.getX() != placed.x || window.getY() != placed.y) window.setLocation(placed.x, placed.y);
+        if (look) window.getContentPane().repaint();
         if (++ticks % 15 == 0) window.toFront();
     }
 

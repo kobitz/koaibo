@@ -90,6 +90,28 @@ public final class FieldOverlay
         return area;
     }
 
+    /**
+     * The window for a terrain effect. Floor effects only get the strip along the bottom they can reach and mascot effects
+     * only the box around the mascots on this monitor: a smaller layered window costs the GPU far less to composite.
+     */
+    private static Rectangle effectBounds(Rectangle area, FieldBook.Effect fx, List<Point> centres)
+    {
+        if (!fx.anchor().equals("mascot"))
+        {
+            int h = FieldPainter.stripHeight(fx, area.height);
+            return new Rectangle(area.x, area.y + area.height - h, area.width, h);
+        }
+        int reach = fx.maxRange() + fx.maxSize() * 2 + 12;
+        Rectangle box = null;
+        for (Point p : centres)
+        {
+            if (!area.contains(p)) continue;
+            Rectangle r = new Rectangle(p.x - reach, p.y - reach, reach * 2, reach * 2).intersection(area);
+            box = box == null ? r : box.union(r);
+        }
+        return box == null || box.isEmpty() ? new Rectangle(area.x, area.y, 2, 2) : box;
+    }
+
     /** Mascot centres, in screen coordinates. */
     private static List<Point> mascotCentres()
     {
@@ -119,6 +141,9 @@ public final class FieldOverlay
             if (weather != null || terrain != null)
                 for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
                     if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
+            // Mascot centres only matter to effects that gather around mascots.
+            List<Point> centres = terrain != null && terrain.field().effect() != null
+                && terrain.field().effect().anchor().equals("mascot") ? mascotCentres() : List.of();
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();
@@ -135,7 +160,7 @@ public final class FieldOverlay
                     if (terrain.field().effect() != null && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null)
                     {
                         Rectangle area = workArea(screen, insets);
-                        wanted.put("e" + i, area);
+                        wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
                         wantedField.put("e" + i, terrain.field());
                         fullscreen.put("e" + i, full);
                     }
@@ -175,7 +200,6 @@ public final class FieldOverlay
                 }
             }
             tick++;
-            List<Point> centres = surfaces.values().stream().anyMatch(s -> s.effect && s.field.effect().anchor().equals("mascot")) ? mascotCentres() : List.of();
             List<Pointer> order = surfaces.values().stream().anyMatch(s -> s.weather) ? ZOrder.stacking() : List.of();
             for (var entry : surfaces.entrySet())
             {

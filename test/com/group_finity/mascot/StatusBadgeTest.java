@@ -48,17 +48,36 @@ public final class StatusBadgeTest
         var combined = StatusBadge.Model.of("BURN", false, false, false, List.of(2, 0, 0, 0, 0, 0), 30);
         assert StatusBadge.render(combined).getHeight() == StatusBadge.BAR_H + StatusBadge.GAP + StatusBadge.SQUARE + StatusBadge.GAP + StatusBadge.PILL_H + StatusBadge.GAP;
         assert (StatusBadge.render(combined).getRGB(11, StatusBadge.BAR_H + StatusBadge.GAP + 3) >>> 24) > 0 : "status square sits below the bar";
-        // Badges of mascots standing together stack upward instead of overlapping; the first one keeps its place.
-        var first = new java.awt.Rectangle(100, 200, 84, 30);
-        assert StatusBadge.stack(new java.awt.Rectangle(110, 205, 84, 30), java.util.List.of(), 0).equals(new java.awt.Rectangle(110, 205, 84, 30));
-        var second = StatusBadge.stack(new java.awt.Rectangle(110, 205, 84, 30), java.util.List.of(first), 0);
+        // Badges of mascots standing together stack away from the mascot instead of overlapping; the first keeps its place.
+        var first = new java.awt.Rectangle(100, 200, 84, 36);
+        var wanted = new java.awt.Rectangle(110, 205, 84, 36);
+        assert StatusBadge.stack(wanted, java.util.List.of(), true).equals(wanted);
+        var second = StatusBadge.stack(wanted, java.util.List.of(first), true);
         assert !second.intersects(first) && second.y < first.y : "stacked above";
-        var third = StatusBadge.stack(new java.awt.Rectangle(105, 210, 84, 30), java.util.List.of(first, second), 0);
+        var third = StatusBadge.stack(new java.awt.Rectangle(105, 210, 84, 36), java.util.List.of(first, second), true);
         assert !third.intersects(first) && !third.intersects(second) && third.y < second.y;
-        var apart = new java.awt.Rectangle(400, 200, 84, 30);
-        assert StatusBadge.stack(apart, java.util.List.of(first), 0).equals(apart) : "distant badges stay put";
-        var below = StatusBadge.stack(new java.awt.Rectangle(110, 5, 84, 30), java.util.List.of(new java.awt.Rectangle(100, 0, 84, 30)), 0);
-        assert below.y >= 0 && !below.intersects(new java.awt.Rectangle(100, 0, 84, 30)) : "no room above: stack below";
+        var apart = new java.awt.Rectangle(400, 200, 84, 36);
+        assert StatusBadge.stack(apart, java.util.List.of(first), true).equals(apart) : "distant badges stay put";
+        assert StatusBadge.stack(wanted, java.util.List.of(first), false).y > first.y : "below the mascot they stack downward";
+
+        // Placement behaves like a chat bubble: centred above the mascot with a tail, below it when there is no room, clipped to the screen.
+        var screen = new java.awt.Rectangle(0, 0, 1920, 1080);
+        var size = new java.awt.Dimension(84, 30);
+        var flag = new boolean[1];
+        var mascot = new java.awt.Rectangle(900, 600, 128, 128);
+        var up = StatusBadge.place(mascot, size, screen, flag);
+        assert flag[0] && up.y + up.height + StatusBadge.Y_GAP == mascot.y && up.x + 42 == 964;
+        var low = StatusBadge.place(new java.awt.Rectangle(900, 10, 128, 128), size, screen, flag);
+        assert !flag[0] && low.y == 10 + 128 + StatusBadge.Y_GAP : "no room above: below the mascot";
+        var edge = StatusBadge.place(new java.awt.Rectangle(-40, 600, 128, 128), size, screen, flag);
+        assert edge.x == 0 : "clipped at the left edge";
+        assert StatusBadge.tailX(edge, new java.awt.Rectangle(-40, 600, 128, 128)) == 24 && StatusBadge.tailX(edge, new java.awt.Rectangle(-300, 600, 128, 128)) == StatusBadge.TAIL_W + 4 : "tail slides toward the mascot but stays on the badge";
+        assert StatusBadge.tailX(up, mascot) == 42;
+        var withTail = new BufferedImage(84, 60, BufferedImage.TYPE_INT_ARGB);
+        var tg = withTail.createGraphics();
+        StatusBadge.paintWithTail(tg, StatusBadge.Model.of("BURN", false, false, java.util.List.of(0, 0, 0, 0, 0, 0)), true, 42);
+        tg.dispose();
+        assert (withTail.getRGB(42, StatusBadge.SQUARE + StatusBadge.TAIL_H - 3) >>> 24) != 0 : "tail drawn below the content";
         System.out.println("StatusBadgeTest OK");
     }
 
