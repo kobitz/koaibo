@@ -22,6 +22,19 @@
 #   field-immune: <fields>      takes no chip damage from that field.   field-cure: <fields>   cures a major status every 6 s while it runs.
 #   Fields: rain, sun, sandstorm, snow, electricterrain, grassyterrain, mistyterrain, psychicterrain.
 #   recoil: immune              prevents move recoil.      hits: max   variable multi-hit moves always use the maximum strikes.
+#   low-hp: <type> <pct>%       the holder's moves of that type do pct percent damage at a third of its HP or less (Blaze).
+#   boost: <type|*> <pct>%      the holder's moves of that type always do pct percent damage (Dark Aura).
+#   power: physical|special <pct>%   scales the holder's damage by move category.   accuracy: physical|special|* <pct>%   scales its accuracy.
+#   contact-power: <pct>%       its moves that make contact.   recoil-power: <pct>%   its moves with recoil.   tinted: yes   not very effective moves x2.
+#   incoming: physical|special|super <pct>%   scales damage the holder takes (Fur Coat, Solid Rock).   full-hp-incoming: <pct>%   while at full HP (Multiscale).
+#   wonder: yes                 only super effective moves hurt it.   no-miss: yes   moves by or against it always hit.
+#   drop-immune: <stats|all>    other mascots cannot lower these stats (atk def spatk spdef speed accuracy).   stages: -1|2   flips (Contrary) or doubles (Simple) its stat changes.
+#   on-drop: <effects>          effects it gets when another mascot lowers a stat (Defiant: atk+2).   on-ko: <effects>   when its move knocks a mascot out (Moxie: atk+1).
+#   contact-damage: <pct>       an attacker that touches it loses pct percent of the attacker's max HP (Rough Skin).
+#   convert: <from|*> <to> <pct>%   changes the type of its moves (Pixilate: Normal Fairy 120%).   effect-chance: <pct>%   scales the chance of its moves' extra effects.
+#   shield-dust: yes            extra effects of moves that hit it never happen.   status-defense: <pct>%   Defense while it has a status (Marvel Scale).
+#   indirect-immune: yes        no damage from status, weather, terrain or items (Magic Guard).   poison-heal: <pct>   poison heals that % of max HP instead of hurting.
+#   An ability with only a text line is shown but does nothing; the text then ends with "Not active yet."
 Levitate    | immune: Ground          | text: Immune to Ground moves.
 Earth Eater | absorb: Ground 25%      | text: Ground moves do no damage and heal it for 25% of its maximum HP.
 Rock Head   | recoil: immune          | text: Prevents move recoil.
@@ -86,3 +99,147 @@ Sand Veil      | field-evasion: sandstorm 80% | field-immune: sandstorm | text: 
 Snow Cloak     | field-evasion: snow 80%         | text: Moves are 20% less likely to hit it in snow.
 Overcoat       | field-immune: sandstorm         | text: Takes no sandstorm damage.
 Hydration      | field-cure: rain                | text: Cures a status condition every 6 seconds in rain.
+
+# Abilities added for the Pokedex roster. Ones marked "Not active yet." are named and shown but have no effect in battle.
+Aftermath        | text: Damages an attacker that knocks it out. Not active yet.
+Air Lock         | text: Cancels weather and terrain effects. Not active yet.
+Analytic         | text: Its moves do more damage when it acts last. Not active yet.
+Anger Point      | text: Its Attack is maxed when it takes a critical hit. Not active yet.
+Anticipation     | text: Senses dangerous moves. Not active yet.
+Arena Trap       | text: Opponents cannot flee. Not active yet.
+Aroma Veil       | text: Protects allies from mind-affecting moves. Not active yet.
+Aura Break       | text: Reverses the effect of Dark Aura and Fairy Aura. Not active yet.
+Bad Dreams       | text: Hurts sleeping opponents. Not active yet.
+Battle Armor     | text: Blocks critical hits. Not active yet.
+Big Pecks        | drop-immune: def | text: Other mascots cannot lower its Defense.
+Blaze            | low-hp: Fire 150% | text: Its Fire moves do 50% more damage when it is at a third of its HP or less.
+Bulletproof      | text: Immune to ball and bomb moves. Not active yet.
+Cheek Pouch      | text: Restores extra HP when it eats a berry. Not active yet.
+Clear Body       | drop-immune: all | text: Other mascots cannot lower its stats.
+Cloud Nine       | text: Cancels weather effects. Not active yet.
+Color Change     | text: Becomes the type of the move that hit it. Not active yet.
+Competitive      | on-drop: spatk+2 | text: Its Sp. Atk rises by two stages whenever another mascot lowers one of its stats.
+Compound Eyes    | accuracy: * 130% | text: Its moves are 30% more accurate.
+Contrary         | stages: -1 | text: Stat changes work backwards: drops raise the stat and rises lower it.
+Cursed Body      | text: May disable a move that hits it. Not active yet.
+Cute Charm       | text: May infatuate an attacker that touches it. Not active yet.
+Damp             | text: Prevents self-destructing moves. Not active yet.
+Dark Aura        | boost: Dark 133% | text: Its Dark moves do 33% more damage.
+Defeatist        | text: Its stats are halved at half HP or less. Not active yet.
+Defiant          | on-drop: atk+2 | text: Its Attack rises by two stages whenever another mascot lowers one of its stats.
+Download         | text: Raises Attack or Sp. Atk depending on the opponent's weaker defense. Not active yet.
+Early Bird       | text: Wakes up from sleep sooner. Not active yet.
+Effect Spore     | contact: poison:9/paralysis:9/sleep:9 | text: A move that touches it may poison, paralyze or put the attacker to sleep (9% each).
+Fairy Aura       | boost: Fairy 133% | text: Its Fairy moves do 33% more damage.
+Filter           | incoming: super 75% | text: Super effective moves do 25% less damage to it.
+Flare Boost      | text: Its special moves do more damage while burned. Not active yet.
+Flower Gift      | text: Boosts stats in sun. Not active yet.
+Flower Veil      | text: Protects Grass allies from stat drops. Not active yet.
+Forecast         | text: Changes type with the weather. Not active yet.
+Forewarn         | text: Reveals the opponent's strongest move. Not active yet.
+Friend Guard     | text: Reduces damage to allies. Not active yet.
+Frisk            | text: Reveals an opponent's held item. Not active yet.
+Fur Coat         | incoming: physical 50% | text: Physical moves do half damage to it.
+Gale Wings       | text: Gives priority to Flying moves at full HP. Not active yet.
+Gluttony         | text: Eats berries sooner. Not active yet.
+Gooey            | contact: speed-1 | text: A move that touches it lowers the attacker's Speed.
+Grass Pelt       | text: Raises Defense on Grassy Terrain. Not active yet.
+Harvest          | text: May regrow a used berry. Not active yet.
+Healer           | text: May cure an ally's status. Not active yet.
+Heavy Metal      | text: Doubles its weight. Not active yet.
+Honey Gather     | text: May find honey. Not active yet.
+Hustle           | power: physical 150% | accuracy: physical 80% | text: Its physical moves do 50% more damage but are 20% less accurate.
+Hyper Cutter     | drop-immune: atk | text: Other mascots cannot lower its Attack.
+Illuminate       | text: Raises the chance of meeting wild mascots. Not active yet.
+Illusion         | text: Appears as another mascot. Not active yet.
+Imposter         | text: Transforms into its opponent. Not active yet.
+Infiltrator      | text: Passes through barriers and substitutes. Not active yet.
+Iron Barbs       | contact-damage: 12 | text: A move that touches it hurts the attacker for 12% of the attacker's maximum HP.
+Iron Fist        | text: Powers up punching moves. Not active yet.
+Justified        | text: Raises Attack when hit by a Dark move. Not active yet.
+Keen Eye         | drop-immune: accuracy | text: Other mascots cannot lower its accuracy.
+Klutz            | text: Cannot use its held item. Not active yet.
+Leaf Guard       | text: Prevents status conditions in sun. Not active yet.
+Light Metal      | text: Halves its weight. Not active yet.
+Liquid Ooze      | text: Damages attackers that drain its HP. Not active yet.
+Magic Bounce     | text: Reflects status moves. Not active yet.
+Magic Guard      | indirect-immune: yes | text: It takes no damage from status conditions, weather, terrain or held items.
+Magician         | text: Steals the item of what it hits. Not active yet.
+Magnet Pull      | text: Traps Steel types. Not active yet.
+Marvel Scale     | status-defense: 150% | text: Its Defense is x1.5 while it has a status condition.
+Mega Launcher    | text: Powers up pulse and aura moves. Not active yet.
+Minus            | text: Powers up with a Plus ally. Not active yet.
+Mold Breaker     | text: Its moves ignore the target's ability. Not active yet.
+Moody            | text: Raises one stat and lowers another each turn. Not active yet.
+Moxie            | on-ko: atk+1 | text: Its Attack rises by one stage each time its move knocks a mascot out.
+Multiscale       | full-hp-incoming: 50% | text: Moves do half damage to it while it has full HP.
+Multitype        | text: Changes type with the plate it holds. Not active yet.
+Mummy            | text: Changes the ability of attackers that touch it. Not active yet.
+Natural Cure     | every: 20 cure | text: Cures a status condition every 20 seconds.
+Neutralizing Gas | text: Suppresses every other ability. Not active yet.
+No Guard         | no-miss: yes | text: Every move used by or against it always hits.
+Normalize        | convert: * Normal 120% | text: Its moves all become Normal moves and do 20% more damage.
+Oblivious        | text: Prevents infatuation and taunts. Not active yet.
+Overgrow         | low-hp: Grass 150% | text: Its Grass moves do 50% more damage when it is at a third of its HP or less.
+Pickpocket       | text: Steals the item of an attacker that touches it. Not active yet.
+Pickup           | text: May pick up items. Not active yet.
+Pixilate         | convert: Normal Fairy 120% | text: Its Normal moves become Fairy moves and do 20% more damage.
+Plus             | text: Powers up with a Minus ally. Not active yet.
+Poison Heal      | poison-heal: 12 | text: Being poisoned heals it by 12% of its maximum HP instead of hurting it.
+Prankster        | text: Gives priority to status moves. Not active yet.
+Pressure         | text: Makes opponents use up more PP. Not active yet.
+Protean          | text: Changes type to match the move it uses. Not active yet.
+Quick Feet       | text: Speed rises when it has a status condition. Not active yet.
+Rattled          | text: Speed rises when hit by a Bug, Ghost or Dark move. Not active yet.
+Reckless         | recoil-power: 120% | text: Its recoil moves do 20% more damage.
+Refrigerate      | convert: Normal Ice 120% | text: Its Normal moves become Ice moves and do 20% more damage.
+Regenerator      | every: 30 heal+10 | text: Recovers 10% of its maximum HP every 30 seconds.
+Rivalry          | text: Deals more damage to the same gender. Not active yet.
+Rough Skin       | contact-damage: 12 | text: A move that touches it hurts the attacker for 12% of the attacker's maximum HP.
+Run Away         | text: Can always flee. Not active yet.
+Scrappy          | text: Hits Ghost types with Normal and Fighting moves. Not active yet.
+Serene Grace     | effect-chance: 200% | text: The chance of its moves' extra effects is doubled.
+Shadow Tag       | text: Opponents cannot flee. Not active yet.
+Sharpness        | text: Powers up slicing moves. Not active yet.
+Shed Skin        | every: 6 cure:33 | text: Has a 33% chance to cure a status condition every 6 seconds.
+Sheer Force      | text: Moves with extra effects do more damage but lose the effects. Not active yet.
+Shell Armor      | text: Blocks critical hits. Not active yet.
+Shield Dust      | shield-dust: yes | text: The extra effects of moves that hit it never happen.
+Simple           | stages: 2 | text: Every stat change it gets is doubled.
+Slow Start       | text: Attack and Speed are halved for a while. Not active yet.
+Sniper           | text: Critical hits do more damage. Not active yet.
+Solid Rock       | incoming: super 75% | text: Super effective moves do 25% less damage to it.
+Soundproof       | text: Immune to sound moves. Not active yet.
+Stall            | text: Moves last. Not active yet.
+Stance Change    | text: Changes form when it attacks or defends. Not active yet.
+Steadfast        | text: Speed rises when it flinches. Not active yet.
+Stench           | text: May make opponents flinch. Not active yet.
+Sticky Hold      | text: Its item cannot be taken. Not active yet.
+Strong Jaw       | text: Powers up biting moves. Not active yet.
+Suction Cups     | text: Cannot be forced to switch. Not active yet.
+Super Luck       | text: Raises critical hit rate. Not active yet.
+Swarm            | low-hp: Bug 150% | text: Its Bug moves do 50% more damage when it is at a third of its HP or less.
+Sweet Veil       | status-immune: sleep | text: Cannot fall asleep.
+Symbiosis        | text: Passes its item to an ally. Not active yet.
+Synchronize      | text: Passes a burn, poison or paralysis back to whoever caused it. Not active yet.
+Tangled Feet     | text: Evades more when confused. Not active yet.
+Telepathy        | text: Avoids damage from allies. Not active yet.
+Teravolt         | text: Its moves ignore the target's ability. Not active yet.
+Tinted Lens      | tinted: yes | text: Its not very effective moves do double damage.
+Torrent          | low-hp: Water 150% | text: Its Water moves do 50% more damage when it is at a third of its HP or less.
+Tough Claws      | contact-power: 130% | text: Its moves that make contact do 30% more damage.
+Toxic Boost      | text: Its physical moves do more damage while poisoned. Not active yet.
+Trace            | text: Copies the opponent's ability. Not active yet.
+Truant           | text: Can only act every other turn. Not active yet.
+Turboblaze       | text: Its moves ignore the target's ability. Not active yet.
+Unaware          | text: Ignores the opponent's stat changes. Not active yet.
+Unburden         | text: Speed rises after its held item is used. Not active yet.
+Unnerve          | text: Opponents cannot eat berries. Not active yet.
+Victory Star     | accuracy: * 110% | text: Its moves are 10% more accurate.
+Weak Armor       | text: Physical hits lower Defense and raise Speed. Not active yet.
+White Smoke      | drop-immune: all | text: Other mascots cannot lower its stats.
+Wind Rider       | text: Raises Attack when hit by wind. Not active yet.
+Wonder Guard     | wonder: yes | text: Only super effective moves can damage it.
+Wonder Skin      | text: Status moves are less likely to hit it. Not active yet.
+Zen Mode         | text: Changes form at low HP. Not active yet.
+Poison Touch     | text: Its moves that make contact may poison the target. Not active yet.

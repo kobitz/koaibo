@@ -163,6 +163,27 @@ public final class BattleMath
             * BattleData.abilities().fieldPower(attacker.ability(), BattleField.SHARED.keys(now), move.type(), move.special())));
     }
 
+    /**
+     * Ability scales that need more than the stats: the holder's HP (Blaze at a third), full HP (Multiscale) and how the
+     * move fares against the defender's types (Solid Rock, Tinted Lens, Wonder Guard). 0 means the move does nothing.
+     */
+    static double abilityScale(Stats attacker, Stats defender, Move move, double attackerHp, double defenderHp)
+    {
+        if (move.flat()) return 1;
+        var book = BattleData.abilities();
+        double effect = effectiveness(move.type(), defender.type());
+        if (!defender.secondaryType().isEmpty()) effect *= effectiveness(move.type(), defender.secondaryType());
+        if (book.wonderGuard(defender.ability()) && effect <= 1) return 0;
+        double scale = book.typeBoost(attacker.ability(), move.type(), attackerHp <= 1.0 / 3)
+            * book.categoryPower(attacker.ability(), move.special())
+            * book.incoming(defender.ability(), move.special(), effect > 1);
+        if (move.makesContact()) scale *= book.contactPower(attacker.ability());
+        if (move.effects().stream().anyMatch(e -> e.kind().equals("recoil"))) scale *= book.recoilPower(attacker.ability());
+        if (effect < 1 && book.tintedLens(attacker.ability())) scale *= 2;
+        if (defenderHp >= 1) scale *= book.fullHpIncoming(defender.ability());
+        return scale;
+    }
+
     /** Whether the defender's ability stops this move from doing damage. */
     static boolean abilityBlocks(Stats defender, Move move)
     {

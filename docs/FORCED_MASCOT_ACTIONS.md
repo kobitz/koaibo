@@ -96,10 +96,10 @@ A pack can expose an existing behavior as a personal move. Add `Like="Shared Mov
 A pack can also choose which of its own behaviors plays when a move of each style is used. The behaviors must exist in the pack (hidden is fine) and should be pure animations, not attacks, because the shared move already deals the damage:
 
 ```xml
-<MoveAnimations Orb="CastPose" Beam="CastPose" Area="CastPose" Contact="SwingPose" Self="CastPose"/>
+<MoveAnimations Orb="CastPose" Beam="CastPose" Area="CastPose" Contact="SwingPose" Self="CastPose" Hurt="OuchPose"/>
 ```
 
-Every attribute is optional. Contact plays after the jump lands; the others play as the move is cast and replace the pack's `CastMove`. Stats do not need to be in the pack XML: use `battleprofile.txt` or `roster.txt` (XML `HP`/`Type` on the root still work for older packs).
+Every attribute is optional. Contact plays after the jump lands; the others play as the move is cast and replace the pack's `CastMove`. `Hurt` plays on this mascot when a move damages it without fainting it (at most once every 1.5 s); with none set it hops away from the attacker like the fireplaces do, and `Hurt="none"` turns that off. Stats do not need to be in the pack XML: use `battleprofile.txt` or `roster.txt` (XML `HP`/`Type` on the root still work for older packs).
 
 A menu cast supplies the clicked aim point to beams and damaging scans. Use `BeamMoveHitEffect="Damage"` for menu casts and `BeamHitEffect="Damage"` for beams that also damage outside the move menu. They share `BeamHitPower`, `BeamHitType`, `BeamHitAccuracy`, and `BeamHitCategory="Special"` for special damage. A `ScanMove` with positive `ScanPower` deals battle damage at the end of the target reaction when it defines the requested behavior. Its terminal `SelfDestruct` resolves the attack. Targets without the reaction take damage on contact. Set `ScanPull` to use actor-authored movement for any target, for example `ScanPull="20:0,2:-10,6:0,8:8,8:16,8:4,17:0"`. Each phase gives its duration in ticks and horizontal speed at scale 1. Positive speeds pull toward the attacker, negative speeds push away, and damage resolves after the final phase. It also accepts `ScanType` and `ScanAccuracy`. Menu scans pursue the clicked mascot. Natural scans use their authored affordance. When both casts deal damage, they use the same damage rules. Lethal natural hits follow the pack's normal death handling.
 

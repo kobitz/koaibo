@@ -73,6 +73,44 @@ public final class AbilityEffectsTest
         assert every != null && every.seconds() == 8 && every.effect().equals(MoveEffect.parse("speed+1").get(0));
         assert book.every("Static") == null && book.sturdy("Sturdy") && !book.sturdy("Static");
 
+        // Every ability in the roster has a description.
+        var named = new java.util.TreeSet<String>();
+        for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("img/moves/conf/roster.txt")))
+        {
+            if (line.startsWith("#")) continue;
+            int at = line.indexOf("; ability ");
+            if (at < 0) continue;
+            String list = line.substring(at + 10);
+            if (list.contains(";")) list = list.substring(0, list.indexOf(';'));
+            for (String ability : list.split(",")) if (!ability.isBlank()) named.add(ability.strip());
+        }
+        for (String ability : named) assert !book.text(ability).isEmpty() : ability + " has no description";
+
+        // Damage scales: Blaze at low HP, Multiscale at full HP, Fur Coat, Solid Rock, Tinted Lens, Wonder Guard, converters.
+        var firePhys = new BattleMath.Move(80, "Fire", 100, false);
+        assert BattleMath.abilityScale(stats("Normal", "Blaze"), stats("Normal", ""), firePhys, .3, 1) == 1.5;
+        assert BattleMath.abilityScale(stats("Normal", "Blaze"), stats("Normal", ""), firePhys, .9, 1) == 1.0;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Normal", "Multiscale"), firePhys, 1, 1) == 0.5;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Normal", "Multiscale"), firePhys, 1, .5) == 1.0;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Normal", "Fur Coat"), firePhys, 1, .5) == 0.5;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Grass", "Solid Rock"), firePhys, 1, .5) == 0.75;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Water", "Tinted Lens"), firePhys, 1, .5) == 1.0;
+        assert BattleMath.abilityScale(stats("Normal", "Tinted Lens"), stats("Water", ""), firePhys, 1, .5) == 2.0;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Normal", "Wonder Guard"), firePhys, 1, 1) == 0;
+        assert BattleMath.abilityScale(stats("Normal", ""), stats("Grass", "Wonder Guard"), firePhys, 1, 1) == 1;
+        var plainMove = new BattleMath.Move(80, "Normal", 100, false);
+        assert book.convert("Pixilate", plainMove).type().equals("Fairy") && book.convert("Pixilate", plainMove).power() == 96;
+        assert book.convert("Pixilate", firePhys) == firePhys && book.convert("", plainMove) == plainMove;
+        assert book.convert("Normalize", firePhys).type().equals("Normal");
+
+        // Stat rules: Contrary and Simple, drop immunity, reactions.
+        assert book.stageScale("Contrary") == -1 && book.stageScale("Simple") == 2 && book.stageScale("") == 1;
+        assert book.dropImmune("Hyper Cutter", "atk") && !book.dropImmune("Hyper Cutter", "def") && book.dropImmune("Clear Body", "speed");
+        assert book.onDrop("Defiant").equals(MoveEffect.parse("atk+2")) && book.onKo("Moxie").equals(MoveEffect.parse("atk+1"));
+        assert book.contactDamage("Rough Skin") == 12 && book.poisonHeal("Poison Heal") == 12 && book.noIndirectDamage("Magic Guard");
+        assert book.accuracy("Compound Eyes", false) == 1.3 && book.accuracy("Hustle", false) == 0.8 && book.accuracy("Hustle", true) == 1.0;
+        assert book.statusDefense("Marvel Scale") == 150 && book.effectChance("Serene Grace") == 2.0 && book.shieldDust("Shield Dust");
+
         // Parser rejects nonsense quietly.
         var odd = AbilityBook.parse("Bad | contact: wobble | absorb-stat: Fire nonsense | every: x atk+1 | technician: high 150%\nGood | halve: Fire | text: ok\n");
         assert odd.find("Bad").contact().isEmpty() && odd.find("Bad").absorbStat().isEmpty() && odd.find("Bad").every() == null;

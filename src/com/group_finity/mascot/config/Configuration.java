@@ -71,7 +71,7 @@ public class Configuration
 
     private final Map<String, String> moveAnimations = new LinkedHashMap<>();
 
-    /** Behavior this pack plays when it casts a move of the style (orb, contact, beam, area, self), or null for none. */
+    /** Behavior this pack plays when it casts a move of the style (orb, contact, beam, area, self), or when it is hurt (hurt), or null for none. */
     public String getMoveAnimation(String style) { return moveAnimations.get(style.toLowerCase(java.util.Locale.ROOT)); }
 
     private final Map<String, String> personalLikes = new LinkedHashMap<>();
@@ -319,7 +319,7 @@ public class Configuration
             }
 
         for (Entry list : configurationNode.selectChildren("MoveAnimations"))
-            for (String style : new String[] { "Orb", "Contact", "Beam", "Area", "Self" })
+            for (String style : new String[] { "Orb", "Contact", "Beam", "Area", "Self", "Hurt" })
             {
                 String behavior = list.getAttribute(style);
                 if (behavior != null && !behavior.isBlank()) moveAnimations.put(style.toLowerCase(java.util.Locale.ROOT), behavior.trim());

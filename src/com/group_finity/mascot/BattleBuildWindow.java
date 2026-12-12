@@ -14,16 +14,93 @@ final class BattleBuildWindow extends JFrame {
     private final JLabel types = new JLabel();
     private final JLabel hp = new JLabel();
     private final JLabel status = new JLabel();
-    private final JLabel stats = new JLabel();
+    private final StatBars stats = new StatBars();
     private final JLabel notice = new JLabel(" ");
     private final JLabel abilityText = new JLabel(" ");
-    private final JLabel moveSummary = new JLabel("Select a move to see its details.");
+    private final JLabel moveSummary = new JLabel(wrap("Select a move to see its details."));
     private final JLabel moveEffects = new JLabel(" ");
     private final JComboBox<String> ability;
     private final JComboBox<String> item = new JComboBox<>();
     private final JLabel itemText = new JLabel(" ");
     private final ArrayList<JComboBox<String>> slots = new ArrayList<>();
     private static final String EMPTY_SLOT = "";
+    /** Width in pixels that descriptions wrap at, so long ability, item and move text flows onto more lines. */
+    private static final int TEXT_WIDTH = 380;
+
+    /** Label text that wraps at {@link #TEXT_WIDTH}. */
+    private static String wrap(String text) {
+        String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return "<html><body style='width:" + TEXT_WIDTH + "px'>" + safe + "</body></html>";
+    }
+
+    /** The six base stats as bars with the value and a total, coloured from weak to strong. */
+    private static final class StatBars extends JComponent {
+        private static final String[] NAMES = { "HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed" };
+        private int[] values = new int[6];
+
+        void show(int... next) {
+            if (java.util.Arrays.equals(values, next)) return;
+            values = next;
+            repaint();
+        }
+
+        static java.awt.Color colorFor(int value) {
+            if (value < 30) return new java.awt.Color(0xF34444);
+            if (value < 60) return new java.awt.Color(0xFF7F0F);
+            if (value < 90) return new java.awt.Color(0xFFDD57);
+            if (value < 120) return new java.awt.Color(0xA0E515);
+            if (value < 150) return new java.awt.Color(0x23CD5E);
+            return new java.awt.Color(0x00C2B8);
+        }
+
+        @Override public java.awt.Dimension getPreferredSize() {
+            int line = getFontMetrics(getFont()).getHeight() + 8;
+            return new java.awt.Dimension(TEXT_WIDTH, line * 7);
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics g0) {
+            var g = (java.awt.Graphics2D) g0.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            var metrics = g.getFontMetrics();
+            int line = metrics.getHeight() + 8;
+            int nameWidth = metrics.stringWidth("Defense") + 6, valueWidth = metrics.stringWidth("9999") + 10;
+            int barLeft = nameWidth + valueWidth, barMax = Math.max(20, getWidth() - barLeft - 4);
+            var text = getForeground();
+            var rule = new java.awt.Color(text.getRed(), text.getGreen(), text.getBlue(), 40);
+            var muted = new java.awt.Color(text.getRed(), text.getGreen(), text.getBlue(), 150);
+            int total = 0;
+            for (int i = 0; i < 6; i++) {
+                int y = i * line, mid = y + line / 2 + metrics.getAscent() / 2 - 2;
+                total += values[i];
+                g.setColor(rule);
+                g.drawLine(0, y, getWidth(), y);
+                g.setColor(muted);
+                g.drawString(NAMES[i], 0, mid);
+                g.setColor(text);
+                String value = Integer.toString(values[i]);
+                g.setFont(getFont().deriveFont(java.awt.Font.BOLD));
+                g.drawString(value, nameWidth + valueWidth - 10 - g.getFontMetrics().stringWidth(value), mid);
+                g.setFont(getFont());
+                int width = Math.max(2, (int) Math.round(barMax * Math.min(values[i], 255) / 255.0));
+                var color = colorFor(values[i]);
+                g.setColor(color);
+                g.fillRoundRect(barLeft, y + 6, width, line - 12, 6, 6);
+                g.setColor(color.darker());
+                g.drawRoundRect(barLeft, y + 6, width, line - 12, 6, 6);
+            }
+            int y = 6 * line, mid = y + line / 2 + metrics.getAscent() / 2 - 2;
+            g.setColor(rule);
+            g.drawLine(0, y, getWidth(), y);
+            g.setColor(muted);
+            g.drawString("Total", 0, mid);
+            g.setColor(text);
+            g.setFont(getFont().deriveFont(java.awt.Font.BOLD));
+            String sum = Integer.toString(total);
+            g.drawString(sum, nameWidth + valueWidth - 10 - g.getFontMetrics().stringWidth(sum), mid);
+            g.dispose();
+        }
+    }
 
     /** One Build window per mascot; opening it again just brings it forward. A taskbar button of its own. */
     static void open(Mascot mascot) {
@@ -50,7 +127,8 @@ final class BattleBuildWindow extends JFrame {
         this.mascot = mascot;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        JPanel summary = new JPanel(new GridLayout(0, 1, 0, 5));
+        JPanel summary = new JPanel();
+        summary.setLayout(new BoxLayout(summary, BoxLayout.Y_AXIS));
         summary.setBorder(BorderFactory.createTitledBorder("Battle profile"));
         summary.add(types);
         summary.add(hp);
@@ -106,10 +184,13 @@ final class BattleBuildWindow extends JFrame {
         var size = choices.getPreferredSize();
         chosen.setPreferredSize(new java.awt.Dimension(size.width + 20, Math.min(size.height + 4, 280)));
         lists.add(chosen);
-        JPanel details = new JPanel(new GridLayout(0, 1, 0, 3));
+        JPanel details = new JPanel();
+        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
         details.setBorder(BorderFactory.createTitledBorder("Move details"));
         details.add(moveSummary);
         details.add(moveEffects);
+        for (JPanel box : new JPanel[] { summary, details })
+            for (java.awt.Component part : box.getComponents()) ((JComponent) part).setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         JPanel loadout = new JPanel(new BorderLayout(0, 10));
         loadout.add(lists, BorderLayout.CENTER);
         loadout.add(details, BorderLayout.SOUTH);
@@ -152,19 +233,19 @@ final class BattleBuildWindow extends JFrame {
     private void showItem() {
         String name = (String) item.getSelectedItem();
         String text = name == null || name.isEmpty() ? "No held item." : BattleData.items().text(name);
-        itemText.setText(text.isEmpty() ? " " : text);
+        itemText.setText(wrap(text.isEmpty() ? " " : text));
     }
 
     private void showAbility() {
         String name = (String) ability.getSelectedItem();
         String text = name == null ? "" : BattleData.abilities().text(name);
-        abilityText.setText(text.isEmpty() ? " " : text);
+        abilityText.setText(wrap(text.isEmpty() ? " " : text));
     }
 
     private void showMove(String move) {
         var info = move == null || move.isEmpty() ? null : mascot.moveInfo(move);
-        moveSummary.setText(info == null ? "Select a move to see its details." : info.summary());
-        moveEffects.setText(info == null ? " " : "Effects  " + info.effectText());
+        moveSummary.setText(wrap(info == null ? "Select a move to see its details." : info.summary()));
+        moveEffects.setText(wrap(info == null ? " " : "Effects  " + info.effectText()));
     }
 
     private void updateReadout() {
@@ -176,9 +257,7 @@ final class BattleBuildWindow extends JFrame {
         types.setText("Type  " + type);
         hp.setText("HP  " + health.remaining() + " / " + health.maximum());
         status.setText("Status  " + (mascot.isFainted() ? "Fainted" : "None"));
-        stats.setText("<html>Attack " + battle.attack()
-            + " &nbsp; Defense " + battle.defense() + "<br>Special Attack " + battle.specialAttack()
-            + " &nbsp; Special Defense " + battle.specialDefense() + " &nbsp; Speed " + battle.speed() + "</html>");
+        stats.show(health.maximum(), battle.attack(), battle.defense(), battle.specialAttack(), battle.specialDefense(), battle.speed());
     }
 
     private void save() {

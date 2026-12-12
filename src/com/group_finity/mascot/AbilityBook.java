@@ -24,7 +24,8 @@ public final class AbilityBook
     public record Ability(String name, Set<String> immune, Map<String, Integer> absorb, boolean preventsRecoil, boolean maxHits, String text,
                           List<MoveEffect> contact, List<MoveEffect> hit, Map<String, MoveEffect> absorbStat, Set<String> absorbBoost,
                           Map<String, Double> resist, Set<String> statusImmune, Every every, boolean sturdy,
-                          int technicianMax, int technicianPercent, double stab, int attackPercent, int gutsPercent, FieldRules field) { }
+                          int technicianMax, int technicianPercent, double stab, int attackPercent, int gutsPercent, FieldRules field,
+                          Map<String, String> extra) { }
 
     /** One power rule: scale the holder's damage by {@code percent} in a field, for these types ({@code special} = special moves only). */
     public record FieldPower(int percent, Set<String> types, boolean special) { }
@@ -70,6 +71,7 @@ public final class AbilityBook
             Map<String, FieldPower> fieldPower = new HashMap<>();
             Set<String> fieldImmune = new HashSet<>(), fieldCure = new HashSet<>();
             double stab = BattleMath.STAB;
+            Map<String, String> extra = new HashMap<>();
             for (int i = 1; i < parts.length; i++)
             {
                 int colon = parts[i].indexOf(':');
@@ -138,14 +140,14 @@ public final class AbilityBook
                             fieldPower.put(FieldBook.keyOf(words[0]), new FieldPower(percentOver(words[1], 100), Set.copyOf(types), special));
                         }
                     }
-                    default -> { }
+                    default -> extra.put(label, value);
                 }
             }
             found.put(name.toLowerCase(Locale.ROOT), new Ability(name, Set.copyOf(immune), Map.copyOf(absorb), preventsRecoil, maxHits, description,
                 List.copyOf(contact), List.copyOf(hit), Map.copyOf(absorbStat), Set.copyOf(absorbBoost), Map.copyOf(resist), Set.copyOf(statusImmune),
                 every, sturdy, techMax, techPercent, stab, attackPercent, gutsPercent,
                 new FieldRules(fieldSet, setSeconds, Map.copyOf(fieldSpeed), Map.copyOf(fieldHeal), Set.copyOf(fieldImmune), Map.copyOf(fieldPower),
-                    Set.copyOf(fieldCure), Map.copyOf(fieldEvasion))));
+                    Set.copyOf(fieldCure), Map.copyOf(fieldEvasion)), Map.copyOf(extra)));
         }
         return new AbilityBook(found);
     }
@@ -346,5 +348,97 @@ public final class AbilityBook
             scale *= rule.percent() / 100.0;
         }
         return scale;
+    }
+
+    // ---- Keys read straight from the line: see the header of abilities.txt ----
+
+    private String extra(String name, String key)
+    {
+        var ability = find(name);
+        return ability == null ? null : ability.extra().get(key);
+    }
+
+    /** The percent in {@code <word> <pct>%} pairs such as {@code Fire 150%} or {@code physical 150%}, for a word (or {@code *}); 100 when absent. */
+    private int pairPercent(String name, String key, String word)
+    {
+        String value = extra(name, key);
+        if (value == null) return 100;
+        for (String pair : value.split(","))
+        {
+            String[] words = pair.strip().split("\\s+");
+            if (words.length == 2 && (words[0].equals("*") || words[0].equalsIgnoreCase(word)))
+                return percentOver(words[1], 100);
+        }
+        return 100;
+    }
+
+    private int plainPercent(String name, String key)
+    {
+        String value = extra(name, key);
+        return value == null ? 100 : percentOver(value, 100);
+    }
+
+    private boolean flag(String name, String key)
+    {
+        String value = extra(name, key);
+        return value != null && value.equalsIgnoreCase("yes");
+    }
+
+    /** Scale on the holder's damage for a move of this type, optionally only at low HP (Blaze) or always (Dark Aura). */
+    public double typeBoost(String name, String moveType, boolean lowHp)
+    {
+        String type = BattleMath.normalizeType(moveType);
+        double scale = pairPercent(name, "boost", type) / 100.0;
+        if (lowHp) scale *= pairPercent(name, "low-hp", type) / 100.0;
+        return scale;
+    }
+
+    /** Scale on the holder's physical or special damage (Hustle, Gorilla Tactics). */
+    public double categoryPower(String name, boolean special) { return pairPercent(name, "power", special ? "special" : "physical") / 100.0; }
+    public double contactPower(String name) { return plainPercent(name, "contact-power") / 100.0; }
+    public double recoilPower(String name) { return plainPercent(name, "recoil-power") / 100.0; }
+    public boolean tintedLens(String name) { return flag(name, "tinted"); }
+    public boolean wonderGuard(String name) { return flag(name, "wonder"); }
+    /** Scale on damage taken from a physical or special move (Fur Coat), or a super effective one ({@code super}). */
+    public double incoming(String name, boolean special, boolean superEffective)
+    {
+        return pairPercent(name, "incoming", special ? "special" : "physical") / 100.0
+            * (superEffective ? pairPercent(name, "incoming", "super") / 100.0 : 1);
+    }
+    public double fullHpIncoming(String name) { return plainPercent(name, "full-hp-incoming") / 100.0; }
+    /** Scale on the holder's accuracy with a physical or special move (Compound Eyes 130%, Hustle). */
+    public double accuracy(String name, boolean special) { return pairPercent(name, "accuracy", special ? "special" : "physical") / 100.0; }
+    public boolean neverMisses(String name) { return flag(name, "no-miss"); }
+    /** Percent Defense while the holder has a status (Marvel Scale). */
+    public int statusDefense(String name) { return plainPercent(name, "status-defense"); }
+    public boolean noIndirectDamage(String name) { return flag(name, "indirect-immune"); }
+    /** Percent of max HP healed in place of poison damage (Poison Heal), 0 for most. */
+    public int poisonHeal(String name) { String v = extra(name, "poison-heal"); return v == null ? 0 : percentOver(v, 0); }
+    public int contactDamage(String name) { String v = extra(name, "contact-damage"); return v == null ? 0 : percentOver(v, 0); }
+    public boolean shieldDust(String name) { return flag(name, "shield-dust"); }
+    /** Scale on the chance of a move's own effects (Serene Grace doubles them). */
+    public double effectChance(String name) { return plainPercent(name, "effect-chance") / 100.0; }
+    /** Stage multiplier: -1 flips every change (Contrary), 2 doubles it (Simple), 1 for most. */
+    public int stageScale(String name) { String v = extra(name, "stages"); try { return v == null ? 1 : Integer.parseInt(v.strip()); } catch (NumberFormatException e) { return 1; } }
+    /** Whether other mascots cannot lower this stat on the holder (Hyper Cutter: atk, Clear Body: all). */
+    public boolean dropImmune(String name, String stat)
+    {
+        String v = extra(name, "drop-immune");
+        if (v == null) return false;
+        for (String word : v.split("[ ,]+")) if (word.equalsIgnoreCase("all") || word.equalsIgnoreCase(stat)) return true;
+        return false;
+    }
+    /** Effects the holder gets when another mascot lowers one of its stats (Defiant), and when its move knocks a target out (Moxie). */
+    public List<MoveEffect> onDrop(String name) { String v = extra(name, "on-drop"); return v == null ? List.of() : MoveEffect.parse(v); }
+    public List<MoveEffect> onKo(String name) { String v = extra(name, "on-ko"); return v == null ? List.of() : MoveEffect.parse(v); }
+
+    /** The move with its type changed by the ability (Pixilate: Normal becomes Fairy, 120% power), or the move itself. */
+    public BattleMath.Move convert(String name, BattleMath.Move move)
+    {
+        String v = extra(name, "convert");
+        if (v == null || move.flat()) return move;
+        String[] words = v.strip().split("\\s+");
+        if (words.length != 3 || !(words[0].equals("*") || words[0].equalsIgnoreCase(move.type())) || words[1].equalsIgnoreCase(move.type())) return move;
+        return new BattleMath.Move(move.power() * percentOver(words[2], 100) / 100, words[1], move.accuracy(), move.special(), move.effects(), move.status());
     }
 }

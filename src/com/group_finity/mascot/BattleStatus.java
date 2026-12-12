@@ -158,7 +158,9 @@ final class BattleStatus
         if (major != Major.NONE && guts > 100) attack = attack * guts / 100.0;
         else attack *= statusScale("atk");
         double speed = base.speed() * stageMultiplier(stage("speed")) * statusScale("speed");
-        return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, base.defense() * stageMultiplier(stage("def")) * statusScale("def")),
+        double defense = base.defense() * stageMultiplier(stage("def")) * statusScale("def");
+        if (major != Major.NONE) defense = defense * BattleData.abilities().statusDefense(base.ability()) / 100.0;
+        return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, defense),
             base.type(), (int) Math.max(1, base.specialAttack() * stageMultiplier(stage("spatk")) * statusScale("spatk")),
             (int) Math.max(1, base.specialDefense() * stageMultiplier(stage("spdef")) * statusScale("spdef")), (int) Math.max(1, speed),
             base.secondaryType(), base.ability(), base.item());

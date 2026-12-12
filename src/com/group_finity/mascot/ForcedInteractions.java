@@ -316,8 +316,13 @@ public final class ForcedInteractions
         if (target.battleStatus().protecting(System.nanoTime())) return Roll.NONE;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         long fieldNow = System.nanoTime();
+        var abilities = BattleData.abilities();
+        String ownAbility = actor.battleOwner().battleStats().ability();
+        move = abilities.convert(ownAbility, move);
         int accuracy = (int) Math.round(move.accuracy() * actor.battleOwner().battleStatus().accuracyMultiplier()
-            * BattleData.abilities().fieldEvasion(target.battleStats().ability(), BattleField.SHARED.keys(fieldNow)));
+            * abilities.accuracy(ownAbility, move.special())
+            * abilities.fieldEvasion(target.battleStats().ability(), BattleField.SHARED.keys(fieldNow)));
+        if (!move.status() && (abilities.neverMisses(ownAbility) || abilities.neverMisses(target.battleStats().ability()))) accuracy = 100;
         if (!BattleMath.hits(accuracy, random.nextDouble())) return Roll.NONE;
         if (move.status()) return new Roll(0, true);
         var defender = target.stagedStats();
@@ -341,7 +346,15 @@ public final class ForcedInteractions
         for (int strike = 0; strike < hits; strike++)
             amount += BattleMath.damage(attacker, defender, move, damage, random.nextDouble());
         if (!move.flat() && actor.battleOwner().battleStatus().boosts(move.type())) amount = (int) Math.max(1, Math.round(amount * 1.5));
+        double scale = BattleMath.abilityScale(attacker, defender, move, hpFraction(actor.battleOwner()), hpFraction(target));
+        if (scale != 1 && amount > 0) amount = scale <= 0 ? 0 : (int) Math.max(1, Math.round(amount * scale));
         return new Roll(amount, amount > 0);
+    }
+
+    private static double hpFraction(Mascot mascot)
+    {
+        var health = mascot.battleHealth();
+        return health.maximum() <= 0 ? 1 : (double) health.remaining() / health.maximum();
     }
 
     private static void land(Mascot actor, Mascot target, BattleMath.Move move, Roll roll, boolean menuCast)
@@ -356,6 +369,8 @@ public final class ForcedInteractions
             damageDealt = health.remaining() - 1;
         applyDamage(recipient, damageDealt, menuCast);
         Mascot caster = actor.battleOwner();
+        if (damageDealt > 0 && recipient == target && recipient.battleHealth().remaining() <= 0 && !caster.isDisposed() && caster != recipient)
+            for (MoveEffect effect : BattleData.abilities().onKo(caster.battleStats().ability())) caster.receiveEffect(effect, 0);
         if ((caster != actor || actor.getOwnerId() < 0) && !caster.isDisposed() && !caster.isFainted())
             applyDamage(caster, BattleMath.recoilDamage(move, caster.battleStats().ability(), damageDealt), menuCast);
         if (!recipient.isSubstituteDoll() && !target.isDisposed() && damageDealt > 0 && move.type().equalsIgnoreCase("Fire"))
@@ -370,6 +385,7 @@ public final class ForcedInteractions
                 applyDamage(caster, Math.max(1, caster.battleHealth().maximum() * theirs.retaliate() / 100), menuCast);
         }
         applyEffects(actor, recipient, move.effects(), true, damageDealt);
+        if (damageDealt > 0 && !recipient.isSubstituteDoll()) recipient.reactToHit(actor);
         if (!recipient.isSubstituteDoll()) recipient.checkItemUse();
         if (damageDealt > 0 && !recipient.isSubstituteDoll()) abilityOnHit(caster, recipient, move);
     }
@@ -379,6 +395,9 @@ public final class ForcedInteractions
     {
         if (holder.isDisposed() || attacker == holder) return;
         var random = java.util.concurrent.ThreadLocalRandom.current();
+        int spikes = move.makesContact() ? BattleData.abilities().contactDamage(holder.battleStats().ability()) : 0;
+        if (spikes > 0 && !attacker.isDisposed() && !attacker.isFainted() && !attacker.isSubstituteDoll())
+            applyDamage(attacker, Math.max(1, attacker.battleHealth().maximum() * spikes / 100), false);
         for (MoveEffect effect : BattleData.abilities().onHit(holder.battleStats().ability(), move.makesContact()))
         {
             if (random.nextDouble() * 100 >= effect.chance()) continue;
@@ -395,7 +414,13 @@ public final class ForcedInteractions
         for (MoveEffect effect : effects)
         {
             if (effect.isDamageRule()) continue;
-            if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
+            if (rollChance && !effect.self() && effect.chance() < 100)
+            {
+                if (BattleData.abilities().shieldDust(target.battleStats().ability())) continue;
+                double lift = BattleData.abilities().effectChance(actor.battleOwner().battleStats().ability());
+                if (random.nextDouble() * 100 >= Math.min(100, effect.chance() * lift)) continue;
+            }
+            else if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
             if (effect.kind().equals("pass") && !effect.self()) { passBaton(actor.battleOwner(), target); continue; }
             Mascot subject = effect.self() ? actor.battleOwner() : target;
             if (subject.isDisposed() || subject.isFainted() || subject.isSubstituteDoll()) continue;
@@ -420,6 +445,17 @@ public final class ForcedInteractions
         else target.takeHit(amount);
     }
 
+    /** Throws the target away from the actor: a hop (big) or a stumble (small). */
+    static void knock(Mascot target, Mascot from, boolean hop) throws CantBeAliveException
+    {
+        int away = Integer.compare(target.getAnchor().x, from.getAnchor().x);
+        if (away == 0) away = from.isLookRight() ? 1 : -1;
+        double scale = Math.max(.5, Math.min(2, target.statScale()));
+        double speed = (hop ? 15 : 8) * scale;
+        double lift = (hop ? -15 : -6) * scale;
+        target.setBehavior(new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift));
+    }
+
     private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,
                                        String behavior, int carryX, int carryY, int damage,
                                        BattleMath.Move move)
@@ -442,15 +478,7 @@ public final class ForcedInteractions
                     if (dx != 0) actor.setLookRight(dx > 0);
                     target.setBehavior(new ForcedMotion(target, actor, action, carryX, carryY, 0, 0, 0));
                 }
-                case Hop, Stumble ->
-                {
-                    int away = Integer.compare(target.getAnchor().x, actor.getAnchor().x);
-                    if (away == 0) away = actor.isLookRight() ? 1 : -1;
-                    double scale = Math.max(.5, Math.min(2, target.statScale()));
-                    double speed = (effect == Effect.Hop ? 15 : 8) * scale;
-                    double lift = (effect == Effect.Hop ? -15 : -6) * scale;
-                    target.setBehavior(new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift));
-                }
+                case Hop, Stumble -> knock(target, actor, effect == Effect.Hop);
             }
             return true;
         }

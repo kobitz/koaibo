@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Build window:** descriptions word-wrap and the base stats are drawn as coloured bars with a total.
+- **Abilities:** all 142 roster abilities that had no description now have one, and about 45 of them work (Blaze/Torrent/Overgrow/Swarm, Multiscale, Fur Coat, Solid Rock, Tinted Lens, Wonder Guard, Hyper Cutter, Clear Body, Defiant, Competitive, Moxie, Contrary, Simple, Compound Eyes, No Guard, Rough Skin, Pixilate and the other converters, Serene Grace, Shield Dust, Magic Guard, Poison Heal and more). The rest say "Not active yet." Keys are listed at the top of abilities.txt.
+- **Hurt animation:** a mascot damaged without fainting plays its pack's `MoveAnimations Hurt` behavior, or hops away from the attacker by default (`Hurt="none"` disables it).
 - **Move animations per style:** `<MoveAnimations Orb= Contact= Beam= Area= Self=/>` in a pack picks the behavior played for each move style (Contact plays after the jump). Casters now approach with their own Run/Walk/Dash facing the target and contact moves jump with the pack's Jumping action.
 - **Baton Pass in rosters; lean battle-profile template:** `make_roster.py` output includes Baton Pass where eligible, Gardevoir is added by hand until generation 3, and new battle profiles no longer carry the per-move comment block.
 - **Move range, leaps and bursts:** moves have a `range=` option (defaults: contact 90 px, orb and area 500). A caster aimed too far away walks along its surface until in range, then casts. Contact moves now make the caster leap at the target, dealing damage to whatever the orb on it touches. Area moves fly to the target and burst into a visible ring of the move's `radius=`.

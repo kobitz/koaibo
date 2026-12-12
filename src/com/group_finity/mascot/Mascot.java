@@ -2359,7 +2359,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         else if (effect.kind().equals("heal")) health.heal(effect.delta());
         else if (effect.kind().equals("drain")) { if (damageDealt > 0) health.healPoints(Math.max(1, damageDealt * effect.delta() / 100)); }
-        else if (effect.isStat()) battleStatus.changeStage(effect.kind(), effect.delta());
+        else if (effect.isStat())
+        {
+            var book = BattleData.abilities();
+            String own = battleStats().ability();
+            int delta = effect.delta() * book.stageScale(own);
+            if (delta < 0 && !effect.self() && book.dropImmune(own, effect.kind())) return;
+            int moved = battleStatus.changeStage(effect.kind(), delta);
+            if (moved < 0 && !effect.self())
+                for (MoveEffect reaction : book.onDrop(own)) if (!reaction.isStat() || reaction.delta() > 0) receiveEffect(reaction, 0);
+        }
         else {
             var stats = battleStats();
             if (!effect.kind().equals("cure") && !effect.kind().equals("protect") && BattleField.SHARED.blocks(effect.kind(), now)) return;
@@ -2405,6 +2414,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (ownerId >= 0) return;
         long now = System.nanoTime();
         int percent = battleStatus.tick(now, java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
+        var ownAbility = battleStats().ability();
+        int mend = percent > 0 && battleStatus.snapshot(now).major().name().equalsIgnoreCase("poison") ? BattleData.abilities().poisonHeal(ownAbility) : 0;
+        if (mend > 0 && !isDisposed() && !isFainted()) health.heal(mend);
+        if (mend > 0 || BattleData.abilities().noIndirectDamage(ownAbility)) percent = 0;
         if (percent > 0 && !isDisposed() && !isFainted() && !isMoveFainted())
             takeMoveHit(Math.max(1, health.snapshot().maximum() * percent / 100));
         if (itemUsedAt != 0 && now - itemUsedAt >= ItemBook.RESTORE_SECONDS * BattleStatus.SECOND) itemUsedAt = 0;
@@ -2436,7 +2449,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 int chip = BattleField.SHARED.chipPercent(stats.type(), stats.secondaryType(), now,
                     key -> BattleData.abilities().fieldImmune(stats.ability(), key)
                         || (heldItem() != null && heldItem().fieldImmune().contains(key)));
-                if (chip > 0) takeMoveHit(Math.max(1, health.snapshot().maximum() * chip / 100));
+                if (chip > 0 && !BattleData.abilities().noIndirectDamage(stats.ability())) takeMoveHit(Math.max(1, health.snapshot().maximum() * chip / 100));
                 int heal = BattleField.SHARED.healPercent(now) + BattleData.abilities().fieldHeal(stats.ability(), keys);
                 if (heal > 0 && !isFainted() && !isDisposed()) health.heal(heal);
                 if (BattleData.abilities().fieldCures(stats.ability(), keys)) receiveEffect(new MoveEffect("cure", 0, 100, true), 0);
@@ -3902,6 +3915,31 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
             log.log(Level.WARNING, "Could not play move animation " + name, failure);
             return false;
+        }
+    }
+
+    private long hurtAt;
+    private static final long HURT_COOLDOWN = 1_500_000_000L;
+
+    /**
+     * Plays the pack's Hurt animation (MoveAnimations Hurt) when a move damages this mascot without fainting it. With none set
+     * it hops away from the attacker; Hurt="none" turns the reaction off. Once per 1.5 s so beams do not restart it every tick.
+     */
+    void reactToHit(Mascot attacker)
+    {
+        if (ownerId >= 0 || isDisposed() || isFainted() || isMoveFainted() || isDragging() || getBehavior() instanceof ForcedMotion) return;
+        long now = System.nanoTime();
+        if (now - hurtAt < HURT_COOLDOWN) return;
+        var config = getConfiguration();
+        String name = config == null ? null : config.getMoveAnimation("hurt");
+        if ("none".equalsIgnoreCase(name)) return;
+        hurtAt = now;
+        script = null;
+        try {
+            if (name != null && config.hasBehavior(name)) setBehavior(config.buildBehavior(name));
+            else if (attacker != null && !attacker.isDisposed()) ForcedInteractions.knock(this, attacker, true);
+        } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
+            log.log(Level.WARNING, "Could not play the hurt animation", failure);
         }
     }
 

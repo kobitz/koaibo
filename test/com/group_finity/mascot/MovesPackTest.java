@@ -92,11 +92,11 @@ public final class MovesPackTest
             + "<Action Name='Slash' Type='Embedded' Class='com.group_finity.mascot.action.Animate' ForceEffect='Damage' ForceTarget='Contact'/>"
             + "<Action Name='Cast' Type='Sequence'><ActionReference Name='Slash'/></Action>"
             + "</ActionList><BehaviorList><Behavior Name='Slash' Frequency='0'/><Behavior Name='Cast' Frequency='0'/></BehaviorList>"
-            + "<PersonalMoves><Move Name='Hunt' Behavior='Cast' Like='X-Scissor'/></PersonalMoves><MoveAnimations Contact='Cast' Beam='Slash'/></Mascot>").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            + "<PersonalMoves><Move Name='Hunt' Behavior='Cast' Like='X-Scissor'/></PersonalMoves><MoveAnimations Contact='Cast' Beam='Slash' Hurt='Cast'/></Mascot>").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         var likeConfig = new com.group_finity.mascot.config.Configuration();
         likeConfig.load(new com.group_finity.mascot.config.Entry(likeProfile.getDocumentElement()), "fixture");
         assert likeConfig.getPersonalLike("Hunt").equals("X-Scissor");
-        assert "Cast".equals(likeConfig.getMoveAnimation("contact")) && "Slash".equals(likeConfig.getMoveAnimation("Beam")) && likeConfig.getMoveAnimation("orb") == null;
+        assert "Cast".equals(likeConfig.getMoveAnimation("contact")) && "Slash".equals(likeConfig.getMoveAnimation("Beam")) && likeConfig.getMoveAnimation("orb") == null && "Cast".equals(likeConfig.getMoveAnimation("hurt"));
         likeConfig.applyPersonalLikes(loadPack("moves"));
         var slash = likeConfig.getActionBuilderFor("Slash").getParams();
         assert slash.get("ForcePower").equals("80") && slash.get("ForceType").equals("Bug") && slash.get("ForceCategory").equals("Physical");
