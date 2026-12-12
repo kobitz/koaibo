@@ -45,17 +45,46 @@ public final class BattleRoster
         }
     }
 
-    private final Map<String, Entry> entries;
+    /** Points a mascot can spend on its stats in the Build window, and the most one stat can take (lines {@code @points} and {@code @max} in roster.txt). */
+    public static final int DEFAULT_POINTS = 63, DEFAULT_MAX_PER_STAT = 31;
 
-    private BattleRoster(Map<String, Entry> entries) { this.entries = entries; }
+    private final Map<String, Entry> entries;
+    private final int points, maxPerStat;
+
+    private BattleRoster(Map<String, Entry> entries) { this(entries, DEFAULT_POINTS, DEFAULT_MAX_PER_STAT); }
+
+    private BattleRoster(Map<String, Entry> entries, int points, int maxPerStat)
+    {
+        this.entries = entries;
+        this.points = points;
+        this.maxPerStat = maxPerStat;
+    }
+
+    /** Stat points each mascot gets to spend. */
+    public int trainingPoints() { return points; }
+
+    /** The most points one stat can take. */
+    public int trainingMax() { return maxPerStat; }
 
     public static BattleRoster parse(String text)
     {
         Map<String, Entry> found = new HashMap<>();
+        int points = DEFAULT_POINTS, maxPerStat = DEFAULT_MAX_PER_STAT;
         for (String line : text.split("\\R"))
         {
             line = line.strip();
             if (line.isEmpty() || line.startsWith("#")) continue;
+            if (line.startsWith("@"))
+            {
+                String[] words = line.substring(1).strip().split("\\s+");
+                try
+                {
+                    if (words.length == 2 && words[0].equalsIgnoreCase("points")) points = Math.max(0, Math.min(1000, Integer.parseInt(words[1])));
+                    if (words.length == 2 && words[0].equalsIgnoreCase("max")) maxPerStat = Math.max(0, Math.min(1000, Integer.parseInt(words[1])));
+                }
+                catch (NumberFormatException ignored) { }
+                continue;
+            }
             int equals = line.indexOf('=');
             if (equals < 0) continue;
             String[] sections = line.substring(equals + 1).split(";");
@@ -96,7 +125,7 @@ public final class BattleRoster
             for (String name : line.substring(0, equals).split(","))
                 if (!key(name).isEmpty()) found.put(key(name), entry);
         }
-        return new BattleRoster(found);
+        return new BattleRoster(found, points, maxPerStat);
     }
 
     public Entry find(String imageSet)

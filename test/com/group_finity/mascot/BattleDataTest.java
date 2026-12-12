@@ -34,6 +34,12 @@ public final class BattleDataTest
         assert roster.find("missing") == null && roster.find(null) == null;
 
         // Less specific names, and stats.
+        var budget = BattleRoster.parse("@points 40\n@max 20\nAlpha = Fire\n");
+        assert budget.trainingPoints() == 40 && budget.trainingMax() == 20 && budget.find("Alpha") != null;
+        assert BattleRoster.parse("Alpha = Fire\n@points many\n").trainingPoints() == BattleRoster.DEFAULT_POINTS;
+        assert BattleData.roster().trainingPoints() == 63 && BattleData.roster().trainingMax() == 31;
+        var trained = new BattleMath.Stats(50, 60, "Fire", 70, 80, 90, "", "").withPoints(1, 2, 3, 4, 5);
+        assert trained.attack() == 51 && trained.defense() == 62 && trained.specialAttack() == 73 && trained.specialDefense() == 84 && trained.speed() == 95;
         var family = BattleRoster.parse("Eevee = Normal ; stats 55/55/50/45/65/55\nEevee_Male_Shiny = Dark\nMew = Psychic\nBad = Fire ; stats 1/2/3\n");
         for (String name : List.of("Eevee_male", "eevee_female", "Eevee_Female_Shiny", "EeveeFemale", "Eevee (Shiny)"))
             assert family.find(name) != null && family.find(name).type().equals("Normal") : name;

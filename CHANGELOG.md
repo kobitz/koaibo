@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Stat points:** each mascot has 63 points to spend in the Build window, at most 31 on one stat. Drag a bar (or use the wheel, or Up/Down and Left/Right) to spend them; Apply keeps them. The budget and limit are the `@points` and `@max` lines at the top of roster.txt. Points are saved per mascot, and with Save data on Apply also writes them to the battle profile's `HPChange`, `AttackChange` and so on, which are now the default points for that mascot instead of a creator-only bonus.
 - **Build window:** descriptions word-wrap and the base stats are drawn as coloured bars with a total.
 - **Abilities:** all 142 roster abilities that had no description now have one, and about 45 of them work (Blaze/Torrent/Overgrow/Swarm, Multiscale, Fur Coat, Solid Rock, Tinted Lens, Wonder Guard, Hyper Cutter, Clear Body, Defiant, Competitive, Moxie, Contrary, Simple, Compound Eyes, No Guard, Rough Skin, Pixilate and the other converters, Serene Grace, Shield Dust, Magic Guard, Poison Heal and more). The rest say "Not active yet." Keys are listed at the top of abilities.txt.
 - **Hurt animation:** a mascot damaged without fainting plays its pack's `MoveAnimations Hurt` behavior, or hops away from the attacker by default (`Hurt="none"` disables it).

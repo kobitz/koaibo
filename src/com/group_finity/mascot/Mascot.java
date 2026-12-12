@@ -624,7 +624,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             persistentInstanceId=saved.id();
             restoreTransformOrigin(saved.get("transformOrigin"));
             String slots = saved.get("battleMoves");
-            if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)));
+            if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)),
+                savedPoints(saved.get("battlePoints")));
         }
         refreshScaleRenderMode( );
 
@@ -2153,6 +2154,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return disposed;
     }
 
+    private static java.util.List<Integer> savedPoints(String text)
+    {
+        if (text == null) return null;
+        try
+        {
+            var points = new java.util.ArrayList<Integer>();
+            for (String part : text.split(",")) points.add(Integer.parseInt(part.strip()));
+            return points;
+        }
+        catch (NumberFormatException invalid) { return null; }
+    }
+
     private static int configuredHitPoints(String imageSet)
     {
         final var config = Main.getInstance().getConfiguration(imageSet);
@@ -2271,7 +2284,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (!build.ability().isEmpty() && !stats.ability().equals(build.ability()) && config.getBattleAbilities().contains(build.ability()))
             stats = stats.withAbility(build.ability());
         var item = heldItem();
-        return item == null ? stats : stats.holding(item.name(), item.stat());
+        stats = item == null ? stats : stats.holding(item.name(), item.stat());
+        var points = build().points();
+        return stats.withPoints(points.get(1), points.get(2), points.get(3), points.get(4), points.get(5));
+    }
+
+    /** Stat points spent in this mascot's build: HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. */
+    java.util.List<Integer> battlePoints() { return build().points(); }
+
+    /** Maximum HP from the pack's base plus the build's HP points. */
+    private int maximumHitPoints()
+    {
+        var config = getConfiguration();
+        return config == null ? BattleMath.DEFAULT_HP : Math.max(1, config.getBaseHitPoints() + build().points().get(0));
     }
 
     /** Nano time the held item was used up, 0 while it is in hand. It returns {@link ItemBook#RESTORE_SECONDS} seconds later. */
@@ -3459,6 +3484,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             settings.put("battleAbility", build.ability());
             settings.put("battleItem", build.item());
             settings.put("battleMoves", String.join("\n", build.slots()));
+            settings.put("battlePoints", build.points().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         }
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
@@ -3574,7 +3600,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         Main.getInstance( ).updateConfigFile( );
     }
 
-    private record BattleBuild(String ability, String item, java.util.List<String> slots) {}
+    private record BattleBuild(String ability, String item, java.util.List<String> slots, java.util.List<Integer> points) {}
     private volatile BattleBuild battleBuild;
 
     /** {@code MaxMoves} in settings.properties: how many moves a mascot can have equipped. */
@@ -3606,7 +3632,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             var held = BattleData.items().find(item);
             var starting = profile.list("Moves");
             if ((starting == null || starting.isEmpty()) && listed != null && !listed.build().isEmpty()) starting = listed.build();
-            defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), starting);
+            var config = getConfiguration();
+            defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), starting,
+                config == null ? java.util.Collections.nCopies(6, 0) : config.getTrainingDefaults());
             defaultProfile = profile;
             defaultSet = imageSet;
         }
@@ -3636,18 +3664,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         text.append("# Battle profile of ").append(imageSet).append(": its species data and default build.\n")
             .append("# A line starting with # is off and shows the value in use when this file was written.\n")
             .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Restart to apply edits.\n")
-            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem and Moves.\n")
+            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem, Moves and the stat points.\n")
             .append("# Delete this file to have it written again.\n\n# --- Species data ---\n");
         line(text, "Type", stats.type());
         line(text, "SecondType", stats.secondaryType());
         line(text, "Abilities", String.join(", ", abilities));
-        line(text, "HP", config.getHitPoints());
+        line(text, "HP", config.getBaseHitPoints());
         line(text, "Attack", stats.attack());
         line(text, "Defense", stats.defense());
         line(text, "SpecialAttack", stats.specialAttack());
         line(text, "SpecialDefense", stats.specialDefense());
         line(text, "Speed", stats.speed());
-        text.append("\n# --- Stat changes, added to the stats above ---\n");
+        text.append("\n# --- Stat points added to the stats above (the Build window spends these; the roster sets the budget) ---\n");
         for (String stat : new String[] { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" })
             line(text, stat + "Change", 0);
         text.append("\n# --- Default build ---\n");
@@ -3687,6 +3715,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (!build.ability().isEmpty()) changes.put("Ability", build.ability());
         changes.put("HeldItem", build.item());
         changes.put("Moves", String.join(", ", build.slots()));
+        String[] stats = { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" };
+        for (int i = 0; i < stats.length; i++) changes.put(stats[i] + "Change", Integer.toString(build.points().get(i)));
         BattleProfile.write(imageSet, BattleProfile.update(text, changes));
     }
     private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
@@ -3734,7 +3764,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return build().item();
     }
 
-    void setBattleBuild(String ability, String item, java.util.List<String> choices)
+    void setBattleBuild(String ability, String item, java.util.List<String> choices, java.util.List<Integer> spent)
     {
         var available = availableMoves();
         var unique = new java.util.HashSet<String>();
@@ -3745,7 +3775,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         String held = item != null && BattleData.items().find(item) != null ? BattleData.items().find(item).name() : "";
         if (!held.equals(battleItemName())) { itemUsedAt = 0; regenAt = 0; }
-        battleBuild = new BattleBuild(ability != null && battleAbilities().contains(ability) ? ability : "", held, java.util.List.copyOf(slots));
+        var points = checkedPoints(spent);
+        battleBuild = new BattleBuild(ability != null && battleAbilities().contains(ability) ? ability : "", held, java.util.List.copyOf(slots), points);
+        health.setMaximumKeepingAlive(maximumHitPoints());
+    }
+
+    /**
+     * The points to keep: six whole numbers within the per-stat limit and the total budget (the roster's {@code @max} and
+     * {@code @points}). Points that match what the build already has are kept as they are, so a creator's larger default survives.
+     */
+    private java.util.List<Integer> checkedPoints(java.util.List<Integer> spent)
+    {
+        var current = build().points();
+        if (spent == null || spent.size() != 6) return current;
+        if (spent.equals(current)) return current;
+        var roster = BattleData.roster();
+        int left = roster.trainingPoints();
+        var kept = new java.util.ArrayList<Integer>();
+        for (int wanted : spent)
+        {
+            int value = Math.max(0, Math.min(Math.min(roster.trainingMax(), left), wanted));
+            kept.add(value);
+            left -= value;
+        }
+        return java.util.List.copyOf(kept);
     }
 
     MascotHealth.Snapshot battleHealth() { return health.snapshot(); }

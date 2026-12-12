@@ -14,7 +14,8 @@ final class BattleBuildWindow extends JFrame {
     private final JLabel types = new JLabel();
     private final JLabel hp = new JLabel();
     private final JLabel status = new JLabel();
-    private final StatBars stats = new StatBars(types);
+    private final JLabel pointsLeft = new JLabel(" ");
+    private final StatBars stats;
     private final JLabel notice = new JLabel(" ");
     private final JLabel abilityText = new JLabel(" ");
     private final JLabel moveSummary = new JLabel(wrap("Select a move to see its details."));
@@ -33,19 +34,101 @@ final class BattleBuildWindow extends JFrame {
         return "<html><body style='width:" + TEXT_WIDTH + "px'>" + safe + "</body></html>";
     }
 
-    /** The six base stats as bars with the value and a total, coloured from weak to strong. */
+    /**
+     * The six stats as bars with the value and a total. Drag on a bar (or use the mouse wheel, or Up/Down to pick a row and
+     * Left/Right to change it) to spend stat points: the lighter end of the bar is what the points add.
+     */
     private static final class StatBars extends JComponent {
         private static final String[] NAMES = { "HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed" };
-        private int[] values = new int[6];
+        private static final int SCALE = 255;
+        private int[] live = new int[6], applied = new int[6], pending = new int[6];
+        private boolean started;
+        private int selected;
+        private final int budget, limit;
+        private final Runnable changed;
         /** A label the theme has coloured: the bars take its text colour so they follow the configured theme. */
         private final JLabel colorSource;
 
-        StatBars(JLabel colorSource) { this.colorSource = colorSource; }
+        StatBars(JLabel colorSource, int budget, int limit, Runnable changed) {
+            this.colorSource = colorSource;
+            this.budget = budget;
+            this.limit = limit;
+            this.changed = changed;
+            setFocusable(true);
+            var mouse = new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { requestFocusInWindow(); drag(e); }
+                @Override public void mouseDragged(java.awt.event.MouseEvent e) { drag(e); }
+                @Override public void mouseWheelMoved(java.awt.event.MouseWheelEvent e) {
+                    int row = rowAt(e.getY());
+                    if (row >= 0) { selected = row; set(row, pending[row] - e.getWheelRotation()); }
+                }
+            };
+            addMouseListener(mouse);
+            addMouseMotionListener(mouse);
+            addMouseWheelListener(mouse);
+            addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override public void focusGained(java.awt.event.FocusEvent e) { repaint(); }
+                @Override public void focusLost(java.awt.event.FocusEvent e) { repaint(); }
+            });
+            var keys = getInputMap(WHEN_FOCUSED);
+            var actions = getActionMap();
+            bind(keys, actions, "UP", "up", () -> { selected = Math.max(0, selected - 1); repaint(); });
+            bind(keys, actions, "DOWN", "down", () -> { selected = Math.min(5, selected + 1); repaint(); });
+            bind(keys, actions, "LEFT", "less", () -> set(selected, pending[selected] - 1));
+            bind(keys, actions, "RIGHT", "more", () -> set(selected, pending[selected] + 1));
+            bind(keys, actions, "shift LEFT", "less5", () -> set(selected, pending[selected] - 5));
+            bind(keys, actions, "shift RIGHT", "more5", () -> set(selected, pending[selected] + 5));
+        }
 
-        void show(int... next) {
-            if (java.util.Arrays.equals(values, next)) return;
-            values = next;
+        private static void bind(InputMap keys, ActionMap actions, String key, String name, Runnable run) {
+            keys.put(KeyStroke.getKeyStroke(key), name);
+            actions.put(name, new AbstractAction() { @Override public void actionPerformed(java.awt.event.ActionEvent e) { run.run(); } });
+        }
+
+        /** The stats now in effect (with the points already applied) and those applied points. Pending points start equal to them. */
+        void show(int[] effective, int[] spent) {
+            if (!started) { pending = spent.clone(); started = true; }
+            if (java.util.Arrays.equals(live, effective) && java.util.Arrays.equals(applied, spent)) return;
+            live = effective.clone();
+            applied = spent.clone();
             repaint();
+        }
+
+        java.util.List<Integer> points() { return java.util.Arrays.stream(pending).boxed().toList(); }
+
+        int left() { return budget - java.util.Arrays.stream(pending).sum(); }
+
+        int budget() { return budget; }
+
+        int limit() { return limit; }
+
+        private int base(int row) { return Math.max(1, live[row] - applied[row]); }
+
+        private void set(int row, int wanted) {
+            int room = left() + pending[row];
+            int next = Math.max(0, Math.min(Math.min(limit, room), wanted));
+            if (next == pending[row]) return;
+            pending[row] = next;
+            repaint();
+            changed.run();
+        }
+
+        private int line() { return getFontMetrics(getFont()).getHeight() + 8; }
+
+        private int rowAt(int y) { int row = y / line(); return row >= 0 && row < 6 ? row : -1; }
+
+        private int barLeft() {
+            var metrics = getFontMetrics(getFont());
+            return metrics.stringWidth("Defense") + 6 + metrics.stringWidth("9999") + 10;
+        }
+
+        private void drag(java.awt.event.MouseEvent e) {
+            int row = rowAt(e.getY());
+            if (row < 0) return;
+            selected = row;
+            int barMax = Math.max(20, getWidth() - barLeft() - 4);
+            int total = (int) Math.round((e.getX() - barLeft()) * (double) SCALE / barMax);
+            set(row, total - base(row));
         }
 
         static java.awt.Color colorFor(int value) {
@@ -58,8 +141,7 @@ final class BattleBuildWindow extends JFrame {
         }
 
         @Override public java.awt.Dimension getPreferredSize() {
-            int line = getFontMetrics(getFont()).getHeight() + 8;
-            return new java.awt.Dimension(TEXT_WIDTH, line * 7);
+            return new java.awt.Dimension(TEXT_WIDTH, line() * 7);
         }
 
         @Override protected void paintComponent(java.awt.Graphics g0) {
@@ -67,7 +149,7 @@ final class BattleBuildWindow extends JFrame {
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             var metrics = g.getFontMetrics();
-            int line = metrics.getHeight() + 8;
+            int line = line();
             int nameWidth = metrics.stringWidth("Defense") + 6, valueWidth = metrics.stringWidth("9999") + 10;
             int barLeft = nameWidth + valueWidth, barMax = Math.max(20, getWidth() - barLeft - 4);
             var text = colorSource.getForeground();
@@ -76,22 +158,35 @@ final class BattleBuildWindow extends JFrame {
             int total = 0;
             for (int i = 0; i < 6; i++) {
                 int y = i * line, mid = y + line / 2 + metrics.getAscent() / 2 - 2;
-                total += values[i];
+                int value = base(i) + pending[i];
+                total += value;
                 g.setColor(rule);
                 g.drawLine(0, y, getWidth(), y);
-                g.setColor(muted);
+                g.setColor(i == selected && isFocusOwner() ? text : muted);
                 g.drawString(NAMES[i], 0, mid);
                 g.setColor(text);
-                String value = Integer.toString(values[i]);
                 g.setFont(getFont().deriveFont(java.awt.Font.BOLD));
-                g.drawString(value, nameWidth + valueWidth - 10 - g.getFontMetrics().stringWidth(value), mid);
+                String shown = Integer.toString(value);
+                g.drawString(shown, nameWidth + valueWidth - 10 - g.getFontMetrics().stringWidth(shown), mid);
                 g.setFont(getFont());
-                int width = Math.max(2, (int) Math.round(barMax * Math.min(values[i], 255) / 255.0));
-                var color = colorFor(values[i]);
+                var color = colorFor(value);
+                int baseWidth = Math.max(2, (int) Math.round(barMax * Math.min(base(i), SCALE) / (double) SCALE));
+                int fullWidth = Math.max(2, (int) Math.round(barMax * Math.min(value, SCALE) / (double) SCALE));
                 g.setColor(color);
-                g.fillRoundRect(barLeft, y + 6, width, line - 12, 6, 6);
+                g.fillRoundRect(barLeft, y + 6, fullWidth, line - 12, 6, 6);
+                if (pending[i] > 0) {
+                    // The points' share of the bar is lighter, with a divider where the base ends.
+                    g.setColor(new java.awt.Color(255, 255, 255, 110));
+                    g.fillRoundRect(barLeft + baseWidth, y + 6, fullWidth - baseWidth, line - 12, 6, 6);
+                    g.setColor(color.darker());
+                    g.drawLine(barLeft + baseWidth, y + 6, barLeft + baseWidth, y + line - 7);
+                }
                 g.setColor(color.darker());
-                g.drawRoundRect(barLeft, y + 6, width, line - 12, 6, 6);
+                g.drawRoundRect(barLeft, y + 6, fullWidth, line - 12, 6, 6);
+                if (pending[i] > 0) {
+                    g.setColor(muted);
+                    g.drawString("+" + pending[i], barLeft + fullWidth + 6, mid);
+                }
             }
             int y = 6 * line, mid = y + line / 2 + metrics.getAscent() / 2 - 2;
             g.setColor(rule);
@@ -129,6 +224,8 @@ final class BattleBuildWindow extends JFrame {
         super(mascot.getImageSet() + " — Build");
         setIconImages(WindowSupport.icons());
         this.mascot = mascot;
+        var roster = BattleData.roster();
+        stats = new StatBars(types, roster.trainingPoints(), roster.trainingMax(), this::updatePoints);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JPanel summary = new JPanel();
@@ -137,6 +234,7 @@ final class BattleBuildWindow extends JFrame {
         summary.add(types);
         summary.add(hp);
         summary.add(status);
+        summary.add(pointsLeft);
         summary.add(stats);
 
         var abilities = mascot.battleAbilities();
@@ -261,7 +359,15 @@ final class BattleBuildWindow extends JFrame {
         types.setText("Type  " + type);
         hp.setText("HP  " + health.remaining() + " / " + health.maximum());
         status.setText("Status  " + (mascot.isFainted() ? "Fainted" : "None"));
-        stats.show(health.maximum(), battle.attack(), battle.defense(), battle.specialAttack(), battle.specialDefense(), battle.speed());
+        stats.show(new int[] { health.maximum(), battle.attack(), battle.defense(), battle.specialAttack(), battle.specialDefense(), battle.speed() },
+            mascot.battlePoints().stream().mapToInt(Integer::intValue).toArray());
+        updatePoints();
+    }
+
+    private void updatePoints() {
+        pointsLeft.setText(wrap("Stat points left: " + stats.left() + " / " + stats.budget() + "  (up to " + stats.limit()
+            + " in one stat; drag a bar, or use the wheel or arrow keys)"));
+        if (stats.left() < 0) notice.setText("Over the point budget.");
     }
 
     private void save() {
@@ -273,7 +379,7 @@ final class BattleBuildWindow extends JFrame {
                 return;
             }
         }
-        mascot.setBattleBuild((String) ability.getSelectedItem(), (String) item.getSelectedItem(), selected);
+        mascot.setBattleBuild((String) ability.getSelectedItem(), (String) item.getSelectedItem(), selected, stats.points());
         mascot.saveBattleProfile();
         Main.getInstance().updateConfigFile();
         notice.setText("Saved");

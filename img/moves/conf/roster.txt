@@ -5,6 +5,9 @@
 # A name also covers every image set that starts with it and goes on after a separator or capital letter, so Eevee covers
 # Eevee_Male_Shiny and EeveeFemale. A longer, more specific line wins. stats are base stats from the Pokedex; a mascot with
 # no HP in its pack, profile or here has 1 HP.
+# Stat points: @points <n> is what each mascot can spend on its stats in the Build window, @max <n> the most one stat can take.
+@points 63
+@max 31
 # Names ignore case, spaces and punctuation. A pack's own Type, SecondaryType and Ability in its actions.xml
 # take priority over this file. A mascot listed nowhere gets a type guessed from the colour of its shime1.png.
 Paimon                 = Fairy / Flying

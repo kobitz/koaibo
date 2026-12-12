@@ -73,6 +73,11 @@ public final class MascotHealthTest
         assert restored.snapshot().damage() == 2;
         assert restored.snapshot().remaining() == 2;
         assert restored.setMaximum(2);
+        var spent = new MascotHealth(10, "8");
+        spent.setMaximumKeepingAlive(4);
+        assert spent.snapshot().maximum() == 4 && spent.snapshot().remaining() == 1 : "lowering HP points never faints";
+        spent.setMaximumKeepingAlive(20);
+        assert spent.snapshot().remaining() == 17;
         assert new MascotHealth(3, "bad").snapshot().remaining() == 3;
         assert new MascotHealth(2, "4").snapshot().remaining() == 1;
     }

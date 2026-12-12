@@ -39,6 +39,13 @@ public final class BattleMath
             this(attack, defense, type, attack, defense, DEFAULT_STAT, "", "");
         }
 
+        /** These stats with Build-window points added to Attack, Defense, Special Attack, Special Defense and Speed (HP is the health maximum). */
+        Stats withPoints(int plusAttack, int plusDefense, int plusSpecialAttack, int plusSpecialDefense, int plusSpeed)
+        {
+            return new Stats(attack + plusAttack, defense + plusDefense, type, specialAttack + plusSpecialAttack,
+                specialDefense + plusSpecialDefense, speed + plusSpeed, secondaryType, ability, item);
+        }
+
         Stats withAbility(String selected)
         {
             return new Stats(attack, defense, type, specialAttack, specialDefense, speed, secondaryType, selected, item);

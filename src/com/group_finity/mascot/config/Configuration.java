@@ -142,10 +142,27 @@ public class Configuration
     }
     private String spriteSet = "";
 
-    public int getHitPoints()
+    /** Maximum HP before any stat points, from the profile, the pack or the roster. */
+    public int getBaseHitPoints()
     {
         var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
-        return Math.max(1, profile.number("HP", base("HP", hitPoints)) + profile.number("HPChange", 0));
+        return Math.max(1, profile.number("HP", base("HP", hitPoints)));
+    }
+
+    /** Maximum HP with the profile's default stat points. */
+    public int getHitPoints()
+    {
+        return Math.max(1, getBaseHitPoints() + getTrainingDefaults().get(0));
+    }
+
+    /** The profile's default stat points (its HPChange, AttackChange and so on): HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. */
+    public List<Integer> getTrainingDefaults()
+    {
+        var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
+        var points = new ArrayList<Integer>();
+        for (String stat : new String[] { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" })
+            points.add(profile.number(stat + "Change", 0));
+        return List.copyOf(points);
     }
 
     /** A stat before the profile: the pack's own value, else the roster's, else the default. */
@@ -205,7 +222,7 @@ public class Configuration
 
     private static int changed(com.group_finity.mascot.BattleProfile profile, String stat, int base)
     {
-        return profile.number(stat, base) + profile.number(stat + "Change", 0);
+        return profile.number(stat, base);
     }
 
     private static void addBattleName(java.util.Set<String> names, Entry entry)

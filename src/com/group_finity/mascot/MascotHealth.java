@@ -52,6 +52,13 @@ final class MascotHealth
         return damage >= maximum;
     }
 
+    /** Changes the maximum without ever fainting the mascot: damage stays below it. */
+    synchronized void setMaximumKeepingAlive(int maximum)
+    {
+        this.maximum = Math.max(1, maximum);
+        damage = Math.min(damage, this.maximum - 1);
+    }
+
     synchronized void restoreFull() { damage = 0; }
 
     synchronized Snapshot snapshot() { return new Snapshot(maximum, damage); }
