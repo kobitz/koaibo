@@ -14,7 +14,7 @@ final class BattleBuildWindow extends JFrame {
     private final JLabel types = new JLabel();
     private final JLabel hp = new JLabel();
     private final JLabel status = new JLabel();
-    private final StatBars stats = new StatBars();
+    private final StatBars stats = new StatBars(types);
     private final JLabel notice = new JLabel(" ");
     private final JLabel abilityText = new JLabel(" ");
     private final JLabel moveSummary = new JLabel(wrap("Select a move to see its details."));
@@ -37,6 +37,10 @@ final class BattleBuildWindow extends JFrame {
     private static final class StatBars extends JComponent {
         private static final String[] NAMES = { "HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed" };
         private int[] values = new int[6];
+        /** A label the theme has coloured: the bars take its text colour so they follow the configured theme. */
+        private final JLabel colorSource;
+
+        StatBars(JLabel colorSource) { this.colorSource = colorSource; }
 
         void show(int... next) {
             if (java.util.Arrays.equals(values, next)) return;
@@ -66,7 +70,7 @@ final class BattleBuildWindow extends JFrame {
             int line = metrics.getHeight() + 8;
             int nameWidth = metrics.stringWidth("Defense") + 6, valueWidth = metrics.stringWidth("9999") + 10;
             int barLeft = nameWidth + valueWidth, barMax = Math.max(20, getWidth() - barLeft - 4);
-            var text = getForeground();
+            var text = colorSource.getForeground();
             var rule = new java.awt.Color(text.getRed(), text.getGreen(), text.getBlue(), 40);
             var muted = new java.awt.Color(text.getRed(), text.getGreen(), text.getBlue(), 150);
             int total = 0;
