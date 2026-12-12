@@ -396,12 +396,21 @@ public final class ForcedInteractions
         {
             if (effect.isDamageRule()) continue;
             if (rollChance && random.nextDouble() * 100 >= effect.chance()) continue;
+            if (effect.kind().equals("pass") && !effect.self()) { passBaton(actor.battleOwner(), target); continue; }
             Mascot subject = effect.self() ? actor.battleOwner() : target;
             if (subject.isDisposed() || subject.isFainted() || subject.isSubstituteDoll()) continue;
             if (effect.kind().equals("heal"))
                 effect = new MoveEffect("heal", BattleField.SHARED.healFor(effects, effect.delta(), System.nanoTime()), effect.chance(), effect.self());
             subject.receiveEffect(effect, damageDealt);
         }
+    }
+
+    /** Baton Pass: the thrower gives up its stat stages and confusion, the target receives them. */
+    static void passBaton(Mascot from, Mascot to)
+    {
+        if (from == to || from.isDisposed() || to.isDisposed() || to.isFainted() || to.isSubstituteDoll()) return;
+        long now = System.nanoTime();
+        to.battleStatus().receiveBaton(from.battleStatus().takeBaton(now), now);
     }
 
     private static void applyDamage(Mascot target, int amount, boolean menuCast)

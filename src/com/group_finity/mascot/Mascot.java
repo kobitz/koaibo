@@ -3749,7 +3749,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var config = getConfiguration();
         if (config == null || move == null || move.isBlank()) return null;
         String personal = config.getPersonalMoveBehavior(move);
-        if (personal != null) return MoveInfo.from(move, config.getMoveParams(personal));
+        if (personal != null) {
+            var shared = Main.getInstance().getConfiguration("moves");
+            config.applyPersonalLikes(shared);
+            String like = config.getPersonalLike(move);
+            if (like != null && shared != null && shared.hasBehavior(like)) {
+                var base = MoveInfo.from(like, shared.getMoveParams(like));
+                return new MoveInfo(move, base.type(), base.category(), base.power(), base.accuracy(), base.effects());
+            }
+            return MoveInfo.from(move, config.getMoveParams(personal));
+        }
         var shared = Main.getInstance().getConfiguration("moves");
         return shared != null && shared.hasBehavior(move) ? MoveInfo.from(move, shared.getMoveParams(move)) : null;
     }
@@ -3811,6 +3820,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (!isSelfMove(move.name())) setLookRight(move.target().x >= getAnchor().x);
             String personal = config.getPersonalMoveBehavior(move.name());
             if (personal != null) {
+                config.applyPersonalLikes(moves);
                 beginMenuMove(config.buildBehavior(personal), move.target());
                 return;
             }

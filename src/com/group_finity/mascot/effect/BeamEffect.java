@@ -8,16 +8,20 @@ public final class BeamEffect {
     private BeamEffect() { }
     public static final int CHARGE_TICKS = 26, END_TICKS = 43, TOTAL_TICKS = 48;
 
-    public record Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor, BeamProfile profile) {
+    public record Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor, BeamProfile profile, String style) {
+        public Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor, BeamProfile profile) {
+            this(x, y, tx, ty, scale, tick, visorColor, profile, "");
+        }
         // Preserve the original Zoltraak API and appearance.
         public Frame(double x, double y, double tx, double ty, double scale, int tick) {
-            this(x, y, tx, ty, scale, tick, null, BeamProfile.DEFAULT);
+            this(x, y, tx, ty, scale, tick, null, BeamProfile.DEFAULT, "");
         }
         public Frame(double x, double y, double tx, double ty, double scale, int tick, Color visorColor) {
-            this(x,y,tx,ty,scale,tick,visorColor,BeamProfile.DEFAULT);
+            this(x,y,tx,ty,scale,tick,visorColor,BeamProfile.DEFAULT,"");
         }
         public Frame {
             if(profile==null) profile=BeamProfile.DEFAULT;
+            if(style==null) style="";
             if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(tx) || !Double.isFinite(ty)
                     || !Double.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("Invalid beam geometry");
         }
@@ -124,6 +128,10 @@ public final class BeamEffect {
             g.rotate(Math.atan2(dy,dx));g.scale(f.scale,f.scale);
             double len=Math.hypot(dx,dy)/f.scale;
             if(len<.5) return;
+            if(f.visorColor()!=null && f.style().startsWith("Lightning")) {
+                LightningBeamStyle.paint(g,len,f.tick(),f.visorColor(),Math.atan2(dy,dx),f.profile(),f.style().equals("LightningSky"));
+                return;
+            }
             if(f.visorColor()!=null) {
                 VisorBeamStyle.paint(g,len,f.tick(),f.visorColor(),Math.atan2(dy,dx),f.profile());
                 return;

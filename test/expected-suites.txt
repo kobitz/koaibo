@@ -65,3 +65,4 @@ com.group_finity.mascot.BattleProfileTest
 com.group_finity.mascot.FieldAbilitiesTest
 com.group_finity.mascot.ItemBookTest
 com.group_finity.mascot.StatusBookTest
+com.group_finity.mascot.effect.LightningBeamStyleTest

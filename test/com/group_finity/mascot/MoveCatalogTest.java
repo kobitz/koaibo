@@ -76,6 +76,14 @@ public final class MoveCatalogTest
         for (var spec : shipped) if (spec.style().equals("area"))
             for (int frame = 0; frame < 6; frame++)
                 assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", MoveCatalog.ringStem(spec, shippedColors) + "_" + frame + ".png")) : spec;
+        var bolts = MoveCatalog.parse("Bolt | Electric | Special | 90 | 100 | beam | beam=lightning\nStrike | Electric | Special | 110 | 70 | beam | beam=lightning,from=sky\nRod | Normal | Status | 0 | 100 | orb | effect=pass,sprite=baton");
+        assert bolts.size() == 3;
+        String boltXml = MoveCatalog.actionsXml(bolts, shippedColors);
+        assert boltXml.contains("BeamStyle=\"Lightning\"") && boltXml.contains("BeamOrigin=\"Sky\" BeamHitZone=\"Impact\"");
+        assert boltXml.contains("Image=\"/baton.png\"");
+        assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | orb | beam=lightning").isEmpty();
+        assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | beam | from=moon").isEmpty();
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Baton Pass") && sp.options().get("effect").equals("pass"));
         assert MoveCatalog.parse("Bad | Fire | Status | 0 | 100 | orb | effect=wobble\nBad2 | Fire | Special | 0 | 100 | orb\nBad3 | Fire | Special | 40 | 100 | self | effect=self.atk+1\n").isEmpty();
         for (String type : BattleData.chart().names())
             assert shippedColors.containsKey(type.toLowerCase(java.util.Locale.ROOT)) : "no colour for type " + type;

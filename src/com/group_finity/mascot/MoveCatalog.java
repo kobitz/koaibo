@@ -70,6 +70,11 @@ public final class MoveCatalog
                     int radius = Integer.parseInt(options.getOrDefault("radius", "120"));
                     if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
                 }
+                String look = options.get("beam");
+                if (look != null && !List.of("visor", "lightning").contains(look.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("beam must be visor or lightning");
+                String from = options.get("from");
+                if (from != null && !List.of("caster", "sky").contains(from.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("from must be caster or sky");
+                if ((look != null || from != null) && !style.equals("beam")) throw new IllegalArgumentException("beam and from options need the beam style");
                 if (options.containsKey("range"))
                 {
                     int range = Integer.parseInt(options.get("range"));
@@ -162,10 +167,14 @@ public final class MoveCatalog
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
             {
+                boolean lightning = "lightning".equalsIgnoreCase(s.options().get("beam"));
+                boolean sky = "sky".equalsIgnoreCase(s.options().get("from"));
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
                     .append(effects.isEmpty() ? "" : " BeamHitEffects=\"" + effects + "\"").append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
                     .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
-                    .append("\" BeamStyle=\"Visor\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"62\" BeamThickness=\"5\"")
+                    .append("\" BeamStyle=\"").append(lightning ? "Lightning" : "Visor").append("\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"")
+                    .append(lightning ? 0 : 62).append("\" BeamThickness=\"").append(lightning ? 4 : 5).append("\"")
+                    .append(sky ? " BeamOrigin=\"Sky\" BeamHitZone=\"Impact\"" : "")
                     .append(" BeamImpactRadius=\"37\" BeamColor=\"").append(colorOf(s, colors)).append("\" BeamChargeTicks=\"26\" BeamFireTicks=\"17\" BeamFadeTicks=\"5\">\n")
                     .append("<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"48\"/></Animation></Action>\n");
                 continue;
@@ -176,6 +185,9 @@ public final class MoveCatalog
             catch (NumberFormatException keepDefault) { hold = contact ? 2 : 4; }
             int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
             String stem = orbStem(s, colors);
+            String own = s.options().get("sprite");
+            int[] size = own == null ? null : spriteSize(own);
+            if (size != null) stem = own;
             String power = " ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type() + "\" ForceCategory=\"" + s.category()
                 + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"");
@@ -185,9 +197,14 @@ public final class MoveCatalog
                 xml.append(" ForceEffect=\"Damage\"").append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 0 : 6)
                     .append("\" ForceConsume=\"true\"").append(contact ? " ForceFollow=\"true\"" : "");
             xml.append(">\n<Animation>");
-            for (int frame : frames)
-                xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
-                    .append(hold).append("\"/>");
+            if (size != null)
+                for (int frame = 0; frame < frames.length; frame++)
+                    xml.append("<Pose Image=\"/").append(stem).append(".png\" ImageAnchor=\"").append(size[0] / 2).append(',').append(size[1] / 2)
+                        .append("\" Velocity=\"0,0\" Duration=\"").append(hold).append("\"/>");
+            else
+                for (int frame : frames)
+                    xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
+                        .append(hold).append("\"/>");
             xml.append("</Animation></Action>\n");
             if (area)
             {
@@ -201,6 +218,18 @@ public final class MoveCatalog
             }
         }
         return xml.append("</ActionList>\n</Mascot>\n").toString();
+    }
+
+    /** Width and height of {@code img/moves/<stem>.png}, or null when it is missing or unreadable. */
+    static int[] spriteSize(String stem)
+    {
+        if (!stem.matches("[A-Za-z0-9_\\-]+")) return null;
+        try
+        {
+            var image = javax.imageio.ImageIO.read(java.nio.file.Path.of("img", "moves", stem + ".png").toFile());
+            return image == null ? null : new int[] { image.getWidth(), image.getHeight() };
+        }
+        catch (java.io.IOException | RuntimeException missing) { return null; }
     }
 
     public static String ringStem(Spec spec, Map<String, String> colors)

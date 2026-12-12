@@ -22,6 +22,20 @@ public final class BattleStatusTest
         assert effects.get(1).describe().equals("Sharply raise the user's Attack by 2");
         assert effects.get(2).describe().equals("20% chance to lower the target's Sp. Def by 1");
 
+        // Baton Pass: stages and confusion move from one mascot's status to another's.
+        assert MoveEffect.valid("pass") && MoveEffect.parse("pass").get(0).describe().contains("stat changes and confusion");
+        var giver = new BattleStatus();
+        var taker = new BattleStatus();
+        giver.changeStage("atk", 2);
+        giver.changeStage("speed", 1);
+        giver.inflict("confusion", List.of(), 0);
+        taker.changeStage("atk", 5);
+        var baton = giver.takeBaton(S);
+        assert giver.stage("atk") == 0 && giver.stage("speed") == 0 && !giver.confused(S);
+        taker.receiveBaton(baton, S);
+        assert taker.stage("atk") == 6 && taker.stage("speed") == 1 && taker.confused(S);
+        assert giver.takeBaton(S).empty();
+
         // Major status: one at a time, type immunity.
         var status = new BattleStatus();
         assert !status.inflict("burn", List.of("Fire", ""), 0);

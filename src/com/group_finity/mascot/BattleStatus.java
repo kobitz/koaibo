@@ -102,6 +102,25 @@ final class BattleStatus
         }
     }
 
+    /** What Baton Pass carries: stat stages and the time confusion has left. */
+    record Baton(int[] stages, long confusedFor) { boolean empty() { return confusedFor <= 0 && java.util.Arrays.stream(stages).allMatch(v -> v == 0); } }
+
+    /** Removes stat stages and confusion from this mascot and returns them. */
+    synchronized Baton takeBaton(long now)
+    {
+        var baton = new Baton(stages.clone(), Math.max(0, confusedUntil - now));
+        java.util.Arrays.fill(stages, 0);
+        confusedUntil = 0;
+        return baton;
+    }
+
+    /** Adds a passed baton: stages add (kept within -6..+6) and confusion lasts as long as the longer of the two. */
+    synchronized void receiveBaton(Baton baton, long now)
+    {
+        for (int i = 0; i < stages.length; i++) stages[i] = Math.max(-6, Math.min(6, stages[i] + baton.stages()[i]));
+        if (baton.confusedFor() > 0) confusedUntil = Math.max(confusedUntil, now + baton.confusedFor());
+    }
+
     /** Moves a stage and returns the change that actually happened, 0 when it is already at the limit. */
     synchronized int changeStage(String kind, int delta)
     {

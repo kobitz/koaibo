@@ -73,103 +73,23 @@ Ember | Fire | Special | 40 | 100 | orb
 | Style | What it does |
 |---|---|
 | `orb` | A glowing sphere flies from the caster to the aimed point. A sphere looks the same from every direction, so it works at any angle. |
-| `contact` | The same sphere, faster and shorter lived, until casters can lunge. |
-| eam | The existing beam attack at the caster, coloured by the move's type. |
-| rea | An orb travels to the aimed point and hits each eligible mascot in a circle there. Use 
-adius=N to set its radius at scale 1 (default 120 px). |
+| `contact` | The caster leaps at the aimed point in a short arc. A glowing orb rides on the caster during the leap and deals the damage to the first mascot it touches. A pack's `CastMove` behavior is not used for contact moves. |
+| `beam` | The existing beam attack at the caster, coloured by the move's type. `beam=lightning` draws a jagged bolt with charge sparks and an impact flash instead of the visor beam. `from=sky` makes the bolt fall straight down from the top of the screen onto the aimed point and hit only there (Thunder). |
+| `area` | An orb travels to the aimed point, then a ring bursts there and hits each eligible mascot inside it. `radius=N` sets the ring radius at scale 1 (default 120 px, 1-512). |
+| `self`, `substitute` | See below. |
 
-Each type's colour is a line in `type-colors.txt`. Orb sprites (`orb_<type>_0..2.png`) and the transparent beam host are drawn by `python3 tools/make_orbs.py`, so run it after adding a type. A line with a bad number, an unknown style or no matching colour is skipped with a warning in the log, or falls back to the Normal orb. The `self` style is for Status moves that apply to the caster, such as Swords Dance. Secondary effects are the `effect=` option (see Status effects below). A mascot with no saved build starts with the first four moves alphabetically, so give a pack a `Moveset` or use the Build window to choose.
-
-### Substitute
-
-Equip Substitute in **Build**, select it under **Moves**, then click in the direction of the opponent. The caster spends a quarter of its maximum HP, rounded down to a minimum of 1, and leaves a doll with that much HP at its starting position. The caster slides away from the click along the floor, window edge, wall or ceiling it occupies. It can cast in midair, where there is no supporting surface to slide along.
-
-The doll absorbs enemy move damage and blocks target-side status effects while it stands. A hit that breaks it leaves the caster's HP untouched, and the doll disappears if its caster faints or leaves. Drag the doll with the mouse to leave it at another spot. A successful recast pays the usual HP cost and replaces the previous doll. If the caster has too little HP, the current doll stays. A local 250 × 250 sprite at `img/moves/substitute_doll.png` replaces the default green marker.
-
-## Status effects and stat stages
-
-A move's `effect=` option (`ForceEffects` on an action, `BeamHitEffects` on a beam) lists effects joined with `/`. Each is `kind:chance`, for example `burn:10`, `flinch:30/burn:10` or `spdef-1:20`. Put `self.` first to aim at the caster (`self.atk+2`, `self.def-1:100` for Close Combat). Without a chance it is 100. A move with `Status` as its category and power 0 does no damage and only applies its effects.
-
-| Effect | What it does |
-|---|---|
-| `burn` | Loses 6% of max HP every 6 seconds and does half physical damage. Fire types cannot burn. |
-| `poison` | Loses 12% of max HP every 6 seconds. Poison and Steel types cannot be poisoned. |
-| `paralysis` | Half Speed, and 25% of move attempts fail. Electric types cannot be paralyzed. |
-| `freeze` | Cannot use moves. Thaws 20% of the time each second, or at once when hit by a Fire move. Ice types cannot freeze. |
-| `sleep` | Cannot use moves for 4 seconds, then wakes by itself. A damaging hit does not wake it. |
-| `confusion` | Lasts 5 seconds. A third of move attempts hurt the user instead (40 power, no type). |
-| `flinch` | Loses the next move attempt within 1.5 seconds. |
-| `heal+N` | Restores N% of max HP. With `self.` it is the user (Recover is `self.heal+50`). |
-| `drain+N` | Restores N% of the damage the move dealt, to the user with `self.` (Giga Drain is `self.drain+50`). |
-| `hits+N` | Hits a fixed number of times from 2 to 10. Power is the power of each strike. |
-| `multihit` | Hits 2–5 times, with probabilities of 35%, 35%, 15% and 15%. |
-| `recoil+N` | The caster loses 1/N of the HP the target actually lost, rounded to the nearest HP with a minimum of 1 on a damaging hit. |
-| `protect` | With `self.`: every move aimed at the user fails for 6 seconds (a blue PROTECT tag shows). Burn and poison still tick. |
-| `cure` | Clears a major status. Rest is `self.cure/self.heal+100/self.sleep`. |
-| `atk` `def` `spatk` `spdef` `speed` `accuracy` with `+N` or `-N` | Moves that stat's stage, from -6 to +6. Each stage multiplies the stat by (2+n)/2, or 2/(2-n) below zero. Accuracy uses (3+n)/3. |
-
-Multi-hit checks accuracy once and rolls damage for each strike. The strikes resolve at impact, and secondary effects roll once per impact. Misses, protection and immunity cause zero recoil. Recoil follows the same fainting rule as the cast that caused it.
-
-In `abilities.txt`, `recoil: immune` prevents the caster from taking move recoil (Rock Head). `hits: max` uses the maximum strike count on a variable multi-hit move that connects (Skill Link). Volt Absorb and Water Absorb heal from their corresponding move types. A pack can name these abilities through its `Ability` or `Abilities` XML, or through `roster.txt`.
-
-**Speed changes how fast the mascot moves.** Its Speed stage multiplies how far it travels each tick: +2 is double, +4 triple, +6 quadruple, and -2 is half down to a quarter at -6. Paralysis halves it again. Dragging, falling, being thrown or carried and spawned move effects are not affected. The extra distance is added after the behavior moves, so a fast mascot can stop a few pixels past an edge it would normally turn at.
-
-A mascot has one major status at a time (burn, poison, paralysis, freeze, sleep), and a new one does not replace it. Status and stages are per instance, clear when it recovers from fainting, and are not saved. Only moves cast from the Moves submenu apply them, and the status gates only those casts: a frozen or flinching mascot does not lose its own idle behaviors.
-
-While a mascot has a status, a stage change or has taken damage it shows a small badge on its top-left corner. A health bar sits on top (green above half, yellow above a fifth, red below) and shows whenever the mascot is hurt, even with no status. Under it: a coloured square with an icon for the major status (yellow bolt, red flame, purple drop, blue snowflake, grey-blue Z), purple tags for confusion and flinch, and pills in the style of Pokemon Showdown for stages (green `Atk +2`, red `SpD -1`). The badge is a click-through window that follows the mascot and exists only while there is something to show.
-
-## Weather and terrain
-
-Time rule: 1 turn = 6 seconds, so a 30 second field lasts 5 turns, burn and poison tick every 6 seconds and Protect lasts 6 seconds.
-
-`img/moves/conf/field.txt` (header documents every key) defines the weather (`Rain`, `Sun`, `Sandstorm`, `Snow`) and terrain (`Electric`, `Grassy`, `Misty`, `Psychic`). A move starts one with `effect=self.<name>`, where the name is the effect name lowercased with letters only (`self.rain`, `self.electricterrain`). Only one weather and one terrain are active; a new one replaces the old of the same kind, and everything is global. Rules: `boost` scales damage by move type, `defend` scales Defense by the defender's type, `chip` and `heal` apply every 6 seconds, `block` stops new status conditions.
-
-Terrain `sprite:` (an image in `img/moves`, plus `motion`, `rate`, `life`, `size`, `alpha`, `frames`, `speed`, `range`, `sway`; see the header of `field.txt`) adds an effect layer over the desktop floor, stacked like weather; the terrain colour is also a thin line above the taskbar. Weather `tint`/`screen`/`mascots` keys wash the desktop and add a small tint to mascots with Ambient Lighting on (`Mascot.updateAmbientTint`). The terrain line goes just above the taskbar edge (or the screen bottom when the taskbar is hidden or a fullscreen app is up).
-
-### Moves and abilities that use the field
-
-Inside a move's `effect=` list (all non-`self.`, and allowed on Status moves too): `fpower<field>+N` or `-N` changes power by N%, `facc<field>+N` sets accuracy to N%, `fheal<field>+N` replaces the move's `heal+N` while that field runs, and the markers `weatherball` and `terrainpulse` make the move take the active weather's or terrain's `ball:` type from `field.txt` and double its power. A field key is the effect name lowercased with letters only (`rain`, `electricterrain`). The orb colour stays the move's listed type.
-
-Abilities use `field-set`, `field-speed`, `field-heal`, `field-power`, `field-evasion`, `field-immune` and `field-cure` (see the header of `abilities.txt`). `field-set` applies at spawn and then every N seconds (default 60) only while that weather/terrain slot is empty.
-
-## Status configuration
-
-`img/moves/conf/status.txt` (header documents every key) holds each status's numbers: `damage` and `interval` (burn, poison), `stat` scaling (burn `atk 50%`, paralysis `speed 50%`), `fail` (paralysis cast failure), `thaw`, `seconds` (sleep, confusion, flinch, Protect), `self-hit` and `power` (confusion), plus `color` and `icon`. Icons are 22x22 white-on-transparent PNGs in `img/moves` (`status_burn.png` and so on); a status without a file draws the built-in glyph. Speed stages change how many behavior steps run per tick, so transitions and animations keep their timing.
-
-## Held items
-
-`img/moves/conf/items.txt` (header documents every key) lists the held items; a mascot holds one, picked in the Build window and saved as `battleItem` next to its ability. Rules: `boost` (type damage), `damage` (all, physical or special), `super`, `stat` (atk/def/spatk/spdef scaling), `speed`, `self-damage` (Life Orb), `regen` (Leftovers; with types, other types lose it), `retaliate` (Rocky Helmet, touching moves only), `sash`, `use-when` + `use` (berries), `choice`, `field-immune` and `field-extend`. Used-up items return 60 seconds later. A Choice item locks the Moves menu to the last cast move for 30 seconds.
-
-## Battle builds
-
-Right-click a mascot and choose **Build** to inspect its live HP and battle profile, choose an ability and assign up to four distinct moves. The **Moves** menu follows the slot order. Builds are per instance and use the pack's existing **Save Data** setting for persistence across restarts.
-
-The Build window also shows the selected ability's description and, for the move selected in either list, its type, category (Physical, Special or Status), power, accuracy and secondary effects. They are read from the move's action attributes, so they cannot drift from what the move does. Add `MoveEffects="Pushes back; Flinches 10%"` to an action to list secondary effects. That text is only a label: it does not make anything happen, and effects the engine already applies (a non-damage `ForceEffect`) are listed automatically.
-
-A mascot pack can declare ability choices and restrict the shared moves it can learn in the root of `actions.xml`.
-
-~~~xml
-<Mascot Ability="Earth Eater">
-    <Abilities>
-        <Ability Name="Earth Eater"/>
-        <Ability Name="Static"/>
-    </Abilities>
-    <Moveset>
-        <Move Name="Ember"/>
-    </Moveset>
-    <!-- ActionList goes here -->
-</Mascot>
-~~~
+Other options: `range=N` is how far from its target a caster may cast, in pixels at scale 1 (0 = unlimited; defaults: contact 90, orb and area 500, beam and self none). A caster standing on a floor, ceiling or wall that is aimed beyond its range slides along that surface toward the target and casts or leaps once in range (it gives up after about five seconds or at the end of the surface; an airborne caster casts at once). `sprite=name` uses `img/moves/name.png` instead of the type orb. `effect=pass` is Baton Pass: the target receives the caster's stat stages (added, kept within -6 to +6) and its confusion, and the caster loses them. Baton Pass throws a red baton (`baton.png`). The caster keeps its pose while approaching or leaping.
 
 An omitted `Moveset` gives access to the shared library and the pack personal moves. An empty `Moveset` allows no moves. The root `Ability` is the default when present. Ability names without an engine implementation can be selected and displayed.
 
 ## Personal moves
 
-A pack can expose an existing behavior as a personal move:
+A pack can expose an existing behavior as a personal move. Add `Like="Shared Move"` to give it that move's type, power, accuracy, category and effects (they replace the numbers on the action and the actions it plays, so the Build window and the damage agree) while the animation stays the pack's own:
 
 ```xml
 <PersonalMoves>
     <Move Name="Visor Beam" Behavior="VisorBeamAttack"/>
+    <Move Name="Hunt Mosscreep" Behavior="HuntMosscreep" Like="X-Scissor"/>
 </PersonalMoves>
 ```
 

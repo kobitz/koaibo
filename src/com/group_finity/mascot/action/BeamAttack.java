@@ -29,7 +29,8 @@ public final class BeamAttack extends Animate {
     private Point target;
     private boolean right;
     private double originX,originY;
-    private boolean visorStyle;
+    private boolean visorStyle, lightning, fromSky;
+    private int skyY;
     private boolean visorEdgeTarget;
     private int visorTick=-1, visorColorStep;
     private BeamProfile profile=BeamProfile.DEFAULT;
@@ -58,7 +59,10 @@ public final class BeamAttack extends Animate {
     public BeamAttack(ResourceBundle schema,List<Animation> animations,VariableMap variables){super(schema,animations,variables);}
     @Override public void init(Mascot mascot)throws VariableException{
         clearEffect();visorTick=-1;super.init(mascot);
-        visorStyle="Visor".equalsIgnoreCase(eval("BeamStyle",String.class,"Zoltraak"));
+        String styleName=eval("BeamStyle",String.class,"Zoltraak");
+        visorStyle="Visor".equalsIgnoreCase(styleName);
+        lightning="Lightning".equalsIgnoreCase(styleName);
+        fromSky="Sky".equalsIgnoreCase(eval("BeamOrigin",String.class,"Caster"));
         String effect = eval("BeamHitEffect", String.class, "");
         if (mascot.isMenuMoveCast()) effect = eval("BeamMoveHitEffect", String.class, effect);
         hitEffect = ForcedInteractions.Effect.parse(effect);
@@ -107,6 +111,13 @@ public final class BeamAttack extends Animate {
         }
         if(target!=null&&target.x!=anchor.x)right=target.x>anchor.x;
         visorEdgeTarget=visorStyle && target==null;
+        if(fromSky && target!=null){
+            Rectangle screen=getEnvironment().getWorkArea().toRectangle();
+            for(Area a:getEnvironment().getComplexScreen().getAreas()){
+                Rectangle r=a.toRectangle();if(r.contains(target.x,target.y)){screen=r;break;}
+            }
+            skyY=screen.y;
+        }else fromSky=false;
         if(target==null){
             Rectangle screen=getEnvironment().getWorkArea().toRectangle();
             for(Area a:getEnvironment().getComplexScreen().getAreas()){
@@ -116,7 +127,7 @@ public final class BeamAttack extends Animate {
                     Math.max(screen.y,Math.min(screen.y+screen.height-1,(int)Math.round(anchor.y+originY*mascot.statScale()))));
         }
         // Visor casts change facing on their first animated tick, not at init.
-        if(!visorStyle)mascot.setLookRight(right);
+        if(!visorStyle&&!fromSky)mascot.setLookRight(right);
         overlay=new BeamOverlay();
         mascot.setBeamOverlay(overlay);
     }
@@ -144,7 +155,10 @@ public final class BeamAttack extends Animate {
                 x=muzzle.x;y=muzzle.y;s=pose.scaleX();
                 if(visorEdgeTarget)targetY=y;
             }
-            BeamEffect.Frame frame = visorStyle
+            if(fromSky){x=target.x;y=Math.min(skyY,target.y-1);}
+            BeamEffect.Frame frame = lightning
+                ? new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick,fixedColor!=null?fixedColor:new Color(0xF8D030),profile,fromSky?"LightningSky":"Lightning")
+                : visorStyle
                 ? new BeamEffect.Frame(x,y,target.x,targetY,s,fxTick,
                     fixedColor!=null ? fixedColor : castFaceColor,profile)
                 : new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick);

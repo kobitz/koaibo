@@ -274,6 +274,34 @@ public class ActionBuilder implements IActionBuilder {
 		return this.className;
 	}
 
+	/**
+	 * Copies a shared move's numbers (keys Power, Type, Category, Accuracy, Effects) into this action and the actions
+	 * it plays, using whichever attribute family each already uses (Force, BeamHit or Scan). The animation stays the pack's own.
+	 */
+	void overlayMove(final Map<String, String> stats, final java.util.Set<ActionBuilder> seen) {
+		if (!seen.add(this)) return;
+		final String[] keys = { "Power", "Type", "Category", "Accuracy", "Effects" };
+		for (final String family : new String[] { "Force", "BeamHit", "Scan" }) {
+			final boolean uses = params.containsKey(family + "Power") || params.containsKey(family + "Type")
+				|| (family.equals("Force") && params.containsKey("ForceEffect"))
+				|| (family.equals("BeamHit") && params.containsKey("BeamMoveHitEffect"));
+			if (!uses) continue;
+			for (final String key : keys) {
+				if (family.equals("Scan") && key.equals("Effects")) continue;
+				final String value = stats.get(key);
+				if (value == null) continue;
+				if (value.isEmpty()) params.remove(family + key); else params.put(family + key, value);
+			}
+		}
+		for (final IActionBuilder ref : actionRefs) {
+			if (ref instanceof ActionBuilder inline) inline.overlayMove(stats, seen);
+			else if (ref instanceof ActionRef named) {
+				final ActionBuilder target = configuration.getActionBuilderFor(named.getName());
+				if (target != null) target.overlayMove(stats, seen);
+			}
+		}
+	}
+
 	public Map<String, String> getParams() {
 		return this.params;
 	}

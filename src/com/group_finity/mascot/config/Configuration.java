@@ -69,6 +69,33 @@ public class Configuration
 
     public String getPersonalMoveBehavior(String name) { return personalMoves.get(name); }
 
+    private final Map<String, String> personalLikes = new LinkedHashMap<>();
+    private boolean likesApplied;
+
+    /** The shared move a personal move copies its type, power, accuracy, category and effects from, or null. */
+    public String getPersonalLike(String name) { return personalLikes.get(name); }
+
+    /**
+     * Gives each personal move declared with {@code Like="Shared Move"} that move's numbers, so it deals the same damage
+     * with the same type and effects while playing the pack's own animation. Safe to call repeatedly.
+     */
+    public synchronized void applyPersonalLikes(Configuration shared)
+    {
+        if (likesApplied || shared == null || personalLikes.isEmpty()) return;
+        likesApplied = true;
+        personalLikes.forEach((move, like) -> {
+            if (!shared.hasBehavior(like)) return;
+            var info = com.group_finity.mascot.MoveInfo.from(like, shared.getMoveParams(like));
+            var params = shared.getMoveParams(like);
+            String effects = params.getOrDefault("ForceEffects", params.getOrDefault("BeamHitEffects", ""));
+            var stats = Map.of("Power", Integer.toString(info.power()), "Type", info.type(), "Category", info.category(),
+                "Accuracy", Integer.toString(info.accuracy()), "Effects", effects);
+            var behavior = behaviorBuilders.get(personalMoves.get(move));
+            var action = actionBuilders.get(behavior == null ? personalMoves.get(move) : behavior.actionName());
+            if (action != null) action.overlayMove(stats, new java.util.HashSet<>());
+        });
+    }
+
     /** Ability choices: the pack's own list, else the roster's for this image set. */
     public List<String> getBattleAbilities()
     {
@@ -87,6 +114,7 @@ public class Configuration
     /** The action attributes of a move's behavior, for showing its power, type and effects. Empty when unknown. */
     public Map<String, String> getMoveParams(String behavior)
     {
+        applyPersonalLikes(Main.getInstance().getConfiguration("moves"));
         var builder = behaviorBuilders.get(behavior);
         var action = actionBuilders.get(builder == null ? behavior : builder.actionName());
         return action == null ? Map.of() : Map.copyOf(action.getParams());
@@ -273,7 +301,11 @@ public class Configuration
                 String name = entry.getAttribute("Name");
                 String behavior = entry.getAttribute("Behavior");
                 if (name != null && !name.isBlank() && behavior != null && !behavior.isBlank())
+                {
                     personalMoves.put(name.trim(), behavior.trim());
+                    String like = entry.getAttribute("Like");
+                    if (like != null && !like.isBlank()) personalLikes.put(name.trim(), like.trim());
+                }
             }
 
         battleStats = null;

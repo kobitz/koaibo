@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  */
 public record MoveEffect(String kind, int delta, int chance, boolean self)
 {
-    public static final List<String> STATUSES = List.of("burn", "paralysis", "poison", "freeze", "sleep", "cure", "protect", "confusion", "flinch");
+    public static final List<String> STATUSES = List.of("burn", "paralysis", "poison", "freeze", "sleep", "cure", "protect", "confusion", "flinch", "pass");
     /** {@code heal+N} restores N% of the subject's max HP. {@code drain+N} restores N% of the damage the move dealt. */
     public static final List<String> HEALS = List.of("heal", "drain");
     public static final List<String> STATS = List.of("atk", "def", "spatk", "spdef", "speed", "accuracy");
@@ -155,6 +155,7 @@ public record MoveEffect(String kind, int delta, int chance, boolean self)
         String text = switch (kind)
         {
             case "protect" -> "protect " + who + " from every move for 6 seconds";
+            case "pass" -> "pass the user's stat changes and confusion to the target";
             case "cure" -> "cure " + who + " of burn, poison, paralysis, freeze and sleep";
             case "sleep" -> "put " + who + " to sleep";
             case "burn" -> "burn " + who;
