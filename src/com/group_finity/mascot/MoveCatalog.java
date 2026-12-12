@@ -183,7 +183,9 @@ public final class MoveCatalog
             int hold = 4;
             try { hold = Math.max(1, Math.min(20, Integer.parseInt(s.options().getOrDefault("speed", contact ? "2" : "4")))); }
             catch (NumberFormatException keepDefault) { hold = contact ? 2 : 4; }
-            int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
+            int[] cycle = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
+            int[] frames = new int[contact ? cycle.length * 8 : cycle.length];
+            for (int i = 0; i < frames.length; i++) frames[i] = cycle[i % cycle.length];
             String stem = orbStem(s, colors);
             String own = s.options().get("sprite");
             int[] size = own == null ? null : spriteSize(own);

@@ -47,6 +47,7 @@ public final class MoveProjectile extends SelfDestruct {
         super.tick();
         if (getMascot().isDisposed()) return;
         if (follow) {
+            if (getTime() > 3 && !getMascot().moveOwnerScripting()) { getMascot().dispose(); return; }
             Rectangle owner = getMascot().moveOwnerBounds();
             if (owner != null) getMascot().setAnchorXY((int) owner.getCenterX(), (int) owner.getCenterY());
             return;

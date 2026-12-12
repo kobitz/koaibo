@@ -3836,7 +3836,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             }
             if ("contact".equalsIgnoreCase(shared.getOrDefault("MoveStyle", ""))) {
                 launchSharedMove(moves, move);
-                script = MoveMotion.Leap.start(this, move.target());
+                script = contactJump(move.target());
                 return;
             }
             if (!config.hasBehavior("CastMove")) {
@@ -3862,18 +3862,47 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         try { range = Double.parseDouble(params.getOrDefault("MoveRange", "0")) * statScale(); }
         catch (NumberFormatException none) { return false; }
         if (range <= 0 || MoveMotion.inRange(centre(), move.target(), range)) return false;
-        var walk = MoveMotion.Approach.start(this, move.target(), range,
-            () -> requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), true)));
+        Runnable ask = () -> requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), true));
+        MoveScript walk = null;
+        String gait = getEnvironment().getFloor().isOn(getAnchor()) ? MoveMotion.firstAction(this, "Run", "Walk", "Dash") : null;
+        if (gait != null) {
+            setLookRight(move.target().x >= getAnchor().x);
+            int stopX = MoveMotion.stopX(centre(), move.target(), range);
+            walk = MoveMotion.ActionScript.start(this, gait, java.util.Map.of("TargetX", Integer.toString(stopX)),
+                () -> MoveMotion.inRange(centre(), move.target(), range * 0.95), ask, MoveMotion.APPROACH_MAX_TICKS);
+        }
+        if (walk == null) walk = MoveMotion.Approach.start(this, move.target(), range, ask);
         if (walk == null) return false;
         setLookRight(move.target().x >= getAnchor().x);
         script = walk;
         return true;
     }
 
+    /** Jumps at a contact move's target with the pack's own Jumping action, else a plain arc. */
+    private MoveScript contactJump(Point target)
+    {
+        Point anchor = getAnchor();
+        boolean onFloor = getEnvironment().getFloor().isOn(anchor);
+        Point end = MoveMotion.leapEnd(anchor, centre(), target, MoveMotion.LEAP_REACH * statScale(), onFloor);
+        MoveScript jump = MoveMotion.ActionScript.start(this, "Jumping",
+            java.util.Map.of("TargetX", Integer.toString(end.x), "TargetY", Integer.toString(end.y)), () -> false, null, 150);
+        return jump != null ? jump : MoveMotion.Leap.start(this, target);
+    }
+
+    /** True while a scripted movement (approach, jump) is playing. */
+    public boolean isMoveScripting() { return script != null; }
+
     Point centre()
     {
         Rectangle bounds = getBounds();
         return new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
+    }
+
+    /** True while the caster of this move is still in its scripted approach or jump. */
+    public boolean moveOwnerScripting()
+    {
+        Mascot owner = battleOwner();
+        return owner != this && owner.script != null;
     }
 
     /** Bounds of the mascot that cast this move, or null when it has no owner. */

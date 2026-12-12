@@ -79,6 +79,11 @@ public class Configuration
      * Gives each personal move declared with {@code Like="Shared Move"} that move's numbers, so it deals the same damage
      * with the same type and effects while playing the pack's own animation. Safe to call repeatedly.
      */
+    public void applyPersonalLikes()
+    {
+        if (!likesApplied && !personalLikes.isEmpty()) applyPersonalLikes(Main.getInstance().getConfiguration("moves"));
+    }
+
     public synchronized void applyPersonalLikes(Configuration shared)
     {
         if (likesApplied || shared == null || personalLikes.isEmpty()) return;
@@ -579,6 +584,7 @@ public class Configuration
 
 	public Action buildAction(final String name, final Map<String, String> params) throws ActionInstantiationException {
 
+		applyPersonalLikes();
 		final ActionBuilder factory = this.actionBuilders.get(name);
 		if (factory == null) {
 			throw new ActionInstantiationException( Main.getInstance( ).getLanguageBundle( ).getString( "NoCorrespondingActionFoundErrorMessage" ) + ": " + name);

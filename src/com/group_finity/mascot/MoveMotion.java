@@ -97,6 +97,83 @@ final class MoveMotion
         }
     }
 
+    /** Plays one of the caster's own actions (Run, Walk, Jumping...) as the scripted movement. */
+    static final class ActionScript implements MoveScript
+    {
+        private final com.group_finity.mascot.action.Action action;
+        private final java.util.function.BooleanSupplier stop;
+        private final Runnable done;
+        private final int maxTicks;
+        private int ticks;
+        private boolean finished;
+
+        private ActionScript(com.group_finity.mascot.action.Action action, java.util.function.BooleanSupplier stop, Runnable done, int maxTicks)
+        {
+            this.action = action;
+            this.stop = stop;
+            this.done = done;
+            this.maxTicks = maxTicks;
+        }
+
+        /** Builds and starts the named action with the given parameters, or null when the pack has no such action or it will not start. */
+        static ActionScript start(Mascot caster, String name, java.util.Map<String, String> params,
+                                  java.util.function.BooleanSupplier stop, Runnable done, int maxTicks)
+        {
+            var config = caster.getConfiguration();
+            if (config == null || config.getActionBuilderFor(name) == null) return null;
+            try
+            {
+                var action = config.buildAction(name, params);
+                action.init(caster);
+                return action.hasNext() ? new ActionScript(action, stop, done, maxTicks) : null;
+            }
+            catch (Exception | LinkageError cannotStart)
+            {
+                return null;
+            }
+        }
+
+        @Override public boolean step(Mascot caster)
+        {
+            if (finished) return false;
+            if (caster.isDragging() || caster.isDisposed()) return end(false);
+            try
+            {
+                if (stop.getAsBoolean() || ++ticks > maxTicks || !action.hasNext()) return end(true);
+                action.next();
+                return action.hasNext() || end(true);
+            }
+            catch (Exception failed)
+            {
+                return end(true);
+            }
+        }
+
+        private boolean end(boolean report)
+        {
+            finished = true;
+            if (report && done != null) done.run();
+            return false;
+        }
+    }
+
+    /** First of the names that the caster's pack defines as an action, or null. */
+    static String firstAction(Mascot caster, String... names)
+    {
+        var config = caster.getConfiguration();
+        if (config == null) return null;
+        for (String name : names) if (config.getActionBuilderFor(name) != null) return name;
+        return null;
+    }
+
+    /** The x to stop at on a floor so the target is within the range: the target's x less the horizontal part of the reach. */
+    static int stopX(Point centre, Point target, double range)
+    {
+        double dy = target.y - centre.y;
+        double horizontal = Math.sqrt(Math.max(0, range * range - dy * dy)) * 0.85;
+        return (int) Math.round(target.x - Integer.compare(target.x, centre.x) * horizontal);
+    }
+
     /** A short arc from the caster to just short of the target. */
     static final class Leap implements MoveScript
     {
