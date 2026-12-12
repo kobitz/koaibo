@@ -179,28 +179,35 @@ final class MoveMotion
     {
         private final Point start, end;
         private final double height;
+        private final Runnable done;
         private int tick;
 
-        Leap(Point start, Point end, double height)
+        Leap(Point start, Point end, double height, Runnable done)
         {
             this.start = start;
             this.end = end;
             this.height = height;
+            this.done = done;
         }
 
-        static Leap start(Mascot caster, Point target)
+        static Leap start(Mascot caster, Point target, Runnable done)
         {
             Point anchor = caster.getAnchor();
             double scale = caster.statScale();
             boolean onFloor = caster.getEnvironment().getFloor().isOn(anchor);
             Point end = leapEnd(anchor, caster.centre(), target, LEAP_REACH * scale, onFloor);
             double distance = anchor.distance(end);
-            return distance < 1 ? null : new Leap(new Point(anchor), end, Math.min(LEAP_HEIGHT, 0.4 * distance) * scale);
+            return distance < 1 ? null : new Leap(new Point(anchor), end, Math.min(LEAP_HEIGHT, 0.4 * distance) * scale, done);
         }
 
         @Override public boolean step(Mascot caster)
         {
-            if (caster.isDragging() || caster.isDisposed() || tick >= LEAP_TICKS) return false;
+            if (caster.isDragging() || caster.isDisposed()) return false;
+            if (tick >= LEAP_TICKS)
+            {
+                if (done != null) done.run();
+                return false;
+            }
             Point at = leapPoint(start, end, ++tick / (double) LEAP_TICKS, height);
             caster.setAnchorXY(at.x, at.y);
             return true;
