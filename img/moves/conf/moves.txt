@@ -2,11 +2,17 @@
 #   Name | Type | Physical/Special/Status | Power | Accuracy | Style [| option=value, option=value]
 # Styles:
 #   orb      a glowing sphere that flies at the target from the caster, so it works in any direction
-#   contact  the same sphere, faster and shorter lived (a stand-in until casters can lunge)
-#   beam     the beam attack, coloured by the type (or a color= option)
-#   area     an orb that hits all eligible mascots within radius=N pixels at the clicked point (default 120)
+#   contact  the caster jumps at the target (using its own Jumping action) and an orb on it deals the damage
+#   beam     the beam attack, coloured by the type (or a color= option); beam=lightning draws a jagged bolt,
+#            from=sky makes it fall from the top of the screen onto the target
+#   area     an orb flies to the clicked point, then a ring bursts there and hits all eligible mascots within radius=N pixels (default 120)
 #   substitute  creates a decoy and retreats from the aim point
 #   self     a Status move that applies to the caster with no projectile
+# Range: range=N is how far (px at scale 1) from the target a caster may cast or jump; 0 means unlimited. Defaults:
+#   contact 90, orb 500, area 500, beam/self/substitute none. A caster aimed further away first runs or walks along its
+#   surface (its own Run, Walk or Dash action) until it is within range, facing the target, then casts. Example:
+#   Ember | Fire | Special | 40 | 100 | orb | range=300
+# Other options: sprite=name uses img/moves/name.png instead of the type orb (Baton Pass uses baton).
 # Options: color=#RRGGBB overrides the type colour, speed=N holds each orb frame N ticks (lower is faster),
 #   effect=<kind>:<chance%>/<kind>:<chance%> lists secondary effects, for example effect=burn:10 or effect=flinch:30/burn:10.
 #   Kinds: burn, paralysis, poison, freeze, confusion, flinch, and stat changes like speed-1, atk-1, def-1, spatk-1, spdef-1, accuracy-1,

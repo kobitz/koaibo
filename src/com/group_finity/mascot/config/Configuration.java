@@ -69,6 +69,11 @@ public class Configuration
 
     public String getPersonalMoveBehavior(String name) { return personalMoves.get(name); }
 
+    private final Map<String, String> moveAnimations = new LinkedHashMap<>();
+
+    /** Behavior this pack plays when it casts a move of the style (orb, contact, beam, area, self), or null for none. */
+    public String getMoveAnimation(String style) { return moveAnimations.get(style.toLowerCase(java.util.Locale.ROOT)); }
+
     private final Map<String, String> personalLikes = new LinkedHashMap<>();
     private boolean likesApplied;
 
@@ -79,6 +84,11 @@ public class Configuration
      * Gives each personal move declared with {@code Like="Shared Move"} that move's numbers, so it deals the same damage
      * with the same type and effects while playing the pack's own animation. Safe to call repeatedly.
      */
+    public void applyPersonalLikes()
+    {
+        if (!likesApplied && !personalLikes.isEmpty()) applyPersonalLikes(Main.getInstance().getConfiguration("moves"));
+    }
+
     public synchronized void applyPersonalLikes(Configuration shared)
     {
         if (likesApplied || shared == null || personalLikes.isEmpty()) return;
@@ -306,6 +316,13 @@ public class Configuration
                     String like = entry.getAttribute("Like");
                     if (like != null && !like.isBlank()) personalLikes.put(name.trim(), like.trim());
                 }
+            }
+
+        for (Entry list : configurationNode.selectChildren("MoveAnimations"))
+            for (String style : new String[] { "Orb", "Contact", "Beam", "Area", "Self" })
+            {
+                String behavior = list.getAttribute(style);
+                if (behavior != null && !behavior.isBlank()) moveAnimations.put(style.toLowerCase(java.util.Locale.ROOT), behavior.trim());
             }
 
         battleStats = null;
@@ -579,6 +596,7 @@ public class Configuration
 
 	public Action buildAction(final String name, final Map<String, String> params) throws ActionInstantiationException {
 
+		applyPersonalLikes();
 		final ActionBuilder factory = this.actionBuilders.get(name);
 		if (factory == null) {
 			throw new ActionInstantiationException( Main.getInstance( ).getLanguageBundle( ).getString( "NoCorrespondingActionFoundErrorMessage" ) + ": " + name);

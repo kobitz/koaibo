@@ -282,7 +282,9 @@ public class ActionBuilder implements IActionBuilder {
 		if (!seen.add(this)) return;
 		final String[] keys = { "Power", "Type", "Category", "Accuracy", "Effects" };
 		for (final String family : new String[] { "Force", "BeamHit", "Scan" }) {
-			final boolean uses = params.containsKey(family + "Power") || params.containsKey(family + "Type")
+			final boolean uses = (family.equals("BeamHit") && className != null && className.endsWith("BeamAttack"))
+				|| (family.equals("Scan") && className != null && className.endsWith("ScanMove"))
+				|| params.containsKey(family + "Power") || params.containsKey(family + "Type")
 				|| (family.equals("Force") && params.containsKey("ForceEffect"))
 				|| (family.equals("BeamHit") && params.containsKey("BeamMoveHitEffect"));
 			if (!uses) continue;

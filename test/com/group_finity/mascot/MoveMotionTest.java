@@ -17,6 +17,9 @@ public class MoveMotionTest
         Point mid = MoveMotion.leapPoint(new Point(0, 100), new Point(100, 100), 0.5, 40);
         assert mid.x == 50 && mid.y == 60 : mid;
         assert MoveMotion.leapPoint(new Point(0, 100), new Point(100, 100), 1, 40).equals(new Point(100, 100));
+        assert MoveMotion.stopX(new Point(0, 0), new Point(500, 0), 100) == 415;
+        assert MoveMotion.stopX(new Point(900, 0), new Point(500, 0), 100) == 585;
+        assert MoveMotion.stopX(new Point(0, 0), new Point(500, 300), 100) == 500;
         System.out.println("MoveMotionTest fail=0");
     }
 }

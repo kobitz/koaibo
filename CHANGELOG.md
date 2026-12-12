@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Move animations per style:** `<MoveAnimations Orb= Contact= Beam= Area= Self=/>` in a pack picks the behavior played for each move style (Contact plays after the jump). Casters now approach with their own Run/Walk/Dash facing the target and contact moves jump with the pack's Jumping action.
+- **Baton Pass in rosters; lean battle-profile template:** `make_roster.py` output includes Baton Pass where eligible, Gardevoir is added by hand until generation 3, and new battle profiles no longer carry the per-move comment block.
 - **Move range, leaps and bursts:** moves have a `range=` option (defaults: contact 90 px, orb and area 500). A caster aimed too far away walks along its surface until in range, then casts. Contact moves now make the caster leap at the target, dealing damage to whatever the orb on it touches. Area moves fly to the target and burst into a visible ring of the move's `radius=`.
 - **Baton Pass:** a Status move that throws a baton; the target receives the thrower's stat stages and confusion.
 - **Lightning beams:** `beam=lightning` draws a jagged bolt; `from=sky` drops it from the top of the screen onto the target. Thunderbolt and Psyshock use the bolt (Psyshock is now a beam) and Thunder falls from the sky.
