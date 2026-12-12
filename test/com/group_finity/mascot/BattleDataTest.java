@@ -41,6 +41,9 @@ public final class BattleDataTest
         assert family.find("Mewtwo") == null && family.find("Eeveelution") == null && family.find("Evee") == null;
         assert family.find("Eevee_male").stat("HP") == 55 && family.find("Eevee_male").stat("Speed") == 55
             && family.find("Eevee_male").stat("SpecialAttack") == 45;
+        var learner = BattleRoster.parse("Zed = Fire ; moves Ember, Tackle ; build Ember\n").find("zed");
+        assert learner.moves().equals(List.of("Ember", "Tackle")) && learner.build().equals(List.of("Ember"));
+        assert family.find("Eevee").moves().isEmpty() && family.find("Eevee").build().isEmpty();
         assert family.find("Bad").stats().isEmpty() && family.find("Bad").stat("HP") == -1 && family.find("Mew").stat("HP") == -1;
 
         // The shipped files.

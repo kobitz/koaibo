@@ -3591,7 +3591,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             String item = profile.get("HeldItem");
             if (item == null) item = listed == null ? "" : listed.item();
             var held = BattleData.items().find(item);
-            defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), profile.list("Moves"));
+            var starting = profile.list("Moves");
+            if (starting.isEmpty() && listed != null) starting = listed.build();
+            defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), starting);
             defaultProfile = profile;
             defaultSet = imageSet;
         }

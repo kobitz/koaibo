@@ -13,6 +13,8 @@ import java.util.Map;
  * {@code Type}, {@code SecondaryType} and {@code Ability} in its XML take priority over this file.
  * {@code ; item Leftovers} gives a default held item, and {@code ; stats 55/55/50/45/65/55} the base stats in the order
  * HP, Attack, Defense, Special Attack, Special Defense, Speed. A mascot's {@link BattleProfile} wins over both.
+ * {@code ; moves Tackle, Ember} lists the moves the mascot can learn (a pack's own {@code Moveset} or the profile's
+ * {@code Learnset} wins), and {@code ; build Ember, Scratch} the moves it starts with.
  * A name also covers every image set that starts with it and continues after a separator or capital letter, so
  * {@code Eevee} covers {@code Eevee_Male_Shiny} and {@code EeveeFemale}; a longer, more specific name wins.
  */
@@ -21,8 +23,14 @@ public final class BattleRoster
     public static final BattleRoster EMPTY = new BattleRoster(Map.of());
 
     /** {@code stats} is empty or holds HP, Attack, Defense, Special Attack, Special Defense, Speed. */
-    public record Entry(String type, String secondaryType, List<String> abilities, String item, List<Integer> stats)
+    public record Entry(String type, String secondaryType, List<String> abilities, String item, List<Integer> stats,
+                        List<String> moves, List<String> build)
     {
+        public Entry(String type, String secondaryType, List<String> abilities, String item, List<Integer> stats)
+        {
+            this(type, secondaryType, abilities, item, stats, List.of(), List.of());
+        }
+
         public Entry(String type, String secondaryType, List<String> abilities, String item)
         {
             this(type, secondaryType, abilities, item, List.of());
@@ -58,10 +66,17 @@ public final class BattleRoster
             List<String> abilities = new ArrayList<>();
             String item = "";
             List<Integer> stats = List.of();
+            List<String> moves = new ArrayList<>(), build = new ArrayList<>();
             for (int i = 1; i < sections.length; i++)
             {
                 String part = sections[i].strip();
                 if (part.toLowerCase(Locale.ROOT).startsWith("item")) item = part.substring("item".length()).strip();
+                if (part.toLowerCase(Locale.ROOT).startsWith("moves"))
+                    for (String name : part.substring("moves".length()).split(","))
+                        if (!name.isBlank()) moves.add(name.strip());
+                if (part.toLowerCase(Locale.ROOT).startsWith("build"))
+                    for (String name : part.substring("build".length()).split(","))
+                        if (!name.isBlank()) build.add(name.strip());
                 if (part.toLowerCase(Locale.ROOT).startsWith("stats"))
                 {
                     List<Integer> numbers = new ArrayList<>();
@@ -77,7 +92,7 @@ public final class BattleRoster
                     for (String name : part.substring("ability".length()).split(","))
                         if (!name.isBlank()) abilities.add(name.strip());
             }
-            Entry entry = new Entry(type, secondary, List.copyOf(abilities), item, stats);
+            Entry entry = new Entry(type, secondary, List.copyOf(abilities), item, stats, List.copyOf(moves), List.copyOf(build));
             for (String name : line.substring(0, equals).split(","))
                 if (!key(name).isEmpty()) found.put(key(name), entry);
         }

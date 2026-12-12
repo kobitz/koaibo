@@ -97,7 +97,10 @@ public class Configuration
         var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
         String own = profile.get("Learnset");
         if (own != null && !own.isEmpty()) return profile.list("Learnset").stream().anyMatch(name::equalsIgnoreCase);
-        return !restrictedMoves || learnableMoves.contains(name);
+        if (restrictedMoves) return learnableMoves.contains(name);
+        var listed = BattleData.roster().find(spriteSet);
+        if (listed == null || listed.moves().isEmpty()) return true;
+        return personalMoves.containsKey(name) || listed.moves().stream().anyMatch(name::equalsIgnoreCase);
     }
     private String spriteSet = "";
 
