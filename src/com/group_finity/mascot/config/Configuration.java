@@ -51,7 +51,9 @@ public class Configuration
     private final Map<String, java.util.List<Entry>> animationTemplates = new LinkedHashMap<String, java.util.List<Entry>>( );
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
-    private int hitPoints = BattleMath.DEFAULT_STAT;
+    private int hitPoints = BattleMath.DEFAULT_HP;
+    /** Stats the pack XML sets itself; the roster fills in the others. */
+    private final java.util.Set<String> declared = new java.util.HashSet<>();
     private String faintBehavior = "";
     private int attack = BattleMath.DEFAULT_STAT, defense = BattleMath.DEFAULT_STAT;
     private int speed = BattleMath.DEFAULT_STAT;
@@ -102,7 +104,16 @@ public class Configuration
     public int getHitPoints()
     {
         var profile = com.group_finity.mascot.BattleProfile.forSet(spriteSet);
-        return Math.max(1, profile.number("HP", hitPoints) + profile.number("HPChange", 0));
+        return Math.max(1, profile.number("HP", base("HP", hitPoints)) + profile.number("HPChange", 0));
+    }
+
+    /** A stat before the profile: the pack's own value, else the roster's, else the default. */
+    private int base(String stat, int value)
+    {
+        if (declared.contains(stat)) return value;
+        var listed = BattleData.roster().find(spriteSet);
+        int fromRoster = listed == null ? -1 : listed.stat(stat);
+        return fromRoster > 0 ? fromRoster : value;
     }
 
     /** Behavior that plays when a forced action or beam takes the last hit point, or empty to remove at once. */
@@ -142,9 +153,11 @@ public class Configuration
             if (ownType != null && !ownType.isEmpty()) type = ownType;
             if (profile.get("SecondType") != null) second = profile.get("SecondType");
             var names = getBattleAbilities();
-            battleStats = stats = new BattleMath.Stats(changed(profile, "Attack", attack), changed(profile, "Defense", defense), type,
-                changed(profile, "SpecialAttack", specialAttack), changed(profile, "SpecialDefense", specialDefense),
-                changed(profile, "Speed", speed), second, names.isEmpty() ? "" : names.get(0));
+            battleStats = stats = new BattleMath.Stats(changed(profile, "Attack", base("Attack", attack)),
+                changed(profile, "Defense", base("Defense", defense)), type,
+                changed(profile, "SpecialAttack", base("SpecialAttack", specialAttack)),
+                changed(profile, "SpecialDefense", base("SpecialDefense", specialDefense)),
+                changed(profile, "Speed", base("Speed", speed)), second, names.isEmpty() ? "" : names.get(0));
         }
         return stats;
     }
@@ -215,6 +228,7 @@ public class Configuration
                 final int value = Integer.parseInt(hp.trim());
                 if (value < 1) throw new NumberFormatException("HP must be positive");
                 hitPoints = value;
+                declared.add("HP");
             }
             catch (NumberFormatException e)
             {
@@ -225,14 +239,19 @@ public class Configuration
         final String faint = configurationNode.getAttribute( schema.getString( "FaintBehavior" ) );
         if( faint != null ) faintBehavior = faint.trim( );
         final String atk = configurationNode.getAttribute( schema.getString( "Attack" ) );
-        if( atk != null ) attack = stat( atk, attack, "Attack", imageSet );
+        if( atk != null ) { attack = stat( atk, attack, "Attack", imageSet ); declared.add( "Attack" ); }
         final String def = configurationNode.getAttribute( schema.getString( "Defense" ) );
-        if( def != null ) defense = stat( def, defense, "Defense", imageSet );
+        if( def != null ) { defense = stat( def, defense, "Defense", imageSet ); declared.add( "Defense" ); }
         final String type = configurationNode.getAttribute( schema.getString( "Type" ) );
         if( type != null ) declaredType = type.trim( );
         speed = stat(configurationNode.getAttribute("Speed"), speed, "Speed", imageSet);
         specialAttack = stat(configurationNode.getAttribute("SpecialAttack"), attack, "SpecialAttack", imageSet);
         specialDefense = stat(configurationNode.getAttribute("SpecialDefense"), defense, "SpecialDefense", imageSet);
+        for (String name : new String[] { "Speed", "SpecialAttack", "SpecialDefense" })
+        {
+            String set = configurationNode.getAttribute(name);
+            if (set != null && !set.isBlank()) declared.add(name);
+        }
         String type2 = configurationNode.getAttribute("SecondaryType");
         if (type2 != null) secondaryType = type2;
         String declaredAbility = configurationNode.getAttribute("Ability");

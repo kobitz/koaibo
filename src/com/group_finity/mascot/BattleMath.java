@@ -7,6 +7,8 @@ package com.group_finity.mascot;
 public final class BattleMath
 {
     public static final int DEFAULT_STAT = 50;
+    /** Hit points of a mascot whose pack, profile and roster entry give none. */
+    public static final int DEFAULT_HP = 1;
     public static final String DEFAULT_TYPE = "Normal";
     public static final double STAB = 1.5;
     static final double MIN_ROLL = 0.85;

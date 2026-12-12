@@ -33,6 +33,16 @@ public final class BattleDataTest
         assert roster.find("SOLO").secondaryType().isEmpty() && roster.find("Solo").abilities().isEmpty();
         assert roster.find("missing") == null && roster.find(null) == null;
 
+        // Less specific names, and stats.
+        var family = BattleRoster.parse("Eevee = Normal ; stats 55/55/50/45/65/55\nEevee_Male_Shiny = Dark\nMew = Psychic\nBad = Fire ; stats 1/2/3\n");
+        for (String name : List.of("Eevee_male", "eevee_female", "Eevee_Female_Shiny", "EeveeFemale", "Eevee (Shiny)"))
+            assert family.find(name) != null && family.find(name).type().equals("Normal") : name;
+        assert family.find("Eevee_Male_Shiny").type().equals("Dark") && family.find("Eevee_Male_Shiny_Gold").type().equals("Dark");
+        assert family.find("Mewtwo") == null && family.find("Eeveelution") == null && family.find("Evee") == null;
+        assert family.find("Eevee_male").stat("HP") == 55 && family.find("Eevee_male").stat("Speed") == 55
+            && family.find("Eevee_male").stat("SpecialAttack") == 45;
+        assert family.find("Bad").stats().isEmpty() && family.find("Bad").stat("HP") == -1 && family.find("Mew").stat("HP") == -1;
+
         // The shipped files.
         BattleData.reload();
         var shipped = BattleData.chart();

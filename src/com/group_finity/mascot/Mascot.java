@@ -2156,7 +2156,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private static int configuredHitPoints(String imageSet)
     {
         final var config = Main.getInstance().getConfiguration(imageSet);
-        return config == null ? BattleMath.DEFAULT_STAT : config.getHitPoints();
+        return config == null ? BattleMath.DEFAULT_HP : config.getHitPoints();
     }
 
     private volatile int ownerId = -1;

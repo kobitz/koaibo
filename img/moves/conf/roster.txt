@@ -1,14 +1,17 @@
 # Types and abilities for mascots, by image set (folder name in img). Read at startup (restart to apply edits).
-#   <image set>[, <other names>] = <type> [/ <second type>] [; ability <name>[, <name>]] [; item <held item>]
+#   <image set>[, <other names>] = <type> [/ <second type>] [; ability <name>[, <name>]] [; item <held item>] [; stats HP/Atk/Def/SpA/SpD/Spe]
 # Item names are the ones in items.txt, for example:  Charmander = Fire ; ability Blaze ; item Charcoal
 # A mascot's own img/<set>/conf/battleprofile.txt takes priority over this file.
+# A name also covers every image set that starts with it and goes on after a separator or capital letter, so Eevee covers
+# Eevee_Male_Shiny and EeveeFemale. A longer, more specific line wins. stats are base stats from the Pokedex; a mascot with
+# no HP in its pack, profile or here has 1 HP.
 # Names ignore case, spaces and punctuation. A pack's own Type, SecondaryType and Ability in its actions.xml
 # take priority over this file. A mascot listed nowhere gets a type guessed from the colour of its shime1.png.
 Paimon                 = Fairy / Flying
 Mosscreep (Orange), Mosscreep (White)  = Bug / Grass
 Mossfly (Orange), Mossfly (White)     = Bug / Grass ; ability Levitate
-Charmander             = Fire
-Eevee_female, Eevee_male, Eevee_Female_Shiny, Eevee_Male_Shiny = Normal
-Espeon, Espeon_Shiny, Espeon_ShinyGold = Psychic
-Umbreon, Umbreon_Shiny = Dark
+Charmander             = Fire ; ability Blaze, Solar Power ; stats 39/52/43/60/50/65
+Eevee                  = Normal ; ability Run Away, Adaptability, Anticipation ; stats 55/55/50/45/65/55
+Espeon                 = Psychic ; ability Synchronize, Magic Bounce ; stats 65/65/60/130/95/110
+Umbreon                = Dark ; ability Synchronize, Inner Focus ; stats 95/65/110/60/130/65
 CampfireReactive, CampfireON, CampfireON_blue = Fire

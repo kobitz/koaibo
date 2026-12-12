@@ -4,6 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Roster names can be less specific, and roster entries carry stats:** `Eevee` in `roster.txt` now covers `Eevee_Male`, `Eevee_Female_Shiny` and the rest (a longer name wins; matching ends at a separator or capital, so `Mew` does not cover `Mewtwo`). New `; stats HP/Atk/Def/SpA/SpD/Spe` gives base stats, used when the pack's XML and battle profile do not set them. The default HP of a mascot with no HP anywhere is back to 1. Charmander, Eevee, Espeon and Umbreon have Pokedex types, abilities and stats.
 - **Weather default 15 fps:** `WeatherFrameRate` now ships as 15. It divides evenly into the 30 Hz overlay timer, so frames are evenly spaced, and it costs noticeably less Desktop Window Manager GPU than 20.
 - **Partial updates for GPU effects:** weather and terrain tell Windows which parts of their window changed each frame (old and new position of every flake, streak, sand grain or sprite) so Desktop Window Manager recomposites only those. The sun glow and any settings change still update the whole window. `GpuDirtyRects=false` in `settings.properties` turns it off if a stale streak ever lingers on screen.
 - **Less waiting on the GPU thread:** the GPU weather and terrain renderers ask Windows for the monitor layout twice a second instead of every 33 ms tick (it was a blocking call into the render thread each time).
