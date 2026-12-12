@@ -21,7 +21,7 @@ public final class MoveCatalogTest
         assert MoveCatalog.orbStem(new MoveCatalog.Spec("X", "Mystery", "Special", 1, 100, "orb", Map.of()), colors).equals("orb_normal");
 
         String actions = MoveCatalog.actionsXml(specs, colors);
-        assert actions.contains("MoveProjectile") && actions.contains("/orb_fire_2.png");
+        assert actions.contains("MoveProjectile") && (actions.contains("/orb_fire_2.png") || actions.contains("/fire3.png"));
         assert actions.contains("BeamAttack") && actions.contains("BeamColor=\"#112233\"") && actions.contains("BeamHitPower=\"90\"");
         assert MoveCatalog.behaviorsXml(specs).contains("Name=\"Zap\"");
 

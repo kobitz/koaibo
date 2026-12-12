@@ -187,6 +187,9 @@ final class BattleStatus
         return Attempt.ACT;
     }
 
+    /** True while a sleep is still running. */
+    synchronized boolean asleep(long now) { return major == Major.SLEEP && now < wakeAt; }
+
     private Attempt wake()
     {
         major = Major.NONE;

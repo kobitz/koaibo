@@ -71,7 +71,7 @@ public final class MoveCatalog
                     if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
                 }
                 String look = options.get("beam");
-                if (look != null && !List.of("visor", "lightning").contains(look.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("beam must be visor or lightning");
+                if (look != null && !List.of("visor", "lightning", "wavy").contains(look.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("beam must be visor, lightning or wavy");
                 String from = options.get("from");
                 if (from != null && !List.of("caster", "sky").contains(from.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("from must be caster or sky");
                 if ((look != null || from != null) && !style.equals("beam")) throw new IllegalArgumentException("beam and from options need the beam style");
@@ -80,6 +80,20 @@ public final class MoveCatalog
                     int range = Integer.parseInt(options.get("range"));
                     if (range < 0 || range > 4000) throw new IllegalArgumentException("range must be 0 (unlimited) to 4000");
                 }
+                for (String key : List.of("tail", "stream", "reverse", "tailsprite"))
+                    if (options.containsKey(key) && !(style.equals("orb") || (style.equals("area") && key.equals("tail"))))
+                        throw new IllegalArgumentException(key + " needs the orb style" + (key.equals("tail") ? " (or area)" : ""));
+                if (options.containsKey("tailsprite") && !options.containsKey("tail")) options.put("tail", "yes");
+                if (options.containsKey("tail") && tailCount(options.get("tail")) < 1) throw new IllegalArgumentException("tail must be a number from 1 to 12, or yes");
+                if (options.containsKey("stream") && streamTicks(options.get("stream")) < 1) throw new IllegalArgumentException("stream must be a number of seconds from 0.2 to 10, or yes");
+                if (options.containsKey("reverse") && !options.get("reverse").matches("(?i)yes|true|no|false")) throw new IllegalArgumentException("reverse must be yes or no");
+                for (String key : List.of("width", "span"))
+                    if (options.containsKey(key))
+                    {
+                        if (!style.equals("beam")) throw new IllegalArgumentException(key + " needs the beam style");
+                        double size = Double.parseDouble(options.get(key));
+                        if (size < 1 || size > 256) throw new IllegalArgumentException(key + " must be 1-256");
+                    }
                 if (!MoveEffect.valid(options.get("effect"))) throw new IllegalArgumentException("unreadable effect " + options.get("effect"));
                 if (category.equals("Status") && MoveEffect.parse(options.get("effect")).stream().anyMatch(e -> e.isDamageRule() && !e.isFieldRule()))
                     throw new IllegalArgumentException("hit count and recoil require a damaging move");
@@ -119,6 +133,65 @@ public final class MoveCatalog
     {
         String key = spec.type().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         return colors.containsKey(spec.type().toLowerCase(Locale.ROOT)) && !key.isEmpty() ? "orb_" + key : "orb_normal";
+    }
+
+    /** Segments in a tail: {@code yes} means 5, otherwise a number from 1 to 12; 0 when unreadable. */
+    public static int tailCount(String value)
+    {
+        if (value == null) return 0;
+        if (value.equalsIgnoreCase("yes") || value.equalsIgnoreCase("true")) return 5;
+        try { int n = Integer.parseInt(value.strip()); return n >= 1 && n <= 12 ? n : 0; }
+        catch (NumberFormatException bad) { return 0; }
+    }
+
+    /** Length of a stream in ticks (25 per second): {@code yes} means one second, otherwise 0.2 to 10 seconds; 0 when unreadable. */
+    public static int streamTicks(String value)
+    {
+        if (value == null) return 0;
+        if (value.equalsIgnoreCase("yes") || value.equalsIgnoreCase("true")) return 25;
+        try { double seconds = Double.parseDouble(value.strip()); return seconds >= .2 && seconds <= 10 ? (int) Math.round(seconds * 25) : 0; }
+        catch (NumberFormatException bad) { return 0; }
+    }
+
+    /** Ticks between the orbs of a stream. */
+    public static final int STREAM_GAP = 3;
+
+    /**
+     * Sprite stems for a name under img/moves: {@code name.png} alone, else {@code name1, name2, ...}, else {@code name_0, name_1, ...}
+     * (the generated orbs), each numbering continuing while the next file exists. Empty when nothing matches.
+     */
+    public static List<String> spritesFor(String stem)
+    {
+        if (stem == null || !stem.matches("[A-Za-z0-9_\\-]+")) return List.of();
+        var dir = java.nio.file.Path.of("img", "moves");
+        if (java.nio.file.Files.isRegularFile(dir.resolve(stem + ".png"))) return List.of(stem);
+        for (String[] shape : new String[][] { { "", "1" }, { "_", "0" } })
+        {
+            List<String> found = new ArrayList<>();
+            for (int i = Integer.parseInt(shape[1]); i < 20 && java.nio.file.Files.isRegularFile(dir.resolve(stem + shape[0] + i + ".png")); i++)
+                found.add(stem + shape[0] + i);
+            if (!found.isEmpty()) return found;
+        }
+        return List.of();
+    }
+
+    /** The orb sprites of a move: its sprite= option, else files named after its type (fire1.png, rock.png), else the generated type orb. */
+    public static List<String> orbSprites(Spec spec, Map<String, String> colors)
+    {
+        String own = spec.options().get("sprite");
+        if (own != null)
+        {
+            var found = spritesFor(own);
+            if (!found.isEmpty()) return found;
+        }
+        String key = spec.type().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        if (own == null && colors.containsKey(spec.type().toLowerCase(Locale.ROOT)))
+        {
+            var typed = spritesFor(key);
+            if (!typed.isEmpty()) return typed;
+        }
+        var generated = spritesFor(orbStem(spec, colors));
+        return generated.isEmpty() ? List.of(orbStem(spec, colors) + "_0", orbStem(spec, colors) + "_1", orbStem(spec, colors) + "_2") : generated;
     }
 
     /** Distance in pixels (at scale 1) a caster may cast from; 0 = unlimited. Defaults: contact 90, orb and area 500, others none. */
@@ -167,13 +240,16 @@ public final class MoveCatalog
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
             {
-                boolean lightning = "lightning".equalsIgnoreCase(s.options().get("beam"));
+                String look = s.options().getOrDefault("beam", "visor").toLowerCase(Locale.ROOT);
+                boolean lightning = look.equals("lightning"), wavy = look.equals("wavy");
+                String width = s.options().getOrDefault("width", lightning ? "4" : wavy ? "6" : "5");
+                String span = s.options().getOrDefault("span", lightning || wavy ? "0" : "62");
                 boolean sky = "sky".equalsIgnoreCase(s.options().get("from"));
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
                     .append(effects.isEmpty() ? "" : " BeamHitEffects=\"" + effects + "\"").append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
                     .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
-                    .append("\" BeamStyle=\"").append(lightning ? "Lightning" : "Visor").append("\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"")
-                    .append(lightning ? 0 : 62).append("\" BeamThickness=\"").append(lightning ? 4 : 5).append("\"")
+                    .append("\" BeamStyle=\"").append(lightning ? "Lightning" : wavy ? "Wavy" : "Visor").append("\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"")
+                    .append(span).append("\" BeamThickness=\"").append(width).append("\"")
                     .append(sky ? " BeamOrigin=\"Sky\" BeamHitZone=\"Impact\"" : "")
                     .append(" BeamImpactRadius=\"37\" BeamColor=\"").append(colorOf(s, colors)).append("\" BeamChargeTicks=\"26\" BeamFireTicks=\"17\" BeamFadeTicks=\"5\">\n")
                     .append("<Animation><Pose Image=\"/beam_host.png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"48\"/></Animation></Action>\n");
@@ -186,28 +262,38 @@ public final class MoveCatalog
             int[] cycle = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
             int[] frames = new int[contact ? cycle.length * 8 : cycle.length];
             for (int i = 0; i < frames.length; i++) frames[i] = cycle[i % cycle.length];
-            String stem = orbStem(s, colors);
-            String own = s.options().get("sprite");
-            int[] size = own == null ? null : spriteSize(own);
-            if (size != null) stem = own;
+            List<String> sprites = orbSprites(s, colors);
+            int tail = s.options().containsKey("tail") ? tailCount(s.options().get("tail")) : 0;
+            List<String> tailSprites = s.options().containsKey("tailsprite") ? spritesFor(s.options().get("tailsprite")) : sprites;
+            if (tailSprites.isEmpty()) tailSprites = sprites;
+            int stream = s.options().containsKey("stream") ? streamTicks(s.options().get("stream")) : 0;
+            boolean reverse = !area && !contact && s.options().getOrDefault("reverse", "no").matches("(?i)yes|true");
             String power = " ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type() + "\" ForceCategory=\"" + s.category()
                 + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
+            // MoveRender: the projectile draws its own frames (a tail is composited behind the head), listed here by file stem.
+            String render = tail > 0
+                ? " MoveRender=\"true\" MoveSprites=\"" + String.join(",", sprites) + "\" MoveTailSprites=\"" + String.join(",", tailSprites)
+                    + "\" MoveTail=\"" + tail + "\" MoveHold=\"" + hold + "\"" : "";
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"");
             if (area)
-                xml.append(" MoveBurst=\"").append(burstName(s.name())).append("\"").append(common).append(effectAttr);
+                xml.append(" MoveBurst=\"").append(burstName(s.name())).append("\"").append(common).append(effectAttr).append(render);
             else
-                xml.append(" ForceEffect=\"Damage\"").append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 0 : 6)
-                    .append("\" ForceConsume=\"true\"").append(contact ? " ForceFollow=\"true\"" : "");
+                xml.append(" ForceEffect=\"Damage\"").append(common).append(effectAttr).append(" ForceTick=\"").append(contact || reverse ? 0 : 6)
+                    .append("\" ForceConsume=\"").append(!reverse).append("\"").append(contact ? " ForceFollow=\"true\"" : "")
+                    .append(reverse ? " MoveReverse=\"true\"" : "").append(stream > 0 ? " MoveStream=\"" + stream + "\"" : "").append(render);
             xml.append(">\n<Animation>");
-            if (size != null)
-                for (int frame = 0; frame < frames.length; frame++)
-                    xml.append("<Pose Image=\"/").append(stem).append(".png\" ImageAnchor=\"").append(size[0] / 2).append(',').append(size[1] / 2)
-                        .append("\" Velocity=\"0,0\" Duration=\"").append(hold).append("\"/>");
-            else
-                for (int frame : frames)
-                    xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
-                        .append(hold).append("\"/>");
+            appendPoses(xml, sprites, frames, hold);
             xml.append("</Animation></Action>\n");
+            if (stream > 0)
+            {
+                // The rest of a stream is for show: no force attributes, so only the first orb deals the damage.
+                xml.append("<Action Name=\"").append(streamName(s.name())).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"")
+                    .append(" MoveRender=\"true\" MoveRandomSprite=\"true\" MoveSprites=\"").append(String.join(",", sprites))
+                    .append("\" MoveTailSprites=\"").append(String.join(",", tailSprites)).append("\" MoveTail=\"").append(tail)
+                    .append("\" MoveHold=\"").append(hold).append("\">\n<Animation>");
+                appendPoses(xml, sprites, frames, hold);
+                xml.append("</Animation></Action>\n");
+            }
             if (area)
             {
                 String ring = ringStem(s, colors);
@@ -221,6 +307,22 @@ public final class MoveCatalog
         }
         return xml.append("</ActionList>\n</Mascot>\n").toString();
     }
+
+    private static void appendPoses(StringBuilder xml, List<String> sprites, int[] frames, int hold)
+    {
+        for (int frame : frames)
+        {
+            String stem = sprites.get(frame % sprites.size());
+            int[] size = spriteSize(stem);
+            if (size == null) size = new int[] { 64, 64 };
+            xml.append("<Pose Image=\"/").append(stem).append(".png\" ImageAnchor=\"").append(size[0] / 2).append(',').append(size[1] / 2)
+                .append("\" Velocity=\"0,0\" Duration=\"").append(hold).append("\"/>");
+        }
+    }
+
+    /** Name of the hidden action that draws the extra orbs of a stream. */
+    public static String streamName(String move) { return move + STREAM_SUFFIX; }
+    public static final String STREAM_SUFFIX = "#stream";
 
     /** Width and height of {@code img/moves/<stem>.png}, or null when it is missing or unreadable. */
     static int[] spriteSize(String stem)
@@ -247,6 +349,8 @@ public final class MoveCatalog
             xml.append("<Behavior Name=\"").append(s.name()).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
             if (s.style().equals("area"))
                 xml.append("<Behavior Name=\"").append(burstName(s.name())).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
+            if (s.style().equals("orb") && s.options().containsKey("stream") && streamTicks(s.options().get("stream")) > 0)
+                xml.append("<Behavior Name=\"").append(streamName(s.name())).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
         }
         return xml.append("</BehaviorList>\n</Mascot>\n").toString();
     }

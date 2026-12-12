@@ -608,6 +608,7 @@ public class Manager {
 			for (final Mascot mascot : mascotsSnapshot( ) ) {
 				try {
 					Configuration configuration = Main.getInstance( ).getConfiguration( mascot.getImageSet( ) );
+					mascot.userChoseBehavior( );
 					mascot.setBehavior( configuration.buildBehavior( configuration.getSchema( ).getString( name ), mascot ) );
 				} catch (final BehaviorInstantiationException e) {
 					log.log(Level.SEVERE, "Failed to initialize the following actions", e);
@@ -627,7 +628,8 @@ public class Manager {
 			for (final Mascot mascot : mascotsSnapshot( ) ) {
 				try {
 					if( mascot.getImageSet().equals(imageSet) ) {
-						mascot.setBehavior(configuration.buildBehavior( configuration.getSchema( ).getString( name ), mascot ) );
+						mascot.userChoseBehavior( );
+					mascot.setBehavior(configuration.buildBehavior( configuration.getSchema( ).getString( name ), mascot ) );
 					}
 				} catch (final BehaviorInstantiationException e) {
 					log.log(Level.SEVERE, "Failed to initialize the following actions", e);

@@ -128,6 +128,10 @@ public final class BeamEffect {
             g.rotate(Math.atan2(dy,dx));g.scale(f.scale,f.scale);
             double len=Math.hypot(dx,dy)/f.scale;
             if(len<.5) return;
+            if(f.visorColor()!=null && f.style().startsWith("Wavy")) {
+                WavyBeamStyle.paint(g,len,f.tick(),f.visorColor(),f.profile(),f.style().equals("WavySky"));
+                return;
+            }
             if(f.visorColor()!=null && f.style().startsWith("Lightning")) {
                 LightningBeamStyle.paint(g,len,f.tick(),f.visorColor(),Math.atan2(dy,dx),f.profile(),f.style().equals("LightningSky"));
                 return;

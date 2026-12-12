@@ -116,6 +116,7 @@ public final class BattleStatusTest
         assert sleeper.attempt(S, () -> 0.9) == BattleStatus.Attempt.ASLEEP && !sleeper.inflict("burn", List.of("Normal", ""), S);
         assert sleeper.tick(2 * S, () -> 0) == 0 && sleeper.major() == BattleStatus.Major.SLEEP;
         assert sleeper.attempt(5 * S, () -> 0.9) == BattleStatus.Attempt.ACT && sleeper.major() == BattleStatus.Major.NONE;
+        assert !sleeper.asleep(5 * S);
         sleeper.inflict("burn", List.of("Normal", ""), 0);
         assert sleeper.inflict("cure", List.of(), 0) && sleeper.major() == BattleStatus.Major.NONE;
         var napper = new BattleStatus();

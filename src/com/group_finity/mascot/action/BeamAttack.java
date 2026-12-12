@@ -29,7 +29,7 @@ public final class BeamAttack extends Animate {
     private Point target;
     private boolean right;
     private double originX,originY;
-    private boolean visorStyle, lightning, fromSky;
+    private boolean visorStyle, lightning, wavy, fromSky;
     private int skyY;
     private boolean visorEdgeTarget;
     private int visorTick=-1, visorColorStep;
@@ -62,6 +62,7 @@ public final class BeamAttack extends Animate {
         String styleName=eval("BeamStyle",String.class,"Zoltraak");
         visorStyle="Visor".equalsIgnoreCase(styleName);
         lightning="Lightning".equalsIgnoreCase(styleName);
+        wavy="Wavy".equalsIgnoreCase(styleName);
         fromSky="Sky".equalsIgnoreCase(eval("BeamOrigin",String.class,"Caster"));
         String effect = eval("BeamHitEffect", String.class, "");
         if (mascot.isMenuMoveCast()) effect = eval("BeamMoveHitEffect", String.class, effect);
@@ -156,8 +157,9 @@ public final class BeamAttack extends Animate {
                 if(visorEdgeTarget)targetY=y;
             }
             if(fromSky){x=target.x;y=Math.min(skyY,target.y-1);}
-            BeamEffect.Frame frame = lightning
-                ? new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick,fixedColor!=null?fixedColor:new Color(0xF8D030),profile,fromSky?"LightningSky":"Lightning")
+            BeamEffect.Frame frame = lightning || wavy
+                ? new BeamEffect.Frame(x,y,target.x,target.y,s,fxTick,fixedColor!=null?fixedColor:new Color(lightning?0xF8D030:0x6890F0),profile,
+                    (lightning?"Lightning":"Wavy")+(fromSky?"Sky":""))
                 : visorStyle
                 ? new BeamEffect.Frame(x,y,target.x,targetY,s,fxTick,
                     fixedColor!=null ? fixedColor : castFaceColor,profile)

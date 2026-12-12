@@ -2,12 +2,16 @@ package com.group_finity.mascot.action;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.ResourceBundle;
 
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.exception.LostGroundException;
+import com.group_finity.mascot.image.MascotImage;
 import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.script.VariableMap;
 
@@ -19,6 +23,13 @@ public final class MoveProjectile extends SelfDestruct {
     private String burst = "";
     private double burstScale = 1;
     private boolean burstSpawned;
+    // Own rendering (MoveRender): the head sprite with an optional tail of smaller copies composited behind it.
+    private boolean render;
+    private List<BufferedImage> heads = List.of(), tails = List.of();
+    private int tailCount, hold = 4, fixedSprite = -1;
+    private double dirX = 1, dirY;
+    private MascotImage[] composites = new MascotImage[0];
+    private static final ConcurrentHashMap<String, BufferedImage> SPRITES = new ConcurrentHashMap<>();
 
     public MoveProjectile(ResourceBundle schema, List<Animation> animations, VariableMap variables) {
         super(schema, animations, variables);
@@ -31,11 +42,25 @@ public final class MoveProjectile extends SelfDestruct {
         burst = eval("MoveBurst", String.class, "");
         burstScale = eval("ForceRange", Number.class, 120).doubleValue() / 120.0;
         burstSpawned = false;
+        render = false;
+        if (Boolean.TRUE.equals(eval("MoveRender", Boolean.class, false))) {
+            heads = load(eval("MoveSprites", String.class, ""));
+            tails = load(eval("MoveTailSprites", String.class, ""));
+            if (tails.isEmpty()) tails = heads;
+            tailCount = Math.max(0, Math.min(12, eval("MoveTail", Number.class, 0).intValue()));
+            hold = Math.max(1, eval("MoveHold", Number.class, 4).intValue());
+            fixedSprite = Boolean.TRUE.equals(eval("MoveRandomSprite", Boolean.class, false))
+                ? java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.max(1, heads.size())) : -1;
+            composites = new MascotImage[heads.size()];
+            render = !heads.isEmpty();
+        }
         target = mascot.getUserData("MoveTarget") instanceof Point point ? new Point(point) : null;
         if (target != null) {
             start = new Point(mascot.getAnchor());
             int available = Math.max(1, getAnimation().getDuration() - 8);
             travelTicks = Math.min(available, Math.max(6, (int) Math.ceil(start.distance(target) / 18)));
+            double length = start.distance(target);
+            if (length > .5) { dirX = (target.x - start.x) / length; dirY = (target.y - start.y) / length; }
         }
     }
 
@@ -46,6 +71,7 @@ public final class MoveProjectile extends SelfDestruct {
     @Override protected void tick() throws LostGroundException, VariableException {
         super.tick();
         if (getMascot().isDisposed()) return;
+        if (render) draw();
         if (follow) {
             if (getTime() > 3 && !getMascot().moveOwnerScripting()) { getMascot().dispose(); return; }
             Rectangle owner = getMascot().moveOwnerBounds();
@@ -62,5 +88,77 @@ public final class MoveProjectile extends SelfDestruct {
             getMascot().spawnMoveBurst(burst, target, burstScale);
             getMascot().dispose();
         }
+    }
+
+    private static List<BufferedImage> load(String stems) {
+        List<BufferedImage> found = new ArrayList<>();
+        for (String stem : stems.split(",")) {
+            stem = stem.strip();
+            if (!stem.matches("[A-Za-z0-9_\\-]+")) continue;
+            BufferedImage image = SPRITES.computeIfAbsent(stem, name -> {
+                try { return javax.imageio.ImageIO.read(java.nio.file.Path.of("img", "moves", name + ".png").toFile()); }
+                catch (java.io.IOException | RuntimeException missing) { return null; }
+            });
+            if (image != null) found.add(image);
+        }
+        return found;
+    }
+
+    /** Puts the current frame, with its tail, on the mascot. */
+    private void draw() {
+        int frame = fixedSprite >= 0 ? fixedSprite : (getTime() / hold) % Math.max(1, heads.size());
+        frame = Math.max(0, Math.min(heads.size() - 1, frame));
+        if (composites[frame] == null) composites[frame] = compose(frame);
+        getMascot().setImage(composites[frame]);
+    }
+
+    /**
+     * The head sprite with {@code tailCount} copies trailing behind it against the direction of travel, each 20% smaller than the
+     * one before, so a tail is only a picture: the hit area and damage stay those of the head.
+     */
+    private MascotImage compose(int frame) {
+        var built = compose(heads.get(frame), tails, frame, tailCount, dirX, dirY);
+        return new MascotImage(built.image(), built.origin());
+    }
+
+    record Composite(BufferedImage image, Point origin) { }
+
+    static Composite compose(BufferedImage head, List<BufferedImage> tails, int frame, int segments, double dirX, double dirY) {
+        double[] width = new double[segments + 1], height = new double[segments + 1], along = new double[segments + 1];
+        width[0] = head.getWidth();
+        height[0] = head.getHeight();
+        double minX = -width[0] / 2, maxX = width[0] / 2, minY = -height[0] / 2, maxY = height[0] / 2;
+        for (int k = 1; k <= segments; k++) {
+            BufferedImage piece = tails.get((frame + k) % tails.size());
+            double scale = Math.max(.15, Math.pow(.8, k));
+            width[k] = Math.max(2, piece.getWidth() * scale);
+            height[k] = Math.max(2, piece.getHeight() * scale);
+            double before = (width[k - 1] + height[k - 1]) / 2, here = (width[k] + height[k]) / 2;
+            along[k] = along[k - 1] + (before + here) / 2 * .7;
+            double cx = -dirX * along[k], cy = -dirY * along[k];
+            minX = Math.min(minX, cx - width[k] / 2);
+            maxX = Math.max(maxX, cx + width[k] / 2);
+            minY = Math.min(minY, cy - height[k] / 2);
+            maxY = Math.max(maxY, cy + height[k] / 2);
+        }
+        int w = (int) Math.ceil(maxX - minX) + 2, h = (int) Math.ceil(maxY - minY) + 2;
+        int originX = (int) Math.round(-minX) + 1, originY = (int) Math.round(-minY) + 1;
+        BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = canvas.createGraphics();
+        try {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+            for (int k = segments; k >= 0; k--) {
+                BufferedImage piece = k == 0 ? head : tails.get((frame + k) % tails.size());
+                float alpha = segments == 0 ? 1f : (float) (1 - .45 * k / segments);
+                g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha));
+                double cx = originX - dirX * along[k], cy = originY - dirY * along[k];
+                g.drawImage(piece, (int) Math.round(cx - width[k] / 2), (int) Math.round(cy - height[k] / 2),
+                    (int) Math.round(width[k]), (int) Math.round(height[k]), null);
+            }
+        } finally {
+            g.dispose();
+        }
+        return new Composite(canvas, new Point(originX, originY));
     }
 }

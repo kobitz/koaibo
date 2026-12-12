@@ -1247,6 +1247,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         startRequestedWindowAction();
         startRequestedTransform();
         startRequestedMove();
+        enforceSleep();
+        fireStreamShots();
         battleTick();
         if(faceReactionEngine!=null && !isFaceReactionsEnabled()) {
             faceReactionEngine.reset();
@@ -2510,7 +2512,48 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         badgeShown = true;
         statusBadge.offer(com.group_finity.mascot.effect.StatusBadge.Model.of(
             snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages(),
-            hurt ? (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum())) : -1), getBounds());
+            hurt ? (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum())) : -1), anchoredBounds());
+    }
+
+    private boolean sleepEntered;
+    private volatile boolean sleepOverride;
+
+    /** True while the sleep status is active: no moves, no automatic behaviours beyond rest and falling. */
+    public boolean isAsleep() { return battleStatus.asleep(System.nanoTime()); }
+
+    /** The user picked a behaviour from a menu: a sleeping mascot obeys it until it wakes. */
+    public void userChoseBehavior() { if (isAsleep()) sleepOverride = true; }
+
+    private static boolean restful(String name)
+    {
+        return name.startsWith("Sleep") || name.startsWith("Sit") || name.startsWith("Stand") || name.startsWith("Fall")
+            || name.equals("Dragged") || name.startsWith("Pinched") || name.startsWith("Thrown");
+    }
+
+    /** Sleep replaces the animation: the pack's Sleep behaviour, else Sit, else Stand, and nothing else runs automatically. */
+    private void enforceSleep()
+    {
+        if (!isAsleep()) { sleepEntered = false; sleepOverride = false; return; }
+        var config = getConfiguration();
+        if (config == null || isDisposed() || isFainted() || isDragging() || sleepOverride || getCurrentBehaviorName() == null) return;
+        String name = getCurrentBehaviorName();
+        if (sleepEntered && restful(name)) return;
+        for (String wanted : new String[] { "Sleep", "Sleeping", "Sit", "SitDown", "Stand", "StandUp" })
+        {
+            if (!config.hasBehavior(wanted)) continue;
+            if (wanted.equals(name) && sleepEntered) return;
+            sleepEntered = true;
+            try { setBehavior(config.buildBehavior(wanted)); } catch (Exception e) { log.log(Level.FINE, "Sleep rest failed", e); }
+            return;
+        }
+        sleepEntered = true;
+    }
+
+    /** Bounds centred on the anchor, not the sprite's middle, so floating badges don't drift when the sprite width changes (as chat bubbles do). */
+    private java.awt.Rectangle anchoredBounds()
+    {
+        java.awt.Rectangle b = getBounds();
+        return new java.awt.Rectangle(getAnchor().x - b.width / 2, b.y, b.width, b.height);
     }
 
     /** Heal this percent of maximum HP, from an ability that absorbs a move. */
@@ -3734,7 +3777,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         });
         if (shared != null)
             for (String move : shared.getBehaviorNames())
-                if (!MOVE_HELPERS.contains(move) && !move.endsWith(MoveCatalog.BURST_SUFFIX)) names.add(move);
+                if (!MOVE_HELPERS.contains(move) && !move.contains("#")) names.add(move);
         return names.stream().filter(pack::canLearnMove).toList();
     }
 
@@ -3864,7 +3907,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var config = getConfiguration();
         var moves = Main.getInstance().getConfiguration("moves");
         if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
-            || isFainted() || config == null || !moveSlots().contains(move.name()) || itemBlocksMove(move.name())) return;
+            || isFainted() || isAsleep() || config == null || !moveSlots().contains(move.name()) || itemBlocksMove(move.name())) return;
         var sharedParams = moves != null && moves.hasBehavior(move.name()) && config.getPersonalMoveBehavior(move.name()) == null
             ? moves.getMoveParams(move.name()) : java.util.Map.<String, String>of();
         if (!move.approached() && approach(move, sharedParams)) return;
@@ -4071,18 +4114,69 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     static int substituteCost(int maximumHp) { return Math.max(1, maximumHp / 4); }
 
+    private record StreamShot(long at, String behavior, Point target, boolean reverse) { }
+
+    private final java.util.ArrayDeque<StreamShot> streamShots = new java.util.ArrayDeque<>();
+
     private void launchSharedMove(com.group_finity.mascot.config.Configuration moves, MoveRequest move)
         throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
     {
-        var behavior = moves.buildBehavior(move.name());
+        var params = moves.getMoveParams(move.name());
+        boolean reverse = "true".equalsIgnoreCase(params.getOrDefault("MoveReverse", ""));
+        spawnProjectile(moves, move.name(), move.target(), reverse, false);
+        int ticks = 0;
+        try { ticks = Integer.parseInt(params.getOrDefault("MoveStream", "0")); } catch (NumberFormatException none) { }
+        if (ticks > 0 && moves.hasBehavior(MoveCatalog.streamName(move.name())))
+        {
+            long now = System.nanoTime();
+            streamShots.clear();
+            for (int t = MoveCatalog.STREAM_GAP; t < ticks; t += MoveCatalog.STREAM_GAP)
+                streamShots.add(new StreamShot(now + t * 40_000_000L, MoveCatalog.streamName(move.name()), new Point(move.target()), reverse));
+        }
+    }
+
+    /** Fires the rest of a stream as its time comes; they are only for show, so the first orb carries the damage. */
+    private void fireStreamShots()
+    {
+        if (streamShots.isEmpty()) return;
+        if (isDisposed() || isFainted()) { streamShots.clear(); return; }
+        var moves = Main.getInstance().getConfiguration("moves");
+        long now = System.nanoTime();
+        while (moves != null && !streamShots.isEmpty() && streamShots.peekFirst().at() <= now)
+        {
+            var shot = streamShots.pollFirst();
+            try { spawnProjectile(moves, shot.behavior(), shot.target(), shot.reverse(), true); }
+            catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException | RuntimeException failure)
+            {
+                log.log(Level.WARNING, "Could not fire a stream orb", failure);
+                streamShots.clear();
+            }
+        }
+    }
+
+    /**
+     * Spawns a projectile that flies from the caster to the target, or from the target to the caster when {@code reverse}
+     * (Absorb). {@code spread} scatters the far end a little, as the orbs of a stream do.
+     */
+    private void spawnProjectile(com.group_finity.mascot.config.Configuration moves, String name, Point aim, boolean reverse, boolean spread)
+        throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        var behavior = moves.buildBehavior(name);
         Mascot projectile = new Mascot("moves");
         try {
+            Rectangle bounds = getBounds();
+            Point caster = new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
+            Point far = new Point(aim);
+            if (spread)
+            {
+                var random = java.util.concurrent.ThreadLocalRandom.current();
+                far.translate(random.nextInt(-14, 15), random.nextInt(-14, 15));
+            }
             projectile.setOwner(this);
             projectile.ownedMenuMove = true;
-            projectile.setUserData("MoveTarget", new Point(move.target()));
+            projectile.setUserData("MoveTarget", reverse ? caster : far);
             projectile.setLookRight(isLookRight());
-            Rectangle bounds = getBounds();
-            projectile.setAnchor(new Point((int) bounds.getCenterX(), (int) bounds.getCenterY()));
+            projectile.setAnchor(reverse ? far : caster);
             projectile.setBehavior(behavior);
             getManager().add(projectile);
         } catch (CantBeAliveException | RuntimeException failure) {
