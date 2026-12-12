@@ -70,6 +70,11 @@ public final class MoveCatalog
                     int radius = Integer.parseInt(options.getOrDefault("radius", "120"));
                     if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
                 }
+                if (options.containsKey("range"))
+                {
+                    int range = Integer.parseInt(options.get("range"));
+                    if (range < 0 || range > 4000) throw new IllegalArgumentException("range must be 0 (unlimited) to 4000");
+                }
                 if (!MoveEffect.valid(options.get("effect"))) throw new IllegalArgumentException("unreadable effect " + options.get("effect"));
                 if (category.equals("Status") && MoveEffect.parse(options.get("effect")).stream().anyMatch(e -> e.isDamageRule() && !e.isFieldRule()))
                     throw new IllegalArgumentException("hit count and recoil require a damaging move");
@@ -111,6 +116,19 @@ public final class MoveCatalog
         return colors.containsKey(spec.type().toLowerCase(Locale.ROOT)) && !key.isEmpty() ? "orb_" + key : "orb_normal";
     }
 
+    /** Distance in pixels (at scale 1) a caster may cast from; 0 = unlimited. Defaults: contact 90, orb and area 500, others none. */
+    public static int rangeOf(Spec spec)
+    {
+        int fallback = switch (spec.style()) { case "contact" -> 90; case "orb", "area" -> 500; default -> 0; };
+        try { return Integer.parseInt(spec.options().getOrDefault("range", Integer.toString(fallback))); }
+        catch (NumberFormatException keepDefault) { return fallback; }
+    }
+
+    /** Name of the hidden burst behavior an area move plays on arrival. */
+    public static String burstName(String move) { return move + BURST_SUFFIX; }
+    public static final String BURST_SUFFIX = "#burst";
+    public static final int RING_RADIUS = 120;
+
     public static String actionsXml(List<Spec> specs, Map<String, String> colors)
     {
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<ActionList>\n");
@@ -138,7 +156,8 @@ public final class MoveCatalog
                 continue;
             }
             boolean area = s.style().equals("area");
-            String common = " ForceTarget=\"" + (area ? "Area" : "Contact") + "\" ForceRange=\""
+            String reach = " MoveRange=\"" + rangeOf(s) + "\" MoveStyle=\"" + s.style() + "\"";
+            String common = reach + " ForceTarget=\"" + (area ? "Area" : "Contact") + "\" ForceRange=\""
                 + (area ? s.options().getOrDefault("radius", "120") : "0") + "\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
@@ -157,20 +176,47 @@ public final class MoveCatalog
             catch (NumberFormatException keepDefault) { hold = contact ? 2 : 4; }
             int[] frames = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
             String stem = orbStem(s, colors);
-            xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\" ForceEffect=\"Damage\"")
-                .append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 4 : 6).append("\" ForceConsume=\"").append(!area).append("\">\n<Animation>");
+            String power = " ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type() + "\" ForceCategory=\"" + s.category()
+                + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
+            xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"");
+            if (area)
+                xml.append(" MoveBurst=\"").append(burstName(s.name())).append("\"").append(common).append(effectAttr);
+            else
+                xml.append(" ForceEffect=\"Damage\"").append(common).append(effectAttr).append(" ForceTick=\"").append(contact ? 0 : 6)
+                    .append("\" ForceConsume=\"true\"").append(contact ? " ForceFollow=\"true\"" : "");
+            xml.append(">\n<Animation>");
             for (int frame : frames)
                 xml.append("<Pose Image=\"/").append(stem).append('_').append(frame).append(".png\" ImageAnchor=\"32,32\" Velocity=\"0,0\" Duration=\"")
                     .append(hold).append("\"/>");
             xml.append("</Animation></Action>\n");
+            if (area)
+            {
+                String ring = ringStem(s, colors);
+                xml.append("<Action Name=\"").append(burstName(s.name())).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\"")
+                    .append(" ForceEffect=\"Damage\" ForceTarget=\"Area\" ForceRange=\"").append(RING_RADIUS).append("\" ForceTick=\"1\" ForceConsume=\"false\"")
+                    .append(power).append(effectAttr).append(">\n<Animation>");
+                for (int frame = 0; frame < 6; frame++)
+                    xml.append("<Pose Image=\"/").append(ring).append('_').append(frame).append(".png\" ImageAnchor=\"128,128\" Velocity=\"0,0\" Duration=\"3\"/>");
+                xml.append("</Animation></Action>\n");
+            }
         }
         return xml.append("</ActionList>\n</Mascot>\n").toString();
+    }
+
+    public static String ringStem(Spec spec, Map<String, String> colors)
+    {
+        return "ring_" + orbStem(spec, colors).substring("orb_".length());
     }
 
     public static String behaviorsXml(List<Spec> specs)
     {
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<BehaviorList>\n");
-        for (Spec s : specs) xml.append("<Behavior Name=\"").append(s.name()).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
+        for (Spec s : specs)
+        {
+            xml.append("<Behavior Name=\"").append(s.name()).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
+            if (s.style().equals("area"))
+                xml.append("<Behavior Name=\"").append(burstName(s.name())).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
+        }
         return xml.append("</BehaviorList>\n</Mascot>\n").toString();
     }
 

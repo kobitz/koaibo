@@ -1283,9 +1283,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     // Speed stages run the behavior faster or slower in time, so animations, transitions and
                     // movement all stay in step with each other instead of the mascot being nudged along.
                     for (int step = 0, steps = speedSteps(); step < steps && !isDisposed(); step++)
-                        if (substituteRetreat == null || !substituteRetreat.step(this))
+                        if (script == null || !script.step(this))
                         {
-                            substituteRetreat = null;
+                            script = null;
                             getBehavior( ).next( );
                         }
                 }
@@ -2163,7 +2163,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private volatile Mascot substitute;
     private Mascot substituteOwner;
     private Point substituteGrabOffset;
-    private SubstituteRetreat substituteRetreat;
+    private MoveScript script;
 
     boolean isSubstituteDoll() { return substituteOwner != null; }
 
@@ -2177,7 +2177,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     private void clearSubstitute()
     {
-        substituteRetreat = null;
+        script = null;
         Mascot doll = substitute;
         substitute = null;
         if (doll != null) doll.dispose();
@@ -3697,7 +3697,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         });
         if (shared != null)
             for (String move : shared.getBehaviorNames())
-                if (!MOVE_HELPERS.contains(move)) names.add(move);
+                if (!MOVE_HELPERS.contains(move) && !move.endsWith(MoveCatalog.BURST_SUFFIX)) names.add(move);
         return names.stream().filter(pack::canLearnMove).toList();
     }
 
@@ -3754,7 +3754,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return shared != null && shared.hasBehavior(move) ? MoveInfo.from(move, shared.getMoveParams(move)) : null;
     }
 
-    private record MoveRequest(String name, Point target) {}
+    private record MoveRequest(String name, Point target, boolean approached) {}
     private final java.util.concurrent.atomic.AtomicReference<MoveRequest> requestedMove =
         new java.util.concurrent.atomic.AtomicReference<>();
 
@@ -3776,7 +3776,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void requestMove(String name, Point target)
     {
-        requestedMove.set(new MoveRequest(name, new Point(target)));
+        requestedMove.set(new MoveRequest(name, new Point(target), false));
     }
 
     /** True when the held item (Assault Vest) stops this mascot using the named move because it does no direct damage. */
@@ -3796,6 +3796,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var moves = Main.getInstance().getConfiguration("moves");
         if (isDisposed() || !isAnimating() || isDragging() || !isCurrentActionInterruptable()
             || isFainted() || config == null || !moveSlots().contains(move.name()) || itemBlocksMove(move.name())) return;
+        var sharedParams = moves != null && moves.hasBehavior(move.name()) && config.getPersonalMoveBehavior(move.name()) == null
+            ? moves.getMoveParams(move.name()) : java.util.Map.<String, String>of();
+        if (!move.approached() && approach(move, sharedParams)) return;
         var attempt = battleStatus.attempt(System.nanoTime(), java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (attempt == BattleStatus.Attempt.CONFUSED) {
             var stats = battleStats();
@@ -3821,6 +3824,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 ForcedInteractions.applyEffects(this, this, MoveEffect.parse(shared.getOrDefault("ForceEffects", "")), false, 0);
                 return;
             }
+            if ("contact".equalsIgnoreCase(shared.getOrDefault("MoveStyle", ""))) {
+                launchSharedMove(moves, move);
+                script = MoveMotion.Leap.start(this, move.target());
+                return;
+            }
             if (!config.hasBehavior("CastMove")) {
                 launchSharedMove(moves, move);
                 return;
@@ -3832,6 +3840,56 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             setUserData("SelectedMove", null);
             setUserData("MoveTarget", null);
             log.log(Level.WARNING, "Could not start move " + move.name(), failure);
+        }
+    }
+
+    /** Starts walking into range when a ranged move is aimed too far away; true when the cast waits for that. */
+    private boolean approach(MoveRequest move, java.util.Map<String, String> params)
+    {
+        String style = params.getOrDefault("MoveStyle", "");
+        if (!(style.equalsIgnoreCase("orb") || style.equalsIgnoreCase("contact") || style.equalsIgnoreCase("area"))) return false;
+        double range;
+        try { range = Double.parseDouble(params.getOrDefault("MoveRange", "0")) * statScale(); }
+        catch (NumberFormatException none) { return false; }
+        if (range <= 0 || MoveMotion.inRange(centre(), move.target(), range)) return false;
+        var walk = MoveMotion.Approach.start(this, move.target(), range,
+            () -> requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), true)));
+        if (walk == null) return false;
+        setLookRight(move.target().x >= getAnchor().x);
+        script = walk;
+        return true;
+    }
+
+    Point centre()
+    {
+        Rectangle bounds = getBounds();
+        return new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
+    }
+
+    /** Bounds of the mascot that cast this move, or null when it has no owner. */
+    public Rectangle moveOwnerBounds()
+    {
+        Mascot owner = battleOwner();
+        return owner == this ? null : owner.getBounds();
+    }
+
+    /** Spawns the second stage of an area move (its visible, damaging ring) owned by this move's caster. */
+    public void spawnMoveBurst(String behavior, Point at, double scale)
+    {
+        var moves = Main.getInstance().getConfiguration("moves");
+        Mascot caster = battleOwner();
+        if (moves == null || getManager() == null || caster == this) return;
+        Mascot ring = new Mascot("moves");
+        try {
+            ring.setOwner(caster);
+            ring.setUserData("MoveTarget", new Point(at));
+            ring.setAnchor(new Point(at));
+            ring.setCurrentScale(scale);
+            ring.setBehavior(moves.buildBehavior(behavior));
+            getManager().add(ring);
+        } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException | RuntimeException failure) {
+            ring.dispose();
+            log.log(Level.WARNING, "Could not spawn move burst " + behavior, failure);
         }
     }
 
@@ -3862,7 +3920,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         health.hit(cost);
         substitute = doll;
         if (previous != null) previous.dispose();
-        substituteRetreat = SubstituteRetreat.start(this, move.target());
+        script = SubstituteRetreat.start(this, move.target());
     }
 
     static int substituteCost(int maximumHp) { return Math.max(1, maximumHp / 4); }

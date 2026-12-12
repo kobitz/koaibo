@@ -6,7 +6,7 @@ import com.group_finity.mascot.environment.FloorCeiling;
 import com.group_finity.mascot.environment.Wall;
 
 /** Short backward slide along the surface supporting a Substitute caster. */
-final class SubstituteRetreat
+final class SubstituteRetreat implements MoveScript
 {
     private static final int TICKS = 8;
     private final Border surface;
@@ -47,7 +47,7 @@ final class SubstituteRetreat
         return null;
     }
 
-    boolean step(Mascot caster)
+    @Override public boolean step(Mascot caster)
     {
         if (tick >= TICKS || caster.isDragging() || !surface.isOn(caster.getAnchor())) return false;
         int along = start + (end - start) * ++tick / TICKS;

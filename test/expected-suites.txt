@@ -56,6 +56,7 @@ com.group_finity.mascot.MascotHealthTest
 com.group_finity.mascot.LocalLightingTest
 com.group_finity.mascot.shop.ShopTest
 com.group_finity.mascot.MoveCatalogTest
+com.group_finity.mascot.MoveMotionTest
 com.group_finity.mascot.BattleStatusTest
 com.group_finity.mascot.StatusBadgeTest
 com.group_finity.mascot.AbilityEffectsTest

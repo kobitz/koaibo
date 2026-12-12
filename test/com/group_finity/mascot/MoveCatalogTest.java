@@ -66,6 +66,16 @@ public final class MoveCatalogTest
         assert wave.category().equals("Status") && wave.options().get("effect").equals("paralysis");
         var actionsXml = MoveCatalog.actionsXml(shipped, shippedColors);
         assert actionsXml.contains("ForceEffects=\"paralysis\"") && actionsXml.contains("ForceSelf=\"true\"") && actionsXml.contains("BeamHitEffects=\"paralysis:10\"");
+        var ranged = MoveCatalog.parse("A | Fire | Special | 40 | 100 | orb | range=300\nB | Normal | Physical | 40 | 100 | contact\nC | Water | Special | 90 | 100 | area | radius=150\nD | Fire | Special | 40 | 100 | beam");
+        assert MoveCatalog.rangeOf(ranged.get(0)) == 300 && MoveCatalog.rangeOf(ranged.get(1)) == 90 && MoveCatalog.rangeOf(ranged.get(2)) == 500 && MoveCatalog.rangeOf(ranged.get(3)) == 0;
+        assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | orb | range=9000").isEmpty();
+        String rangedXml = MoveCatalog.actionsXml(ranged, shippedColors);
+        assert rangedXml.contains("MoveRange=\"300\"") && rangedXml.contains("ForceFollow=\"true\"");
+        assert rangedXml.contains("MoveBurst=\"C#burst\"") && rangedXml.contains("Name=\"C#burst\"") && rangedXml.contains("/ring_water_5.png");
+        assert MoveCatalog.behaviorsXml(ranged).contains("Name=\"C#burst\"");
+        for (var spec : shipped) if (spec.style().equals("area"))
+            for (int frame = 0; frame < 6; frame++)
+                assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", MoveCatalog.ringStem(spec, shippedColors) + "_" + frame + ".png")) : spec;
         assert MoveCatalog.parse("Bad | Fire | Status | 0 | 100 | orb | effect=wobble\nBad2 | Fire | Special | 0 | 100 | orb\nBad3 | Fire | Special | 40 | 100 | self | effect=self.atk+1\n").isEmpty();
         for (String type : BattleData.chart().names())
             assert shippedColors.containsKey(type.toLowerCase(java.util.Locale.ROOT)) : "no colour for type " + type;
