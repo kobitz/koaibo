@@ -72,6 +72,13 @@ public final class MovesPackTest
         assert restricted.getBattleAbilities().equals(java.util.List.of("Earth Eater", "Static"));
         assert restricted.getPersonalMoveBehavior("Zap").equals("ZapAction");
         assert !restricted.canLearnMove("Zap");
+        // A pack's later file (behaviors.xml) must not wipe the cast origins an earlier one (actions.xml) declared.
+        var origins = new com.group_finity.mascot.config.Configuration();
+        origins.load(new com.group_finity.mascot.config.Entry(parser.parse(new java.io.ByteArrayInputStream(
+            "<Mascot><MoveOrigin X='1' Y='2'/></Mascot>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "fixture");
+        origins.load(new com.group_finity.mascot.config.Entry(parser.parse(new java.io.ByteArrayInputStream(
+            "<Mascot/>".getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement()), "fixture");
+        assert origins.moveOriginCount() == 1 : "cast origin survives a later load";
         assert restricted.canLearnMove("Ember") && !restricted.canLearnMove("Other");
         assert new com.group_finity.mascot.config.Configuration().canLearnMove("Other");
 

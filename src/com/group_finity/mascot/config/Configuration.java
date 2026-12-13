@@ -74,6 +74,8 @@ public class Configuration
     /** Behavior this pack plays when it casts a move of the style (orb, contact, beam, area, self), or when it is hurt (hurt), or null for none. */
     public String getMoveAnimation(String style) { return moveAnimations.get(style.toLowerCase(java.util.Locale.ROOT)); }
 
+    public int moveOriginCount() { return moveOrigins.size(); }
+
     private record Origin(String condition, String x, String y) { }
     private final List<Origin> moveOrigins = new ArrayList<>();
 
@@ -376,7 +378,7 @@ public class Configuration
                 if (behavior != null && !behavior.isBlank()) moveAnimations.put(style.toLowerCase(java.util.Locale.ROOT), behavior.trim());
             }
 
-        moveOrigins.clear();
+        // Not cleared: a pack's actions.xml and behaviors.xml are loaded one after the other into this configuration.
         for (Entry entry : configurationNode.selectChildren("MoveOrigin"))
         {
             String x = entry.getAttribute("X"), y = entry.getAttribute("Y");
