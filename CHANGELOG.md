@@ -2,13 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.1.3 prerelease (Dec 2026)
 
-- **Capsule orb mascot (first step):** it lands on, and bounces off the sides and undersides of, every window on its screen, and is held by its middle when dragged. a new `orb-capsule` set with placeholder art that falls, bounces off floors, walls and the ceiling, rolls with friction and spins its one sprite (`RollingBall` action, `Bounce`/`RollDrag`/`Gravity` options). Throwing it carries your cursor speed. Capture and release come next (see `docs/POKEBALL.md`).
-
-- **Tinted orbs and rings:** orbs and burst rings are now one grey set (`orb_base_*`, `ring_base_*`) coloured at load from `type-colors.txt`, or from a move's `color=`. The 162 per-type PNGs and the need for `make_orbs.py` are gone; a new type needs only a colour line. Hand-drawn files named for a type still win.
-
-- **Saved status:** a saved mascot now keeps its status condition (with the sleep it has left), confusion, stat stages and type boosts across restarts.
+- **Orb Capsule ships with Windows Setup.** Enable the installed Orb Capsule once in the Mascot Library. Throw it directly at a mascot on the floor, a wall, or the ceiling to store it. Right-click the ball and choose **Release** to bring that mascot back. Idle rolls and rebounds cannot capture.
+- **Storage from the right-click badge.** Click **Storage** to see captured mascots, their saved HP and status, and any held items. Each ball keeps its own inventory across restarts. Stored mascots stay off the desktop until released.
+- **Item mascots.** Orb Capsule rolls on its own between throws and ignores battle damage and forced battle effects. It has no HP bar, battle stats, ability, held-item slot, or move slots. Pack authors can opt into item behavior with `ItemMascot="true"`.
+- **Battle effects and saves.** Orb and ring sprites use shared neutral frames tinted by the move type or a configured color. Saved instances retain status, confusion, stat stages, and type boosts.
 
 ## v2.1.2 (Dec 2026)
 

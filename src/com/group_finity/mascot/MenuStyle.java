@@ -171,7 +171,8 @@ public final class MenuStyle
     {
         final MascotIdentityItem item = new MascotIdentityItem( name, actionLabel, iconSize, health, status );
         item.setToolTipText( actionLabel );
-        item.getAccessibleContext().setAccessibleDescription( actionLabel + ", " + item.healthLabel + " HP" );
+        item.getAccessibleContext().setAccessibleDescription(
+            item.healthLabel == null ? actionLabel : actionLabel + ", " + item.healthLabel + " HP");
         item.addActionListener( e -> onClick.run() );
 
         final Icon cached = MASCOT_THUMBNAILS.get( imageSet );
@@ -218,10 +219,10 @@ public final class MenuStyle
         {
             super( name );
             this.actionLabel = actionLabel;
-            this.healthLabel = health.remaining() + " / " + health.maximum();
-            this.healthPercent = Mascot.healthPercent(health);
+            this.healthLabel = health == null ? null : health.remaining() + " / " + health.maximum();
+            this.healthPercent = health == null ? 0 : Mascot.healthPercent(health);
             this.status = status;
-            this.showStatus = status.hasMajor() || !status.tags().isEmpty() || !status.pills().isEmpty();
+            this.showStatus = status != null && (status.hasMajor() || !status.tags().isEmpty() || !status.pills().isEmpty());
             this.iconSize = iconSize;
             titleFont = getFont().deriveFont( Font.BOLD, 14f );
             detailFont = getFont().deriveFont( Font.PLAIN, 11f );
@@ -251,11 +252,13 @@ public final class MenuStyle
         {
             final FontMetrics titleMetrics = getFontMetrics( titleFont );
             final FontMetrics detailMetrics = getFontMetrics( detailFont );
+            int healthWidth = healthLabel == null ? 0 : detailMetrics.stringWidth(healthLabel) + 12;
             int textWidth = Math.max(112, Math.max(titleMetrics.stringWidth(getText()),
-                Math.max(detailMetrics.stringWidth(actionLabel), detailMetrics.stringWidth(healthLabel) + 12)));
-            Dimension badgeSize = status.size();
+                Math.max(detailMetrics.stringWidth(actionLabel), healthWidth)));
+            Dimension badgeSize = showStatus ? status.size() : new Dimension();
+            int baseHeight = healthLabel == null ? 54 : 72;
             return new Dimension(iconSize + 31 + textWidth + (showStatus ? badgeSize.width + 10 : 0),
-                Math.max(Math.max(72, iconSize + 16), showStatus ? badgeSize.height + 16 : 0));
+                Math.max(Math.max(baseHeight, iconSize + 16), showStatus ? badgeSize.height + 16 : 0));
         }
 
         @Override protected void paintComponent( final Graphics graphics )
@@ -278,7 +281,8 @@ public final class MenuStyle
                 g.drawString( getText(), textX, titleY );
                 g.setFont( detailFont );
                 g.setColor( highlighted ? SettingsLook.TEXT : SettingsLook.MUTED );
-                g.drawString( actionLabel, textX, titleY + 36 );
+                g.drawString(actionLabel, textX, titleY + (healthLabel == null ? 18 : 36));
+                if (healthLabel == null) return;
                 int width = getWidth() - textX - 10;
                 if (showStatus) width -= status.size().width + 10;
                 g.translate(textX, titleY + 5);

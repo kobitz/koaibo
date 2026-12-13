@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.1.2",
+    [string]$Version = "2.1.3",
     [string]$InstallDir = "",
     [string]$Iscc = "",
     [string]$ImgSource = "",      # clean mascot sets (default: <repo>\img). NOT the personal install folder

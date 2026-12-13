@@ -653,9 +653,8 @@ final class MascotPopupMenu
         saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
         toolsMenu.add(saveDataMenu);
         appearanceMenu.add(personalFilterSubmenu);
-        if (m.getOwnerId() < 0)
+        if (m.getOwnerId() < 0 && m.supportsBattleMoves())
         {
-
             JMenu moves = new JMenu("Moves");
             String locked = m.choiceLockedMove();
             for (String move : m.moveSlots())
@@ -682,11 +681,15 @@ final class MascotPopupMenu
         }
         var capsule = m.getCapsule();
         if (capsule != null) {
-            submenu = new JLongMenu(Main.getInstance().getLanguageString("RunBehavior", "Run Behavior"), 20);
+            submenu = new JLongMenu(Main.getInstance().getLanguageString("ReleaseCaptures", "Release"), 20);
+            var captures = capsule.contents();
+            var totals = new java.util.HashMap<String, Integer>();
             var copies = new java.util.HashMap<String, Integer>();
-            for (var stored : capsule.contents()) {
-                int number = copies.merge(stored.imageSet(), 1, Integer::sum);
-                JMenuItem release = new JMenuItem("Release " + stored.imageSet() + " #" + number);
+            for (var stored : captures) totals.merge(stored.imageSet(), 1, Integer::sum);
+            for (var stored : captures) {
+                String label = stored.imageSet();
+                if (totals.get(label) > 1) label += " #" + copies.merge(label, 1, Integer::sum);
+                JMenuItem release = new JMenuItem(label);
                 String reason = capsule.unavailable(stored);
                 release.setEnabled(reason == null);
                 release.setToolTipText(reason);
@@ -789,12 +792,16 @@ final class MascotPopupMenu
 
         // Use a regular menu action so mouse and keyboard activate the badge consistently.
         final String mascotName = m.getImageSet();
-        popup.insert( MenuStyle.mascotHeaderAction( mascotName, mascotName,
-                "Open Build", 36, m.battleHealth(), m.menuBattleBadge(), () ->
-        {
-            popup.setVisible( false );
-            SwingUtilities.invokeLater(() -> BattleBuildWindow.open(m));
-        } ), 0 );
+        String badgeAction = capsule != null ? "Storage" : m.isItemMascot() ? "Mascot Library" : "Open Build";
+        popup.insert(MenuStyle.mascotHeaderAction(mascotName, mascotName, badgeAction, 36,
+                m.isItemMascot() ? null : m.battleHealth(), m.isItemMascot() ? null : m.menuBattleBadge(), () -> {
+            popup.setVisible(false);
+            SwingUtilities.invokeLater(() -> {
+                if (capsule != null) CapsuleStorageWindow.open(m);
+                else if (m.isItemMascot()) MascotLibraryWindow.showLibrary(null, false);
+                else BattleBuildWindow.open(m);
+            });
+        }), 0);
         MenuStyle.mascotPopup( popup );
 
         m.getWindow( ).asComponent( ).requestFocus( );

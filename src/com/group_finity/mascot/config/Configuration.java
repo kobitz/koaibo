@@ -281,6 +281,9 @@ public class Configuration
         }
     }
     private final ScaleRenderPolicy scaleRenderPolicy = new ScaleRenderPolicy( );
+    private boolean itemMascot;
+
+    public boolean isItemMascot() { return itemMascot; }
 
     /** Pack default; explicit user settings are resolved when a mascot selects this configuration. */
     public boolean isScaleRenderExact( )
@@ -314,6 +317,8 @@ public class Configuration
         }
         
         schema = new SchemaBundle( ResourceBundle.getBundle( "schema", locale, utf8Control ) );
+        String item = configurationNode.getAttribute(schema.getString("ItemMascot"));
+        if (item != null) itemMascot = Boolean.parseBoolean(item.trim());
         final String hp = configurationNode.getAttribute( schema.getString( "HP" ) );
         if (hp != null)
         {

@@ -50,6 +50,7 @@ public final class CapsuleTest {
         restartWithCapturedInstances();
         arrivalBehaviorAndStartup();
         releaseThroughEvolutionChain();
+        storageReadouts();
         System.out.println("CapsuleTest OK");
     }
 
@@ -62,6 +63,7 @@ public final class CapsuleTest {
             var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
             for (String file : List.of("actions.xml", "behaviors.xml"))
                 config.load(new Entry(parser.parse(Path.of("img", set, "conf", file).toFile()).getDocumentElement()), set);
+            assert config.isItemMascot() == set.equals("orb-capsule") : "item policy survives the later behaviors document";
             var arrival = (UserBehavior) config.buildArrivalBehavior(null);
             assert arrival.getName().equals(config.getSchema().getString("Fall"))
                 : "explicit arrivals select the pack's Fall without consulting the random startup chooser";
@@ -75,6 +77,22 @@ public final class CapsuleTest {
             : "the capsule fix still suppresses replacements for captured sets";
         assert !Main.shouldSpawnDefault("koaibo", true, false, Set.of(), inventory)
             : "ordinary saved sets keep their zero-copies behavior";
+    }
+
+    private static void storageReadouts() {
+        var saved = new SavedMascotData.Entry("snapshot", "Example", Map.of(
+            "capturedMaxHp", "120", "damage", "37", "status", "BURN|0|50000|0,0,0,0,0,0",
+            "battleItem", "Focus Sash", "capturedHeldItem", ""));
+        assert CapsuleStorageWindow.healthText(saved, null).equals("83 / 120") : "stored HP works with an inactive pack";
+        assert CapsuleStorageWindow.statusText(saved).equals("Burn, Confused");
+        assert CapsuleStorageWindow.itemText(saved).equals("—") : "an already consumed item is not in hand";
+        var legacy = new SavedMascotData.Entry("legacy", "Example", Map.of("battleItem", "Focus Sash"));
+        assert CapsuleStorageWindow.itemText(legacy).equals("Focus Sash") : "older captures retain their recorded item";
+        assert CapsuleStorageWindow.healthText(legacy, null).equals("—");
+        var restored = new MascotHealth(1, null);
+        restored.setMaximumKeepingAlive(120);
+        restored.restoreDamage("37");
+        assert restored.snapshot().remaining() == 83 : "damage uses the trained HP maximum after loading the build";
     }
 
     private static void releaseThroughEvolutionChain() {

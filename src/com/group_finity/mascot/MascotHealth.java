@@ -13,6 +13,11 @@ final class MascotHealth
     MascotHealth(int maximum, String savedDamage)
     {
         this.maximum = maximum;
+        restoreDamage(savedDamage);
+    }
+
+    synchronized void restoreDamage(String savedDamage)
+    {
         if (savedDamage == null) return;
         try
         {

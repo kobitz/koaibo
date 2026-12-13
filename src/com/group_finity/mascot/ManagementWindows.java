@@ -25,6 +25,7 @@ final class ManagementWindows
             if( window instanceof MascotLibraryWindow library ) library.refreshFromOthers();
             else if( window instanceof SettingsWindow settings ) settings.refreshLibraryCount();
             else if( window instanceof BattleBuildWindow build ) build.refreshFromOthers();
+            else if( window instanceof CapsuleStorageWindow storage ) storage.refreshFromOthers();
         }
     }
 }

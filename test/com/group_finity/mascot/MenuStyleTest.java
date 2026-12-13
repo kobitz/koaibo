@@ -287,6 +287,12 @@ public final class MenuStyleTest
                     new MascotHealth.Snapshot(100, 27),
                     com.group_finity.mascot.effect.StatusBadge.Model.of("BURN", true, false, java.util.List.of(1)),
                     () -> opened[0]++ );
+            final JMenuItem storage = MenuStyle.mascotHeaderAction(
+                "__missing_storage_sprite__", "orb-capsule", "Storage", 36, null, null, () -> {});
+            check("Storage".equals(storage.getAccessibleContext().getAccessibleDescription()),
+                "an item badge has a storage action without an HP label");
+            check(storage.getPreferredSize().height < identity.getPreferredSize().height,
+                "a storage badge omits the battle readout");
             final JMenu oldSelection = new JMenu( "Desktop & Tools" );
             final JPopupMenu mascotPopup = new JPopupMenu();
             mascotPopup.add( identity );

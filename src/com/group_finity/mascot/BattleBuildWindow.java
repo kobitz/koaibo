@@ -203,6 +203,7 @@ final class BattleBuildWindow extends JFrame {
 
     /** One Build window per mascot; opening it again just brings it forward. A taskbar button of its own. */
     static void open(Mascot mascot) {
+        if (mascot.isItemMascot()) return;
         for (java.awt.Window w : java.awt.Window.getWindows()) {
             if (w instanceof BattleBuildWindow b && b.mascot == mascot && b.isDisplayable()) {
                 b.setExtendedState(b.getExtendedState() & ~JFrame.ICONIFIED);
@@ -254,6 +255,48 @@ final class BattleBuildWindow extends JFrame {
         showAbility();
 
         mascot.ensureBattleProfile();
+        for (java.awt.Component part : summary.getComponents())
+            ((JComponent) part).setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+
+        JButton apply = new JButton("Apply");
+        apply.addActionListener(e -> save());
+        JButton close = new JButton("Close");
+        close.addActionListener(e -> dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(notice);
+        buttons.add(close);
+        buttons.add(apply);
+
+        JButton call = new JButton("Call Another");
+        call.addActionListener(e -> Main.getInstance().createMascot(mascot.getImageSet()));
+        JButton respawn = new JButton("Respawn");
+        respawn.setToolTipText("Reload this set and respawn its instances using their applied builds");
+        respawn.addActionListener(e -> Main.getInstance().respawn(mascot.getImageSet()));
+        JPanel mascotActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        mascotActions.add(call);
+        mascotActions.add(respawn);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(mascotActions, BorderLayout.WEST);
+        footer.add(buttons, BorderLayout.EAST);
+        JPanel content = new JPanel(new BorderLayout(10, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        content.add(summary, BorderLayout.NORTH);
+        if (mascot.supportsBattleMoves()) content.add(createMoveLoadout(), BorderLayout.CENTER);
+        content.add(footer, BorderLayout.SOUTH);
+        setContentPane(content);
+        getRootPane().setDefaultButton(apply);
+        updateReadout();
+        Timer refresh = new Timer(250, e -> updateReadout());
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) { refresh.stop(); }
+        });
+        pack();
+        setLocationRelativeTo(mascot.getWindow().asComponent());
+        refresh.start();
+    }
+
+    private JPanel createMoveLoadout() {
         var moves = mascot.availableMoves();
         var equipped = mascot.moveSlots();
         JPanel choices = new JPanel(new GridLayout(0, 1, 0, 5));
@@ -291,48 +334,12 @@ final class BattleBuildWindow extends JFrame {
         details.setBorder(BorderFactory.createTitledBorder("Move details"));
         details.add(moveSummary);
         details.add(moveEffects);
-        for (JPanel box : new JPanel[] { summary, details })
-            for (java.awt.Component part : box.getComponents()) ((JComponent) part).setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        for (java.awt.Component part : details.getComponents())
+            ((JComponent) part).setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         JPanel loadout = new JPanel(new BorderLayout(0, 10));
         loadout.add(lists, BorderLayout.CENTER);
         loadout.add(details, BorderLayout.SOUTH);
-
-        JButton apply = new JButton("Apply");
-        apply.addActionListener(e -> save());
-        JButton close = new JButton("Close");
-        close.addActionListener(e -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(notice);
-        buttons.add(close);
-        buttons.add(apply);
-
-        JButton call = new JButton("Call Another");
-        call.addActionListener(e -> Main.getInstance().createMascot(mascot.getImageSet()));
-        JButton respawn = new JButton("Respawn");
-        respawn.setToolTipText("Reload this set and respawn its instances using their applied builds");
-        respawn.addActionListener(e -> Main.getInstance().respawn(mascot.getImageSet()));
-        JPanel mascotActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        mascotActions.add(call);
-        mascotActions.add(respawn);
-
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.add(mascotActions, BorderLayout.WEST);
-        footer.add(buttons, BorderLayout.EAST);
-        JPanel content = new JPanel(new BorderLayout(10, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        content.add(summary, BorderLayout.NORTH);
-        content.add(loadout, BorderLayout.CENTER);
-        content.add(footer, BorderLayout.SOUTH);
-        setContentPane(content);
-        getRootPane().setDefaultButton(apply);
-        updateReadout();
-        Timer refresh = new Timer(250, e -> updateReadout());
-        addWindowListener(new WindowAdapter() {
-            @Override public void windowClosed(WindowEvent e) { refresh.stop(); }
-        });
-        pack();
-        setLocationRelativeTo(mascot.getWindow().asComponent());
-        refresh.start();
+        return loadout;
     }
 
     private static JPanel row(String name, JComboBox<String> control) {

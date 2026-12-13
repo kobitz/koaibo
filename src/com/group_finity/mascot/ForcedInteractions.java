@@ -250,13 +250,13 @@ public final class ForcedInteractions
 
     private static boolean canAct(Mascot actor)
     {
-        return !actor.isDisposed() && !actor.isMoveFainted() && actor.isAnimating() && !actor.isDragging()
+        return !actor.isItemMascot() && !actor.isDisposed() && !actor.isMoveFainted() && actor.isAnimating() && !actor.isDragging()
             && !(actor.getBehavior() instanceof ForcedMotion);
     }
 
     private static boolean canTarget(Mascot target, Effect effect)
     {
-        return (!target.isSubstituteDoll() || effect == Effect.Damage) && !target.isDisposed() && !target.isFainted() && target.isAnimating() && !target.isDragging()
+        return !target.isItemMascot() && (!target.isSubstituteDoll() || effect == Effect.Damage) && !target.isDisposed() && !target.isFainted() && target.isAnimating() && !target.isDragging()
             && target.getBehavior() != null
             && (effect == Effect.Dismiss || effect == Effect.Damage || !(target.getBehavior() instanceof ForcedMotion));
     }
@@ -359,7 +359,7 @@ public final class ForcedInteractions
 
     private static void land(Mascot actor, Mascot target, BattleMath.Move move, Roll roll, boolean menuCast)
     {
-        if (!roll.landed() || target.isDisposed() || target.isFainted()) return;
+        if (!roll.landed() || target.isItemMascot() || target.isDisposed() || target.isFainted()) return;
         Mascot doll = target.activeSubstitute();
         Mascot recipient = doll == null ? target : doll;
         int damageDealt = Math.min(roll.amount(), recipient.battleHealth().remaining());

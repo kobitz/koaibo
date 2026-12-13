@@ -5,3 +5,4 @@
 # Sound files are picked up automatically from each set's XML (every /Something.wav it references).
 koaibo
 moves
+orb-capsule

@@ -65,6 +65,7 @@ public final class Capsule {
 
     String unavailable(Entry entry) {
         Main main = Main.getInstance();
+        if (ball.isDisposed() || ball.getManager() == null) return "This capsule is no longer on the desktop.";
         if (main.capsuleReleaseSource(entry) == null) return "Activate this set or an ancestor in the Library to release it.";
         if (ball.getManager().persistenceSnapshot().stream().anyMatch(m -> m.savedInstanceId().equals(entry.id())))
             return "This mascot is already on the desktop.";
@@ -77,7 +78,7 @@ public final class Capsule {
 
     private boolean catchable(Mascot mascot) {
         return mascot != ball && !mascot.isDisposed() && !mascot.isFainted() && !mascot.isDragging()
-            && mascot.getCapsule() == null && mascot.getOwnerId() < 0 && !mascot.isSubstituteDoll();
+            && !mascot.isItemMascot() && mascot.getOwnerId() < 0 && !mascot.isSubstituteDoll();
     }
 
     /** Take the earliest swept-circle contact ahead of the first terrain impact. */
@@ -208,7 +209,7 @@ public final class Capsule {
 
     private boolean capture(Transfer current) {
         if (transfer != current || ball.isDisposed() || !catchable(current.target)
-                || !store(current.target.savedData())) return false;
+                || !store(current.target.capsuleSnapshot())) return false;
         current.target.dispose();
         return true;
     }

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- A plain capsule orb that falls, bounces and rolls. Placeholder art: replace orb.png with your own (square, the circle
      filling the image); the physics treat it as a ball whose radius is half the image. -->
-<Mascot HP="1" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
+<Mascot ItemMascot="true" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
 	<ActionList>
 		<Action Name="Rolling" Type="Embedded" Class="com.group_finity.mascot.action.RollingBall" IdleRollSpeed="3">
 			<Animation><Pose Image="/orb.png" ImageAnchor="32,64" Velocity="0,0" Duration="1"/></Animation>

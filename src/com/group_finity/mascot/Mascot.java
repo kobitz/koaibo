@@ -616,9 +616,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     private final Capsule capsule;
+    private volatile boolean itemMascot;
     private final boolean releasedFromCapsule;
 
     public Capsule getCapsule() { return capsule; }
+
+    public boolean isItemMascot() { return itemMascot; }
+
+    boolean supportsBattleMoves() { return !isItemMascot(); }
 
     String savedInstanceId() { return persistentInstanceId; }
 
@@ -628,17 +633,20 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
-        capsule = Capsule.supported(Main.getInstance().getConfiguration(imageSet))
+        var initialConfig = Main.getInstance().getConfiguration(imageSet);
+        capsule = Capsule.supported(initialConfig)
             ? new Capsule(this, saved == null ? null : saved.get(com.group_finity.mascot.config.SavedMascotData.CAPSULE_CONTENTS)) : null;
+        itemMascot = capsule != null || initialConfig != null && initialConfig.isItemMascot();
         releasedFromCapsule = saved != null && saved.flag(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, false);
-        health = new MascotHealth(configuredHitPoints(imageSet), saved == null ? null : saved.get("damage"));
+        health = new MascotHealth(configuredHitPoints(imageSet), null);
         if(saved!=null) {
             persistentInstanceId=saved.id();
-            battleStatus.restore(saved.get("status"),System.nanoTime());
+            if (!isItemMascot()) battleStatus.restore(saved.get("status"),System.nanoTime());
             restoreTransformOrigin(saved.get("transformOrigin"));
             String slots = saved.get("battleMoves");
             if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)),
                 savedPoints(saved.get("battlePoints")));
+            if (!isItemMascot()) health.restoreDamage(saved.get("damage"));
         }
         refreshScaleRenderMode( );
 
@@ -2290,6 +2298,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Attack, defense and type: the owner's for a spawned move, else the current image set's pack, else neutral. */
     BattleMath.Stats battleStats()
     {
+        if (isItemMascot()) return BattleMath.Stats.DEFAULT;
         final var inherited = ownerStats;
         if (inherited != null) return inherited;
         final var config = Main.getInstance().getConfiguration(getImageSet());
@@ -2305,7 +2314,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     /** Stat points spent in this mascot's build: HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. */
-    java.util.List<Integer> battlePoints() { return build().points(); }
+    java.util.List<Integer> battlePoints() { return isItemMascot() ? java.util.List.of() : build().points(); }
 
     /** Maximum HP from the pack's base plus the build's HP points. */
     private int maximumHitPoints()
@@ -2340,6 +2349,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** The item this mascot holds right now, or null when it has none or has used it up. */
     ItemBook.Item heldItem()
     {
+        if (isItemMascot()) return null;
         var build = build();
         return build.item().isEmpty() || itemUsedAt != 0 ? null : BattleData.items().find(build.item());
     }
@@ -2396,6 +2406,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Applies one move effect to this mascot: a status condition if its types allow it, or a stat stage change. */
     void receiveEffect(MoveEffect effect, int damageDealt)
     {
+        if (isItemMascot()) return;
         long now = System.nanoTime();
         if (effect.isField())
         {
@@ -2459,6 +2470,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Burn and poison damage, thawing and the on-screen badge. Runs once per tick. */
     private void battleTick()
     {
+        if (isItemMascot()) {
+            if (badgeShown) { statusBadge.clear(); badgeShown = false; }
+            return;
+        }
         ensureBattleProfile();
         if (ownerId >= 0) return;
         long now = System.nanoTime();
@@ -2565,7 +2580,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private volatile boolean sleepOverride;
 
     /** True while the sleep status is active: no moves, no automatic behaviours beyond rest and falling. */
-    public boolean isAsleep() { return battleStatus.asleep(System.nanoTime()); }
+    public boolean isAsleep() { return !isItemMascot() && battleStatus.asleep(System.nanoTime()); }
 
     /** The user picked a behaviour from a menu: a sleeping mascot obeys it until it wakes. */
     public void userChoseBehavior() { if (isAsleep()) sleepOverride = true; }
@@ -2610,7 +2625,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public boolean takeDamage()
     {
         if (isDisposed() || isMoveFainted()) return true;
-        if (!health.hit()) return false;
+        if (isItemMascot() || !health.hit()) return false;
         dispose();
         return true;
     }
@@ -2622,7 +2637,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public boolean takeHit(int amount)
     {
         if (isDisposed() || isFainted()) return true;
-        if (!health.hit(amount)) return false;
+        if (isItemMascot() || !health.hit(amount)) return false;
         clearSubstitute();
         if (!startFaint()) dispose();
         return true;
@@ -2632,7 +2647,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void takeMoveHit(int amount)
     {
-        if (isDisposed() || isFainted() || !health.hit(amount)) return;
+        if (isItemMascot() || isDisposed() || isFainted() || !health.hit(amount)) return;
         clearSubstitute();
         if (dragDelayTimer != null) { dragDelayTimer.stop(); dragDelayTimer = null; }
         if (getBehavior() instanceof ForcedMotion motion && motion.isCarried())
@@ -3605,15 +3620,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("floor",Boolean.toString(floorEnabled));
         settings.put("tooltip",Boolean.toString(tooltipEnabled));
         settings.put("assistant",Boolean.toString(assistantMode));
-        settings.put("damage",Integer.toString(isMoveFainted() ? 0 : health.snapshot().damage()));
+        if (!isItemMascot()) settings.put("damage",Integer.toString(isMoveFainted() ? 0 : health.snapshot().damage()));
         var build = battleBuild;
-        if (build != null) {
+        if (!isItemMascot() && build != null) {
             settings.put("battleAbility", build.ability());
             settings.put("battleItem", build.item());
             settings.put("battleMoves", String.join("\n", build.slots()));
             settings.put("battlePoints", build.points().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         }
-        settings.put("status",battleStatus.export(System.nanoTime()));
+        if (!isItemMascot()) settings.put("status",battleStatus.export(System.nanoTime()));
         if (capsule != null) settings.put(com.group_finity.mascot.config.SavedMascotData.CAPSULE_CONTENTS, capsule.save());
         if (releasedFromCapsule) settings.put(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, "true");
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
@@ -3622,6 +3637,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("disabled",props.getProperty("DisabledBehaviours.mascot"+id,
             props.getProperty("DisabledBehaviours.imageset."+imageSet,"")));
         return new com.group_finity.mascot.config.SavedMascotData.Entry(persistentInstanceId,imageSet,settings);
+    }
+
+    com.group_finity.mascot.config.SavedMascotData.Entry capsuleSnapshot() {
+        var instance = savedData();
+        var details = new java.util.HashMap<>(instance.settings());
+        details.put("capturedMaxHp", Integer.toString(health.snapshot().maximum()));
+        var held = heldItem();
+        details.put("capturedHeldItem", held == null ? "" : held.name());
+        return new com.group_finity.mascot.config.SavedMascotData.Entry(instance.id(), instance.imageSet(), details);
     }
 
     /** Remove only the location record; saved instance settings are independent. */
@@ -3734,8 +3758,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private volatile BattleBuild battleBuild;
 
     /** {@code MaxMoves} in settings.properties: how many moves a mascot can have equipped. */
-    private static int moveSlotCount()
+    private int moveSlotCount()
     {
+        if (!supportsBattleMoves()) return 0;
         try
         {
             return Math.max(1, Math.min(32, Integer.parseInt(Main.getInstance().getProperties().getProperty("MaxMoves", "4").strip())));
@@ -3777,7 +3802,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     void ensureBattleProfile()
     {
         String set = imageSet;
-        if (set.equals("moves") || ownerId >= 0 || !PROFILED.add(set)) return;
+        if (isItemMascot() || set.equals("moves") || ownerId >= 0 || !PROFILED.add(set)) return;
         var config = getConfiguration();
         if (config == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of("img", set))
             || java.nio.file.Files.exists(BattleProfile.path(set))) return;
@@ -3827,7 +3852,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         var build = battleBuild;
         var config = getConfiguration();
-        if (build == null || config == null || ownerId >= 0
+        if (isItemMascot() || build == null || config == null || ownerId >= 0
             || !com.group_finity.mascot.config.SavedMascotData.enabled(Main.getInstance().getProperties(), imageSet)) return;
         var file = BattleProfile.path(imageSet);
         String text;
@@ -3853,7 +3878,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     java.util.List<String> availableMoves()
     {
-        if (isSubstituteDoll()) return java.util.List.of();
+        if (!supportsBattleMoves() || isSubstituteDoll()) return java.util.List.of();
         var shared = Main.getInstance().getConfiguration("moves");
         var pack = getConfiguration();
         if (pack == null) return java.util.List.of();
@@ -3884,6 +3909,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     java.util.List<String> battleAbilities()
     {
+        if (isItemMascot()) return java.util.List.of();
         var config = getConfiguration();
         return config == null ? java.util.List.of() : config.getBattleAbilities();
     }
@@ -3891,11 +3917,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** The held item chosen in the Build window, or empty. */
     String battleItemName()
     {
-        return build().item();
+        return isItemMascot() ? "" : build().item();
     }
 
     void setBattleBuild(String ability, String item, java.util.List<String> choices, java.util.List<Integer> spent)
     {
+        if (isItemMascot()) return;
         var available = availableMoves();
         var unique = new java.util.HashSet<String>();
         var slots = new java.util.ArrayList<String>(java.util.Collections.nCopies(moveSlotCount(), ""));
@@ -3975,7 +4002,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void requestMove(String name, Point target)
     {
-        requestedMove.set(new MoveRequest(name, new Point(target), false));
+        if (supportsBattleMoves()) requestedMove.set(new MoveRequest(name, new Point(target), false));
     }
 
     /** True when the held item (Assault Vest) stops this mascot using the named move because it does no direct damage. */
@@ -4337,10 +4364,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         final boolean changed=!java.util.Objects.equals(imageSet,set);
         imageSet = set;
+        var formConfig = getConfiguration();
+        itemMascot = capsule != null || formConfig != null && formConfig.isItemMascot();
+        if (changed && itemMascot) battleStatus.clear();
         if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );
         if(changed) {
-            if (health.setMaximum(configuredHitPoints(set))) {
+            if (!isItemMascot() && health.setMaximum(configuredHitPoints(set))) {
                 dispose();
                 return;
             }
@@ -4518,19 +4548,23 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             // A variable changed mid-copy; show what we have and refresh next tick.
         }
-        final var hp = health.snapshot();
         out.put("Mascot #", getId());
-        out.put("HP", hp.remaining() + "/" + hp.maximum());
-        out.put("Damage", hp.damage());
-        var stats = battleStats();
-        out.put("BattleType", stats.secondaryType().isEmpty() ? stats.type() : stats.type() + "/" + stats.secondaryType());
-        out.put("BattleAbility", stats.ability());
-        out.put("BattleItem", stats.item());
-        out.put("Attack", stats.attack());
-        out.put("Defense", stats.defense());
-        out.put("SpecialAttack", stats.specialAttack());
-        out.put("SpecialDefense", stats.specialDefense());
-        out.put("Speed", stats.speed());
+        if (isItemMascot()) {
+            out.put("Mascot kind", "Item");
+        } else {
+            final var hp = health.snapshot();
+            out.put("HP", hp.remaining() + "/" + hp.maximum());
+            out.put("Damage", hp.damage());
+            var stats = battleStats();
+            out.put("BattleType", stats.secondaryType().isEmpty() ? stats.type() : stats.type() + "/" + stats.secondaryType());
+            out.put("BattleAbility", stats.ability());
+            out.put("BattleItem", stats.item());
+            out.put("Attack", stats.attack());
+            out.put("Defense", stats.defense());
+            out.put("SpecialAttack", stats.specialAttack());
+            out.put("SpecialDefense", stats.specialDefense());
+            out.put("Speed", stats.speed());
+        }
         out.put( "Expression", com.group_finity.mascot.image.FaceControl.debugExpression(
             lastDebugFaceExpression,lastDebugFaceTrigger) );
         return out;
