@@ -61,8 +61,17 @@ public class RollingBall extends ActionBase {
             var a = windows.get(i);
             boxes.add(new int[] {a.getLeft(), a.getTop(), a.getRight(), a.getBottom()});
         }
-        ball.step((x, lo, hi) -> landing(env, x, lo, hi),
-            work.getLeftBorder().getX(), work.getRightBorder().getX(), work.getTopBorder().getY(), boxes);
+        int left = work.getLeftBorder().getX(), right = work.getRightBorder().getX(), top = work.getTopBorder().getY();
+        if (env.isMultiscreen()) {
+            // Allowed to cross monitors: the walls are the outer edges of all screens together.
+            left = Integer.MAX_VALUE; right = Integer.MIN_VALUE; top = Integer.MAX_VALUE;
+            for (var screen : env.getComplexScreen().getAreas()) {
+                left = Math.min(left, screen.getLeft());
+                right = Math.max(right, screen.getRight());
+                top = Math.min(top, screen.getTop());
+            }
+        }
+        ball.step((x, lo, hi) -> landing(env, x, lo, hi), left, right, top, boxes);
         getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
         draw();
         getAnimation().next(getMascot(), getTime());

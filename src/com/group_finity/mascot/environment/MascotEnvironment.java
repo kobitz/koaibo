@@ -455,7 +455,7 @@ public class MascotEnvironment
     }
 
     /** Reads the per-imageset Multiscreen override, falling back to the global setting. */
-    private boolean isMultiscreen( )
+    public boolean isMultiscreen( )
     {
         final java.util.Properties props = Main.getInstance( ).getProperties( );
         final String imageSet = mascot.getImageSet( );
