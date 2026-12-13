@@ -91,9 +91,10 @@ public final class ForcedInteractions
     }
 
     /** A consuming trigger removes its mascot once the hit has landed. Always true so it chains after the effect. */
-    private static boolean landed(Mascot actor, ActionTrigger trigger)
+    private static boolean landed(Mascot actor, Action action, ActionTrigger trigger)
     {
-        if (trigger.consume) actor.dispose();
+        if (trigger.consume && !(action instanceof com.group_finity.mascot.action.MoveProjectile projectile
+                && projectile.beginReturn())) actor.dispose();
         return true;
     }
 
@@ -191,7 +192,8 @@ public final class ForcedInteractions
         for (Target target : geometry)
         {
             Mascot mascot = target.mascot();
-            if (actor.isDisposed()) break;
+            if (actor.isDisposed() || (contact.action() instanceof com.group_finity.mascot.action.MoveProjectile projectile
+                    && projectile.isReturning())) break;
             if (!mayHit(actor, mascot) || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
                 continue;
             double distance = distanceWithinRangeSquared(origin, target.bounds(), range);
@@ -205,7 +207,7 @@ public final class ForcedInteractions
                 if (trigger.nextTouches.contains(id) || trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
                         && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
                             trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
-                        && landed(actor, trigger)))
+                        && landed(actor, contact.action(), trigger)))
                     trigger.nextTouches.add(id);
             }
             else if (canTarget(mascot, trigger.effect) && distance < closestDistance)
@@ -217,7 +219,7 @@ public final class ForcedInteractions
         if (closest != null && !actor.isDisposed() && (trigger.effect != Effect.Carry || canCarry(actor, closest.mascot(), mascots)))
             trigger.fired |= applyEffect(actor, closest.mascot(), contact.action(), trigger.effect,
                 trigger.behavior, trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
-                && landed(actor, trigger);
+                && landed(actor, contact.action(), trigger);
 
         Set<Integer> previous = trigger.touching;
         trigger.touching = trigger.nextTouches;

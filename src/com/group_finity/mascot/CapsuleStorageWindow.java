@@ -144,6 +144,73 @@ final class CapsuleStorageWindow extends JFrame {
         else message.setText(rows.size() == 1 ? "1 captured mascot" : rows.size() + " captured mascots");
     }
 
+    static JPanel quickPanel(Capsule capsule, Runnable close) {
+        var root = new JPanel(new BorderLayout(0, 5));
+        root.add(new JLabel("Storage"), BorderLayout.NORTH);
+        var rows = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
+        var entries = capsule.contents();
+        if (entries.isEmpty()) {
+            root.add(new JLabel("No captured mascots"), BorderLayout.CENTER);
+            return root;
+        }
+
+        var totals = new HashMap<String, Integer>();
+        var copies = new HashMap<String, Integer>();
+        for (var entry : entries) totals.merge(entry.imageSet(), 1, Integer::sum);
+        for (var entry : entries) {
+            String set = entry.imageSet();
+            String name = totals.get(set) > 1 ? set + " #" + copies.merge(set, 1, Integer::sum) : set;
+            var button = new JButton(name, captureBadge(entry));
+            button.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            button.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+            button.setIconTextGap(12);
+            String reason = capsule.unavailable(entry);
+            button.setEnabled(reason == null);
+            button.setToolTipText(reason == null ? "Release " + name + " (" + statusText(entry) + ")" : reason);
+            button.addActionListener(e -> {
+                if (capsule.unavailable(entry) != null) return;
+                capsule.requestRelease(entry.id());
+                close.run();
+            });
+            rows.add(button);
+        }
+        if (entries.size() <= 4) root.add(rows, BorderLayout.CENTER);
+        else {
+            var scroll = new JScrollPane(rows, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.setPreferredSize(new Dimension(rows.getPreferredSize().width + scroll.getVerticalScrollBar().getPreferredSize().width,
+                (rows.getPreferredSize().height + 4) / entries.size() * 4));
+            root.add(scroll, BorderLayout.CENTER);
+        }
+        return root;
+    }
+
+    private static javax.swing.Icon captureBadge(Entry entry) {
+        var status = new BattleStatus();
+        long now = System.nanoTime();
+        status.restore(entry.get("status"), now);
+        var snapshot = status.snapshot(now);
+        var model = com.group_finity.mascot.effect.StatusBadge.Model.of(snapshot.major().name(),
+            snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages());
+        String hp = healthText(entry, Main.getInstance().getConfiguration(entry.imageSet()));
+        var size = com.group_finity.mascot.effect.StatusBadge.compactSize(model);
+        boolean hasStatus = !snapshot.empty();
+        var image = new java.awt.image.BufferedImage(size.width, hasStatus ? size.height + 21 : 18,
+            java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        var g = image.createGraphics();
+        try {
+            if (!hp.equals("—")) {
+                var parts = hp.split(" / ");
+                int percent = (int) Math.ceil(100.0 * Integer.parseInt(parts[0]) / Integer.parseInt(parts[1]));
+                com.group_finity.mascot.effect.StatusBadge.paintHealthBar(g, size.width, 18, percent, hp);
+            }
+            if (hasStatus) {
+                g.translate(0, 21);
+                com.group_finity.mascot.effect.StatusBadge.paintCompact(g, model);
+            }
+        } finally { g.dispose(); }
+        return new javax.swing.ImageIcon(image);
+    }
+
     static String healthText(Entry entry, Configuration config) {
         int maximum = number(entry.get("capturedMaxHp"), 0);
         if (maximum < 1 && config != null) {

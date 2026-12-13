@@ -653,22 +653,16 @@ final class MascotPopupMenu
         saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
         toolsMenu.add(saveDataMenu);
         appearanceMenu.add(personalFilterSubmenu);
-        if (m.getOwnerId() < 0 && m.supportsBattleMoves())
+        if (ManualMoves.hasMenu(m))
         {
             JMenu moves = new JMenu("Moves");
-            String locked = m.choiceLockedMove();
-            for (String move : m.moveSlots())
+            for (String move : ManualMoves.assigned(m))
             {
-                if (move.isEmpty()) continue;
                 JMenuItem choice = new JMenuItem(move);
-                if (!locked.isEmpty() && !locked.equals(move)) choice.setEnabled(false);
-                if (m.isAsleep()) { choice.setEnabled(false); choice.setToolTipText("Asleep."); }
-                if (m.itemBlocksMove(move)) { choice.setEnabled(false); choice.setToolTipText("Its held item stops it using moves that do no direct damage."); }
-                choice.addActionListener(e -> SwingUtilities.invokeLater(() -> {
-                    m.noteMoveCast(move);
-                    if (m.isSelfMove(move)) m.requestSelfMove(move);
-                    else MoveTargeting.arm(m, move);
-                }));
+                String reason = ManualMoves.unavailable(m, move);
+                choice.setEnabled(reason == null);
+                choice.setToolTipText(reason);
+                choice.addActionListener(e -> ManualMoves.select(m, move));
                 moves.add(choice);
             }
             if (moves.getItemCount() == 0)
@@ -888,8 +882,10 @@ final class MascotPopupMenu
         // inside-clicks (slider/menu items, handled by Swing) from outside-clicks.
         try
         {
-            if( popup.isShowing( ) )
-                m.activePopupBounds = new java.awt.Rectangle( popup.getLocationOnScreen( ), popup.getSize( ) );
+            if (popup.isShowing()) {
+                m.activePopupBounds = new java.awt.Rectangle(popup.getLocationOnScreen(), popup.getSize());
+                m.hideFloatingBattleBadge();
+            }
         }
         catch( final Exception ex ) { m.activePopupBounds = null; }
     }

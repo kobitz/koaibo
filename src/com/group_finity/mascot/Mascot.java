@@ -500,15 +500,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // CopyOnWriteArrayList: Manager thread iterates for reposition, EDT adds entries.
     final java.util.concurrent.CopyOnWriteArrayList<com.group_finity.mascot.assistant.AssistantBubble>
         activeBubbles = new java.util.concurrent.CopyOnWriteArrayList<>();
-    com.group_finity.mascot.assistant.AssistantInputDialog activeDialog = null;
+    volatile com.group_finity.mascot.assistant.AssistantInputDialog activeDialog = null;
     // Strong reference — the registry only holds a WeakReference, so without this the listener gets GC'd
     private com.group_finity.mascot.assistant.MascotSpeechRegistry.PeerListener peerListener = null;
     // Ollama request rate-limiting is handled inside OllamaClient (queue-based).
 
     // Click-vs-hold detection: a press shorter than CLICK_MAX_MS with movement
     // under CLICK_MAX_MOVE_PX is treated as a click (opens chat); longer = drag.
-    private long  assistantPressTime  = 0;
-    private Point assistantPressPoint = null;
+    private Point clickPressPoint;
 
     /** Foreground window title captured just before the input dialog opens,
      *  so the mascot knows what the user was looking at when they spoke to it. */
@@ -808,9 +807,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
         if( SwingUtilities.isLeftMouseButton( event ) )
         {
-            // Record press for both assistant-mode click detection and drag delay
-            assistantPressTime  = System.currentTimeMillis( );
-            assistantPressPoint = event.getLocationOnScreen( );
+            closeInputPanel();
+            clickPressPoint = event.getLocationOnScreen();
             // Snapshot the foreground window NOW — before any Swing window
             // gets focus. By the time the click resolves or the dialog opens
             // the previous window will already have lost foreground status.
@@ -911,6 +909,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         // A previous popup that never reported closing must not block this one.
                         if( activePopup != null && !activePopup.isVisible( ) )
                             activePopup = null;
+                        closeInputPanel();
                         new MascotPopupMenu( Mascot.this ).show( event.getX( ), event.getY( ) );
                     }
                     catch( final Throwable t )
@@ -933,26 +932,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 dragDelayTimer    = null;
                 pendingPressEvent = null;
 
-                // Assistant mode: short click → open input
-                if( assistantMode && assistantPressPoint != null )
-                {
-                    final Point release = event.getLocationOnScreen( );
-                    final int   dx      = release.x - assistantPressPoint.x;
-                    final int   dy      = release.y - assistantPressPoint.y;
-                    final int   moved   = (int) Math.sqrt( dx * dx + dy * dy );
-                    assistantPressPoint = null;
-                    if( moved < CLICK_MAX_MOVE_PX && !isDragging() )
-                    {
-                        SwingUtilities.invokeLater( this::openAssistantInput );
-                        return;
-                    }
-                }
-                assistantPressPoint = null;
-                // No drag was started and no assistant action — nothing to release
+                if (clickPressPoint != null && !isDragging()
+                        && clickPressPoint.distance(event.getLocationOnScreen()) < CLICK_MAX_MOVE_PX)
+                    SwingUtilities.invokeLater(this::openQuickBattlePanel);
+                clickPressPoint = null;
                 return;
             }
 
-            assistantPressPoint = null;
+            clickPressPoint = null;
 
             if (moveDraggedSubstitute(event))
             {
@@ -994,9 +981,38 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         new com.group_finity.mascot.assistant.AssistantInput( this ).handleTextInput( userText, mascotName, cfg );
     }
 
-    private void openAssistantInput( )
+    private void openQuickBattlePanel()
     {
-        new com.group_finity.mascot.assistant.AssistantInput( this ).openAssistantInput( );
+        if (isDisposed() || isDragging() || isMoveFainted() || MoveTargeting.isActive()) return;
+        var capsule = getCapsule();
+        if (isItemMascot() && capsule == null && !assistantMode) return;
+        closeInputPanel();
+        javax.swing.JComponent panel = capsule == null ? new QuickBattlePanel(this, this::closeInputPanel)
+            : CapsuleStorageWindow.quickPanel(capsule, this::closeInputPanel);
+        if (assistantMode && capsule == null) {
+            new com.group_finity.mascot.assistant.AssistantInput(this).openAssistantInput(panel);
+        } else {
+            setActiveDialog(new com.group_finity.mascot.assistant.AssistantInputDialog(
+                getBounds(), panel, getImageSet(), null, this::inputPanelClosed));
+            activeDialog().show();
+        }
+        hideFloatingBattleBadge();
+    }
+
+    void hideFloatingBattleBadge()
+    {
+        statusBadge.clear();
+    }
+
+    private void closeInputPanel()
+    {
+        var input = activeDialog;
+        if (input != null) input.close();
+    }
+
+    private void inputPanelClosed(com.group_finity.mascot.assistant.AssistantInputDialog input)
+    {
+        if (activeDialog == input) activeDialog = null;
     }
 
     String applyPersonaRewrites( final String text )
@@ -1551,8 +1567,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     javax.swing.SwingUtilities.invokeLater( () -> toDispose.forEach(
                         com.group_finity.mascot.assistant.AssistantBubble::dispose ) );
                 }
-                if( activeDialog != null )
-                    activeDialog.reposition( ab );
+                var input = activeDialog;
+                if (input != null) input.reposition(ab);
             }
         }
         if( assistantMode && com.group_finity.mascot.assistant.AssistantShared.aiEnabled() )
@@ -2555,7 +2571,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 : battleBadge(snapshot, showHealth ? healthPercent(hp) : -1);
             badgeChangedAt = now;
         }
-        if (badgeModel == null || com.group_finity.mascot.effect.StatusBadge.opacity(now - badgeChangedAt) == 0f) {
+        if (activeDialog != null || activePopupBounds != null || badgeModel == null
+                || com.group_finity.mascot.effect.StatusBadge.opacity(now - badgeChangedAt) == 0f) {
             if (badgeShown) { statusBadge.clear(); badgeShown = false; }
             return;
         }
@@ -2788,11 +2805,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
         if( consoleReadout != null ) { consoleReadout.dispose(); consoleReadout = null; }
 
-        if( activeDialog != null )
-        {
-            activeDialog.close( );
-            activeDialog = null;
-        }
+        closeInputPanel();
 
         if( dragDelayTimer != null )
         {
@@ -3819,7 +3832,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         text.append("# Battle profile of ").append(imageSet).append(": its species data and default build.\n")
             .append("# A line starting with # is off and shows the value in use when this file was written.\n")
             .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Use Respawn in the Mascot Library to apply edits.\n")
-            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem, Moves and the stat points.\n")
+            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem and the stat points. Move slots are saved with each instance.\n")
             .append("# Delete this file to have it written again.\n\n# --- Species data ---\n");
         line(text, "Type", stats.type());
         line(text, "SecondType", stats.secondaryType());
@@ -3869,7 +3882,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var changes = new java.util.LinkedHashMap<String, String>();
         if (!build.ability().isEmpty()) changes.put("Ability", build.ability());
         changes.put("HeldItem", build.item());
-        changes.put("Moves", String.join(", ", build.slots()));
         String[] stats = { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" };
         for (int i = 0; i < stats.length; i++) changes.put(stats[i] + "Change", Integer.toString(build.points().get(i)));
         BattleProfile.write(imageSet, BattleProfile.update(text, changes));
@@ -3980,18 +3992,20 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return shared != null && shared.hasBehavior(move) ? MoveInfo.from(move, shared.getMoveParams(move)) : null;
     }
 
-    private record MoveRequest(String name, Point target, boolean approached) {}
+    private enum MoveApproach { NONE, SURFACE, JUMP }
+    private record MoveRequest(String name, Point target, MoveApproach approach) {}
     private final java.util.concurrent.atomic.AtomicReference<MoveRequest> requestedMove =
         new java.util.concurrent.atomic.AtomicReference<>();
 
-    /** True for a shared Status move that applies to its caster, so it needs no aiming. */
+    /** True when a shared move applies to the caster or bursts around it without aiming. */
     boolean isSelfMove(String name)
     {
         var config = getConfiguration();
         var moves = Main.getInstance().getConfiguration("moves");
         if (config == null || moves == null || name == null || config.getPersonalMoveBehavior(name) != null
             || !moves.hasBehavior(name)) return false;
-        return "true".equalsIgnoreCase(moves.getMoveParams(name).getOrDefault("ForceSelf", ""));
+        var params = moves.getMoveParams(name);
+        return moveFlag(params, "ForceSelf") || moveFlag(params, "MoveCenterSelf");
     }
 
     /** Uses a self-targeted move at once on this mascot. */
@@ -4002,7 +4016,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     void requestMove(String name, Point target)
     {
-        if (supportsBattleMoves()) requestedMove.set(new MoveRequest(name, new Point(target), false));
+        if (supportsBattleMoves()) requestedMove.set(new MoveRequest(name, new Point(target), MoveApproach.NONE));
     }
 
     /** True when the held item (Assault Vest) stops this mascot using the named move because it does no direct damage. */
@@ -4024,7 +4038,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             || isFainted() || isAsleep() || config == null || !moveSlots().contains(move.name()) || itemBlocksMove(move.name())) return;
         var sharedParams = moves != null && moves.hasBehavior(move.name()) && config.getPersonalMoveBehavior(move.name()) == null
             ? moves.getMoveParams(move.name()) : java.util.Map.<String, String>of();
-        if (!move.approached() && approach(move, sharedParams)) return;
+        if (!moveFlag(sharedParams, "MoveCenterSelf") && waitForMoveRange(move, sharedParams)) return;
         var attempt = battleStatus.attempt(System.nanoTime(), java.util.concurrent.ThreadLocalRandom.current()::nextDouble);
         if (attempt == BattleStatus.Attempt.CONFUSED) {
             var stats = battleStats();
@@ -4052,6 +4066,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 playMoveAnimation("self", move.target());
                 return;
             }
+            if (moveFlag(shared, "MoveCenterSelf")) {
+                double radius = Double.parseDouble(shared.get("ForceRange"));
+                spawnMoveBurst(MoveCatalog.burstName(move.name()), centre(), radius / MoveCatalog.RING_RADIUS);
+                playMoveAnimation("area", move.target());
+                return;
+            }
             if ("contact".equalsIgnoreCase(shared.getOrDefault("MoveStyle", ""))) {
                 launchSharedMove(moves, move);
                 script = contactJump(move.target());
@@ -4076,29 +4096,42 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
     }
 
-    /** Starts walking into range when a ranged move is aimed too far away; true when the cast waits for that. */
-    private boolean approach(MoveRequest move, java.util.Map<String, String> params)
+    /** Defers a cast while the mascot moves into range. */
+    private boolean waitForMoveRange(MoveRequest move, java.util.Map<String, String> params)
     {
-        String style = params.getOrDefault("MoveStyle", "");
-        if (!(style.equalsIgnoreCase("orb") || style.equalsIgnoreCase("contact") || style.equalsIgnoreCase("area"))) return false;
         double range;
         try { range = Double.parseDouble(params.getOrDefault("MoveRange", "0")) * statScale(); }
         catch (NumberFormatException none) { return false; }
         if (range <= 0 || MoveMotion.inRange(centre(), move.target(), range)) return false;
-        Runnable ask = () -> requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), true));
-        MoveScript walk = null;
-        String gait = getEnvironment().getFloor().isOn(getAnchor()) ? MoveMotion.firstAction(this, "Run", "Walk", "Dash") : null;
-        if (gait != null) {
-            setLookRight(move.target().x >= getAnchor().x);
-            int stopX = MoveMotion.stopX(centre(), move.target(), range);
-            walk = MoveMotion.ActionScript.start(this, gait, java.util.Map.of("TargetX", Integer.toString(stopX)),
-                () -> MoveMotion.inRange(centre(), move.target(), range * 0.95), ask, MoveMotion.APPROACH_MAX_TICKS);
+        if (move.approach() == MoveApproach.JUMP) return true;
+
+        MoveScript approach = null;
+        if (move.approach() == MoveApproach.NONE && Math.abs((double) centre().y - move.target().y) < range) {
+            Runnable retry = () -> requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), MoveApproach.SURFACE));
+            String gait = getEnvironment().getFloor().isOn(getAnchor()) ? MoveMotion.firstAction(this, "Run", "Walk", "Dash") : null;
+            if (gait != null) {
+                setLookRight(move.target().x >= getAnchor().x);
+                int stopX = MoveMotion.stopX(centre(), move.target(), range);
+                approach = MoveMotion.ActionScript.start(this, gait, java.util.Map.of("TargetX", Integer.toString(stopX)),
+                    () -> MoveMotion.inRange(centre(), move.target(), range * 0.95), retry, MoveMotion.APPROACH_MAX_TICKS);
+            }
+            if (approach == null) approach = MoveMotion.Approach.start(this, move.target(), range, retry);
         }
-        if (walk == null) walk = MoveMotion.Approach.start(this, move.target(), range, ask);
-        if (walk == null) return false;
-        setLookRight(move.target().x >= getAnchor().x);
-        script = walk;
+        if (approach == null) approach = MoveMotion.Leap.approach(this, move.target(), range, () -> finishRangeJump(move));
+        if (approach != null) script = approach;
         return true;
+    }
+
+    private void finishRangeJump(MoveRequest move)
+    {
+        var config = getConfiguration();
+        if (config == null) return;
+        try {
+            setBehavior(config.buildBehavior(config.getSchema().getString("Fall")));
+            requestedMove.compareAndSet(null, new MoveRequest(move.name(), move.target(), MoveApproach.JUMP));
+        } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
+            log.log(Level.WARNING, "Could not recover after jumping into move range", failure);
+        }
     }
 
     /** Jumps at a contact move's target with the pack's own Jumping action, else a plain arc. */
@@ -4181,7 +4214,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         var moves = Main.getInstance().getConfiguration("moves");
         Mascot caster = battleOwner();
-        if (moves == null || getManager() == null || caster == this) return;
+        if (moves == null || getManager() == null || (ownerId >= 0 && caster == this)) return;
         Mascot ring = new Mascot("moves");
         try {
             ring.setOwner(caster);
@@ -4228,24 +4261,51 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     static int substituteCost(int maximumHp) { return Math.max(1, maximumHp / 4); }
 
-    private record StreamShot(long at, String behavior, Point target, boolean reverse) { }
+    private record StreamShot(long at, String behavior, Point target, boolean reverse, boolean sky) { }
+
+    private static boolean moveFlag(java.util.Map<String, String> params, String key)
+    {
+        return Boolean.parseBoolean(params.get(key));
+    }
+
+    /** Keeps the pack's cast timing and origin while giving its shared projectiles their catalog modifiers. */
+    public boolean launchModifiedMoveFromPose(String name, Point origin)
+        throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        if (!isMenuMoveCast() || !name.equals(getUserData("SelectedMove"))
+                || !(getUserData("MoveTarget") instanceof Point aim)) return false;
+        var moves = Main.getInstance().getConfiguration("moves");
+        if (moves == null || !moves.hasBehavior(name)) return false;
+        var params = moves.getMoveParams(name);
+        if (!moveFlag(params, "MoveFromSky") && !moveFlag(params, "MoveReverse")
+                && !params.containsKey("MoveStream")) return false;
+        launchSharedMove(moves, name, aim, origin, params);
+        return true;
+    }
 
     private final java.util.ArrayDeque<StreamShot> streamShots = new java.util.ArrayDeque<>();
 
     private void launchSharedMove(com.group_finity.mascot.config.Configuration moves, MoveRequest move)
         throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
     {
-        var params = moves.getMoveParams(move.name());
-        boolean reverse = "true".equalsIgnoreCase(params.getOrDefault("MoveReverse", ""));
-        spawnProjectile(moves, move.name(), move.target(), reverse, false);
+        launchSharedMove(moves, move.name(), move.target(), null, moves.getMoveParams(move.name()));
+    }
+
+    private void launchSharedMove(com.group_finity.mascot.config.Configuration moves, String name, Point aim,
+                                  Point origin, java.util.Map<String, String> params)
+        throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
+    {
+        boolean reverse = moveFlag(params, "MoveReverse");
+        boolean sky = moveFlag(params, "MoveFromSky");
+        spawnProjectile(moves, name, aim, origin, reverse, sky, false);
         int ticks = 0;
         try { ticks = Integer.parseInt(params.getOrDefault("MoveStream", "0")); } catch (NumberFormatException none) { }
-        if (ticks > 0 && moves.hasBehavior(MoveCatalog.streamName(move.name())))
+        if (ticks > 0 && moves.hasBehavior(MoveCatalog.streamName(name)))
         {
             long now = System.nanoTime();
             streamShots.clear();
             for (int t = MoveCatalog.STREAM_GAP; t < ticks; t += MoveCatalog.STREAM_GAP)
-                streamShots.add(new StreamShot(now + t * 40_000_000L, MoveCatalog.streamName(move.name()), new Point(move.target()), reverse));
+                streamShots.add(new StreamShot(now + t * 40_000_000L, MoveCatalog.streamName(name), new Point(aim), reverse, sky));
         }
     }
 
@@ -4259,7 +4319,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         while (moves != null && !streamShots.isEmpty() && streamShots.peekFirst().at() <= now)
         {
             var shot = streamShots.pollFirst();
-            try { spawnProjectile(moves, shot.behavior(), shot.target(), shot.reverse(), true); }
+            try { spawnProjectile(moves, shot.behavior(), shot.target(), null, shot.reverse(), shot.sky(), true); }
             catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException | RuntimeException failure)
             {
                 log.log(Level.WARNING, "Could not fire a stream orb", failure);
@@ -4272,7 +4332,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * Spawns a projectile that flies from the caster to the target, or from the target to the caster when {@code reverse}
      * (Absorb). {@code spread} scatters the far end a little, as the orbs of a stream do.
      */
-    private void spawnProjectile(com.group_finity.mascot.config.Configuration moves, String name, Point aim, boolean reverse, boolean spread)
+    private void spawnProjectile(com.group_finity.mascot.config.Configuration moves, String name, Point aim,
+                                 Point origin, boolean reverse, boolean sky, boolean spread)
         throws CantBeAliveException, com.group_finity.mascot.exception.BehaviorInstantiationException
     {
         var behavior = moves.buildBehavior(name);
@@ -4283,12 +4344,24 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             // Projectiles leave from the pack's cast origin (a staff tip, say) where it names one; a reverse one still ends on the body.
             var config = getConfiguration();
             Point muzzle = reverse || config == null ? null : config.getMoveOrigin(this, aim);
-            Point start = muzzle == null ? caster : new Point(getAnchor().x + muzzle.x, getAnchor().y + muzzle.y);
+            Point start = origin != null ? origin
+                : muzzle == null ? caster : new Point(getAnchor().x + muzzle.x, getAnchor().y + muzzle.y);
             Point far = new Point(aim);
             if (spread)
             {
                 var random = java.util.concurrent.ThreadLocalRandom.current();
                 far.translate(random.nextInt(-14, 15), random.nextInt(-14, 15));
+            }
+            if (sky) {
+                var env = getEnvironment();
+                int top = env.getWorkArea().getTop();
+                for (var screen : env.getComplexScreen().getAreas()) {
+                    if (screen.toRectangle().contains(aim)) {
+                        top = screen.getTop();
+                        break;
+                    }
+                }
+                start = new Point(far.x, Math.min(top, far.y - 1));
             }
             projectile.setOwner(this);
             projectile.ownedMenuMove = true;

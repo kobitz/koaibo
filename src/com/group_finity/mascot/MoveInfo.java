@@ -31,8 +31,10 @@ public record MoveInfo(String name, String type, String category, int power, int
             if (!part.isBlank()) effects.add(part.strip());
         for (MoveEffect secondary : MoveEffect.parse(first(params, "ForceEffects", "BeamHitEffects")))
             effects.add(secondary.describe());
-        if ("Area".equalsIgnoreCase(params.get("ForceTarget")))
-            effects.add("Hits mascots within " + number(params.getOrDefault("ForceRange", ""), 120) + " px of impact");
+        if ("Area".equalsIgnoreCase(params.get("ForceTarget"))) {
+            String center = Boolean.parseBoolean(params.get("MoveCenterSelf")) ? "the caster" : "impact";
+            effects.add("Hits mascots within " + number(params.getOrDefault("ForceRange", ""), 120) + " px of " + center);
+        }
         if ("true".equalsIgnoreCase(params.get("ForceSubstitute")))
             effects.add("Spend 25% of max HP on a decoy that takes incoming hits, then retreat from the aim point");
         String described = describe(effect);

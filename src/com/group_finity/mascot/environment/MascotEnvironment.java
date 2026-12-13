@@ -46,8 +46,9 @@ public class MascotEnvironment
             final boolean leftIsOuter  = !hasAdjacentScreenOnLeft( wa );
 
             // Destination is MARGIN+1 px inward so landing there won't re-trigger.
-            final boolean crossedRight = rightIsOuter && anchor.x >= wa.x + wa.width - MARGIN;
-            final boolean crossedLeft  = leftIsOuter  && anchor.x <= wa.x + MARGIN;
+            final int dx = mascot.getLastDeltaX();
+            final boolean crossedRight = rightIsOuter && crossesOuterEdge(anchor.x, wa.x + wa.width, dx, 1, MARGIN);
+            final boolean crossedLeft = leftIsOuter && crossesOuterEdge(anchor.x, wa.x, dx, -1, MARGIN);
 
             if( crossedRight || crossedLeft )
             {
@@ -91,6 +92,12 @@ public class MascotEnvironment
                     mascot.setUserData( "screenLoopTeleportedRight", wentRight );
             }
         }
+    }
+
+    static boolean crossesOuterEdge(int x, int edge, int dx, int outward, int margin)
+    {
+        int beyond = (x - edge) * outward;
+        return beyond > 0 || (beyond >= -margin && dx * outward > 0);
     }
 
     public void lockActiveIE( )

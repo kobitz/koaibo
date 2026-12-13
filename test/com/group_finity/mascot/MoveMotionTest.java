@@ -20,6 +20,16 @@ public class MoveMotionTest
         assert MoveMotion.stopX(new Point(0, 0), new Point(500, 0), 100) == 415;
         assert MoveMotion.stopX(new Point(900, 0), new Point(500, 0), 100) == 585;
         assert MoveMotion.stopX(new Point(0, 0), new Point(500, 300), 100) == 500;
+        var work = new java.awt.Rectangle(-1000, -100, 1000, 800);
+        Point left = new Point(-1000, 200), right = new Point(0, 200);
+        assert MoveMotion.rangeLanding(left, new Point(-950, 150), new Point(-400, 150), 300, work)
+            .equals(new Point(-660, 200)) : "jump inward from the left wall";
+        assert MoveMotion.rangeLanding(right, new Point(-50, 150), new Point(-600, 150), 300, work)
+            .equals(new Point(-340, 200)) : "jump inward from the right wall";
+        Point edge = MoveMotion.rangeLanding(left, left, new Point(-50, -250), 300, work);
+        assert edge != null && edge.y == work.y : "a reach jump stays below the top of the monitor";
+        assert MoveMotion.rangeLanding(right, right, new Point(500, 200), 300, work) == null
+            : "a target beyond the monitor stays out of range";
         System.out.println("MoveMotionTest fail=0");
     }
 }

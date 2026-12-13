@@ -74,12 +74,20 @@ public final class MoveCatalog
                 if (look != null && !List.of("visor", "lightning", "wavy").contains(look.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("beam must be visor, lightning or wavy");
                 String from = options.get("from");
                 if (from != null && !List.of("caster", "sky").contains(from.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("from must be caster or sky");
-                if ((look != null || from != null) && !style.equals("beam")) throw new IllegalArgumentException("beam and from options need the beam style");
+                if (look != null && !style.equals("beam")) throw new IllegalArgumentException("beam option needs the beam style");
+                if (from != null && !List.of("beam", "orb", "area").contains(style))
+                    throw new IllegalArgumentException("from option needs the beam, orb or area style");
+                String center = options.get("center");
+                if (center != null && !(style.equals("area") && center.equalsIgnoreCase("self") && from == null))
+                    throw new IllegalArgumentException("center must be self on an area move without a from option");
+                if ("sky".equalsIgnoreCase(from) && options.getOrDefault("reverse", "").matches("(?i)yes|true"))
+                    throw new IllegalArgumentException("a move cannot start from the sky and reverse");
                 if (options.containsKey("range"))
                 {
                     int range = Integer.parseInt(options.get("range"));
                     if (range < 0 || range > 4000) throw new IllegalArgumentException("range must be 0 (unlimited) to 4000");
                 }
+                if (options.containsKey("priority")) Integer.parseInt(options.get("priority"));
                 for (String key : List.of("tail", "stream", "reverse", "tailsprite"))
                     if (options.containsKey(key) && !(style.equals("orb") || (style.equals("area") && key.equals("tail"))))
                         throw new IllegalArgumentException(key + " needs the orb style" + (key.equals("tail") ? " (or area)" : ""));
@@ -196,11 +204,23 @@ public final class MoveCatalog
         return generated.isEmpty() ? List.of(orbStem(spec, colors) + "_0", orbStem(spec, colors) + "_1", orbStem(spec, colors) + "_2") : generated;
     }
 
-    /** Distance in pixels (at scale 1) a caster may cast from; 0 = unlimited. Defaults: contact 90, orb and area 500, others none. */
+    /** Distance in pixels at scale 1, including positive priority. Zero means unlimited. */
     public static int rangeOf(Spec spec)
     {
-        int fallback = switch (spec.style()) { case "contact" -> 90; case "orb", "area" -> 500; default -> 0; };
-        try { return Integer.parseInt(spec.options().getOrDefault("range", Integer.toString(fallback))); }
+        int fallback = switch (spec.style()) {
+            case "contact" -> 300;
+            case "orb", "area" -> 500;
+            case "beam" -> 1000;
+            default -> 0;
+        };
+        int base = optionNumber(spec, "range", fallback);
+        int priority = optionNumber(spec, "priority", 0);
+        return (int) Math.min(Integer.MAX_VALUE, base * (1L + Math.max(0, priority)));
+    }
+
+    private static int optionNumber(Spec spec, String key, int fallback)
+    {
+        try { return Integer.parseInt(spec.options().getOrDefault(key, Integer.toString(fallback))); }
         catch (NumberFormatException keepDefault) { return fallback; }
     }
 
@@ -248,6 +268,7 @@ public final class MoveCatalog
                 String span = s.options().getOrDefault("span", lightning || wavy ? "0" : "62");
                 boolean sky = "sky".equalsIgnoreCase(s.options().get("from"));
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
+                    .append(reach)
                     .append(effects.isEmpty() ? "" : " BeamHitEffects=\"" + effects + "\"").append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
                     .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
                     .append("\" BeamStyle=\"").append(lightning ? "Lightning" : wavy ? "Wavy" : "Visor").append("\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"")
@@ -262,7 +283,8 @@ public final class MoveCatalog
             try { hold = Math.max(1, Math.min(20, Integer.parseInt(s.options().getOrDefault("speed", contact ? "2" : "4")))); }
             catch (NumberFormatException keepDefault) { hold = contact ? 2 : 4; }
             int[] cycle = { 0, 1, 2, 1, 0, 2, 1, 0, 2, 1 };
-            int[] frames = new int[contact ? cycle.length * 8 : cycle.length];
+            boolean returns = s.style().equals("orb") && Boolean.parseBoolean(s.options().get("return"));
+            int[] frames = new int[cycle.length * (contact ? 8 : returns ? 2 : 1)];
             for (int i = 0; i < frames.length; i++) frames[i] = cycle[i % cycle.length];
             List<String> sprites = orbSprites(s, colors);
             int tail = s.options().containsKey("tail") ? tailCount(s.options().get("tail")) : 0;
@@ -277,6 +299,9 @@ public final class MoveCatalog
                 ? " MoveRender=\"true\" MoveSprites=\"" + String.join(",", sprites) + "\" MoveTailSprites=\"" + String.join(",", tailSprites)
                     + "\" MoveTail=\"" + tail + "\" MoveHold=\"" + hold + "\"" : "";
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"");
+            if (returns) xml.append(" MoveReturn=\"true\"");
+            if ("sky".equalsIgnoreCase(s.options().get("from"))) xml.append(" MoveFromSky=\"true\"");
+            if ("self".equalsIgnoreCase(s.options().get("center"))) xml.append(" MoveCenterSelf=\"true\"");
             if (area)
                 xml.append(" MoveBurst=\"").append(burstName(s.name())).append("\"").append(common).append(effectAttr).append(render);
             else
@@ -312,10 +337,12 @@ public final class MoveCatalog
 
     private static void appendPoses(StringBuilder xml, List<String> sprites, int[] frames, int hold)
     {
+        var sizes = sprites.stream().map(MoveCatalog::spriteSize).toList();
         for (int frame : frames)
         {
-            String stem = sprites.get(frame % sprites.size());
-            int[] size = spriteSize(stem);
+            int index = frame % sprites.size();
+            String stem = sprites.get(index);
+            int[] size = sizes.get(index);
             if (size == null) size = new int[] { 64, 64 };
             xml.append("<Pose Image=\"/").append(stem).append(".png\" ImageAnchor=\"").append(size[0] / 2).append(',').append(size[1] / 2)
                 .append("\" Velocity=\"0,0\" Duration=\"").append(hold).append("\"/>");

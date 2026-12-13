@@ -101,15 +101,7 @@ public final class StatusBadge {
         }
         int x = 0;
         if (model.hasMajor()) {
-            Color base = majorColor(model.major());
-            g.setColor(base);
-            g.fill(new RoundRectangle2D.Float(0, 0, SQUARE, SQUARE, 6, 6));
-            g.setColor(Color.WHITE);
-            g.setStroke(new BasicStroke(2f));
-            g.draw(new RoundRectangle2D.Float(1, 1, SQUARE - 2, SQUARE - 2, 6, 6));
-            var file = com.group_finity.mascot.BattleData.icon(com.group_finity.mascot.BattleData.status().get(model.major()).icon());
-            if (file != null) g.drawImage(file, 0, 0, SQUARE, SQUARE, null);
-            else glyph(g, model.major());
+            paintMajor(g, model.major());
             x = SQUARE + 3;
         }
         Font tagFont = new Font(Font.SANS_SERIF, Font.BOLD, 9);
@@ -126,6 +118,49 @@ public final class StatusBadge {
             pill(g, 0, y, Math.max(fm.stringWidth(p.text()) + 10, 44), p.text(),
                 p.boost() ? new Color(0x2E9A4B) : new Color(0xC43D3D), Color.WHITE);
             y += PILL_H + GAP;
+        }
+    }
+
+    private static void paintMajor(Graphics2D g, String major) {
+        Color base = majorColor(major);
+        g.setColor(base);
+        g.fill(new RoundRectangle2D.Float(0, 0, SQUARE, SQUARE, 6, 6));
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2f));
+        g.draw(new RoundRectangle2D.Float(1, 1, SQUARE - 2, SQUARE - 2, 6, 6));
+        var file = com.group_finity.mascot.BattleData.icon(com.group_finity.mascot.BattleData.status().get(major).icon());
+        if (file != null) g.drawImage(file, 0, 0, SQUARE, SQUARE, null);
+        else glyph(g, major);
+    }
+
+    private static final int COMPACT_COLUMNS = 3;
+    private static final int COMPACT_PILL_WIDTH = 44;
+
+    /** One major icon and six stat stages, with a row for temporary conditions when present. */
+    public static Dimension compactSize(Model model) {
+        return new Dimension(SQUARE + GAP + COMPACT_COLUMNS * (COMPACT_PILL_WIDTH + GAP) - GAP,
+            2 * PILL_H + GAP + (model.tags().isEmpty() ? 0 : PILL_H + GAP));
+    }
+
+    public static void paintCompact(Graphics2D g, Model model) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        if (model.hasMajor()) {
+            Graphics2D icon = (Graphics2D) g.create(0, (2 * PILL_H + GAP - SQUARE) / 2, SQUARE, SQUARE);
+            try { paintMajor(icon, model.major()); } finally { icon.dispose(); }
+        }
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
+        int x = SQUARE + GAP;
+        for (int i = 0; i < model.pills().size(); i++) {
+            var stage = model.pills().get(i);
+            pill(g, x + (i % COMPACT_COLUMNS) * (COMPACT_PILL_WIDTH + GAP),
+                (i / COMPACT_COLUMNS) * (PILL_H + GAP), COMPACT_PILL_WIDTH, stage.text(),
+                stage.boost() ? new Color(0x2E9A4B) : new Color(0xC43D3D), Color.WHITE);
+        }
+        for (String tag : model.tags()) {
+            int width = g.getFontMetrics().stringWidth(tag) + 8;
+            pill(g, x, 2 * (PILL_H + GAP), width, tag, tagColor(tag), Color.WHITE);
+            x += width + GAP;
         }
     }
 

@@ -281,21 +281,17 @@ public class UserBehavior implements Behavior
             {
                 if( getAction( ).hasNext( ) )
                 {
-                    final boolean screenLoopActive = getMascot( ).isScreenLoop( );
-
-                    if( ( getMascot( ).getBounds( ).getX( ) + getMascot( ).getBounds( ).getWidth( )
-                            <= getEnvironment( ).getScreen( ).getLeft() )
-                            || ( getEnvironment( ).getScreen( ).getRight( ) <= getMascot( ).getBounds( ).getX( ) )
-                            || ( getEnvironment( ).getScreen( ).getBottom( ) <= getMascot( ).getBounds( ).getY( ) ) )
+                    final var screen = getEnvironment().getScreen();
+                    final var bounds = getMascot().getBounds();
+                    final int horizontalExit = screen.horizontalExit(bounds, getMascot().getAnchor());
+                    if (horizontalExit != 0 || screen.getBottom() <= bounds.y)
                     {
                         log.log( Level.INFO, "Out of the screen bounds({0},{1})", new Object[ ] { getMascot( ), this } );
 
                         // Screen Loop: teleport to opposite horizontal border, preserving Y and current behavior.
-                        final boolean wentOffRight = getEnvironment( ).getScreen( ).getRight( ) <= getMascot( ).getBounds( ).getX( );
-                        final boolean wentOffLeft  = getMascot( ).getBounds( ).getX( ) + getMascot( ).getBounds( ).getWidth( ) <= getEnvironment( ).getScreen( ).getLeft( );
-                        if( screenLoopActive && ( wentOffRight || wentOffLeft ) )
+                        if (getMascot().isScreenLoop() && horizontalExit != 0)
                         {
-                            final int teleportX = getEnvironment( ).getScreenLoopTeleportX( wentOffRight );
+                            final int teleportX = getEnvironment().getScreenLoopTeleportX(horizontalExit > 0);
                             getMascot( ).setAnchor( new Point( teleportX, getMascot( ).getAnchor( ).y ) );
                             // No behavior change — mascot continues its current action seamlessly.
                         }

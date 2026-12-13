@@ -1,9 +1,11 @@
 package com.group_finity.mascot;
 
 import java.awt.Point;
+import java.awt.Rectangle;
+import com.group_finity.mascot.action.ActionBase;
+import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.environment.Border;
 import com.group_finity.mascot.environment.FloorCeiling;
-import com.group_finity.mascot.environment.Wall;
 
 /** Pure movement maths and the scripts a caster plays to get into range of a move and to leap at its target. */
 final class MoveMotion
@@ -47,13 +49,13 @@ final class MoveMotion
     /** Slides the caster along its surface until the target is in range, then asks for the move again. */
     static final class Approach implements MoveScript
     {
-        private final Border surface;
+        private final FloorCeiling surface;
         private final Point target;
         private final double range;
         private final Runnable done;
         private int ticks;
 
-        private Approach(Border surface, Point target, double range, Runnable done)
+        private Approach(FloorCeiling surface, Point target, double range, Runnable done)
         {
             this.surface = surface;
             this.target = target;
@@ -66,8 +68,8 @@ final class MoveMotion
             var environment = caster.getEnvironment();
             Point anchor = caster.getAnchor();
             for (Border border : new Border[] { environment.getFloor(), environment.getCeiling(), environment.getWall() })
-                if (border.isOn(anchor) && border instanceof FloorCeiling)
-                    return new Approach(border, new Point(target), range, done);
+                if (border instanceof FloorCeiling surface && surface.isOn(anchor))
+                    return new Approach(surface, new Point(target), range, done);
             return null;
         }
 
@@ -78,14 +80,10 @@ final class MoveMotion
             if (inRange(centre, target, range * 0.95) || ++ticks > APPROACH_MAX_TICKS) return finish();
             int step = Math.max(1, (int) Math.round(APPROACH_STEP * caster.statScale()));
             Point anchor = caster.getAnchor();
-            Point next;
-            if (surface instanceof FloorCeiling line)
-                next = new Point(stepToward(anchor.x, target.x, step, line.getLeft(), line.getRight()), line.getY());
-            else if (surface instanceof Wall line)
-                next = new Point(line.getX(), stepToward(anchor.y, target.y, step, line.getTop(), line.getBottom()));
-            else return finish();
-            if (next.equals(anchor)) return finish();
-            if (surface instanceof FloorCeiling) caster.setLookRight(target.x >= anchor.x);
+            Point next = new Point(stepToward(anchor.x, target.x, step, surface.getLeft(), surface.getRight()), surface.getY());
+            if (next.equals(anchor) || !surface.isOn(next)
+                    || surface.lostContact(anchor.x, anchor.y, next) != null) return finish();
+            caster.setLookRight(target.x >= anchor.x);
             caster.setAnchorXY(next.x, next.y);
             return true;
         }
@@ -174,19 +172,35 @@ final class MoveMotion
         return (int) Math.round(target.x - Integer.compare(target.x, centre.x) * horizontal);
     }
 
-    /** A short arc from the caster to just short of the target. */
+    /** Picks a point in reach without following the aim off the caster's current monitor. */
+    static Point rangeLanding(Point anchor, Point centre, Point target, double range, Rectangle workArea)
+    {
+        Point end = leapEnd(anchor, centre, target, range * 0.7, false);
+        int inset = Math.min(6, (workArea.width - 1) / 2);
+        end.x = Math.max(workArea.x + inset, Math.min(end.x, workArea.x + workArea.width - 1 - inset));
+        end.y = Math.max(workArea.y, Math.min(end.y, workArea.y + workArea.height));
+        Point endCentre = new Point(end.x + centre.x - anchor.x, end.y + centre.y - anchor.y);
+        return !end.equals(anchor) && inRange(endCentre, target, range) ? end : null;
+    }
+
+    /** A short arc from the caster to an attack or repositioning point. */
     static final class Leap implements MoveScript
     {
         private final Point start, end;
         private final double height;
         private final Runnable done;
+        private final int duration, ceiling;
+        private final Animation animation;
         private int tick;
 
-        Leap(Point start, Point end, double height, Runnable done)
+        private Leap(Point start, Point end, double height, int duration, int ceiling, Animation animation, Runnable done)
         {
-            this.start = start;
+            this.start = new Point(start);
             this.end = end;
             this.height = height;
+            this.duration = duration;
+            this.ceiling = ceiling;
+            this.animation = animation;
             this.done = done;
         }
 
@@ -197,19 +211,57 @@ final class MoveMotion
             boolean onFloor = caster.getEnvironment().getFloor().isOn(anchor);
             Point end = leapEnd(anchor, caster.centre(), target, LEAP_REACH * scale, onFloor);
             double distance = anchor.distance(end);
-            return distance < 1 ? null : new Leap(new Point(anchor), end, Math.min(LEAP_HEIGHT, 0.4 * distance) * scale, done);
+            return distance < 1 ? null : new Leap(anchor, end, Math.min(LEAP_HEIGHT, 0.4 * distance) * scale,
+                LEAP_TICKS, Integer.MIN_VALUE, null, done);
+        }
+
+        static Leap approach(Mascot caster, Point target, double range, Runnable done)
+        {
+            var env = caster.getEnvironment();
+            var work = env.getWorkArea();
+            Point anchor = caster.getAnchor();
+            if (!env.getFloor().isOn(anchor) && !env.getCeiling().isOn(anchor) && !env.getWall().isOn(anchor)
+                    && !work.getLeftBorder().isOn(anchor) && !work.getRightBorder().isOn(anchor)) return null;
+            Rectangle area = work.toRectangle();
+            if (area.isEmpty()) return null;
+            Point end = rangeLanding(anchor, caster.centre(), target, range, area);
+            if (end == null) return null;
+
+            double scale = caster.statScale();
+            double distance = anchor.distance(end);
+            if (end.x != anchor.x) caster.setLookRight(end.x > anchor.x);
+            return new Leap(anchor, end, Math.min(LEAP_HEIGHT * scale, 0.4 * distance),
+                Math.max(LEAP_TICKS, (int) Math.ceil(distance / Math.max(1, 24 * scale))), area.y,
+                jumpAnimation(caster, end), done);
+        }
+
+        private static Animation jumpAnimation(Mascot caster, Point end)
+        {
+            var config = caster.getConfiguration();
+            if (config == null || config.getActionBuilderFor("Jumping") == null) return null;
+            try {
+                if (config.buildAction("Jumping", java.util.Map.of("TargetX", Integer.toString(end.x),
+                        "TargetY", Integer.toString(end.y))) instanceof ActionBase action) {
+                    action.init(caster);
+                    return action.getAnimation();
+                }
+            } catch (Exception | LinkageError unavailable) {
+                // A pack can use its current pose when it has no usable jump animation.
+            }
+            return null;
         }
 
         @Override public boolean step(Mascot caster)
         {
             if (caster.isDragging() || caster.isDisposed()) return false;
-            if (tick >= LEAP_TICKS)
+            if (tick >= duration)
             {
                 if (done != null) done.run();
                 return false;
             }
-            Point at = leapPoint(start, end, ++tick / (double) LEAP_TICKS, height);
-            caster.setAnchorXY(at.x, at.y);
+            Point at = leapPoint(start, end, ++tick / (double) duration, height);
+            caster.setAnchorXY(at.x, Math.max(ceiling, at.y));
+            if (animation != null) animation.getPoseAt(tick - 1).applyImage(caster);
             return true;
         }
     }

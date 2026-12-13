@@ -1,6 +1,7 @@
 package com.group_finity.mascot.assistant;
 
 import com.group_finity.mascot.Main;
+import javax.swing.JComponent;
 import static com.group_finity.mascot.assistant.ReactionCooldowns.GLOBAL_SPONTANEOUS_COOLDOWN_MS;
 import static com.group_finity.mascot.assistant.ReactionCooldowns.GLOBAL_AUDIO_COOLDOWN_MS;
 import static com.group_finity.mascot.assistant.ReactionCooldowns.GLOBAL_VISION_COOLDOWN_MS;
@@ -200,17 +201,10 @@ public final class AssistantInput
         }
     }
 
-    public void openAssistantInput( )
+    public void openAssistantInput( final JComponent quickPanel )
     {
         // lastActiveWindowTitle was already captured at mouse-press time,
         // before the mascot window took foreground focus.
-
-        // Close any existing dialog for this mascot before opening a new one
-        if( m.activeDialog() != null )
-        {
-            m.activeDialog().close( );
-            m.setActiveDialog( null );
-        }
 
         // Lazily create the shared Ollama client — must go through createOllamaClient()
         // so the configured OllamaModel/OllamaEndpoint settings are honored (the bare
@@ -232,11 +226,10 @@ public final class AssistantInput
 
         m.setActiveDialog( new AssistantInputDialog(
             bounds,
+            quickPanel,
             mascotName,
             userText ->
             {
-                m.setActiveDialog( null );
-
                 // Agent commands run straight from the user's words (no model, works with Ollama off)
                 if( AgentTools.forHost( m ).withInputWindow(m.lastActiveWindow()).handleCommand( userText ) )
                 {
@@ -294,7 +287,8 @@ public final class AssistantInput
                         }
                     });
                 }, "text-input-thread" ).start();
-            }
+            },
+            dialog -> { if (m.activeDialog() == dialog) m.setActiveDialog(null); }
         ) );
         m.activeDialog().show( );
     }

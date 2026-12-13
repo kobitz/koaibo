@@ -99,6 +99,19 @@ public class Breed extends Animate
         
             for( int index = 0; index < getBornCount( ); index++ )
             {
+                Mascot parent = action.getMascot();
+                if ("moves".equals(childType) && getBornOwned() && parent.isMenuMoveCast()) {
+                    Point anchor = parent.getAnchor();
+                    int dx = (int) Math.round(getBornX() * combinedScale);
+                    Point origin = new Point(anchor.x + (parent.isLookRight() ? -dx : dx),
+                        anchor.y + (int) Math.round(getBornY() * combinedScale));
+                    try {
+                        if (parent.launchModifiedMoveFromPose(getBornBehaviour(), origin)) continue;
+                    } catch (CantBeAliveException | BehaviorInstantiationException failure) {
+                        log.log(Level.WARNING, "Could not launch the modified cast", failure);
+                        continue;
+                    }
+                }
                 final Mascot mascot = new Mascot( childType );
 
                 log.log( Level.INFO, "Breed Mascot ({0},{1},{2})", new Object[] { action.getMascot( ), action, mascot } );

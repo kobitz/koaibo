@@ -36,6 +36,22 @@ public final class StatusBadgeTest
         var onlyStages = StatusBadge.Model.of("NONE", false, false, List.of(0, 0, 0, 0, 0, 1));
         assert !onlyStages.hasMajor() && onlyStages.pills().get(0).text().equals("Acc +1");
         assert StatusBadge.render(onlyStages).getHeight() == StatusBadge.PILL_H + StatusBadge.GAP;
+        var fullHeader = StatusBadge.Model.of("SLEEP", true, true, true, List.of(1, -2, 3, -4, 5, -6), -1);
+        var headerSize = StatusBadge.compactSize(fullHeader);
+        var headerImage = new BufferedImage(headerSize.width, headerSize.height, BufferedImage.TYPE_INT_ARGB);
+        var headerGraphics = headerImage.createGraphics();
+        StatusBadge.paintCompact(headerGraphics, fullHeader);
+        headerGraphics.dispose();
+        int statusX = StatusBadge.SQUARE + StatusBadge.GAP;
+        int rowStep = StatusBadge.PILL_H + StatusBadge.GAP;
+        assert headerImage.getRGB(11, 8) >>> 24 > 0 : "major status has a separate slot";
+        for (int row = 0; row < 2; row++)
+            for (int column = 0; column < 3; column++) {
+                int columnStep = (headerSize.width - statusX + StatusBadge.GAP) / 3;
+                assert headerImage.getRGB(statusX + column * columnStep + 5, row * rowStep + 3) >>> 24 > 0
+                    : "all six stages have visible slots";
+            }
+        assert headerImage.getRGB(statusX + 5, 2 * rowStep + 3) >>> 24 > 0 : "temporary conditions have their own row";
         // Health bar: only when hp is given, on top, green then yellow then red, and it pushes the rest down.
         var healthy = StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0), 80);
         assert healthy.hp() == 80 && StatusBadge.Model.of("NONE", false, false, false, List.of(0, 0, 0, 0, 0, 0)).hp() == -1;

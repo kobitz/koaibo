@@ -4,9 +4,10 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.*;
+import java.util.function.Consumer;
 
 /**
- * A compact input dialog for talking to an assistant-mode mascot.
+ * A mascot popover with an optional assistant input row.
  *
  * Uses an undecorated JDialog (not JWindow) so that it properly receives
  * keyboard focus on Windows. JWindow is focus-impaired on Windows — it can
@@ -23,11 +24,10 @@ import java.awt.event.*;
 public class AssistantInputDialog
 {
     // ── Appearance ────────────────────────────────────────────────────────────
-    private static final Color BG     = new Color( 245, 245, 245 );
     private static final Color BORDER = new Color( 120, 120, 120 );
     private static final Color BTN_BG = new Color(  60, 120, 200 );
     private static final Color BTN_FG = Color.WHITE;
-    private static final int   W      = 280;
+    private static final int   MIN_WIDTH = 336;
     private static final int   Y_GAP  = 8;
 
     /** Milliseconds after show() before windowLostFocus is armed.
@@ -40,16 +40,24 @@ public class AssistantInputDialog
     }
 
     // ── State ─────────────────────────────────────────────────────────────────
-    private final JDialog    dialog;
+    private final JDialog dialog;
     private final JTextField field;
+    private final Consumer<AssistantInputDialog> onClose;
+    private final Timer positioningTimer;
+    private volatile Rectangle mascotBounds;
+    private Rectangle positionedBounds;
     private boolean          focusArmed = false;
     private boolean          closed     = false;
 
     // ── Constructor ───────────────────────────────────────────────────────────
-    public AssistantInputDialog( final Rectangle      mascotBounds,
-                                 final String         mascotName,
-                                 final SubmitCallback callback )
+    public AssistantInputDialog( final Rectangle mascotBounds,
+                                 final JComponent quickPanel,
+                                 final String mascotName,
+                                 final SubmitCallback callback,
+                                 final Consumer<AssistantInputDialog> onClose )
     {
+        this.mascotBounds = mascotBounds;
+        this.onClose = onClose;
         // Undecorated JDialog with null owner — floats freely, receives focus properly
         dialog = new JDialog( (Frame) null, false );
         dialog.setUndecorated( true );
@@ -57,13 +65,42 @@ public class AssistantInputDialog
         dialog.setBackground( new Color( 0, 0, 0, 0 ) );
 
         // ── Layout ────────────────────────────────────────────────────────
-        final JPanel root = new JPanel( new BorderLayout( 6, 0 ) );
-        root.setOpaque( false );
-        root.setBorder( new EmptyBorder( 0, 0, 0, 0 ) );
+        final JPanel root = new JPanel(new BorderLayout(0, 8));
+        Color borderColor = UIManager.getColor("Component.borderColor");
+        root.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(borderColor == null ? BORDER : borderColor),
+            new EmptyBorder(8, 8, 8, 8)));
+        root.setFocusable(true);
+        root.add(quickPanel, BorderLayout.CENTER);
+        field = callback == null ? null : addInputRow(root, mascotName, callback);
+        dialog.setContentPane(root);
+        dialog.pack();
+        dialog.setSize(Math.max(MIN_WIDTH, dialog.getWidth()), dialog.getHeight());
+        positionDialog(mascotBounds);
+        positioningTimer = new Timer(33, e -> {
+            Rectangle bounds = this.mascotBounds;
+            if (!positionedBounds.equals(bounds)) positionDialog(bounds);
+        });
 
+        final KeyStroke esc = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(esc, "close");
+        root.getActionMap().put("close", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { close(); }
+        });
+
+        dialog.addWindowFocusListener(new WindowAdapter() {
+            @Override public void windowLostFocus(WindowEvent e) {
+                if (focusArmed) close();
+            }
+        });
+    }
+
+    private JTextField addInputRow(JPanel root, String mascotName, SubmitCallback callback)
+    {
+        final JPanel input = new JPanel(new BorderLayout(6, 0));
         final String hint = "Talk to " + mascotName + "...";
 
-        field = new JTextField( 18 );
+        final JTextField field = new JTextField(18);
         field.setFont( new Font( Font.SANS_SERIF, Font.PLAIN, 13 ) );
         // The active Look & Feel can supply a dark text-field background.
         // Keep typed text (and the caret) legible regardless of the selected palette.
@@ -115,15 +152,9 @@ public class AssistantInputDialog
         sendLabel.setForeground( BTN_FG );
         sendBtn.add( sendLabel );
 
-        root.add( field,   BorderLayout.CENTER );
-        root.add( sendBtn, BorderLayout.EAST   );
-        dialog.setContentPane( root );
-        dialog.getRootPane().setOpaque( false );
-
-        // ── Sizing and position ───────────────────────────────────────────
-        dialog.pack();
-        dialog.setSize( W, dialog.getHeight() );
-        positionDialog( mascotBounds );
+        input.add(field, BorderLayout.CENTER);
+        input.add(sendBtn, BorderLayout.EAST);
+        root.add(input, BorderLayout.SOUTH);
 
         // ── Submit action ─────────────────────────────────────────────────
         final Runnable submit = () ->
@@ -146,24 +177,7 @@ public class AssistantInputDialog
         });
         field.addActionListener( e -> submit.run() ); // Enter key
 
-        // Escape — cancel without submitting
-        final KeyStroke esc = KeyStroke.getKeyStroke( KeyEvent.VK_ESCAPE, 0 );
-        root.getInputMap( JComponent.WHEN_IN_FOCUSED_WINDOW ).put( esc, "close" );
-        root.getActionMap().put( "close", new AbstractAction()
-        {
-            @Override public void actionPerformed( ActionEvent e ) { close(); }
-        });
-
-        // Click outside — close after focus-arm delay has elapsed
-        dialog.addWindowFocusListener( new WindowAdapter()
-        {
-            @Override public void windowLostFocus( final WindowEvent e )
-            {
-                if( focusArmed )
-                    close();
-                // If not yet armed, the loss is from the initial show() handoff; ignore it.
-            }
-        });
+        return field;
     }
 
     /** Dark themes need light input text; light themes keep the familiar dark input text. */
@@ -181,11 +195,13 @@ public class AssistantInputDialog
     {
         focusArmed = false;
         dialog.setVisible( true );
-        // Request focus on the text field once the dialog is shown
+        positioningTimer.start();
+        // Request focus once the dialog is shown.
         SwingUtilities.invokeLater( () ->
         {
+            if (closed) return;
             dialog.toFront();
-            field.requestFocusInWindow();
+            (field == null ? dialog.getContentPane() : field).requestFocusInWindow();
         });
         // Arm the focus-loss listener after a short delay so the initial
         // focus handoff from the Shimeji window doesn't immediately close us
@@ -197,34 +213,40 @@ public class AssistantInputDialog
     /** Reposition the dialog relative to the mascot. Call every tick. */
     public void reposition( final Rectangle mascotBounds )
     {
-        if( !closed && dialog.isVisible() )
-            positionDialog( mascotBounds );
+        this.mascotBounds = mascotBounds;
     }
 
     public void close()
     {
-        if( closed ) return;
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::close);
+            return;
+        }
+        if (closed) return;
         closed = true;
-        dialog.setVisible( false );
+        positioningTimer.stop();
         dialog.dispose();
+        onClose.accept(this);
     }
 
     // ── Private ───────────────────────────────────────────────────────────────
 
     private void positionDialog( final Rectangle mascotBounds )
     {
+        positionedBounds = mascotBounds;
         final Rectangle screen = getScreenBounds( mascotBounds );
         final int h = dialog.getHeight();
-        int x = mascotBounds.x + mascotBounds.width / 2 - W / 2;
+        final int w = dialog.getWidth();
+        int x = mascotBounds.x + mascotBounds.width / 2 - w / 2;
 
         // Prefer above the mascot; fall back to below if there isn't room
         int y = mascotBounds.y - h - Y_GAP;
         if( y < screen.y )
             y = mascotBounds.y + mascotBounds.height + Y_GAP;
 
-        // Clamp horizontally
-        x = Math.max( screen.x, Math.min( x, screen.x + screen.width - W ) );
-        dialog.setLocation( x, y );
+        x = Math.max(screen.x, Math.min(x, screen.x + screen.width - w));
+        y = Math.max(screen.y, Math.min(y, screen.y + screen.height - h));
+        if (x != dialog.getX() || y != dialog.getY()) dialog.setLocation(x, y);
     }
 
     private static Rectangle getScreenBounds( final Rectangle r )

@@ -2,17 +2,18 @@
 #   Name | Type | Physical/Special/Status | Power | Accuracy | Style [| option=value, option=value]
 # Styles:
 #   orb      a glowing sphere that flies at the target from the caster, so it works in any direction
-#   contact  the caster jumps at the target (using its own Jumping action) and an orb on it deals the damage
+#   contact  the caster jumps at the target (using its own Jumping action) with an impact sprite
 #   beam     the beam attack, coloured by the type (or a color= option); beam=lightning draws a jagged bolt,
 #            from=sky makes it fall from the top of the screen onto the target
-#   area     an orb flies to the clicked point, then a ring bursts there and hits all eligible mascots within radius=N pixels (default 120)
+#   area     a projectile bursts at the clicked point and hits within radius=N pixels (default 120). center=self starts the burst on the caster.
 #   substitute  creates a decoy and retreats from the aim point
 #   self     a Status move that applies to the caster with no projectile
 # Range: range=N is how far (px at scale 1) from the target a caster may cast or jump; 0 means unlimited. Defaults:
-#   contact 90, orb 500, area 500, beam/self/substitute none. A caster aimed further away first runs or walks along its
-#   surface (its own Run, Walk or Dash action) until it is within range, facing the target, then casts. Example:
+#   contact 300, orb and area 500, beam 1000, self and substitute unlimited.
+#   priority=N multiplies a finite range by 1 + N for positive N. Zero and negative priority leave range unchanged.
+#   Beyond range the caster walks or jumps into range and casts if it gets close enough. Example:
 #   Ember | Fire | Special | 40 | 100 | orb | range=300
-# Other options: sprite=name uses img/moves/name.png instead of the type orb (Baton Pass uses baton).
+# Other options: sprite=name uses img/moves/name.png or a numbered sprite sequence instead of the type orb.
 # Options: color=#RRGGBB overrides the type colour, speed=N holds each orb frame N ticks (lower is faster),
 #   effect=<kind>:<chance%>/<kind>:<chance%> lists secondary effects, for example effect=burn:10 or effect=flinch:30/burn:10.
 #   Kinds: burn, paralysis, poison, freeze, confusion, flinch, and stat changes like speed-1, atk-1, def-1, spatk-1, spdef-1, accuracy-1,
@@ -26,7 +27,6 @@
 #   heal+N restores N% of max HP, drain+N restores N% of the damage dealt (use self. for the user), sleep lasts 4 seconds, cure clears a major status (Rest uses it).
 #   hits+2 is exactly two strikes, multihit rolls 2–5 strikes, and recoil+3 costs the user one third of the HP dealt.
 #   Power is per strike. Recoil uses HP actually lost, including when the target faints.
-# Orb sprites come from tools/make_orbs.py using type-colors.txt.
 # Orb and ring sprites: a type uses files named for it when they exist (fire1.png, fire2.png, fire3.png, rock.png), else the grey orb_base_0..2 / ring_base_0..5 tinted to the type colour (color= tints them to that colour instead).
 #   Several sprites alternate. sprite=name overrides.
 # Orb modifiers (orb style; tail also works on area):
@@ -34,7 +34,8 @@
 #   tailsprite=name  trail drawn from another sprite (implies tail). Example: sprite=fire3, tail=5, tailsprite=orb_fire
 #   stream=S     keeps firing orbs for S seconds (default 1, 0.2 to 10), alternating random sprites. Only the first orb deals damage.
 #   reverse=yes  the orb starts at the target and flies back to the caster (Absorb, Mega Drain, Giga Drain). Combines with tail and stream.
-# Beam modifiers: beam=visor|lightning|wavy (wavy suits water and psychic), width=N line thickness in px (visor 5, lightning 4, wavy 6),
+# from=sky starts a beam, orb or area projectile above the aimed point on its monitor. A sky beam hits at the endpoint.
+# Beam modifiers: beam=visor|lightning|wavy (wavy suits water, wind, sound and psychic), width=N line thickness in px (visor 5, lightning 4, wavy 6),
 #   span=N the visor's aperture in px (visor 62, others 0).
 
 
@@ -42,188 +43,188 @@
 Substitute | Normal | Status | 0 | 100 | substitute
 Double Hit | Normal | Physical | 35 | 90 | contact | effect=hits+2
 Tackle | Normal | Physical | 40 | 100 | contact
-Quick Attack | Normal | Physical | 40 | 100 | contact
-Slash | Normal | Physical | 70 | 100 | contact
+Quick Attack | Normal | Physical | 40 | 100 | contact | priority=1
+Slash | Normal | Physical | 70 | 100 | contact | sprite=hit_slash
 Headbutt | Normal | Physical | 70 | 100 | contact | effect=flinch:30
 Body Slam | Normal | Physical | 85 | 100 | contact | effect=paralysis:30
 Take Down | Normal | Physical | 90 | 85 | contact | effect=recoil+4
 Double-Edge | Normal | Physical | 120 | 100 | contact | effect=recoil+3
-Swift | Normal | Special | 60 | 100 | orb
-Hyper Voice | Normal | Special | 90 | 100 | orb
-Hyper Beam | Normal | Special | 150 | 90 | beam
+Swift | Normal | Special | 60 | 100 | orb | stream=0.65
+Hyper Voice | Normal | Special | 90 | 100 | beam | beam=wavy, width=6, range=700
+Hyper Beam | Normal | Special | 150 | 90 | beam | beam=visor, width=8, span=76
 
 # Fire
 Ember | Fire | Special | 40 | 100 | orb | effect=burn:10
 Flame Wheel | Fire | Physical | 60 | 100 | contact | effect=burn:10
-Fire Fang | Fire | Physical | 65 | 95 | contact | effect=burn:10/flinch:10
-Fire Punch | Fire | Physical | 75 | 100 | contact | effect=burn:10
-Flamethrower | Fire | Special | 90 | 100 | orb | effect=burn:10, stream=1
-Fire Blast | Fire | Special | 110 | 85 | orb | effect=burn:10
+Fire Fang | Fire | Physical | 65 | 95 | contact | effect=burn:10/flinch:10, sprite=hit_fangs
+Fire Punch | Fire | Physical | 75 | 100 | contact | effect=burn:10, sprite=hit_fist
+Flamethrower | Fire | Special | 90 | 100 | orb | effect=burn:10, stream=1, tail=4
+Fire Blast | Fire | Special | 110 | 85 | orb | effect=burn:10, tail=4
 Flare Blitz | Fire | Physical | 120 | 100 | contact | effect=burn:10/recoil+3
 
 # Water
-Water Gun | Water | Special | 40 | 100 | orb
-Aqua Jet | Water | Physical | 40 | 100 | contact
-Bubble Beam | Water | Special | 65 | 100 | orb | effect=speed-1:10
+Water Gun | Water | Special | 40 | 100 | orb | sprite=shot_bubble, stream=0.6
+Aqua Jet | Water | Physical | 40 | 100 | contact | priority=1
+Bubble Beam | Water | Special | 65 | 100 | beam | effect=speed-1:10, beam=wavy, width=7
 Waterfall | Water | Physical | 80 | 100 | contact | effect=flinch:20
-Scald | Water | Special | 80 | 100 | orb | effect=burn:30
+Scald | Water | Special | 80 | 100 | orb | effect=burn:30, stream=0.55, tail=3
 Surf | Water | Special | 90 | 100 | area | radius=150
 Crabhammer | Water | Physical | 100 | 90 | contact
-Hydro Pump | Water | Special | 110 | 80 | beam | beam=wavy
+Hydro Pump | Water | Special | 110 | 80 | beam | beam=wavy, width=11
 
 # Electric
-Thunder Shock | Electric | Special | 40 | 100 | orb | effect=paralysis:10
+Thunder Shock | Electric | Special | 40 | 100 | beam | effect=paralysis:10, beam=lightning, width=3, range=550
 Spark | Electric | Physical | 65 | 100 | contact | effect=paralysis:30
-Volt Switch | Electric | Special | 70 | 100 | orb
-Thunder Punch | Electric | Physical | 75 | 100 | contact | effect=paralysis:10
-Discharge | Electric | Special | 80 | 100 | area | radius=120, effect=paralysis:30
-Thunderbolt | Electric | Special | 90 | 100 | beam | effect=paralysis:10,beam=lightning
-Thunder | Electric | Special | 110 | 70 | beam | effect=paralysis:30/faccrain+100/faccsun+50,beam=lightning,from=sky
+Volt Switch | Electric | Special | 70 | 100 | orb | tail=4
+Thunder Punch | Electric | Physical | 75 | 100 | contact | effect=paralysis:10, sprite=hit_fist
+Discharge | Electric | Special | 80 | 100 | area | radius=120, effect=paralysis:30, center=self
+Thunderbolt | Electric | Special | 90 | 100 | beam | effect=paralysis:10, beam=lightning, width=5
+Thunder | Electric | Special | 110 | 70 | beam | effect=paralysis:30/faccrain+100/faccsun+50, beam=lightning, from=sky, width=9
 
 # Grass
-Bullet Seed | Grass | Physical | 25 | 100 | orb | effect=multihit
+Bullet Seed | Grass | Physical | 25 | 100 | orb | effect=multihit, sprite=shot_seeds, stream=0.75
 Vine Whip | Grass | Physical | 45 | 100 | contact
-Razor Leaf | Grass | Physical | 55 | 95 | orb
+Razor Leaf | Grass | Physical | 55 | 95 | orb | sprite=shot_leaf, stream=0.45
 Giga Drain | Grass | Special | 75 | 100 | orb | effect=self.drain+50, reverse=yes, stream=1
-Seed Bomb | Grass | Physical | 80 | 100 | orb
-Leaf Blade | Grass | Physical | 90 | 100 | contact
-Energy Ball | Grass | Special | 90 | 100 | orb | effect=spdef-1:10
-Solar Beam | Grass | Special | 120 | 100 | beam | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50
-Petal Dance | Grass | Special | 120 | 100 | orb
+Seed Bomb | Grass | Physical | 80 | 100 | orb | sprite=shot_seeds
+Leaf Blade | Grass | Physical | 90 | 100 | contact | sprite=hit_slash
+Energy Ball | Grass | Special | 90 | 100 | orb | effect=spdef-1:10, tail=4
+Solar Beam | Grass | Special | 120 | 100 | beam | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50, beam=visor, width=8, span=76
+Petal Dance | Grass | Special | 120 | 100 | area | center=self, radius=110, sprite=shot_leaf
 
 # Ice
-Powder Snow | Ice | Special | 40 | 100 | orb | effect=freeze:10
-Ice Shard | Ice | Physical | 40 | 100 | orb
-Aurora Beam | Ice | Special | 65 | 100 | beam | effect=atk-1:10
-Ice Punch | Ice | Physical | 75 | 100 | contact | effect=freeze:10
-Ice Beam | Ice | Special | 90 | 100 | beam | effect=freeze:10
-Blizzard | Ice | Special | 110 | 70 | area | radius=150, effect=freeze:10/faccsnow+100
+Powder Snow | Ice | Special | 40 | 100 | area | effect=freeze:10, tail=4, sprite=shot_ice, radius=95
+Ice Shard | Ice | Physical | 40 | 100 | orb | priority=1, sprite=shot_ice
+Aurora Beam | Ice | Special | 65 | 100 | beam | effect=atk-1:10, beam=visor, width=5, span=32
+Ice Punch | Ice | Physical | 75 | 100 | contact | effect=freeze:10, sprite=hit_fist
+Ice Beam | Ice | Special | 90 | 100 | beam | effect=freeze:10, beam=visor, width=5, span=32
+Blizzard | Ice | Special | 110 | 70 | area | radius=165, effect=freeze:10/faccsnow+100, tail=4, sprite=shot_ice
 
 # Fighting
-Mach Punch | Fighting | Physical | 40 | 100 | contact
-Karate Chop | Fighting | Physical | 50 | 100 | contact
-Brick Break | Fighting | Physical | 75 | 100 | contact
-Drain Punch | Fighting | Physical | 75 | 100 | contact | effect=self.drain+50
-Aura Sphere | Fighting | Special | 80 | 100 | orb
-Cross Chop | Fighting | Physical | 100 | 80 | contact
-Close Combat | Fighting | Physical | 120 | 100 | contact | effect=self.def-1:100/self.spdef-1:100
+Mach Punch | Fighting | Physical | 40 | 100 | contact | priority=1, sprite=hit_fist
+Karate Chop | Fighting | Physical | 50 | 100 | contact | sprite=hit_slash
+Brick Break | Fighting | Physical | 75 | 100 | contact | sprite=hit_fist
+Drain Punch | Fighting | Physical | 75 | 100 | contact | effect=self.drain+50, sprite=hit_fist
+Aura Sphere | Fighting | Special | 80 | 100 | orb | tail=4
+Cross Chop | Fighting | Physical | 100 | 80 | contact | sprite=hit_slash
+Close Combat | Fighting | Physical | 120 | 100 | contact | effect=self.def-1:100/self.spdef-1:100, sprite=hit_fist
 Superpower | Fighting | Physical | 120 | 100 | contact | effect=self.atk-1:100/self.def-1:100
-Focus Blast | Fighting | Special | 120 | 70 | orb | effect=spdef-1:10
+Focus Blast | Fighting | Special | 120 | 70 | orb | effect=spdef-1:10, tail=4
 
 # Poison
-Poison Sting | Poison | Physical | 15 | 100 | orb | effect=poison:30
+Poison Sting | Poison | Physical | 15 | 100 | orb | effect=poison:30, sprite=shot_needles
 Sludge | Poison | Special | 65 | 100 | orb | effect=poison:30
-Cross Poison | Poison | Physical | 70 | 100 | contact | effect=poison:10
-Poison Jab | Poison | Physical | 80 | 100 | contact | effect=poison:30
+Cross Poison | Poison | Physical | 70 | 100 | contact | effect=poison:10, sprite=hit_slash
+Poison Jab | Poison | Physical | 80 | 100 | contact | effect=poison:30, sprite=hit_fist
 Sludge Bomb | Poison | Special | 90 | 100 | orb | effect=poison:30
 Gunk Shot | Poison | Physical | 120 | 80 | orb | effect=poison:30
 
 # Ground
-Mud-Slap | Ground | Special | 20 | 100 | orb | effect=accuracy-1:100
-Bulldoze | Ground | Physical | 60 | 100 | orb | effect=speed-1:100
-Mud Shot | Ground | Special | 55 | 95 | orb | effect=speed-1:100
+Mud-Slap | Ground | Special | 20 | 100 | orb | effect=accuracy-1:100, stream=0.55, tail=3
+Bulldoze | Ground | Physical | 60 | 100 | area | effect=speed-1:100, radius=115, center=self
+Mud Shot | Ground | Special | 55 | 95 | orb | effect=speed-1:100, stream=0.55, tail=3
 Dig | Ground | Physical | 80 | 100 | contact
 Drill Run | Ground | Physical | 80 | 95 | contact
-Earth Power | Ground | Special | 90 | 100 | orb | effect=spdef-1:10
+Earth Power | Ground | Special | 90 | 100 | area | effect=spdef-1:10, radius=115
 
 # Flying
 Peck | Flying | Physical | 35 | 100 | contact
-Gust | Flying | Special | 40 | 100 | orb
+Gust | Flying | Special | 40 | 100 | orb | sprite=shot_wind, tail=3
 Wing Attack | Flying | Physical | 60 | 100 | contact
-Aerial Ace | Flying | Physical | 60 | 100 | contact
-Air Slash | Flying | Special | 75 | 95 | orb | effect=flinch:30
+Aerial Ace | Flying | Physical | 60 | 100 | contact | sprite=hit_slash
+Air Slash | Flying | Special | 75 | 95 | orb | effect=flinch:30, sprite=hit_slash, tail=3
 Drill Peck | Flying | Physical | 80 | 100 | contact
-Hurricane | Flying | Special | 110 | 70 | orb | effect=confusion:30/faccrain+100/faccsun+50
+Hurricane | Flying | Special | 110 | 70 | area | effect=confusion:30/faccrain+100/faccsun+50, tail=4, sprite=shot_wind, radius=165
 Brave Bird | Flying | Physical | 120 | 100 | contact | effect=recoil+3
 
 # Psychic
-Confusion | Psychic | Special | 50 | 100 | orb | effect=confusion:10
-Psybeam | Psychic | Special | 65 | 100 | beam | effect=confusion:10, beam=wavy
-Psywave | Psychic | Special | 60 | 100 | beam | beam=wavy
-Psyshock | Psychic | Special | 80 | 100 | beam | beam=lightning
+Confusion | Psychic | Special | 50 | 100 | beam | effect=confusion:10, beam=wavy, width=5
+Psybeam | Psychic | Special | 65 | 100 | beam | effect=confusion:10, beam=wavy, width=5
+Psywave | Psychic | Special | 60 | 100 | beam | beam=wavy, width=5
+Psyshock | Psychic | Special | 80 | 100 | beam | beam=lightning, width=5
 Zen Headbutt | Psychic | Physical | 80 | 90 | contact | effect=flinch:20
-Extrasensory | Psychic | Special | 80 | 100 | orb | effect=flinch:10
-Psychic | Psychic | Special | 90 | 100 | orb | effect=spdef-1:10
+Extrasensory | Psychic | Special | 80 | 100 | beam | effect=flinch:10, beam=wavy, width=5
+Psychic | Psychic | Special | 90 | 100 | beam | effect=spdef-1:10, beam=wavy, width=5
 
 # Bug
-Bug Bite | Bug | Physical | 60 | 100 | contact
+Bug Bite | Bug | Physical | 60 | 100 | contact | sprite=hit_fangs
 U-turn | Bug | Physical | 70 | 100 | contact
-Signal Beam | Bug | Special | 75 | 100 | beam | effect=confusion:10
-X-Scissor | Bug | Physical | 80 | 100 | contact
-Leech Life | Bug | Physical | 80 | 100 | contact | effect=self.drain+50
+Signal Beam | Bug | Special | 75 | 100 | beam | effect=confusion:10, beam=visor, width=5, span=32
+X-Scissor | Bug | Physical | 80 | 100 | contact | sprite=hit_slash
+Leech Life | Bug | Physical | 80 | 100 | contact | effect=self.drain+50, sprite=hit_fangs
 Lunge | Bug | Physical | 80 | 100 | contact | effect=atk-1:100
-Bug Buzz | Bug | Special | 90 | 100 | orb | effect=spdef-1:10
+Bug Buzz | Bug | Special | 90 | 100 | beam | effect=spdef-1:10, beam=wavy, width=6, range=700
 
 # Rock
-Rock Throw | Rock | Physical | 50 | 90 | orb
-Rock Tomb | Rock | Physical | 60 | 95 | orb | effect=speed-1:100
-Rock Slide | Rock | Physical | 75 | 90 | area | radius=110, effect=flinch:30
-Power Gem | Rock | Special | 80 | 100 | orb
-Stone Edge | Rock | Physical | 100 | 80 | orb
+Rock Throw | Rock | Physical | 50 | 90 | orb | sprite=rock
+Rock Tomb | Rock | Physical | 60 | 95 | area | effect=speed-1:100, from=sky, tail=3, sprite=rock
+Rock Slide | Rock | Physical | 75 | 90 | area | radius=110, effect=flinch:30, from=sky, tail=3, sprite=rock
+Power Gem | Rock | Special | 80 | 100 | beam | beam=visor, width=5, span=32
+Stone Edge | Rock | Physical | 100 | 80 | orb | sprite=rock
 Head Smash | Rock | Physical | 150 | 80 | contact | effect=recoil+2
 
 # Ghost
 Lick | Ghost | Physical | 30 | 100 | contact | effect=paralysis:30
 Astonish | Ghost | Physical | 30 | 100 | contact | effect=flinch:30
-Shadow Sneak | Ghost | Physical | 40 | 100 | contact
-Hex | Ghost | Special | 65 | 100 | orb
-Shadow Claw | Ghost | Physical | 70 | 100 | contact
-Shadow Ball | Ghost | Special | 80 | 100 | orb | effect=spdef-1:20
+Shadow Sneak | Ghost | Physical | 40 | 100 | contact | priority=1
+Hex | Ghost | Special | 65 | 100 | orb | tail=4
+Shadow Claw | Ghost | Physical | 70 | 100 | contact | sprite=hit_slash
+Shadow Ball | Ghost | Special | 80 | 100 | orb | effect=spdef-1:20, tail=4
 Phantom Force | Ghost | Physical | 90 | 100 | contact
 
 # Dragon
-Dragon Breath | Dragon | Special | 60 | 100 | orb | effect=paralysis:30
-Dragon Claw | Dragon | Physical | 80 | 100 | contact
-Dragon Pulse | Dragon | Special | 85 | 100 | orb
+Dragon Breath | Dragon | Special | 60 | 100 | beam | effect=paralysis:30, beam=wavy, width=7
+Dragon Claw | Dragon | Physical | 80 | 100 | contact | sprite=hit_slash
+Dragon Pulse | Dragon | Special | 85 | 100 | beam | beam=wavy, width=5
 Dragon Rush | Dragon | Physical | 100 | 75 | contact | effect=flinch:20
 Outrage | Dragon | Physical | 120 | 100 | contact
-Draco Meteor | Dragon | Special | 130 | 90 | orb | effect=self.spatk-2:100
+Draco Meteor | Dragon | Special | 130 | 90 | area | effect=self.spatk-2:100, from=sky, tail=3, sprite=rock, radius=150, color=#dc7747
 
 # Dark
-Snarl | Dark | Special | 55 | 95 | orb | effect=spatk-1:100
-Bite | Dark | Physical | 60 | 100 | contact | effect=flinch:30
-Night Slash | Dark | Physical | 70 | 100 | contact
-Crunch | Dark | Physical | 80 | 100 | contact | effect=def-1:20
-Dark Pulse | Dark | Special | 80 | 100 | orb | effect=flinch:20
+Snarl | Dark | Special | 55 | 95 | beam | effect=spatk-1:100, beam=wavy, width=6, range=700
+Bite | Dark | Physical | 60 | 100 | contact | effect=flinch:30, sprite=hit_fangs
+Night Slash | Dark | Physical | 70 | 100 | contact | sprite=hit_slash
+Crunch | Dark | Physical | 80 | 100 | contact | effect=def-1:20, sprite=hit_fangs
+Dark Pulse | Dark | Special | 80 | 100 | beam | effect=flinch:20, beam=wavy, width=5
 Foul Play | Dark | Physical | 95 | 100 | contact
 
 # Steel
-Bullet Punch | Steel | Physical | 40 | 100 | contact
-Metal Claw | Steel | Physical | 50 | 95 | contact
+Bullet Punch | Steel | Physical | 40 | 100 | contact | priority=1, sprite=hit_fist
+Metal Claw | Steel | Physical | 50 | 95 | contact | sprite=hit_slash
 Steel Wing | Steel | Physical | 70 | 90 | contact
-Flash Cannon | Steel | Special | 80 | 100 | orb | effect=spdef-1:10
+Flash Cannon | Steel | Special | 80 | 100 | beam | effect=spdef-1:10, beam=visor, width=8, span=76
 Iron Head | Steel | Physical | 80 | 100 | contact | effect=flinch:30
-Meteor Mash | Steel | Physical | 90 | 90 | contact
+Meteor Mash | Steel | Physical | 90 | 90 | contact | sprite=hit_fist
 Iron Tail | Steel | Physical | 100 | 75 | contact
 
 # Fairy
-Fairy Wind | Fairy | Special | 40 | 100 | orb
-Disarming Voice | Fairy | Special | 40 | 100 | orb
-Draining Kiss | Fairy | Special | 50 | 100 | contact | effect=self.drain+50
-Spirit Break | Fairy | Physical | 75 | 100 | contact | effect=spatk-1:100
-Dazzling Gleam | Fairy | Special | 80 | 100 | orb
+Fairy Wind | Fairy | Special | 40 | 100 | orb | sprite=shot_wind, tail=3
+Disarming Voice | Fairy | Special | 40 | 100 | beam | beam=wavy, width=6, range=700
+Draining Kiss | Fairy | Special | 50 | 100 | orb | effect=self.drain+50, reverse=yes, tail=4
+Spirit Break | Fairy | Physical | 75 | 100 | contact | effect=spatk-1:100, sprite=hit_slash
+Dazzling Gleam | Fairy | Special | 80 | 100 | area | radius=115
 Play Rough | Fairy | Physical | 90 | 90 | contact | effect=atk-1:10
-Moonblast | Fairy | Special | 95 | 100 | beam | effect=spatk-1:30, from=sky
+Moonblast | Fairy | Special | 95 | 100 | beam | effect=spatk-1:30, from=sky, beam=wavy, width=11
 
 # Status moves (power 0): they only apply their effects
-Thunder Wave | Electric | Status | 0 | 90 | orb | effect=paralysis
+Thunder Wave | Electric | Status | 0 | 90 | beam | effect=paralysis, beam=lightning, width=3
 Baton Pass | Normal | Status | 0 | 100 | orb | effect=pass,sprite=baton
-Glare | Normal | Status | 0 | 100 | orb | effect=paralysis
-Stun Spore | Grass | Status | 0 | 75 | orb | effect=paralysis
+Glare | Normal | Status | 0 | 100 | beam | effect=paralysis, beam=wavy, width=3, range=550
+Stun Spore | Grass | Status | 0 | 75 | area | effect=paralysis, radius=85, tail=3
 Will-O-Wisp | Fire | Status | 0 | 85 | orb | effect=burn, sprite=fire3, tail=5, tailsprite=orb_fire
-Toxic | Poison | Status | 0 | 90 | orb | effect=poison
-Poison Powder | Poison | Status | 0 | 75 | orb | effect=poison
-Confuse Ray | Ghost | Status | 0 | 100 | orb | effect=confusion, tail=5
-Supersonic | Normal | Status | 0 | 55 | orb | effect=confusion
-Sweet Kiss | Fairy | Status | 0 | 75 | orb | effect=confusion
-Growl | Normal | Status | 0 | 100 | orb | effect=atk-1
-Charm | Fairy | Status | 0 | 100 | orb | effect=atk-2
-Leer | Normal | Status | 0 | 100 | orb | effect=def-1
-Tail Whip | Normal | Status | 0 | 100 | orb | effect=def-1
-Screech | Normal | Status | 0 | 85 | orb | effect=def-2
-Sand Attack | Ground | Status | 0 | 100 | orb | effect=accuracy-1
-String Shot | Bug | Status | 0 | 95 | orb | effect=speed-2
-Scary Face | Normal | Status | 0 | 100 | orb | effect=speed-2
+Toxic | Poison | Status | 0 | 90 | orb | effect=poison, tail=3
+Poison Powder | Poison | Status | 0 | 75 | area | effect=poison, radius=85, tail=3
+Confuse Ray | Ghost | Status | 0 | 100 | beam | effect=confusion, beam=wavy, width=3, range=550
+Supersonic | Normal | Status | 0 | 55 | beam | effect=confusion, beam=wavy, width=3, range=550
+Sweet Kiss | Fairy | Status | 0 | 75 | contact | effect=confusion
+Growl | Normal | Status | 0 | 100 | beam | effect=atk-1, beam=wavy, width=3, range=500
+Charm | Fairy | Status | 0 | 100 | orb | effect=atk-2, sprite=shot_heart
+Leer | Normal | Status | 0 | 100 | orb | effect=def-1, sprite=fx_eye
+Tail Whip | Normal | Status | 0 | 100 | contact | effect=def-1
+Screech | Normal | Status | 0 | 85 | beam | effect=def-2, beam=wavy, width=6, range=700
+Sand Attack | Ground | Status | 0 | 100 | orb | effect=accuracy-1, sprite=shot_seeds, stream=0.4
+String Shot | Bug | Status | 0 | 95 | orb | effect=speed-2, tail=4
+Scary Face | Normal | Status | 0 | 100 | orb | effect=speed-2, sprite=fx_eye, tail=3
 Swords Dance | Normal | Status | 0 | 100 | self | effect=self.atk+2
 Dragon Dance | Dragon | Status | 0 | 100 | self | effect=self.atk+1/self.speed+1
 Calm Mind | Psychic | Status | 0 | 100 | self | effect=self.spatk+1/self.spdef+1
@@ -236,11 +237,11 @@ Growth | Normal | Status | 0 | 100 | self | effect=self.atk+1/self.spatk+1
 Harden | Normal | Status | 0 | 100 | self | effect=self.def+1
 
 # Sleep, healing and draining
-Sleep Powder | Grass | Status | 0 | 75 | orb | effect=sleep
-Spore | Grass | Status | 0 | 100 | orb | effect=sleep
-Hypnosis | Psychic | Status | 0 | 60 | orb | effect=sleep
-Sing | Normal | Status | 0 | 55 | orb | effect=sleep
-Lovely Kiss | Normal | Status | 0 | 75 | orb | effect=sleep
+Sleep Powder | Grass | Status | 0 | 75 | area | effect=sleep, radius=85, tail=3
+Spore | Grass | Status | 0 | 100 | orb | effect=sleep, sprite=shot_seeds, tail=4
+Hypnosis | Psychic | Status | 0 | 60 | beam | effect=sleep, beam=wavy, width=3, range=550
+Sing | Normal | Status | 0 | 55 | beam | effect=sleep, beam=wavy, width=3, range=550
+Lovely Kiss | Normal | Status | 0 | 75 | contact | effect=sleep
 Rest | Psychic | Status | 0 | 100 | self | effect=self.cure/self.heal+100/self.sleep
 Recover | Normal | Status | 0 | 100 | self | effect=self.heal+50
 Soft-Boiled | Normal | Status | 0 | 100 | self | effect=self.heal+50
@@ -251,7 +252,7 @@ Synthesis | Grass | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fh
 Moonlight | Fairy | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fhealrain+25/fhealsandstorm+25/fhealsnow+25
 Shore Up | Ground | Status | 0 | 100 | self | effect=self.heal+50
 Heal Order | Bug | Status | 0 | 100 | self | effect=self.heal+50
-Absorb | Grass | Special | 20 | 100 | orb | effect=self.drain+50, reverse=yes
+Absorb | Grass | Special | 20 | 100 | orb | effect=self.drain+50, reverse=yes, tail=3
 Mega Drain | Grass | Special | 40 | 100 | orb | effect=self.drain+50, reverse=yes, tail=5
 Horn Leech | Grass | Physical | 75 | 100 | contact | effect=self.drain+50
 
@@ -274,268 +275,268 @@ Autotomize | Steel | Status | 0 | 100 | self | effect=self.speed+2
 Shell Smash | Normal | Status | 0 | 100 | self | effect=self.atk+2/self.spatk+2/self.speed+2/self.def-1/self.spdef-1
 
 # More Normal moves
-Scratch | Normal | Physical | 40 | 100 | contact
-Pound | Normal | Physical | 40 | 100 | contact
-Cut | Normal | Physical | 50 | 95 | contact
+Scratch | Normal | Physical | 40 | 100 | contact | sprite=hit_slash
+Pound | Normal | Physical | 40 | 100 | contact | sprite=hit_fist
+Cut | Normal | Physical | 50 | 95 | contact | sprite=hit_slash
 Vice Grip | Normal | Physical | 55 | 100 | contact
-Stomp | Normal | Physical | 65 | 100 | contact | effect=flinch:30
-Hyper Fang | Normal | Physical | 80 | 90 | contact | effect=flinch:10
+Stomp | Normal | Physical | 65 | 100 | contact | effect=flinch:30, sprite=hit_foot
+Hyper Fang | Normal | Physical | 80 | 90 | contact | effect=flinch:10, sprite=hit_fangs
 Strength | Normal | Physical | 80 | 100 | contact
 Slam | Normal | Physical | 80 | 75 | contact
-Mega Punch | Normal | Physical | 80 | 85 | contact
+Mega Punch | Normal | Physical | 80 | 85 | contact | sprite=hit_fist
 Facade | Normal | Physical | 70 | 100 | contact
-Extreme Speed | Normal | Physical | 80 | 100 | contact
+Extreme Speed | Normal | Physical | 80 | 100 | contact | priority=2
 Return | Normal | Physical | 100 | 100 | contact
 Skull Bash | Normal | Physical | 130 | 100 | contact
-Mega Kick | Normal | Physical | 120 | 75 | contact
+Mega Kick | Normal | Physical | 120 | 75 | contact | sprite=hit_foot
 Giga Impact | Normal | Physical | 150 | 90 | contact
 Thrash | Normal | Physical | 120 | 100 | contact
-Double Slap | Normal | Physical | 15 | 85 | contact | effect=multihit
-Comet Punch | Normal | Physical | 18 | 85 | contact | effect=multihit
+Double Slap | Normal | Physical | 15 | 85 | contact | effect=multihit, sprite=hit_fist
+Comet Punch | Normal | Physical | 18 | 85 | contact | effect=multihit, sprite=hit_fist
 Fury Attack | Normal | Physical | 15 | 85 | contact | effect=multihit
-Fury Swipes | Normal | Physical | 18 | 80 | contact | effect=multihit
+Fury Swipes | Normal | Physical | 18 | 80 | contact | effect=multihit, sprite=hit_slash
 Tail Slap | Normal | Physical | 25 | 85 | contact | effect=multihit
-Spike Cannon | Normal | Physical | 20 | 100 | orb | effect=multihit
-Pay Day | Normal | Physical | 40 | 100 | orb
+Spike Cannon | Normal | Physical | 20 | 100 | orb | effect=multihit, sprite=shot_needles, stream=0.55
+Pay Day | Normal | Physical | 40 | 100 | orb | stream=0.65
 Egg Bomb | Normal | Physical | 100 | 75 | orb
-Uproar | Normal | Special | 90 | 100 | orb
-Tri Attack | Normal | Special | 80 | 100 | orb | effect=burn:7/paralysis:7/freeze:7
-Echoed Voice | Normal | Special | 40 | 100 | orb
-Boomburst | Normal | Special | 140 | 100 | area | radius=150
+Uproar | Normal | Special | 90 | 100 | beam | beam=wavy, width=6, range=700
+Tri Attack | Normal | Special | 80 | 100 | orb | effect=burn:7/paralysis:7/freeze:7, stream=0.65
+Echoed Voice | Normal | Special | 40 | 100 | beam | beam=wavy, width=6, range=700
+Boomburst | Normal | Special | 140 | 100 | area | radius=150, center=self
 Swagger | Normal | Status | 0 | 85 | orb | effect=atk+2/confusion
-Tickle | Normal | Status | 0 | 100 | orb | effect=atk-1/def-1
-Noble Roar | Normal | Status | 0 | 100 | orb | effect=atk-1/spatk-1
-Smokescreen | Normal | Status | 0 | 100 | orb | effect=accuracy-1
+Tickle | Normal | Status | 0 | 100 | contact | effect=atk-1/def-1
+Noble Roar | Normal | Status | 0 | 100 | beam | effect=atk-1/spatk-1, beam=wavy, width=6, range=700
+Smokescreen | Normal | Status | 0 | 100 | area | effect=accuracy-1, radius=85, tail=3
 Refresh | Normal | Status | 0 | 100 | self | effect=self.cure
 Coil | Normal | Status | 0 | 100 | self | effect=self.atk+1/self.def+1/self.accuracy+1
 
 # More Fire moves
-Fire Spin | Fire | Special | 35 | 85 | orb
-Mystical Fire | Fire | Special | 75 | 100 | orb | effect=spatk-1
-Sacred Fire | Fire | Physical | 100 | 95 | orb | effect=burn:50
-Blaze Kick | Fire | Physical | 85 | 90 | contact | effect=burn:10
-Fire Lash | Fire | Physical | 80 | 100 | contact | effect=def-1
-Magma Storm | Fire | Special | 100 | 75 | orb
-Overheat | Fire | Special | 130 | 90 | orb | effect=self.spatk-2:100
-Inferno | Fire | Special | 100 | 50 | orb | effect=burn
-Heat Wave | Fire | Special | 95 | 90 | area | radius=150, effect=burn:10
-Lava Plume | Fire | Special | 80 | 100 | area | radius=130, effect=burn:30
+Fire Spin | Fire | Special | 35 | 85 | area | radius=105, tail=4
+Mystical Fire | Fire | Special | 75 | 100 | orb | effect=spatk-1, stream=0.65
+Sacred Fire | Fire | Physical | 100 | 95 | orb | effect=burn:50, tail=5, stream=0.7
+Blaze Kick | Fire | Physical | 85 | 90 | contact | effect=burn:10, sprite=hit_foot
+Fire Lash | Fire | Physical | 80 | 100 | contact | effect=def-1, sprite=hit_slash
+Magma Storm | Fire | Special | 100 | 75 | area | radius=105, tail=4
+Overheat | Fire | Special | 130 | 90 | orb | effect=self.spatk-2:100, tail=5, stream=0.7
+Inferno | Fire | Special | 100 | 50 | beam | effect=burn, beam=lightning, from=sky, width=7
+Heat Wave | Fire | Special | 95 | 90 | area | radius=150, effect=burn:10, tail=4, sprite=shot_wind
+Lava Plume | Fire | Special | 80 | 100 | area | radius=130, effect=burn:30, center=self
 
 # More Water moves
-Bubble | Water | Special | 40 | 100 | orb | effect=speed-1:10
-Water Pulse | Water | Special | 60 | 100 | orb | effect=confusion:20
-Brine | Water | Special | 65 | 100 | orb
-Aqua Cutter | Water | Physical | 70 | 100 | orb
-Octazooka | Water | Special | 65 | 85 | orb | effect=accuracy-1:50
-Razor Shell | Water | Physical | 75 | 95 | contact | effect=def-1:50
+Bubble | Water | Special | 40 | 100 | orb | effect=speed-1:10, sprite=shot_bubble, stream=0.6
+Water Pulse | Water | Special | 60 | 100 | beam | effect=confusion:20, beam=wavy, width=7
+Brine | Water | Special | 65 | 100 | orb | stream=0.55, tail=3
+Aqua Cutter | Water | Physical | 70 | 100 | orb | sprite=hit_slash, tail=3
+Octazooka | Water | Special | 65 | 85 | orb | effect=accuracy-1:50, tail=4
+Razor Shell | Water | Physical | 75 | 95 | contact | effect=def-1:50, sprite=hit_slash
 Liquidation | Water | Physical | 85 | 100 | contact | effect=def-1:20
 Aqua Tail | Water | Physical | 90 | 90 | contact
-Steam Eruption | Water | Special | 110 | 95 | orb | effect=burn:30
+Steam Eruption | Water | Special | 110 | 95 | beam | effect=burn:30, beam=wavy, width=11
 Muddy Water | Water | Special | 90 | 85 | area | radius=140, effect=accuracy-1:30
-Origin Pulse | Water | Special | 110 | 85 | area | radius=150
+Origin Pulse | Water | Special | 110 | 85 | area | radius=150, tail=5
 Life Dew | Water | Status | 0 | 100 | self | effect=self.heal+25
 
 # More Electric moves
-Shock Wave | Electric | Special | 60 | 100 | orb
-Charge Beam | Electric | Special | 50 | 90 | orb | effect=self.spatk+1:70
-Thunder Fang | Electric | Physical | 65 | 95 | contact | effect=paralysis:10/flinch:10
+Shock Wave | Electric | Special | 60 | 100 | beam | beam=lightning, width=3
+Charge Beam | Electric | Special | 50 | 90 | beam | effect=self.spatk+1:70, beam=lightning, width=3
+Thunder Fang | Electric | Physical | 65 | 95 | contact | effect=paralysis:10/flinch:10, sprite=hit_fangs
 Zing Zap | Electric | Physical | 80 | 100 | contact | effect=flinch:30
 Wild Charge | Electric | Physical | 90 | 100 | contact | effect=recoil+4
 Volt Tackle | Electric | Physical | 120 | 100 | contact | effect=paralysis:10/recoil+3
 Bolt Strike | Electric | Physical | 130 | 85 | contact | effect=paralysis:20
-Fusion Bolt | Electric | Physical | 100 | 100 | contact
-Plasma Fists | Electric | Physical | 100 | 100 | contact
+Fusion Bolt | Electric | Physical | 100 | 100 | beam | beam=lightning, from=sky, width=7
+Plasma Fists | Electric | Physical | 100 | 100 | contact | sprite=hit_fist
 Nuzzle | Electric | Physical | 20 | 100 | contact | effect=paralysis
-Zap Cannon | Electric | Special | 120 | 50 | orb | effect=paralysis
-Electroweb | Electric | Special | 55 | 95 | orb | effect=speed-1
-Overdrive | Electric | Special | 80 | 100 | area | radius=120
-Eerie Impulse | Electric | Status | 0 | 100 | orb | effect=spatk-2
+Zap Cannon | Electric | Special | 120 | 50 | orb | effect=paralysis, tail=4
+Electroweb | Electric | Special | 55 | 95 | beam | effect=speed-1, beam=lightning, width=3
+Overdrive | Electric | Special | 80 | 100 | area | radius=120, center=self
+Eerie Impulse | Electric | Status | 0 | 100 | beam | effect=spatk-2, beam=lightning, width=5
 
 # More Grass moves
-Magical Leaf | Grass | Special | 60 | 100 | orb
+Magical Leaf | Grass | Special | 60 | 100 | orb | sprite=shot_leaf, stream=0.45
 Needle Arm | Grass | Physical | 60 | 100 | contact | effect=flinch:30
-Leaf Tornado | Grass | Special | 65 | 90 | orb | effect=accuracy-1:50
-Apple Acid | Grass | Special | 80 | 100 | orb | effect=spdef-1
-Grav Apple | Grass | Physical | 80 | 100 | orb | effect=def-1
-Drum Beating | Grass | Physical | 80 | 100 | orb | effect=speed-1
-Trop Kick | Grass | Physical | 70 | 100 | contact | effect=atk-1
+Leaf Tornado | Grass | Special | 65 | 90 | area | effect=accuracy-1:50, tail=4, sprite=shot_leaf, radius=95
+Apple Acid | Grass | Special | 80 | 100 | orb | effect=spdef-1, tail=4
+Grav Apple | Grass | Physical | 80 | 100 | orb | effect=def-1, from=sky, tail=4
+Drum Beating | Grass | Physical | 80 | 100 | beam | effect=speed-1, beam=wavy, width=5, range=600
+Trop Kick | Grass | Physical | 70 | 100 | contact | effect=atk-1, sprite=hit_foot
 Power Whip | Grass | Physical | 120 | 85 | contact
 Wood Hammer | Grass | Physical | 120 | 100 | contact | effect=recoil+3
-Solar Blade | Grass | Physical | 125 | 100 | contact | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50
-Seed Flare | Grass | Special | 120 | 85 | orb | effect=spdef-2:40
-Leaf Storm | Grass | Special | 130 | 90 | orb | effect=self.spatk-2:100
-Petal Blizzard | Grass | Physical | 90 | 100 | area | radius=140
-Grass Whistle | Grass | Status | 0 | 55 | orb | effect=sleep
-Cotton Spore | Grass | Status | 0 | 100 | orb | effect=speed-2
+Solar Blade | Grass | Physical | 125 | 100 | contact | effect=fpowerrain-50/fpowersandstorm-50/fpowersnow-50, sprite=hit_slash
+Seed Flare | Grass | Special | 120 | 85 | area | effect=spdef-2:40, radius=115
+Leaf Storm | Grass | Special | 130 | 90 | area | effect=self.spatk-2:100, tail=4, sprite=shot_leaf
+Petal Blizzard | Grass | Physical | 90 | 100 | area | radius=140, tail=4, sprite=shot_leaf
+Grass Whistle | Grass | Status | 0 | 55 | beam | effect=sleep, beam=wavy, width=3, range=550
+Cotton Spore | Grass | Status | 0 | 100 | area | effect=speed-2, radius=115
 Jungle Healing | Grass | Status | 0 | 100 | self | effect=self.heal+25/self.cure
 
 # More Ice moves
-Avalanche | Ice | Physical | 60 | 100 | contact
-Frost Breath | Ice | Special | 60 | 90 | orb
-Ice Fang | Ice | Physical | 65 | 95 | contact | effect=freeze:10/flinch:10
-Freeze-Dry | Ice | Special | 70 | 100 | orb | effect=freeze:10
-Icicle Spear | Ice | Physical | 25 | 100 | orb | effect=multihit
-Icicle Crash | Ice | Physical | 85 | 90 | orb | effect=flinch:30
+Avalanche | Ice | Physical | 60 | 100 | area | from=sky, radius=120, sprite=shot_ice
+Frost Breath | Ice | Special | 60 | 90 | orb | stream=0.55, tail=3
+Ice Fang | Ice | Physical | 65 | 95 | contact | effect=freeze:10/flinch:10, sprite=hit_fangs
+Freeze-Dry | Ice | Special | 70 | 100 | orb | effect=freeze:10, sprite=shot_ice
+Icicle Spear | Ice | Physical | 25 | 100 | orb | effect=multihit, sprite=shot_ice, stream=0.7
+Icicle Crash | Ice | Physical | 85 | 90 | orb | effect=flinch:30, from=sky, tail=4, sprite=shot_ice
 Ice Hammer | Ice | Physical | 100 | 90 | contact | effect=self.speed-1:100
 Glaciate | Ice | Special | 65 | 95 | area | radius=130, effect=speed-1
-Icy Wind | Ice | Special | 55 | 95 | area | radius=130, effect=speed-1
+Icy Wind | Ice | Special | 55 | 95 | beam | effect=speed-1, beam=wavy, width=7
 
 # More Fighting moves
-Double Kick | Fighting | Physical | 30 | 100 | contact | effect=hits+2
-Arm Thrust | Fighting | Physical | 15 | 100 | contact | effect=multihit
-Rolling Kick | Fighting | Physical | 60 | 85 | contact | effect=flinch:30
+Double Kick | Fighting | Physical | 30 | 100 | contact | effect=hits+2, sprite=hit_foot
+Arm Thrust | Fighting | Physical | 15 | 100 | contact | effect=multihit, sprite=hit_fist
+Rolling Kick | Fighting | Physical | 60 | 85 | contact | effect=flinch:30, sprite=hit_foot
 Sky Uppercut | Fighting | Physical | 85 | 90 | contact
-Jump Kick | Fighting | Physical | 100 | 95 | contact
-High Jump Kick | Fighting | Physical | 130 | 90 | contact
-Hammer Arm | Fighting | Physical | 100 | 90 | contact | effect=self.speed-1:100
-Dynamic Punch | Fighting | Physical | 100 | 50 | contact | effect=confusion
-Force Palm | Fighting | Physical | 60 | 100 | contact | effect=paralysis:30
-Sacred Sword | Fighting | Physical | 90 | 100 | contact
-Secret Sword | Fighting | Special | 85 | 100 | orb
+Jump Kick | Fighting | Physical | 100 | 95 | contact | sprite=hit_foot
+High Jump Kick | Fighting | Physical | 130 | 90 | contact | sprite=hit_foot
+Hammer Arm | Fighting | Physical | 100 | 90 | contact | effect=self.speed-1:100, sprite=hit_fist
+Dynamic Punch | Fighting | Physical | 100 | 50 | contact | effect=confusion, sprite=hit_fist
+Force Palm | Fighting | Physical | 60 | 100 | contact | effect=paralysis:30, sprite=hit_fist
+Sacred Sword | Fighting | Physical | 90 | 100 | contact | sprite=hit_slash
+Secret Sword | Fighting | Special | 85 | 100 | orb | sprite=hit_slash, tail=3
 Body Press | Fighting | Physical | 80 | 100 | contact
-Throat Chop | Fighting | Physical | 80 | 100 | contact
-Power-Up Punch | Fighting | Physical | 40 | 100 | contact | effect=self.atk+1:100
-Vacuum Wave | Fighting | Special | 40 | 100 | orb
+Throat Chop | Fighting | Physical | 80 | 100 | contact | sprite=hit_slash
+Power-Up Punch | Fighting | Physical | 40 | 100 | contact | effect=self.atk+1:100, sprite=hit_fist
+Vacuum Wave | Fighting | Special | 40 | 100 | orb | priority=1, sprite=shot_wind, tail=3
 
 # More Poison moves
-Acid | Poison | Special | 40 | 100 | orb | effect=spdef-1:10
-Smog | Poison | Special | 30 | 70 | orb | effect=poison:40
-Clear Smog | Poison | Special | 50 | 100 | orb
-Venoshock | Poison | Special | 65 | 100 | orb
-Poison Tail | Poison | Physical | 50 | 100 | contact | effect=poison:10
-Barb Barrage | Poison | Physical | 60 | 100 | orb | effect=poison:50
-Acid Spray | Poison | Special | 40 | 100 | orb | effect=spdef-2
-Dire Claw | Poison | Physical | 80 | 100 | contact | effect=poison:10/paralysis:10/sleep:10
+Acid | Poison | Special | 40 | 100 | orb | effect=spdef-1:10, stream=0.55, tail=3
+Smog | Poison | Special | 30 | 70 | area | effect=poison:40, radius=85, tail=3
+Clear Smog | Poison | Special | 50 | 100 | orb | tail=3
+Venoshock | Poison | Special | 65 | 100 | beam | beam=wavy, width=5
+Poison Tail | Poison | Physical | 50 | 100 | contact | effect=poison:10, sprite=hit_slash
+Barb Barrage | Poison | Physical | 60 | 100 | orb | effect=poison:50, sprite=shot_needles
+Acid Spray | Poison | Special | 40 | 100 | orb | effect=spdef-2, stream=0.55, tail=3
+Dire Claw | Poison | Physical | 80 | 100 | contact | effect=poison:10/paralysis:10/sleep:10, sprite=hit_slash
 Sludge Wave | Poison | Special | 95 | 100 | area | radius=150, effect=poison:10
-Mortal Spin | Poison | Physical | 30 | 100 | area | radius=120, effect=poison
-Toxic Thread | Poison | Status | 0 | 100 | orb | effect=speed-1/poison
+Mortal Spin | Poison | Physical | 30 | 100 | area | radius=120, effect=poison, center=self
+Toxic Thread | Poison | Status | 0 | 100 | orb | effect=speed-1/poison, tail=4
 
 # More Ground moves
 Mud Bomb | Ground | Special | 65 | 85 | orb | effect=accuracy-1:30
-Sand Tomb | Ground | Physical | 35 | 85 | orb
-Bone Club | Ground | Physical | 65 | 85 | contact | effect=flinch:10
-Bone Rush | Ground | Physical | 25 | 90 | contact | effect=multihit
-Bonemerang | Ground | Physical | 50 | 90 | orb | effect=hits+2
-Scorching Sands | Ground | Special | 70 | 100 | orb | effect=burn:30
+Sand Tomb | Ground | Physical | 35 | 85 | area | radius=105, tail=4
+Bone Club | Ground | Physical | 65 | 85 | contact | effect=flinch:10, sprite=shot_bone
+Bone Rush | Ground | Physical | 25 | 90 | contact | effect=multihit, sprite=shot_bone
+Bonemerang | Ground | Physical | 50 | 90 | orb | effect=hits+2, sprite=shot_bone, return=true
+Scorching Sands | Ground | Special | 70 | 100 | area | effect=burn:30, radius=105, tail=4
 High Horsepower | Ground | Physical | 95 | 95 | contact
-Stomping Tantrum | Ground | Physical | 75 | 100 | contact
+Stomping Tantrum | Ground | Physical | 75 | 100 | contact | sprite=hit_foot
 Headlong Rush | Ground | Physical | 120 | 100 | contact | effect=self.def-1:100/self.spdef-1:100
-Earthquake | Ground | Physical | 100 | 100 | area | radius=160
-Magnitude | Ground | Physical | 70 | 100 | area | radius=130
-Precipice Blades | Ground | Physical | 120 | 85 | area | radius=150
+Earthquake | Ground | Physical | 100 | 100 | area | radius=160, center=self
+Magnitude | Ground | Physical | 70 | 100 | area | radius=130, center=self
+Precipice Blades | Ground | Physical | 120 | 85 | area | radius=115
 
 # More Flying moves
 Fly | Flying | Physical | 90 | 95 | contact
 Bounce | Flying | Physical | 85 | 85 | contact | effect=paralysis:30
-Sky Attack | Flying | Physical | 140 | 90 | orb | effect=flinch:30
+Sky Attack | Flying | Physical | 140 | 90 | orb | effect=flinch:30, from=sky, tail=5
 Pluck | Flying | Physical | 60 | 100 | contact
 Acrobatics | Flying | Physical | 55 | 100 | contact
 Dual Wingbeat | Flying | Physical | 40 | 90 | contact | effect=hits+2
-Chatter | Flying | Special | 65 | 100 | orb | effect=confusion
-Oblivion Wing | Flying | Special | 80 | 100 | orb | effect=self.drain+75
-Air Cutter | Flying | Special | 60 | 95 | orb
+Chatter | Flying | Special | 65 | 100 | beam | effect=confusion, beam=wavy, width=6, range=700
+Oblivion Wing | Flying | Special | 80 | 100 | beam | effect=self.drain+75, beam=wavy, width=7
+Air Cutter | Flying | Special | 60 | 95 | orb | sprite=hit_slash, tail=3
 
 # More Psychic moves
-Psycho Cut | Psychic | Physical | 70 | 100 | contact
+Psycho Cut | Psychic | Physical | 70 | 100 | contact | sprite=hit_slash
 Heart Stamp | Psychic | Physical | 60 | 100 | contact | effect=flinch:30
-Luster Purge | Psychic | Special | 70 | 100 | orb | effect=spdef-1:50
+Luster Purge | Psychic | Special | 70 | 100 | beam | effect=spdef-1:50, beam=wavy, width=5
 Mist Ball | Psychic | Special | 70 | 100 | orb | effect=spatk-1:50
-Psystrike | Psychic | Special | 100 | 100 | orb
-Future Sight | Psychic | Special | 120 | 100 | orb
-Psycho Boost | Psychic | Special | 140 | 90 | orb | effect=self.spatk-2:100
-Expanding Force | Psychic | Special | 80 | 100 | orb | effect=fpowerpsychicterrain+50
-Esper Wing | Psychic | Special | 80 | 100 | orb | effect=self.speed+1:100
-Lumina Crash | Psychic | Special | 80 | 100 | orb | effect=spdef-2
-Photon Geyser | Psychic | Special | 100 | 100 | orb
-Synchronoise | Psychic | Special | 120 | 100 | area | radius=150
-Freezing Glare | Psychic | Special | 90 | 100 | orb | effect=freeze:10
-Kinesis | Psychic | Status | 0 | 80 | orb | effect=accuracy-1
+Psystrike | Psychic | Special | 100 | 100 | orb | tail=4, stream=0.45
+Future Sight | Psychic | Special | 120 | 100 | orb | from=sky, tail=4
+Psycho Boost | Psychic | Special | 140 | 90 | orb | effect=self.spatk-2:100, tail=4
+Expanding Force | Psychic | Special | 80 | 100 | area | effect=fpowerpsychicterrain+50, radius=115
+Esper Wing | Psychic | Special | 80 | 100 | orb | effect=self.speed+1:100, sprite=hit_slash, tail=3
+Lumina Crash | Psychic | Special | 80 | 100 | beam | effect=spdef-2, beam=lightning, from=sky, width=7
+Photon Geyser | Psychic | Special | 100 | 100 | beam | beam=visor, width=10, span=84
+Synchronoise | Psychic | Special | 120 | 100 | area | radius=150, center=self
+Freezing Glare | Psychic | Special | 90 | 100 | beam | effect=freeze:10, beam=visor, width=5, span=32
+Kinesis | Psychic | Status | 0 | 80 | orb | effect=accuracy-1, sprite=fx_eye, tail=3
 Take Heart | Psychic | Status | 0 | 100 | self | effect=self.cure/self.spatk+1/self.spdef+1
 Lunar Blessing | Psychic | Status | 0 | 100 | self | effect=self.heal+25/self.cure
 
 # More Bug moves
-Fury Cutter | Bug | Physical | 40 | 95 | contact
+Fury Cutter | Bug | Physical | 40 | 95 | contact | sprite=hit_slash
 Megahorn | Bug | Physical | 120 | 85 | contact
-Twineedle | Bug | Physical | 25 | 100 | orb | effect=hits+2/poison:20
-Pin Missile | Bug | Physical | 25 | 95 | orb | effect=multihit
+Twineedle | Bug | Physical | 25 | 100 | orb | effect=hits+2/poison:20, sprite=shot_needles, stream=0.55
+Pin Missile | Bug | Physical | 25 | 95 | orb | effect=multihit, sprite=shot_needles, stream=0.55
 Steamroller | Bug | Physical | 65 | 100 | contact | effect=flinch:30
-Attack Order | Bug | Physical | 90 | 100 | orb
-First Impression | Bug | Physical | 90 | 100 | contact
-Pollen Puff | Bug | Special | 90 | 100 | orb
-Skitter Smack | Bug | Physical | 70 | 90 | contact | effect=spatk-1
-Struggle Bug | Bug | Special | 50 | 100 | area | radius=120, effect=spatk-1
-Silver Wind | Bug | Special | 60 | 100 | orb
+Attack Order | Bug | Physical | 90 | 100 | orb | stream=0.65
+First Impression | Bug | Physical | 90 | 100 | contact | priority=2
+Pollen Puff | Bug | Special | 90 | 100 | orb | stream=0.65
+Skitter Smack | Bug | Physical | 70 | 90 | contact | effect=spatk-1, sprite=hit_slash
+Struggle Bug | Bug | Special | 50 | 100 | area | radius=120, effect=spatk-1, center=self
+Silver Wind | Bug | Special | 60 | 100 | area | tail=4, sprite=shot_wind, radius=95
 Defend Order | Bug | Status | 0 | 100 | self | effect=self.def+1/self.spdef+1
 
 # More Rock moves
-Rock Smash | Rock | Physical | 40 | 100 | contact | effect=def-1:50
+Rock Smash | Rock | Physical | 40 | 100 | contact | effect=def-1:50, sprite=hit_fist
 Rollout | Rock | Physical | 30 | 90 | contact
-Ancient Power | Rock | Special | 60 | 100 | orb | effect=self.atk+1:10/self.def+1:10/self.spatk+1:10/self.spdef+1:10/self.speed+1:10
-Rock Blast | Rock | Physical | 25 | 90 | orb | effect=multihit
-Accelerock | Rock | Physical | 40 | 100 | contact
-Smack Down | Rock | Physical | 50 | 100 | orb
-Stone Axe | Rock | Physical | 65 | 90 | contact
-Meteor Beam | Rock | Special | 120 | 90 | orb | effect=self.spatk+1:100
-Diamond Storm | Rock | Physical | 100 | 95 | area | radius=140, effect=self.def+2:50
+Ancient Power | Rock | Special | 60 | 100 | orb | effect=self.atk+1:10/self.def+1:10/self.spatk+1:10/self.spdef+1:10/self.speed+1:10, sprite=rock
+Rock Blast | Rock | Physical | 25 | 90 | orb | effect=multihit, sprite=rock, stream=0.6
+Accelerock | Rock | Physical | 40 | 100 | contact | priority=1
+Smack Down | Rock | Physical | 50 | 100 | orb | sprite=rock
+Stone Axe | Rock | Physical | 65 | 90 | contact | sprite=hit_slash
+Meteor Beam | Rock | Special | 120 | 90 | beam | effect=self.spatk+1:100, beam=visor, width=8, span=76
+Diamond Storm | Rock | Physical | 100 | 95 | area | radius=140, effect=self.def+2:50, from=sky, tail=3, sprite=rock
 
 # More Ghost moves
-Shadow Punch | Ghost | Physical | 60 | 100 | contact
+Shadow Punch | Ghost | Physical | 60 | 100 | contact | sprite=hit_fist
 Shadow Force | Ghost | Physical | 120 | 100 | contact
-Ominous Wind | Ghost | Special | 60 | 100 | orb
-Spirit Shackle | Ghost | Physical | 80 | 100 | orb
-Moongeist Beam | Ghost | Special | 100 | 100 | beam
+Ominous Wind | Ghost | Special | 60 | 100 | orb | sprite=shot_wind, tail=3
+Spirit Shackle | Ghost | Physical | 80 | 100 | orb | sprite=shot_needles, stream=0.65
+Moongeist Beam | Ghost | Special | 100 | 100 | beam | beam=visor, width=7, span=42
 Poltergeist | Ghost | Physical | 110 | 90 | contact
-Shadow Bone | Ghost | Physical | 85 | 100 | contact | effect=def-1:20
+Shadow Bone | Ghost | Physical | 85 | 100 | contact | effect=def-1:20, sprite=shot_bone
 
 # More Dragon moves
-Twister | Dragon | Special | 40 | 100 | orb | effect=flinch:20
+Twister | Dragon | Special | 40 | 100 | area | effect=flinch:20, tail=4, sprite=shot_wind, radius=95
 Dragon Tail | Dragon | Physical | 60 | 90 | contact
 Dragon Hammer | Dragon | Physical | 90 | 100 | contact
-Dragon Ascent | Dragon | Physical | 120 | 100 | contact | effect=self.def-1:100/self.spdef-1:100
-Spacial Rend | Dragon | Special | 100 | 95 | orb
-Roar of Time | Dragon | Special | 150 | 90 | orb
-Scale Shot | Dragon | Physical | 25 | 90 | orb | effect=multihit/self.speed+1:100/self.def-1:100
-Core Enforcer | Dragon | Special | 100 | 100 | area | radius=140
-Clanging Scales | Dragon | Special | 110 | 100 | area | radius=140, effect=self.def-1:100
-Breaking Swipe | Dragon | Physical | 60 | 100 | area | radius=120, effect=atk-1
-Dragon Energy | Dragon | Special | 150 | 100 | area | radius=160
+Dragon Ascent | Dragon | Physical | 120 | 100 | orb | effect=self.def-1:100/self.spdef-1:100, from=sky, tail=5
+Spacial Rend | Dragon | Special | 100 | 95 | orb | sprite=hit_slash, tail=3
+Roar of Time | Dragon | Special | 150 | 90 | beam | beam=visor, width=10, span=84
+Scale Shot | Dragon | Physical | 25 | 90 | orb | effect=multihit/self.speed+1:100/self.def-1:100, sprite=shot_needles, stream=0.55
+Core Enforcer | Dragon | Special | 100 | 100 | area | radius=140, tail=5
+Clanging Scales | Dragon | Special | 110 | 100 | area | radius=140, effect=self.def-1:100, center=self
+Breaking Swipe | Dragon | Physical | 60 | 100 | area | radius=120, effect=atk-1, center=self
+Dragon Energy | Dragon | Special | 150 | 100 | area | radius=160, tail=5
 
 # More Dark moves
 Thief | Dark | Physical | 60 | 100 | contact
 Faint Attack | Dark | Physical | 60 | 100 | contact
-Knock Off | Dark | Physical | 65 | 100 | contact
+Knock Off | Dark | Physical | 65 | 100 | contact | sprite=hit_fist
 Assurance | Dark | Physical | 60 | 100 | contact
-Sucker Punch | Dark | Physical | 70 | 100 | contact
-Jaw Lock | Dark | Physical | 80 | 100 | contact
+Sucker Punch | Dark | Physical | 70 | 100 | contact | priority=1, sprite=hit_fist
+Jaw Lock | Dark | Physical | 80 | 100 | contact | sprite=hit_fangs
 Darkest Lariat | Dark | Physical | 85 | 100 | contact
-Wicked Blow | Dark | Physical | 75 | 100 | contact
-Night Daze | Dark | Special | 85 | 95 | orb | effect=accuracy-1:40
-Brutal Swing | Dark | Physical | 60 | 100 | area | radius=120
-Fiery Wrath | Dark | Special | 90 | 100 | area | radius=140, effect=flinch:20
-Dark Void | Dark | Status | 0 | 50 | orb | effect=sleep
+Wicked Blow | Dark | Physical | 75 | 100 | contact | sprite=hit_fist
+Night Daze | Dark | Special | 85 | 95 | area | effect=accuracy-1:40, radius=105, tail=4
+Brutal Swing | Dark | Physical | 60 | 100 | area | radius=120, center=self
+Fiery Wrath | Dark | Special | 90 | 100 | area | radius=115, effect=flinch:20
+Dark Void | Dark | Status | 0 | 50 | area | effect=sleep, radius=115, tail=4
 Fake Tears | Dark | Status | 0 | 100 | orb | effect=spdef-2
 Flatter | Dark | Status | 0 | 100 | orb | effect=spatk+1/confusion
 
 # More Steel moves
 Gyro Ball | Steel | Physical | 60 | 100 | contact
-Mirror Shot | Steel | Special | 65 | 85 | orb | effect=accuracy-1:30
-Smart Strike | Steel | Physical | 70 | 100 | contact
+Mirror Shot | Steel | Special | 65 | 85 | beam | effect=accuracy-1:30, beam=visor, width=5, span=32
+Smart Strike | Steel | Physical | 70 | 100 | contact | sprite=hit_slash
 Sunsteel Strike | Steel | Physical | 100 | 100 | contact
-Anchor Shot | Steel | Physical | 80 | 100 | contact
+Anchor Shot | Steel | Physical | 80 | 100 | orb | tail=5
 Spin Out | Steel | Physical | 100 | 100 | contact | effect=self.speed-2:100
-Behemoth Blade | Steel | Physical | 100 | 100 | contact
+Behemoth Blade | Steel | Physical | 100 | 100 | contact | sprite=hit_slash
 Behemoth Bash | Steel | Physical | 100 | 100 | contact
-Magnet Bomb | Steel | Physical | 60 | 100 | orb
-Steel Beam | Steel | Special | 140 | 95 | beam
-Metal Sound | Steel | Status | 0 | 85 | orb | effect=spdef-2
+Magnet Bomb | Steel | Physical | 60 | 100 | orb | tail=4
+Steel Beam | Steel | Special | 140 | 95 | beam | beam=visor, width=8, span=76
+Metal Sound | Steel | Status | 0 | 85 | beam | effect=spdef-2, beam=wavy, width=6, range=700
 Shift Gear | Steel | Status | 0 | 100 | self | effect=self.atk+1/self.speed+2
 
 # More Fairy moves
-Fleur Cannon | Fairy | Special | 130 | 90 | orb | effect=self.spatk-2:100
-Strange Steam | Fairy | Special | 90 | 95 | orb | effect=confusion:20
-Light of Ruin | Fairy | Special | 140 | 90 | orb | effect=recoil+2
-Springtide Storm | Fairy | Special | 100 | 80 | area | radius=150, effect=atk-1:30
-Baby-Doll Eyes | Fairy | Status | 0 | 100 | orb | effect=atk-1
+Fleur Cannon | Fairy | Special | 130 | 90 | beam | effect=self.spatk-2:100, beam=visor, width=10, span=84
+Strange Steam | Fairy | Special | 90 | 95 | area | effect=confusion:20, radius=105, tail=4
+Light of Ruin | Fairy | Special | 140 | 90 | beam | effect=recoil+2, beam=visor, width=8, span=76
+Springtide Storm | Fairy | Special | 100 | 80 | area | radius=150, effect=atk-1:30, tail=4, sprite=shot_wind
+Baby-Doll Eyes | Fairy | Status | 0 | 100 | orb | effect=atk-1, priority=1, sprite=fx_eye
 Rain Dance | Water | Status | 0 | 100 | self | effect=self.rain
 Sunny Day | Fire | Status | 0 | 100 | self | effect=self.sun
 Sandstorm | Rock | Status | 0 | 100 | self | effect=self.sandstorm
@@ -546,7 +547,7 @@ Grassy Terrain | Grass | Status | 0 | 100 | self | effect=self.grassyterrain
 Misty Terrain | Fairy | Status | 0 | 100 | self | effect=self.mistyterrain
 Psychic Terrain | Psychic | Status | 0 | 100 | self | effect=self.psychicterrain
 Morning Sun | Normal | Status | 0 | 100 | self | effect=self.heal+50/fhealsun+67/fhealrain+25/fhealsandstorm+25/fhealsnow+25
-Weather Ball | Normal | Special | 50 | 100 | orb | effect=weatherball
-Terrain Pulse | Normal | Special | 50 | 100 | orb | effect=terrainpulse
-Hydro Steam | Water | Special | 80 | 100 | orb | effect=fpowersun+50
-Rising Voltage | Electric | Special | 70 | 100 | orb | effect=fpowerelectricterrain+100
+Weather Ball | Normal | Special | 50 | 100 | orb | effect=weatherball, tail=4
+Terrain Pulse | Normal | Special | 50 | 100 | orb | effect=terrainpulse, tail=4
+Hydro Steam | Water | Special | 80 | 100 | beam | effect=fpowersun+50, beam=wavy, width=7
+Rising Voltage | Electric | Special | 70 | 100 | beam | effect=fpowerelectricterrain+100, beam=lightning, from=sky, width=7

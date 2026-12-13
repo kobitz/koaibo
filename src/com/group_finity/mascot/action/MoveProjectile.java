@@ -18,7 +18,9 @@ import com.group_finity.mascot.script.VariableMap;
 /** An owned move effect that animates from its spawn point to a fixed screen position. */
 public final class MoveProjectile extends SelfDestruct {
     private Point start, target;
-    private int travelTicks;
+    private int travelTicks, returnTick, returnDuration;
+    private Point turn;
+    private boolean returns;
     private boolean area, follow;
     private String burst = "";
     private double burstScale = 1;
@@ -43,6 +45,8 @@ public final class MoveProjectile extends SelfDestruct {
         burst = eval("MoveBurst", String.class, "");
         burstScale = eval("ForceRange", Number.class, 120).doubleValue() / 120.0;
         burstSpawned = false;
+        returns = Boolean.TRUE.equals(eval("MoveReturn", Boolean.class, false));
+        turn = null;
         render = false;
         if (Boolean.TRUE.equals(eval("MoveRender", Boolean.class, false))) {
             heads = load(eval("MoveSprites", String.class, ""));
@@ -59,14 +63,25 @@ public final class MoveProjectile extends SelfDestruct {
         target = mascot.getUserData("MoveTarget") instanceof Point point ? new Point(point) : null;
         if (target != null) {
             start = new Point(mascot.getAnchor());
-            int available = Math.max(1, getAnimation().getDuration() - 8);
+            int available = Math.max(1, getAnimation().getDuration() / (returns ? 2 : 1) - 8);
             travelTicks = Math.min(available, Math.max(6, (int) Math.ceil(start.distance(target) / 18)));
             double length = start.distance(target);
             if (length > .5) { dirX = (target.x - start.x) / length; dirY = (target.y - start.y) / length; }
         }
     }
 
+    public boolean isReturning() { return turn != null; }
+
+    public boolean beginReturn() {
+        if (!returns || target == null || isReturning()) return false;
+        turn = new Point(getMascot().getAnchor());
+        returnTick = getTime();
+        returnDuration = Math.min(travelTicks, Math.max(2, (int) Math.ceil(turn.distance(start) / 18)));
+        return true;
+    }
+
     @Override protected int forceTick() {
+        if (isReturning()) return Integer.MAX_VALUE;
         return area && target != null ? Math.max(0, travelTicks - 1) : super.forceTick();
     }
 
@@ -81,6 +96,15 @@ public final class MoveProjectile extends SelfDestruct {
             return;
         }
         if (target == null) return;
+        if (isReturning()) {
+            Rectangle owner = getMascot().moveOwnerBounds();
+            Point destination = owner == null ? start : new Point((int) owner.getCenterX(), (int) owner.getCenterY());
+            double progress = Math.min(1, (getTime() - returnTick) / (double) returnDuration);
+            getMascot().setAnchorXY((int) Math.round(turn.x + (destination.x - turn.x) * progress),
+                (int) Math.round(turn.y + (destination.y - turn.y) * progress));
+            if (progress >= 1) getMascot().dispose();
+            return;
+        }
         double progress = Math.min(1, (getTime() + 1.0) / travelTicks);
         getMascot().setAnchorXY(
             (int) Math.round(start.x + (target.x - start.x) * progress),
@@ -89,7 +113,7 @@ public final class MoveProjectile extends SelfDestruct {
             burstSpawned = true;
             getMascot().spawnMoveBurst(burst, target, burstScale);
             getMascot().dispose();
-        } else if (!area && expired(getTime(), travelTicks, forceTick())) {
+        } else if (!area && expired(getTime(), travelTicks, forceTick()) && !beginReturn()) {
             getMascot().dispose();
         }
     }

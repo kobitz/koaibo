@@ -44,6 +44,13 @@ public class Area {
 		return null;
 	}
 
+	/** Which horizontal edge the sprite has left, keeping an anchor on the edge in bounds. */
+	public int horizontalExit(Rectangle bounds, java.awt.Point anchor) {
+		if (bounds.getMaxX() <= left && !leftBorder.isOn(anchor)) return -1;
+		if (bounds.getMinX() >= right && !rightBorder.isOn(anchor)) return 1;
+		return 0;
+	}
+
 	public boolean isVisible() {
 		return this.visible;
 	}

@@ -45,6 +45,11 @@ public final class MoveCatalogTest
             assert BattleData.chart().names().stream().anyMatch(t -> t.equalsIgnoreCase(spec.type())) : "unknown type on " + spec.name();
             assert (spec.power() == 0) == spec.category().equals("Status") : spec.name();
             assert MoveEffect.valid(spec.options().get("effect")) : spec.name();
+            for (String key : List.of("sprite", "tailsprite")) {
+                if (spec.options().containsKey(key))
+                    assert !MoveCatalog.spritesFor(spec.options().get(key)).isEmpty()
+                        || com.group_finity.mascot.image.SpriteTint.virtual(spec.options().get(key) + "_0") != null : spec;
+            }
             assert !spec.style().equals("self") || spec.options().get("effect").contains("self.") : spec.name();
         }
         assert shipped.size() == java.nio.file.Files.readAllLines(java.nio.file.Path.of("img", "moves", "conf", "moves.txt")).stream()
@@ -72,10 +77,24 @@ public final class MoveCatalogTest
         var actionsXml = MoveCatalog.actionsXml(shipped, shippedColors);
         assert actionsXml.contains("ForceEffects=\"paralysis\"") && actionsXml.contains("ForceSelf=\"true\"") && actionsXml.contains("BeamHitEffects=\"paralysis:10\"");
         var ranged = MoveCatalog.parse("A | Fire | Special | 40 | 100 | orb | range=300\nB | Normal | Physical | 40 | 100 | contact\nC | Water | Special | 90 | 100 | area | radius=150\nD | Fire | Special | 40 | 100 | beam");
-        assert MoveCatalog.rangeOf(ranged.get(0)) == 300 && MoveCatalog.rangeOf(ranged.get(1)) == 90 && MoveCatalog.rangeOf(ranged.get(2)) == 500 && MoveCatalog.rangeOf(ranged.get(3)) == 0;
+        assert MoveCatalog.rangeOf(ranged.get(0)) == 300 && MoveCatalog.rangeOf(ranged.get(1)) == 300 && MoveCatalog.rangeOf(ranged.get(2)) == 500 && MoveCatalog.rangeOf(ranged.get(3)) == 1000;
+        var priority = MoveCatalog.parse("""
+            Quick | Normal | Physical | 40 | 100 | contact | priority=+1
+            Bowling | Normal | Physical | 40 | 100 | orb | range=200,priority=2
+            Flash | Normal | Special | 40 | 100 | beam | range=0,priority=3
+            Slow | Normal | Physical | 40 | 100 | contact | priority=-1
+            """);
+        assert priority.size() == 4;
+        assert MoveCatalog.rangeOf(priority.get(0)) == 600;
+        assert MoveCatalog.rangeOf(priority.get(1)) == 600;
+        assert MoveCatalog.rangeOf(priority.get(2)) == 0;
+        assert MoveCatalog.rangeOf(priority.get(3)) == 300;
+        assert MoveCatalog.parse("Bad | Fire | Physical | 40 | 100 | contact | priority=fast").isEmpty();
+        assert shipped.stream().anyMatch(sp -> sp.name().equals("Extreme Speed") && MoveCatalog.rangeOf(sp) == 900);
         assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | orb | range=9000").isEmpty();
         String rangedXml = MoveCatalog.actionsXml(ranged, shippedColors);
         assert rangedXml.contains("MoveRange=\"300\"") && rangedXml.contains("ForceFollow=\"true\"");
+        assert rangedXml.contains("MoveRange=\"1000\" MoveStyle=\"beam\"");
         assert rangedXml.contains("MoveBurst=\"C#burst\"") && rangedXml.contains("Name=\"C#burst\"") && rangedXml.contains("/ring_water_5.png");
         assert MoveCatalog.behaviorsXml(ranged).contains("Name=\"C#burst\"");
         for (var spec : shipped) if (spec.style().equals("area"))
@@ -88,6 +107,22 @@ public final class MoveCatalogTest
         assert boltXml.contains("Image=\"/baton.png\"");
         assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | orb | beam=lightning").isEmpty();
         assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | beam | from=moon").isEmpty();
+        assert MoveCatalog.parse("Bad | Water | Special | 40 | 100 | orb | from=sky,reverse=yes").isEmpty();
+        assert MoveCatalog.parse("Bad | Water | Special | 40 | 100 | orb | center=self").isEmpty();
+        assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | area | from=sky,center=self").isEmpty();
+        var byName = new java.util.HashMap<String, MoveCatalog.Spec>();
+        shipped.forEach(spec -> byName.put(spec.name(), spec));
+        assert byName.get("Aura Sphere").style().equals("orb");
+        assert byName.get("Water Gun").options().get("stream").equals("0.6");
+        assert byName.get("Ice Beam").style().equals("beam");
+        assert byName.get("Earthquake").options().get("center").equals("self");
+        assert byName.get("Rock Slide").options().get("from").equals("sky");
+        assert byName.get("Draining Kiss").options().get("reverse").equals("yes");
+        assert byName.get("Thunder Punch").options().get("sprite").equals("hit_fist");
+        assert byName.get("Bonemerang").options().get("sprite").equals("shot_bone");
+        assert MoveCatalog.actionsXml(List.of(byName.get("Bonemerang")), shippedColors).contains("MoveReturn=\"true\"");
+        assert MoveCatalog.actionsXml(List.of(byName.get("Earthquake")), shippedColors).contains("MoveCenterSelf=\"true\"");
+        assert MoveCatalog.actionsXml(List.of(byName.get("Rock Slide")), shippedColors).contains("MoveFromSky=\"true\"");
         assert shipped.stream().anyMatch(sp -> sp.name().equals("Baton Pass") && sp.options().get("effect").equals("pass"));
         assert MoveCatalog.parse("Bad | Fire | Status | 0 | 100 | orb | effect=wobble\nBad2 | Fire | Special | 0 | 100 | orb\nBad3 | Fire | Special | 40 | 100 | self | effect=self.atk+1\n").isEmpty();
         for (String type : BattleData.chart().names())

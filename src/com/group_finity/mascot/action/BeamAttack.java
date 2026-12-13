@@ -99,6 +99,8 @@ public final class BeamAttack extends Animate {
         String mode=eval("BeamTarget",String.class,"Cursor").toLowerCase(Locale.ROOT);
         Point anchor=mascot.getAnchor();right=mascot.isLookRight();
         target=mascot.getMenuMoveTarget();
+        if (target == null && mascot.isMenuMoveCast() && mascot.getUserData("MoveTarget") instanceof Point aim)
+            target = new Point(aim);
         if(target==null && "cursor".equals(mode))target=new Point(getEnvironment().getCursor().getX(),getEnvironment().getCursor().getY());
         else if(target==null && "mascot".equals(mode)&&mascot.getManager()!=null){
             double best=Double.POSITIVE_INFINITY;
