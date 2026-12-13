@@ -154,6 +154,10 @@ public final class MascotLibraryWindow extends JFrame
         SettingsLook.styleButton( all, false );
         SettingsLook.styleButton( none, false );
         SettingsLook.styleButton( apply, true );
+        final JButton respawnAll = new JButton( "Respawn All" );
+        SettingsLook.styleButton( respawnAll, false );
+        respawnAll.addActionListener( e -> Main.getInstance().respawn(null) );
+        controls.add( respawnAll );
         controls.add( refresh );
         controls.add( all );
         controls.add( none );
@@ -187,6 +191,7 @@ public final class MascotLibraryWindow extends JFrame
         installedChecks.clear();
         installedRows.removeAll();
         final Set<String> active = new HashSet<>( Main.getInstance().getImageSets() );
+        final Set<String> respawnable = Main.getInstance().respawnableSets();
         final List<String> installed = discoverInstalled( IMAGE_ROOT );
         for( final String name : installed )
         {
@@ -194,7 +199,7 @@ public final class MascotLibraryWindow extends JFrame
             check.setSelected( previousChoices.getOrDefault( name, active.contains( name ) ) );
             check.addActionListener( e -> updateSelectionStatus() );
             installedChecks.put( name, check );
-            installedRows.add( installedCard( name, check, active.contains( name ) ) );
+            installedRows.add( installedCard( name, check, active.contains( name ), respawnable.contains(name) ) );
             installedRows.add( Box.createVerticalStrut( 9 ) );
         }
         if( installed.isEmpty() )
@@ -210,7 +215,7 @@ public final class MascotLibraryWindow extends JFrame
         updateSelectionStatus();
     }
 
-    private JPanel installedCard( final String name, final JCheckBox check, final boolean active )
+    private JPanel installedCard( final String name, final JCheckBox check, final boolean active, final boolean respawnable )
     {
         final JPanel card = new SettingsLook.Card( new BorderLayout( 13, 0 ) );
         card.setMaximumSize( new Dimension( Integer.MAX_VALUE, 112 ) );
@@ -253,7 +258,16 @@ public final class MascotLibraryWindow extends JFrame
         call.setToolTipText( active ? "Create one more " + name : "Apply the selection to activate this mascot first" );
         call.addActionListener( e -> Main.getInstance().createMascot( name ) );
         SettingsLook.styleButton( call, false );
-        card.add( call, BorderLayout.EAST );
+        final JButton respawn = new JButton( "Respawn" );
+        SettingsLook.styleButton( respawn, false );
+        respawn.setEnabled( respawnable );
+        respawn.setToolTipText( "Reload " + name + " and restore its instances" );
+        respawn.addActionListener( e -> Main.getInstance().respawn(name) );
+        final JPanel actions = new JPanel( new java.awt.GridLayout( 2, 1, 0, 4 ) );
+        actions.setOpaque( false );
+        actions.add( call );
+        actions.add( respawn );
+        card.add( actions, BorderLayout.EAST );
         return card;
     }
 

@@ -435,7 +435,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Cached global Scaling setting — mirrors ActionBase.scalingConstant but as a double.
     private static double cachedGlobalScaling = Double.NaN;
 
-    private static double getGlobalScaling( )
+    public static double getGlobalScaling( )
     {
         if( Double.isNaN( cachedGlobalScaling ) )
             cachedGlobalScaling = Double.parseDouble(
@@ -636,7 +636,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             String savedScale = Main.getInstance( ).getProperties( )
                 .getProperty( "Scale." + imageSet );
-            if( savedScale != null )
+            if( savedScale != null && com.group_finity.mascot.config.SavedMascotData.usesPersonalScale(imageSet, ownerId) )
                 currentScale = Double.parseDouble( savedScale );
         }
         catch( NumberFormatException ignored ) { }
@@ -1800,10 +1800,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 MascotImage displayImage = getImage();
                 java.awt.Rectangle bounds = getBounds();
 
-                // Exact mode is cached when the image set is selected. All other
-                // mascots retain the nonblocking asynchronous renderer.
+                // A short-lived burst or substitute cannot show an unscaled placeholder
+                // while waiting for the asynchronous size cache.
                 final String imageSet = getImageSet();
-                if( exactScale )
+                if( exactScale || (ownerId >= 0 && Math.abs(currentScale - 1.0) > .005) )
                 {
                     final MascotImage frame = getImage();
                     final com.group_finity.mascot.image.ScalableNativeImage scalable =
@@ -2742,7 +2742,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         // Persist the current dynamic scale so it's restored on next spawn.
         // Only write if scale differs meaningfully from 1.0 to keep the
         // properties file clean for mascots that were never scaled.
-        if( Math.abs( currentScale - 1.0 ) > 0.005 )
+        // Temporary moves (including scaled bursts and substitutes) have no shared personal scale.
+        if( Math.abs( currentScale - 1.0 ) > 0.005 &&
+            com.group_finity.mascot.config.SavedMascotData.usesPersonalScale(getImageSet(), ownerId) )
             Main.getInstance( ).getProperties( ).setProperty(
                 "Scale." + getImageSet( ), String.valueOf( currentScale ) );
 
@@ -2871,8 +2873,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         this.lookRight = lookRight;
     }
 
+    // Composite moves are already oriented in screen space. Their origin is the
+    // head centre in rendered pixels, independent of facing or XML pose anchors.
+    private Rectangle projectileHitBox;
+
+    public void setProjectileImage(MascotImage frame, Rectangle head) {
+        projectileHitBox = head;
+        setImage(frame);
+    }
+
     public void setRenderAnchor( final int x, final int y )
     {
+        projectileHitBox = null;
         this.renderAnchorX = x;
         this.renderAnchorY = y;
     }
@@ -2882,6 +2894,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      *  avoid a mismatch with the stale-cache scale. */
     private int renderCX( final int imageWidth )
     {
+        if (projectileHitBox != null) return getImage().getCenter().x;
         int base;
         if( lastScaledImage != null && lastBaseImageWidth > 0 )
             base = (int) Math.round( (double) renderAnchorX * getGlobalScaling( ) * imageWidth / lastBaseImageWidth );
@@ -2895,6 +2908,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      *  avoid the mismatch between raw currentScale and ScalableNativeImage's rounded scale. */
     private int renderCY( )
     {
+        if (projectileHitBox != null) return getImage().getCenter().y;
         if( lastScaledImage != null && lastBaseImageHeight > 0 )
         {
             int h = lastScaledImage.getSize( ).height;
@@ -2960,6 +2974,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         MascotImage frame = lastAppliedImage;
         Rectangle bounds = lastAppliedBounds;
         if (frame == null || bounds == null || !getWindow().asComponent().isVisible()) return null;
+        Rectangle head = projectileHitBox;
+        if (head != null) return new Rectangle(bounds.x + head.x, bounds.y + head.y, head.width, head.height);
         if (frame.getBufferedImage() == null) return new Rectangle(bounds);
         Rectangle opaque = com.group_finity.mascot.environment.CollisionRegistry.cachedOpaqueBounds(frame.getBufferedImage());
         return opaque == null ? null : new Rectangle(bounds.x + opaque.x, bounds.y + opaque.y, opaque.width, opaque.height);
@@ -3706,7 +3722,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var text = new StringBuilder();
         text.append("# Battle profile of ").append(imageSet).append(": its species data and default build.\n")
             .append("# A line starting with # is off and shows the value in use when this file was written.\n")
-            .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Restart to apply edits.\n")
+            .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Use Respawn in the Mascot Library to apply edits.\n")
             .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem, Moves and the stat points.\n")
             .append("# Delete this file to have it written again.\n\n# --- Species data ---\n");
         line(text, "Type", stats.type());

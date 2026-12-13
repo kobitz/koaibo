@@ -9,3 +9,11 @@ Save Data is checkpointed when normal settings are written and at graceful exit,
 Legacy pinned sensor choices automatically enable Save Data for their set and migrate to independent instance records. Older shared settings remain shared. Existing `PinnedMascot.<id>` records are reused; newly created instances have UUIDs. `SavedMascot.<id>` is a versioned settings record, with no location fields. Never distribute these personal records in installers or pack archives. The legacy global per-set scale/assistant defaults remain available for unsaved copies.
 
 Windows smoke test: create three copies, assign CPU/GPU/RAM tracking and different scales, pin just one, enable Save Data, exit normally and restart. Verify three copies, exactly one pin, distinct settings, and automatic reaction overrides. Unpin and restart, then dismiss one and restart; verify counts and tracking. Disable Save Data while pinning one, restart and confirm only the pin returns with normal defaults. Also test language/global scale reload, changing selected packs and transformations.
+
+## Respawning from the Mascot Library
+
+Use **Respawn** beside **Call Another** to reload a set's XML and battle profile. **Respawn All** reloads the active population. Both refresh shared battle definitions, including `img/moves/conf/moves.txt`. A live instance keeps its current build and overrides, which take precedence over edited defaults. A saved instance and its live copy count once. Temporary projectiles and substitutes disappear with their owner.
+
+Unpinned mascots enter from the top of the primary screen. A valid pin restores its behavior, position and facing. A pin outside all connected displays falls back to the centre of a display without rewriting the saved coordinates. Respawning a saved-only set activates it. Pending Library selection changes still require **Apply Selection**.
+
+Use the Settings window for global preferences. Respawn does not reread the running application's `conf/settings.properties` or replace cached pose artwork.

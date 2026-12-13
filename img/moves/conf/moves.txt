@@ -1,4 +1,4 @@
-# Shared move list. One line per move, read at startup (restart to apply). Every mascot can learn these.
+# Shared move list. One line per move, read at startup and on Mascot Library respawn. Every mascot can learn these.
 #   Name | Type | Physical/Special/Status | Power | Accuracy | Style [| option=value, option=value]
 # Styles:
 #   orb      a glowing sphere that flies at the target from the caster, so it works in any direction

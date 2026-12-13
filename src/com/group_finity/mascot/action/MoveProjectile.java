@@ -28,6 +28,7 @@ public final class MoveProjectile extends SelfDestruct {
     private List<BufferedImage> heads = List.of(), tails = List.of();
     private int tailCount, hold = 4, fixedSprite = -1;
     private double dirX = 1, dirY;
+    private Rectangle[] hitBoxes = new Rectangle[0];
     private MascotImage[] composites = new MascotImage[0];
     private static final ConcurrentHashMap<String, BufferedImage> SPRITES = new ConcurrentHashMap<>();
 
@@ -52,6 +53,7 @@ public final class MoveProjectile extends SelfDestruct {
             fixedSprite = Boolean.TRUE.equals(eval("MoveRandomSprite", Boolean.class, false))
                 ? java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.max(1, heads.size())) : -1;
             composites = new MascotImage[heads.size()];
+            hitBoxes = new Rectangle[heads.size()];
             render = !heads.isEmpty();
         }
         target = mascot.getUserData("MoveTarget") instanceof Point point ? new Point(point) : null;
@@ -87,8 +89,18 @@ public final class MoveProjectile extends SelfDestruct {
             burstSpawned = true;
             getMascot().spawnMoveBurst(burst, target, burstScale);
             getMascot().dispose();
+        } else if (!area && expired(getTime(), travelTicks, forceTick())) {
+            getMascot().dispose();
         }
     }
+
+    // Arrival is tick travelTicks - 1. Allow collision processing at the destination,
+    // including short shots that arrive before their first eligible hit.
+    static boolean expired(int tick, int travelTicks, int firstHit) {
+        return tick >= Math.max(travelTicks - 1, firstHit) + 2;
+    }
+
+    public static void clearSpriteCache() { SPRITES.clear(); }
 
     private static List<BufferedImage> load(String stems) {
         List<BufferedImage> found = new ArrayList<>();
@@ -109,7 +121,7 @@ public final class MoveProjectile extends SelfDestruct {
         int frame = fixedSprite >= 0 ? fixedSprite : (getTime() / hold) % Math.max(1, heads.size());
         frame = Math.max(0, Math.min(heads.size() - 1, frame));
         if (composites[frame] == null) composites[frame] = compose(frame);
-        getMascot().setImage(composites[frame]);
+        getMascot().setProjectileImage(composites[frame], hitBoxes[frame]);
     }
 
     /**
@@ -117,20 +129,25 @@ public final class MoveProjectile extends SelfDestruct {
      * one before, so a tail is only a picture: the hit area and damage stay those of the head.
      */
     private MascotImage compose(int frame) {
-        var built = compose(heads.get(frame), tails, frame, tailCount, dirX, dirY);
+        var built = compose(heads.get(frame), tails, frame, tailCount, dirX, dirY, Mascot.getGlobalScaling());
+        hitBoxes[frame] = built.headBounds();
         return new MascotImage(built.image(), built.origin());
     }
 
-    record Composite(BufferedImage image, Point origin) { }
+    record Composite(BufferedImage image, Point origin, Rectangle headBounds) { }
 
     static Composite compose(BufferedImage head, List<BufferedImage> tails, int frame, int segments, double dirX, double dirY) {
+        return compose(head, tails, frame, segments, dirX, dirY, 1);
+    }
+
+    static Composite compose(BufferedImage head, List<BufferedImage> tails, int frame, int segments, double dirX, double dirY, double scaling) {
         double[] width = new double[segments + 1], height = new double[segments + 1], along = new double[segments + 1];
-        width[0] = head.getWidth();
-        height[0] = head.getHeight();
+        width[0] = Math.max(1, Math.round(head.getWidth() * scaling));
+        height[0] = Math.max(1, Math.round(head.getHeight() * scaling));
         double minX = -width[0] / 2, maxX = width[0] / 2, minY = -height[0] / 2, maxY = height[0] / 2;
         for (int k = 1; k <= segments; k++) {
             BufferedImage piece = tails.get((frame + k) % tails.size());
-            double scale = Math.max(.15, Math.pow(.8, k));
+            double scale = scaling * Math.max(.15, Math.pow(.8, k));
             width[k] = Math.max(2, piece.getWidth() * scale);
             height[k] = Math.max(2, piece.getHeight() * scale);
             double before = (width[k - 1] + height[k - 1]) / 2, here = (width[k] + height[k]) / 2;
@@ -159,6 +176,11 @@ public final class MoveProjectile extends SelfDestruct {
         } finally {
             g.dispose();
         }
-        return new Composite(canvas, new Point(originX, originY));
+        Rectangle opaque = com.group_finity.mascot.environment.CollisionRegistry.cachedOpaqueBounds(head);
+        if (opaque == null) opaque = new Rectangle(0, 0, head.getWidth(), head.getHeight());
+        Rectangle hit = new Rectangle(originX - (int)width[0] / 2 + (int)Math.round(opaque.x * scaling),
+            originY - (int)height[0] / 2 + (int)Math.round(opaque.y * scaling),
+            Math.max(1, (int)Math.round(opaque.width * scaling)), Math.max(1, (int)Math.round(opaque.height * scaling)));
+        return new Composite(canvas, new Point(originX, originY), hit);
     }
 }

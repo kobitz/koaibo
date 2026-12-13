@@ -15,6 +15,12 @@ public final class SavedMascotData {
         return validId(id)?id:null;
     }
     private static boolean validId(String id) { return id!=null && id.matches("[A-Za-z0-9_-]{1,80}"); }
+    /** The shared moves pack has no personal scale. Older builds saved temporary
+     * substitute and burst sizes here, so ignore those values without deleting them. */
+    public static boolean usesPersonalScale(String set, int ownerId) {
+        return ownerId < 0 && !"moves".equals(set);
+    }
+
     public static boolean enabled(Properties props,String set) {
         return Boolean.parseBoolean(props.getProperty(ENABLED+set,"false"));
     }
@@ -29,6 +35,10 @@ public final class SavedMascotData {
     public record Entry(String id,String imageSet,Map<String,String> settings) {
         public Entry { settings=Map.copyOf(settings); }
         public String get(String key) { return settings.get(key); }
+        public boolean belongsTo(Collection<String> sets) {
+            String origin = get("transformOrigin");
+            return sets.contains(imageSet) || (origin != null && sets.contains(origin));
+        }
         public boolean flag(String key,boolean fallback) {
             String value=get(key);
             return "true".equals(value)?true:"false".equals(value)?false:fallback;
@@ -136,6 +146,27 @@ public final class SavedMascotData {
             if(next!=null) pending.addAll(next);
         }
         return false;
+    }
+
+    /** Index by stable ID so a pin, a saved build and a live clone count only once. */
+    public static Map<String, Entry> respawnRecords(Properties props) {
+        Map<String, Entry> records = new LinkedHashMap<>();
+        for (Entry entry : readAll(props))
+            if (enabled(props, entry.imageSet())) records.put(entry.id(), entry);
+        for (String key : props.stringPropertyNames()) {
+            String id = idForPin(key);
+            if (id == null) continue;
+            String[] pin = props.getProperty(key, "").split("\\|", -1);
+            if (pin.length < 5 || pin[0].isBlank()) continue;
+            try {
+                Integer.parseInt(pin[2]);
+                Integer.parseInt(pin[3]);
+            } catch (NumberFormatException invalid) { continue; }
+            var fields = pin.length >= 6 && !pin[5].isBlank() ? Map.of("transformOrigin", pin[5]) : Map.<String,String>of();
+            records.putIfAbsent(id, new Entry(id, pin[0], fields));
+        }
+        records.values().removeIf(entry -> entry.imageSet().equals("moves"));
+        return records;
     }
 
     /** Only merge a pin with data for the same stable instance and image set. */

@@ -10,6 +10,9 @@ public final class SavedMascotDataTest {
         checks++;
     }
     public static void main(String[] args) throws Exception {
+        check(!SavedMascotData.usesPersonalScale("moves", -1), "ignore stale scale before owner assignment");
+        check(!SavedMascotData.usesPersonalScale("Needle", 42), "owned effects never persist temporary sizes");
+        check(SavedMascotData.usesPersonalScale("A", -1), "personal scales still persist");
         Properties props=new Properties();
         String a=SavedMascotData.newId(),b=SavedMascotData.newId(),c=SavedMascotData.newId();
         check(!a.equals(b)&&!b.equals(c),"distinct clone identities");
@@ -20,6 +23,15 @@ public final class SavedMascotDataTest {
         SavedMascotData.setEnabled(props,"B",true);
         SavedMascotData.checkpoint(props,List.of("A","B"),List.of(one,two,three));
         check(SavedMascotData.readAll(props).size()==3,"save full populations");
+        Properties reload = (Properties) props.clone();
+        reload.setProperty(SavedMascotData.pinKey(a), "A|Walk|1|2|false");
+        reload.setProperty(SavedMascotData.pinKey("form"), "Alt|Walk|-90|10|true|A");
+        reload.setProperty(SavedMascotData.pinKey("bad"), "A|Walk|invalid|2|false");
+        var records = SavedMascotData.respawnRecords(reload);
+        records.values().removeIf(entry -> !entry.belongsTo(List.of("A")));
+        check(records.keySet().equals(Set.of(a,b,"form")), "respawn includes clones and forms only once");
+        check(records.get(a).equals(one), "pin preserves instance settings");
+        check(records.get("form").belongsTo(List.of("Alt")), "current form can also be selected");
         check(SavedMascotData.read(props,a).scale(1)==0.8,"scale one");
         check(SavedMascotData.read(props,b).scale(1)==1.2,"scale two");
         check(SavedMascotData.read(props,b).flag("manual",false),"manual override");

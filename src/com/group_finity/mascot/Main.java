@@ -33,6 +33,7 @@ import com.group_finity.mascot.config.Entry;
 import com.group_finity.mascot.exception.BehaviorInstantiationException;
 import com.group_finity.mascot.exception.CantBeAliveException;
 import com.group_finity.mascot.image.ImagePairs;
+import com.group_finity.mascot.config.SavedMascotData;
 import com.group_finity.mascot.imagesetchooser.ImageSetChooser;
 import com.group_finity.mascot.sound.Sounds;
 import com.joconner.i18n.Utf8ResourceBundleControl;
@@ -159,7 +160,7 @@ public class Main
     private final ConcurrentHashMap<String, java.util.List<String>> transformImageSets = new ConcurrentHashMap<>();
     private static Main instance = new Main( );
     private Properties properties = new Properties( );
-    private Platform platform;
+    private final Platform platform = "64".equals(System.getProperty("sun.arch.data.model")) ? Platform.x86_64 : Platform.x86;
     private ResourceBundle languageBundle;
     
     private JDialog form;
@@ -168,7 +169,7 @@ public class Main
     {
         return instance;
     }
-    private static JFrame frame = new javax.swing.JFrame( );
+    private static JFrame frame = java.awt.GraphicsEnvironment.isHeadless() ? null : new javax.swing.JFrame( );
 
     public static void showError( String message )
     {
@@ -214,12 +215,6 @@ public class Main
         // Installed early so startup lines are caught; idempotent.
         com.group_finity.mascot.assistant.ConsoleTap.install( );
 
-        // test operating system
-        if( !System.getProperty( "sun.arch.data.model" ).equals( "64" ) )
-            platform = Platform.x86;
-        else
-            platform = Platform.x86_64;
-        
         // load properties
         properties = new Properties( );
         FileInputStream input;
@@ -1401,7 +1396,7 @@ public class Main
         createMascot(imageSet,null);
     }
 
-    private void createMascot(String imageSet,com.group_finity.mascot.config.SavedMascotData.Entry saved)
+    private Mascot createMascot(String imageSet,com.group_finity.mascot.config.SavedMascotData.Entry saved)
     {
         log.log( Level.INFO, "create a mascot" );
 
@@ -1448,6 +1443,7 @@ public class Main
             Main.showError( languageBundle.getString( "CouldNotCreateShimejiErrorMessage" ) + " " + imageSet, e );
             mascot.dispose( );
         }
+        return mascot;
     }
     
     /**
@@ -1463,7 +1459,7 @@ public class Main
             com.group_finity.mascot.config.SavedMascotData.forPin(properties,pinnedPropertyKey,imageSet));
     }
 
-    private void createMascotAt(String imageSet,String behaviorName,int x,int y,boolean lookRight,
+    private Mascot createMascotAt(String imageSet,String behaviorName,int x,int y,boolean lookRight,
                                 String pinnedPropertyKey,com.group_finity.mascot.config.SavedMascotData.Entry saved)
     {
         log.log( Level.INFO, "Restoring pinned mascot ({0}) at ({1},{2})", new Object[]{ imageSet, x, y } );
@@ -1514,6 +1510,100 @@ public class Main
             log.log( Level.SEVERE, imageSet + " error restoring pinned mascot", e );
             mascot.dispose( );
         }
+        return mascot;
+    }
+
+    java.util.Set<String> respawnableSets() {
+        var sets = new java.util.HashSet<>(imageSets);
+        for (var data : SavedMascotData.respawnRecords(properties).values()) {
+            sets.add(data.imageSet());
+            if (data.get("transformOrigin") != null) sets.add(data.get("transformOrigin"));
+        }
+        for (var mascot : getManager().persistenceSnapshot()) {
+            if (mascot.getOwnerId() >= 0) continue;
+            sets.add(mascot.getImageSet());
+            if (mascot.getTransformOrigin() != null) sets.add(mascot.getTransformOrigin());
+        }
+        return sets;
+    }
+
+    /** Called on the library EDT. A null selection means all active sets. */
+    void respawn(String requested) {
+        var population = getManager().persistenceSnapshot();
+        var live = new java.util.LinkedHashMap<String,Mascot>();
+        var records = SavedMascotData.respawnRecords(properties);
+        var selected = requested == null ? imageSets : java.util.List.of(requested);
+        records.values().removeIf(data -> !data.belongsTo(selected));
+        for (Mascot mascot : population) {
+            if (mascot.getOwnerId() >= 0 || "moves".equals(mascot.getImageSet())) continue;
+            var data = mascot.savedData();
+            if (requested != null && !data.belongsTo(selected)) continue;
+            live.put(data.id(), mascot);
+            records.put(data.id(), data);
+        }
+        var sets = new java.util.LinkedHashSet<String>();
+        if (requested == null) sets.addAll(imageSets);
+        else sets.add(requested);
+        for (var data : records.values()) sets.add(data.imageSet());
+
+        // Parse before disposing anything so an XML typo leaves the original instances alive.
+        BattleData.reload();
+        if (configurations.containsKey("moves")) {
+            if (!loadConfiguration("moves")) return;
+            com.group_finity.mascot.action.MoveProjectile.clearSpriteCache();
+        }
+        sets.remove("moves");
+        for (String set : sets) if (!loadConfiguration(set)) return;
+
+        boolean previous = preservingSavedInstances;
+        preservingSavedInstances = true;
+        try {
+            var replacedIds = new java.util.HashSet<Integer>();
+            boolean restored = false;
+            for (var data : records.values()) {
+                Mascot old = live.get(data.id());
+                Mascot replacement = restoreReplacement(data);
+                if (replacement.isDisposed()) continue;
+                restored = true;
+                if (old != null) {
+                    replacement.setPaused(old.isPaused());
+                    replacedIds.add(old.getId());
+                    old.dispose();
+                }
+            }
+            // An in-flight shot still identifies its owner by the old runtime ID.
+            for (Mascot m : population)
+                if (replacedIds.contains(m.getOwnerId()) && !m.isDisposed()) m.dispose();
+            if (requested != null && records.isEmpty() && imageSets.contains(requested))
+                createMascot(requested);
+            if (requested != null && restored && live.isEmpty() && !imageSets.contains(requested)) {
+                imageSets.add(requested);
+                properties.setProperty("ActiveShimeji", imageSets.stream()
+                    .filter(name -> !ImageSetChooser.isHidden(name)).collect(java.util.stream.Collectors.joining("/")));
+            }
+        } finally {
+            preservingSavedInstances = previous;
+        }
+        ManagementWindows.refreshAll();
+    }
+
+    private Mascot restoreReplacement(SavedMascotData.Entry data) {
+        String key = SavedMascotData.pinKey(data.id());
+        String[] pin = properties.getProperty(key, "").split("\\|", -1);
+        if (pin.length >= 5 && pin[0].equals(data.imageSet())) {
+            try {
+                final int px = Integer.parseInt(pin[2]), py = Integer.parseInt(pin[3]);
+                int x = px, y = py;
+                var screens = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
+                if (java.util.Arrays.stream(screens).noneMatch(d -> d.getDefaultConfiguration().getBounds().intersects(px-1, py-1, 3, 3))) {
+                    Rectangle bounds = screens[0].getDefaultConfiguration().getBounds();
+                    x = (int) bounds.getCenterX();
+                    y = (int) bounds.getCenterY();
+                }
+                return createMascotAt(data.imageSet(), pin[1], x, y, Boolean.parseBoolean(pin[4]), key, data);
+            } catch (NumberFormatException ignored) { }
+        }
+        return createMascot(data.imageSet(), data);
     }
 
     /** Personal-filter reload is a replacement, not a dismissal. */
@@ -1568,7 +1658,7 @@ public class Main
         java.util.Set<String> loaded=new java.util.HashSet<>(configurations.keySet());
         for(Mascot mascot:getManager().persistenceSnapshot()) {
             loaded.add(mascot.getImageSet());
-            if(!mascot.isSubstituteDoll() && (!mascot.isFainted() || mascot.isMoveFainted()) && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
+            if(mascot.getOwnerId() < 0 && !mascot.isSubstituteDoll() && (!mascot.isFainted() || mascot.isMoveFainted()) && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
         }
         com.group_finity.mascot.config.SavedMascotData.checkpoint(properties,loaded,live);
     }
