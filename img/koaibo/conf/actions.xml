@@ -334,7 +334,7 @@
                 <Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/>
                 <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/rest_melt.png" ImageAnchor="80,128" Velocity="0,0" Duration="391"/>
+                <Pose Image="/sleep_grounded.png" ImageAnchor="80,128" Velocity="0,0" Duration="391"/>
                 <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
                 <Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
@@ -345,7 +345,7 @@
                 <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
                 <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/>
                 <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="14"/>
-                <Pose Image="/rest_melt.png" ImageAnchor="80,128" Velocity="0,0" Duration="52"/>
+                <Pose Image="/sleep_grounded.png" ImageAnchor="80,128" Velocity="0,0" Duration="52"/>
                 <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="14"/>
                 <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/>
                 <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>

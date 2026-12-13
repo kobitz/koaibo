@@ -1140,9 +1140,7 @@
   "rest_melt.png": {
     "source": "Fuller rest sprite derived from sleep_deep.png with built-in image generation",
     "actions": [
-      "SitAndDangleLegs",
-      "Sleep",
-      "SleepyFlatten"
+      "SitAndDangleLegs"
     ],
     "face_rotation_hint": false
   },
@@ -1171,6 +1169,14 @@
     "legacy_v20_id": 113,
     "previous_filename": "shime82.png",
     "actions": [],
+    "face_rotation_hint": false
+  },
+  "sleep_grounded.png": {
+    "source": "Flat-floor sleeping variant of rest_melt.png with built-in image generation",
+    "actions": [
+      "Sleep",
+      "SleepyFlatten"
+    ],
     "face_rotation_hint": false
   },
   "sleepy_flatten_01.png": {
