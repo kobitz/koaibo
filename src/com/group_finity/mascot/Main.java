@@ -160,6 +160,10 @@ public class Main
     private final ConcurrentHashMap<String, java.util.List<String>> transformImageSets = new ConcurrentHashMap<>();
     private static Main instance = new Main( );
     private Properties properties = new Properties( );
+    private final Object savedInstancesLock = new Object();
+    private volatile boolean hasStoredCaptures;
+
+    boolean hasStoredCaptures() { return hasStoredCaptures; }
     private final Platform platform = "64".equals(System.getProperty("sun.arch.data.model")) ? Platform.x86_64 : Platform.x86;
     private ResourceBundle languageBundle;
     
@@ -455,6 +459,7 @@ public class Main
 
             configuration.validate( );
             configurations.put( imageSet, configuration );
+            if (Capsule.supported(configuration)) SavedMascotData.enableByDefault(properties, imageSet);
             
             ArrayList<String> childMascots = new ArrayList<String>( );
             ArrayList<String> transformMascots = new ArrayList<String>( );
@@ -1398,20 +1403,42 @@ public class Main
 
     private Mascot createMascot(String imageSet,com.group_finity.mascot.config.SavedMascotData.Entry saved)
     {
+        return createMascot(imageSet, saved, null);
+    }
+
+    String capsuleReleaseSource(SavedMascotData.Entry saved) {
+        return SavedMascotData.activeSource(saved, imageSets, transformImageSets);
+    }
+
+    Mascot releaseFromCapsule(SavedMascotData.Entry saved, Point spawn) {
+        String source = capsuleReleaseSource(saved);
+        if (source == null) return null;
+        if (!configurations.containsKey(saved.imageSet()))
+            loadTransformForm(source, saved.imageSet());
+        if (!configurations.containsKey(saved.imageSet())) return null;
+        var settings = new java.util.HashMap<>(saved.settings());
+        settings.put(SavedMascotData.RELEASED_FROM_CAPSULE, "true");
+        return createMascot(saved.imageSet(), new SavedMascotData.Entry(saved.id(), saved.imageSet(), settings), spawn);
+    }
+
+    private Mascot createMascot(String imageSet, SavedMascotData.Entry saved, Point releaseTip)
+    {
         log.log( Level.INFO, "create a mascot" );
 
         final Mascot mascot = new Mascot( imageSet,saved );
         restoreDisabledBehaviours(mascot,imageSet,saved);
 
-        // Place the mascot at a random x position just above the top of the primary screen.
-        final Rectangle primaryBounds = java.awt.GraphicsEnvironment
-                .getLocalGraphicsEnvironment( )
-                .getDefaultScreenDevice( )
-                .getDefaultConfiguration( )
-                .getBounds( );
-        final int spawnX = primaryBounds.x + (int)( Math.random( ) * primaryBounds.width );
-        final int spawnY = primaryBounds.y - 256;
-        mascot.setAnchor( new Point( spawnX, spawnY ) );
+        boolean capsule = mascot.getCapsule() != null;
+        Point spawn = releaseTip;
+        if (spawn == null) {
+            final Rectangle primaryBounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration().getBounds();
+            int spawnX = primaryBounds.x + (int) (Math.random() * primaryBounds.width);
+            spawn = capsule
+                ? Capsule.visiblePoint(primaryBounds, new Point(spawnX, primaryBounds.y + 64))
+                : new Point(spawnX, primaryBounds.y - 256);
+        }
+        mascot.setAnchor(new Point(spawn));
 
         // Tick the environment once so that screen, workArea, floor, ceiling, etc.
         // are fully initialised before buildNextBehavior reads them.
@@ -1423,7 +1450,15 @@ public class Main
         try
         {
             this.getManager().add( mascot );
-            mascot.setBehavior( getConfiguration( imageSet ).buildNextBehavior( null, mascot ) );
+            Configuration config = getConfiguration(imageSet);
+            if (releaseTip != null || capsule) {
+                mascot.setBehavior(config.buildArrivalBehavior(mascot));
+                if (releaseTip == null) mascot.setAnchor(new Point(spawn));
+                else mascot.placeArrivalPoseAt(releaseTip);
+                mascot.getEnvironment().tick();
+            } else {
+                mascot.setBehavior(config.buildNextBehavior(null, mascot));
+            }
         }
         catch( final BehaviorInstantiationException e )
         {
@@ -1532,6 +1567,7 @@ public class Main
         var population = getManager().persistenceSnapshot();
         var live = new java.util.LinkedHashMap<String,Mascot>();
         var records = SavedMascotData.respawnRecords(properties);
+        var captured = SavedMascotData.captured(properties);
         var selected = requested == null ? imageSets : java.util.List.of(requested);
         records.values().removeIf(data -> !data.belongsTo(selected));
         for (Mascot mascot : population) {
@@ -1574,7 +1610,7 @@ public class Main
             // An in-flight shot still identifies its owner by the old runtime ID.
             for (Mascot m : population)
                 if (replacedIds.contains(m.getOwnerId()) && !m.isDisposed()) m.dispose();
-            if (requested != null && records.isEmpty() && imageSets.contains(requested))
+            if (requested != null && records.isEmpty() && imageSets.contains(requested) && !captured.covers(requested))
                 createMascot(requested);
             if (requested != null && restored && live.isEmpty() && !imageSets.contains(requested)) {
                 imageSets.add(requested);
@@ -1652,21 +1688,37 @@ public class Main
     }
     boolean preservingSavedInstances() { return preservingSavedInstances; }
 
-    private void checkpointSavedInstances() {
-        if(!savedInstancesReady || preservingSavedInstances) return;
-        java.util.List<com.group_finity.mascot.config.SavedMascotData.Entry> live=new java.util.ArrayList<>();
-        java.util.Set<String> loaded=new java.util.HashSet<>(configurations.keySet());
-        for(Mascot mascot:getManager().persistenceSnapshot()) {
-            loaded.add(mascot.getImageSet());
-            if(mascot.getOwnerId() < 0 && !mascot.isSubstituteDoll() && (!mascot.isFainted() || mascot.isMoveFainted()) && isSaveDataEnabled(mascot.getImageSet())) live.add(mascot.savedData());
+    /** Commit the transfer and its saved snapshot together. Disk writes stay off the tick thread. */
+    boolean transferCapsuleContents(java.util.function.BooleanSupplier transfer) {
+        synchronized (savedInstancesLock) {
+            if (!savedInstancesReady || preservingSavedInstances || !transfer.getAsBoolean()) return false;
+            checkpointSavedInstances();
+            return true;
         }
-        com.group_finity.mascot.config.SavedMascotData.checkpoint(properties,loaded,live);
+    }
+
+    private void checkpointSavedInstances() {
+        synchronized (savedInstancesLock) {
+            if (!savedInstancesReady || preservingSavedInstances) return;
+            var live = new java.util.ArrayList<SavedMascotData.Entry>();
+            var loaded = new java.util.HashSet<>(configurations.keySet());
+            for (Mascot mascot : getManager().persistenceSnapshot()) {
+                String set = mascot.getImageSet();
+                loaded.add(set);
+                if (mascot.getOwnerId() >= 0 || mascot.isSubstituteDoll()) continue;
+                if (mascot.retainsCapsuleData() || !mascot.isFainted() || mascot.isMoveFainted())
+                    live.add(mascot.savedData());
+            }
+            hasStoredCaptures = !SavedMascotData.checkpoint(properties, loaded, live).ids().isEmpty();
+        }
     }
 
     private void restoreSavedInstances() {
         if (!configurations.containsKey("moves") && java.nio.file.Files.isRegularFile(Paths.get("img", "moves", "conf", "actions.xml")))
             loadConfiguration("moves", false);
-        com.group_finity.mascot.config.SavedMascotData.migratePins(properties);
+        SavedMascotData.migratePins(properties);
+        var captured = SavedMascotData.captured(properties);
+        hasStoredCaptures = !captured.ids().isEmpty();
         for (var entry : com.group_finity.mascot.config.SavedMascotData.readAll(properties))
         {
             String origin = entry.get("transformOrigin");
@@ -1680,7 +1732,7 @@ public class Main
             if (pin.length >= 6 && configurations.containsKey(pin[5]) && !configurations.containsKey(pin[0]))
                 loadTransformForm(pin[5], pin[0]);
         }
-        java.util.Set<String> pinIds=restorePinnedMascots();
+        java.util.Set<String> pinIds=restorePinnedMascots(captured.ids());
         for(String set:new java.util.ArrayList<>(configurations.keySet())) {
             for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,pinIds))
                 createMascot(set,data);
@@ -1692,19 +1744,27 @@ public class Main
             .toList();
         var graph=new java.util.HashMap<>(transformImageSets);
         graph.keySet().retainAll(configurations.keySet());
-        var covered=com.group_finity.mascot.config.SavedMascotData.coveredSelectedSets(imageSets,restoredForms,graph);
-        for(String set:imageSets) {
-            if(!isSaveDataEnabled(set) && !covered.contains(set)) createMascot(set);
+        var covered = SavedMascotData.coveredSelectedSets(imageSets, restoredForms, graph);
+        var storedSets = captured.imageSets();
+        for (String set : imageSets) {
+            if (shouldSpawnDefault(set, isSaveDataEnabled(set), Capsule.supported(getConfiguration(set)), covered, storedSets))
+                createMascot(set);
         }
-        // The manager exits on an empty population; allow a selected pack to start normally.
-        if(getManager().persistenceSnapshot().isEmpty() && !imageSets.isEmpty()) createMascot(imageSets.get(0));
+        // The fallback must also respect inventory ownership when no live mascot was restored.
+        if (getManager().persistenceSnapshot().isEmpty())
+            imageSets.stream().filter(set -> !storedSets.contains(set)).findFirst().ifPresent(this::createMascot);
+    }
+
+    static boolean shouldSpawnDefault(String set, boolean saveData, boolean capsuleSet,
+                                      java.util.Set<String> restoredSets, java.util.Set<String> storedSets) {
+        return (!saveData || capsuleSet) && !restoredSets.contains(set) && !storedSets.contains(set);
     }
 
     /**
      * Reads all "PinnedMascot.N" entries from properties and spawns each one at
      * its saved location. Called once at startup after configurations are loaded.
      */
-    private java.util.Set<String> restorePinnedMascots( )
+    private java.util.Set<String> restorePinnedMascots(java.util.Set<String> capturedIds)
     {
         java.util.Set<String> restored=new java.util.HashSet<>();
         for( String key : new java.util.ArrayList<>( properties.stringPropertyNames( ) ) )
@@ -1733,7 +1793,7 @@ public class Main
             // Only restore if we actually have a configuration loaded for this imageSet
             if( !configurations.containsKey( imageSet ) ) continue;
             String stableId=com.group_finity.mascot.config.SavedMascotData.idForPin(key);
-            if(stableId==null) continue;
+            if (stableId == null || capturedIds.contains(stableId)) continue;
             createMascotAt( imageSet, behavior, x, y, lookRight, key );
             restored.add(stableId);
         }
@@ -2181,23 +2241,26 @@ public class Main
     
     private void spawnSelectedSet(String set) {
         if(getManager().persistenceSnapshot().stream().anyMatch(m->m.getImageSet().equals(set))) return;
-        // A user explicitly selected this set; restore its copies and pins only.
-        java.util.Set<String> restored=new java.util.HashSet<>();
+        // A user selected this set. Restore live copies and pins around any stored copies.
+        var captured = SavedMascotData.captured(properties);
+        java.util.Set<String> restored = new java.util.HashSet<>();
+        boolean liveRestored = false;
         for(String key:properties.stringPropertyNames()) {
             String id=com.group_finity.mascot.config.SavedMascotData.idForPin(key);
-            if(id==null) continue;
+            if (id == null || captured.ids().contains(id)) continue;
             String[] pin=properties.getProperty(key,"").split("\\|",-1);
             if(pin.length<5 || !pin[0].equals(set)) continue;
             try {
                 createMascotAt(set,pin[1],Integer.parseInt(pin[2]),Integer.parseInt(pin[3]),Boolean.parseBoolean(pin[4]),key);
                 restored.add(id);
+                liveRestored = true;
             } catch(NumberFormatException ignored) { }
         }
-        for(var data:com.group_finity.mascot.config.SavedMascotData.unpinned(properties,set,restored)) {
+        for (var data : SavedMascotData.unpinned(properties, set, restored)) {
             createMascot(set,data);
-            restored.add(data.id());
+            liveRestored = true;
         }
-        if(restored.isEmpty()) createMascot(set);
+        if (!liveRestored && !captured.covers(set)) createMascot(set);
     }
 
     private void addImageSet( String imageSet )
@@ -2285,8 +2348,10 @@ public class Main
 
     public void exit( )
     {
-        checkpointSavedInstances();
-        preservingSavedInstances=true;
+        synchronized (savedInstancesLock) {
+            checkpointSavedInstances();
+            preservingSavedInstances = true;
+        }
         try
         {
             HotkeyManager.getInstance( ).shutdown( );

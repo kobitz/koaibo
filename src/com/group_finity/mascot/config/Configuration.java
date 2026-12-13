@@ -863,6 +863,13 @@ public class Configuration
         return null;
     }
 
+    /** Enter at an explicit point using the pack's Fall behavior. The caller owns placement. */
+    public Behavior buildArrivalBehavior(Mascot mascot) throws BehaviorInstantiationException {
+        String fall = schema.getString(UserBehavior.BEHAVIOURNAME_FALL);
+        if (hasBehavior(fall)) return buildBehavior(fall);
+        return buildNextBehavior(null, mascot);
+    }
+
     public Behavior buildBehavior( final String name, final Mascot mascot ) throws BehaviorInstantiationException
     {
         if( behaviorBuilders.containsKey( name ) )

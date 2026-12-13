@@ -195,7 +195,17 @@ public class UserBehavior implements Behavior
                 try
                 {
                     getMascot( ).setDragging( false );
-                    getMascot( ).setBehavior( configuration.buildBehavior( configuration.getSchema( ).getString( BEHAVIOURNAME_THROWN ) ) );
+                    var mascot = getMascot();
+                    if (mascot.getCapsule() == null) {
+                        mascot.setBehavior(configuration.buildBehavior(configuration.getSchema().getString(BEHAVIOURNAME_THROWN)));
+                    } else {
+                        mascot.setUserData("MouseThrow", Boolean.TRUE);
+                        try {
+                            mascot.setBehavior(configuration.buildBehavior(configuration.getSchema().getString(BEHAVIOURNAME_THROWN)));
+                        } finally {
+                            mascot.setUserData("MouseThrow", null);
+                        }
+                    }
                 }
                 catch( final BehaviorInstantiationException e )
                 {

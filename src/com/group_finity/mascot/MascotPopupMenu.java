@@ -680,6 +680,25 @@ final class MascotPopupMenu
             }
             popup.add(moves);
         }
+        var capsule = m.getCapsule();
+        if (capsule != null) {
+            submenu = new JLongMenu(Main.getInstance().getLanguageString("RunBehavior", "Run Behavior"), 20);
+            var copies = new java.util.HashMap<String, Integer>();
+            for (var stored : capsule.contents()) {
+                int number = copies.merge(stored.imageSet(), 1, Integer::sum);
+                JMenuItem release = new JMenuItem("Release " + stored.imageSet() + " #" + number);
+                String reason = capsule.unavailable(stored);
+                release.setEnabled(reason == null);
+                release.setToolTipText(reason);
+                release.addActionListener(e -> capsule.requestRelease(stored.id()));
+                submenu.add(release);
+            }
+            if (submenu.getMenuComponentCount() == 0) {
+                JMenuItem empty = new JMenuItem("No captured mascots");
+                empty.setEnabled(false);
+                submenu.add(empty);
+            }
+        }
         if (submenu.getMenuComponentCount() > 0) popup.add(submenu);
         if (allowedSubmenu.getMenuComponentCount() > 0) popup.add(allowedSubmenu);
         popup.addSeparator();

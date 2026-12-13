@@ -7,6 +7,8 @@ import java.util.*;
 public final class SavedMascotData {
     private SavedMascotData() { }
     private static final String DATA="SavedMascot.", PIN="PinnedMascot.", ENABLED="SaveData.imageset.";
+    public static final String CAPSULE_CONTENTS = "capsuleContents";
+    public static final String RELEASED_FROM_CAPSULE = "releasedFromCapsule";
     public static String newId() { return UUID.randomUUID().toString(); }
     public static String pinKey(String id) { return PIN+id; }
     public static String idForPin(String key) {
@@ -27,14 +29,25 @@ public final class SavedMascotData {
     public static void setEnabled(Properties props,String set,boolean on) {
         if(on) props.setProperty(ENABLED+set,"true");
         else {
-            props.remove(ENABLED+set);
-            for(Entry entry:readAll(props)) if(entry.imageSet().equals(set)) props.remove(DATA+entry.id());
+            props.setProperty(ENABLED+set,"false");
+            var captured = captured(props);
+            for (Entry entry : readAll(props))
+                if (entry.imageSet().equals(set) && !shouldRestore(props, entry, captured)) props.remove(DATA + entry.id());
         }
     }
+    public static void enableByDefault(Properties props, String set) {
+        props.putIfAbsent(ENABLED + set, "true");
+    }
+
     /** Sparse settings allow migration from older pinned-only preferences. */
     public record Entry(String id,String imageSet,Map<String,String> settings) {
         public Entry { settings=Map.copyOf(settings); }
         public String get(String key) { return settings.get(key); }
+        public boolean hasCapsuleContents() {
+            String contents = get(CAPSULE_CONTENTS);
+            return contents != null && !contents.isBlank();
+        }
+        public boolean retainedByCapsule() { return hasCapsuleContents() || flag(RELEASED_FROM_CAPSULE, false); }
         public boolean belongsTo(Collection<String> sets) {
             String origin = get("transformOrigin");
             return sets.contains(imageSet) || (origin != null && sets.contains(origin));
@@ -56,15 +69,19 @@ public final class SavedMascotData {
     }
     public static void write(Properties props,Entry entry) {
         if(!validId(entry.id()) || entry.imageSet().isBlank()) return;
+        props.setProperty(DATA + entry.id(), format(entry));
+    }
+    private static String format(Entry entry) {
         StringBuilder value=new StringBuilder("1|").append(encode(entry.imageSet()));
         for(var pair:new TreeMap<>(entry.settings()).entrySet())
             value.append('|').append(encode(pair.getKey())).append('|').append(encode(pair.getValue()));
-        props.setProperty(DATA+entry.id(),value.toString());
+        return value.toString();
     }
     public static Entry read(Properties props,String id) {
-        if(!validId(id)) return null;
-        String raw=props.getProperty(DATA+id);
-        if(raw==null || raw.length()>65536) return null;
+        return parse(id, props.getProperty(DATA+id));
+    }
+    private static Entry parse(String id, String raw) {
+        if(!validId(id) || raw==null || raw.length()>65536) return null;
         try {
             String[] parts=raw.split("\\|",-1);
             if(parts.length<2 || parts.length%2!=0 || !parts[0].equals("1")) return null;
@@ -75,6 +92,24 @@ public final class SavedMascotData {
             return new Entry(id,set,fields);
         } catch(IllegalArgumentException e) { return null; }
     }
+    public static String pack(List<Entry> entries) {
+        var result = new StringJoiner("\n");
+        for (Entry entry : entries) result.add(entry.id() + "\t" + format(entry));
+        return result.toString();
+    }
+
+    public static List<Entry> unpack(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 65536) return List.of();
+        var entries = new LinkedHashMap<String, Entry>();
+        for (String line : raw.split("\n")) {
+            int divider = line.indexOf('\t');
+            if (divider < 0) continue;
+            Entry entry = parse(line.substring(0, divider), line.substring(divider + 1));
+            if (entry != null) entries.putIfAbsent(entry.id(), entry);
+        }
+        return List.copyOf(entries.values());
+    }
+
     public static List<Entry> readAll(Properties props) {
         List<Entry> result=new ArrayList<>();
         for(String key:props.stringPropertyNames()) if(key.startsWith(DATA)) {
@@ -84,14 +119,58 @@ public final class SavedMascotData {
         result.sort(Comparator.comparing(Entry::id));
         return result;
     }
-    /** Replace only active/loaded sets, preserving records for packs not currently loaded. */
-    public static void checkpoint(Properties props,Collection<String> loaded,Collection<Entry> live) {
-        Set<String> ids=new HashSet<>();
-        for(Entry e:live) if(enabled(props,e.imageSet())) {
-            write(props,e);ids.add(e.id());
+    public record Captured(Set<String> ids, Set<String> imageSets) {
+        public boolean covers(String set) { return set != null && imageSets.contains(set); }
+
+        boolean covers(Entry entry) {
+            return covers(entry.imageSet()) || covers(entry.get("transformOrigin"));
         }
-        for(Entry old:readAll(props)) if(loaded.contains(old.imageSet()) && !ids.contains(old.id()))
-            props.remove(DATA+old.id());
+    }
+
+    /** The ball is the only saved owner of each of these instance IDs. */
+    public static Captured captured(Properties props) {
+        Set<String> ids = new HashSet<>();
+        Set<String> sets = new HashSet<>();
+        for (Entry ball : readAll(props)) {
+            if (!ball.hasCapsuleContents()) continue;
+            for (Entry entry : unpack(ball.get(CAPSULE_CONTENTS))) {
+                ids.add(entry.id());
+                sets.add(entry.imageSet());
+                String origin = entry.get("transformOrigin");
+                if (origin != null) sets.add(origin);
+            }
+        }
+        return new Captured(Set.copyOf(ids), Set.copyOf(sets));
+    }
+
+    private static boolean shouldRestore(Properties props, Entry entry, Captured captured) {
+        return entry.retainedByCapsule() || enabled(props, entry.imageSet()) || captured.covers(entry);
+    }
+
+    /** Keep a filled ball's record even when it is off the desktop. A live ball's inventory wins. */
+    public static Captured checkpoint(Properties props, Collection<String> loaded, Collection<Entry> live) {
+        // Refresh live ball records first, including a ball that just released its last capture.
+        for (Entry entry : live) {
+            if (entry.get(CAPSULE_CONTENTS) == null) continue;
+            if (entry.hasCapsuleContents() || enabled(props, entry.imageSet())) write(props, entry);
+            else props.remove(DATA + entry.id());
+        }
+        Captured captured = captured(props);
+        Set<String> liveIds = new HashSet<>();
+        for (Entry entry : live) {
+            liveIds.add(entry.id());
+            if (!captured.ids().contains(entry.id()) && shouldRestore(props, entry, captured)) write(props, entry);
+            else props.remove(DATA + entry.id());
+        }
+        for (Entry old : readAll(props))
+            if (loaded.contains(old.imageSet()) && !liveIds.contains(old.id()) && !old.hasCapsuleContents())
+                props.remove(DATA + old.id());
+
+        for (String id : captured.ids()) {
+            props.remove(DATA + id);
+            props.remove(pinKey(id));
+        }
+        return captured;
     }
     /** Migrate legacy pinned sensor selections without tying new selections to pins. */
     public static void migratePins(Properties props) {
@@ -133,6 +212,19 @@ public final class SavedMascotData {
         }
         return covered;
     }
+    /** Find an active set that owns this form, including permanent multi-step evolutions. */
+    public static String activeSource(Entry entry, Collection<String> selected,
+                                      Map<String, ? extends Collection<String>> transforms) {
+        if (selected.contains(entry.imageSet())) return entry.imageSet();
+        String origin = entry.get("transformOrigin");
+        if (origin != null && selected.contains(origin)) return origin;
+        for (String root : selected) {
+            if (canTransformTo(root, entry.imageSet(), transforms)) return root;
+            if (origin != null && canTransformTo(root, origin, transforms)) return root;
+        }
+        return null;
+    }
+
     private static boolean canTransformTo(String start,String target,
             Map<String,? extends Collection<String>> transforms) {
         Set<String> visited=new HashSet<>();
@@ -151,11 +243,12 @@ public final class SavedMascotData {
     /** Index by stable ID so a pin, a saved build and a live clone count only once. */
     public static Map<String, Entry> respawnRecords(Properties props) {
         Map<String, Entry> records = new LinkedHashMap<>();
+        var captured = captured(props);
         for (Entry entry : readAll(props))
-            if (enabled(props, entry.imageSet())) records.put(entry.id(), entry);
+            if (!captured.ids().contains(entry.id()) && shouldRestore(props, entry, captured)) records.put(entry.id(), entry);
         for (String key : props.stringPropertyNames()) {
             String id = idForPin(key);
-            if (id == null) continue;
+            if (id == null || captured.ids().contains(id)) continue;
             String[] pin = props.getProperty(key, "").split("\\|", -1);
             if (pin.length < 5 || pin[0].isBlank()) continue;
             try {
@@ -172,10 +265,13 @@ public final class SavedMascotData {
     /** Only merge a pin with data for the same stable instance and image set. */
     public static Entry forPin(Properties props,String pinKey,String set) {
         Entry e=read(props,idForPin(pinKey));
-        return e!=null && e.imageSet().equals(set) && enabled(props,set)?e:null;
+        var captured = captured(props);
+        return e != null && e.imageSet().equals(set) && !captured.ids().contains(e.id()) && shouldRestore(props, e, captured) ? e : null;
     }
     public static List<Entry> unpinned(Properties props,String set,Set<String> restoredPinIds) {
-        if(!enabled(props,set)) return List.of();
-        return readAll(props).stream().filter(e->e.imageSet().equals(set) && !restoredPinIds.contains(e.id())).toList();
+        var captured = captured(props);
+        return readAll(props).stream()
+            .filter(e -> e.imageSet().equals(set) && !restoredPinIds.contains(e.id())
+                && !captured.ids().contains(e.id()) && shouldRestore(props, e, captured)).toList();
     }
 }

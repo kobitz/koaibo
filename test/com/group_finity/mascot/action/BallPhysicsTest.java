@@ -1,5 +1,10 @@
 package com.group_finity.mascot.action;
 
+import java.awt.Rectangle;
+import java.util.List;
+import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.WindowSurface;
+
 public final class BallPhysicsTest {
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
@@ -44,7 +49,10 @@ public final class BallPhysicsTest {
         b.step(floor, 0, 1000, 0);
         check(b.y <= floorY, "no tunnelling");
         // Window box: side hit bounces back, underside hit bounces down, top is not blocked.
-        java.util.List<int[]> win = java.util.List.<int[]>of(new int[] {200, 300, 400, 400});
+        var window = new WindowSurface();
+        var bounds = new Rectangle(200, 300, 200, 100);
+        window.update(bounds, List.of(), 0);
+        List<Area> win = List.of(window);
         b = new BallPhysics(10);
         b.x = 170; b.y = 380; b.vx = 25; b.vy = -2;
         b.step(floor, 0, 1000, 0, win);
@@ -57,6 +65,47 @@ public final class BallPhysicsTest {
         b.x = 430; b.y = 380; b.vx = -25; b.vy = -2;
         b.step(floor, 0, 1000, 0, win);
         check(b.vx > 0 && b.x - 10 >= 400, "window right side bounce");
+        window.update(bounds, List.of(new Rectangle(185, 345, 80, 55)), 1);
+        b = new BallPhysics(10);
+        b.x = 170; b.y = 380; b.vx = 25; b.vy = -2;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vx > 0 && !Double.isFinite(b.firstImpact), "covered window side is not a wall");
+        window.update(bounds, List.of(new Rectangle(265, 390, 70, 40)), 1);
+        b = new BallPhysics(10);
+        b.x = 300; b.y = 430; b.vy = -30;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vy < 0 && !Double.isFinite(b.firstImpact), "covered underside does not bounce");
+        window.update(bounds, List.of(), 0);
+        b = new BallPhysics(10);
+        b.x = 120; b.y = 380; b.vx = 350; b.vy = -2;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vx < 0 && b.firstImpact > 0 && b.firstImpact < 1, "fast toss sweeps the exposed wall");
+
+        b = new BallPhysics(10);
+        b.x = 300; b.y = -100;
+        b.step(floor, 0, 1000, 0);
+        check(b.y < 0 && b.vy > 0 && !Double.isFinite(b.firstImpact), "new ball falls in from above the screen");
+        b = new BallPhysics(10);
+        b.x = 300; b.y = 500;
+        b.idleRollSpeed = 2;
+        b.idleRollDelay = 4;
+        for (int i = 0; i < 4; i++) b.step(floor, 0, 1000, 0);
+        check(b.x == 300, "the ball waits after it settles");
+        b.step(floor, 0, 1000, 0);
+        check(b.x > 300 && !b.captureThisStep, "an idle roll moves the ball without arming capture");
+        b = new BallPhysics(10);
+        b.x = 300; b.y = 65; b.vy = -70;
+        b.armCapture(true);
+        b.step(floor, 0, 1000, 0);
+        check(b.captureThisStep && b.flightDY < 0 && Double.isFinite(b.firstImpact),
+            "the upward part of a direct throw can capture up to the ceiling contact");
+        b.step(floor, 0, 1000, 0);
+        check(!b.captureThisStep, "ceiling bounce disarms capture before the next step");
+        b = new BallPhysics(10);
+        b.x = 300; b.y = 100;
+        b.armCapture(true);
+        b.step(floor, 0, 1000, 0);
+        check(!b.captureThisStep, "letting go without throwing does not arm capture");
         System.out.println("BallPhysicsTest fail=0");
     }
 }

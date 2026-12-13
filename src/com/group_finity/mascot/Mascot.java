@@ -615,10 +615,22 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         this(imageSet,null);
     }
 
+    private final Capsule capsule;
+    private final boolean releasedFromCapsule;
+
+    public Capsule getCapsule() { return capsule; }
+
+    String savedInstanceId() { return persistentInstanceId; }
+
+    boolean retainsCapsuleData() { return capsule != null || releasedFromCapsule; }
+
     public Mascot( final String imageSet, final com.group_finity.mascot.config.SavedMascotData.Entry saved )
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+        capsule = Capsule.supported(Main.getInstance().getConfiguration(imageSet))
+            ? new Capsule(this, saved == null ? null : saved.get(com.group_finity.mascot.config.SavedMascotData.CAPSULE_CONTENTS)) : null;
+        releasedFromCapsule = saved != null && saved.flag(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, false);
         health = new MascotHealth(configuredHitPoints(imageSet), saved == null ? null : saved.get("damage"));
         if(saved!=null) {
             persistentInstanceId=saved.id();
@@ -2735,6 +2747,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        if (capsule != null) capsule.interruptTransfer();
         clearSubstitute();
         log.log( Level.INFO, "destroy mascot ({0})", this );
         statusBadge.clear();
@@ -2921,6 +2934,27 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         projectileHitBox = null;
         this.renderAnchorX = x;
         this.renderAnchorY = y;
+    }
+
+    /** Center the initial pose on a capsule beam tip without advancing its animation. */
+    void placeArrivalPoseAt(Point center) {
+        setAnchor(new Point(center));
+        var action = activeFaceAction();
+        while (action instanceof com.group_finity.mascot.action.ComplexAction complex)
+            action = complex.getCurrentChildAction();
+        if (!(action instanceof com.group_finity.mascot.action.ActionBase base)) return;
+        try {
+            var animation = base.getAnimation();
+            if (animation == null) return;
+            animation.getPoseAt(0).applyImage(this);
+            if (getImage() == null) return;
+            var size = getImage().getSize();
+            int width = (int) Math.round(size.width * currentScale);
+            int height = (int) Math.round(size.height * currentScale);
+            setAnchorXY(center.x + renderCX(width) - width / 2, center.y + renderCY() - height / 2);
+        } catch (com.group_finity.mascot.exception.VariableException e) {
+            log.log(Level.FINE, "Could not preview the capsule arrival pose", e);
+        }
     }
 
     /** Compute the screen-pixel cx for the current image and facing direction.
@@ -3580,6 +3614,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             settings.put("battlePoints", build.points().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         }
         settings.put("status",battleStatus.export(System.nanoTime()));
+        if (capsule != null) settings.put(com.group_finity.mascot.config.SavedMascotData.CAPSULE_CONTENTS, capsule.save());
+        if (releasedFromCapsule) settings.put(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, "true");
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
         var props=Main.getInstance().getProperties();

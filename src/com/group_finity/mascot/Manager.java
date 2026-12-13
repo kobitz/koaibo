@@ -554,7 +554,7 @@ public class Manager {
 		}
 
 		if (isExitOnLastRemoved()) {
-			if (this.getMascots().size() == 0) {
+			if (this.getMascots().isEmpty() && !Main.getInstance().hasStoredCaptures()) {
 				Main.getInstance().exit();
 			}
 		}

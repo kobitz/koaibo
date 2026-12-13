@@ -15,7 +15,7 @@ import com.group_finity.mascot.script.VariableMap;
 
 /**
  * Embedded action for ball-shaped mascots: falls, bounces, rolls and spins its one sprite. Never ends by itself.
- * Parameters: Sprite (file in the image set), InitialVX, InitialVY, Gravity, Bounce (restitution 0-1), RollDrag.
+ * IdleRollSpeed and IdleRollDelay optionally start a short roll after the ball comes to rest.
  */
 public class RollingBall extends ActionBase {
     private static final int ANGLE_STEPS = 72;
@@ -45,6 +45,10 @@ public class RollingBall extends ActionBase {
         ball.gravity = eval("Gravity", Number.class, 2).doubleValue();
         ball.restitution = eval("Bounce", Number.class, 0.6).doubleValue();
         ball.rollDrag = eval("RollDrag", Number.class, 0.02).doubleValue();
+        ball.idleRollSpeed = Math.max(0, eval("IdleRollSpeed", Number.class, 0).doubleValue()) * scale;
+        ball.idleRollDelay = Math.max(1, eval("IdleRollDelay", Number.class, 60).intValue());
+        ball.armCapture(mascot.getCapsule() != null && mascot.getUserData("MouseThrow") == Boolean.TRUE);
+        if (mascot.getCapsule() != null) mascot.getCapsule().interruptTransfer();
         mascot.recordStat(com.group_finity.mascot.assistant.MascotStats.FELL, 1);
     }
 
@@ -55,11 +59,11 @@ public class RollingBall extends ActionBase {
     protected void tick() throws LostGroundException, VariableException {
         var env = getEnvironment();
         var work = env.getWorkArea();
-        var windows = env.getAllIE();
-        boxes.clear();
-        for (int i = 0; i < windows.size(); i++) {
-            var a = windows.get(i);
-            boxes.add(new int[] {a.getLeft(), a.getTop(), a.getRight(), a.getBottom()});
+        var capsule = getMascot().getCapsule();
+        if (capsule != null && capsule.tick()) {
+            ball.endCaptureFlight();
+            draw();
+            return;
         }
         int left = work.getLeftBorder().getX(), right = work.getRightBorder().getX(), top = work.getTopBorder().getY();
         if (env.isMultiscreen()) {
@@ -71,29 +75,20 @@ public class RollingBall extends ActionBase {
                 top = Math.min(top, screen.getTop());
             }
         }
-        ball.step((x, lo, hi) -> landing(env, x, lo, hi), left, right, top, boxes);
+        ball.step(env::landingY, left, right, top, env.getWindowContactAreas());
+        if (capsule != null && ball.captureThisStep) {
+            double hit = capsule.catchAlong(ball.flightX, ball.flightY, ball.flightDX, ball.flightDY,
+                ball.radius, ball.firstImpact);
+            if (Double.isFinite(hit)) {
+                ball.x = ball.flightX + ball.flightDX * hit;
+                ball.y = ball.flightY + ball.flightDY * hit + ball.radius;
+                ball.vx = ball.vy = 0;
+                ball.endCaptureFlight();
+            }
+        }
         getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
-        draw();
         getAnimation().next(getMascot(), getTime());
         draw();
-    }
-
-    private final java.util.List<int[]> boxes = new java.util.ArrayList<>();
-    private final Point probe = new Point();
-
-    /** Floors the engine reports, plus the top of every window on this screen: the engine only lists the window
-     *  nearest the anchor, which a fast, bouncing ball can be far from. */
-    private int landing(com.group_finity.mascot.environment.MascotEnvironment env, int x, int lo, int hi) {
-        int best = env.landingY(x, lo, hi);
-        var windows = env.getAllIE();
-        for (int i = 0; i < windows.size(); i++) {
-            var area = windows.get(i);
-            int top = area.getTop();
-            if (top < lo || top > hi || top >= best) continue;
-            probe.setLocation(x, top);
-            if (area.getTopBorder().isOn(probe)) best = top;
-        }
-        return best;
     }
 
     private void draw() {
