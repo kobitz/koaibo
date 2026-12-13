@@ -26,6 +26,15 @@ public final class StatusBadge {
     private static final int NO_ACTIVATE = 0x08000000;
     private static final int MAX_WINDOWS = 40;
     private static int activeWindows;
+    private static final long FADE_START = 20_000_000_000L;
+    private static final long FADE_END = 30_000_000_000L;
+    public static final String SHOW_SETTING = "ShowBattleOverlays";
+
+    public static float opacity(long idleNanos) {
+        if (idleNanos <= FADE_START) return 1f;
+        if (idleNanos >= FADE_END) return 0f;
+        return (float) (FADE_END - idleNanos) / (FADE_END - FADE_START);
+    }
 
     public static final int SQUARE = 22, PILL_H = 14, WIDTH = 84, GAP = 2, BAR_H = 8, TAIL_H = 6, TAIL_W = 5, Y_GAP = 4;
     private static final String[] STAT_LABELS = { "Atk", "Def", "SpA", "SpD", "Spe", "Acc" };
@@ -87,15 +96,7 @@ public final class StatusBadge {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         if (model.hp() >= 0) {
-            int inner = WIDTH - 2;
-            g.setColor(new Color(0x202020));
-            g.fill(new RoundRectangle2D.Float(0, 0, WIDTH, BAR_H, 6, 6));
-            g.setColor(model.hp() > 50 ? new Color(0x4CAF50) : model.hp() > 20 ? new Color(0xF0C020) : new Color(0xD03030));
-            int fill = model.hp() == 0 ? 0 : Math.max(2, Math.round(inner * model.hp() / 100f));
-            if (fill > 0) g.fill(new RoundRectangle2D.Float(1, 1, fill, BAR_H - 2, 4, 4));
-            g.setColor(Color.WHITE);
-            g.setStroke(new BasicStroke(1f));
-            g.draw(new RoundRectangle2D.Float(0.5f, 0.5f, WIDTH - 1, BAR_H - 1, 6, 6));
+            paintHealthBar(g, WIDTH, BAR_H, model.hp(), null);
             g.translate(0, model.barHeight());
         }
         int x = 0;
@@ -125,6 +126,27 @@ public final class StatusBadge {
             pill(g, 0, y, Math.max(fm.stringWidth(p.text()) + 10, 44), p.text(),
                 p.boost() ? new Color(0x2E9A4B) : new Color(0xC43D3D), Color.WHITE);
             y += PILL_H + GAP;
+        }
+    }
+
+    /** Draws a health bar at the current graphics origin, with optional HP text. */
+    public static void paintHealthBar(Graphics2D g, int width, int height, int percent, String label) {
+        g.setColor(new Color(0x202020));
+        g.fill(new RoundRectangle2D.Float(0, 0, width, height, 6, 6));
+        // Keep the desktop colors, and use darker fills behind the menu's white HP text.
+        int fillColor;
+        if (label == null) fillColor = percent > 50 ? 0x4CAF50 : percent > 20 ? 0xF0C020 : 0xD03030;
+        else fillColor = percent > 50 ? 0x2E7534 : percent > 20 ? 0x836309 : 0xA42929;
+        g.setColor(new Color(fillColor));
+        int fill = percent == 0 ? 0 : Math.max(2, Math.round((width - 2) * percent / 100f));
+        if (fill > 0) g.fill(new RoundRectangle2D.Float(1, 1, fill, height - 2, 4, 4));
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(new RoundRectangle2D.Float(.5f, .5f, width - 1, height - 1, 6, 6));
+        if (label != null) {
+            FontMetrics metrics = g.getFontMetrics();
+            g.drawString(label, (width - metrics.stringWidth(label)) / 2,
+                (height + metrics.getAscent() - metrics.getDescent()) / 2);
         }
     }
 
@@ -188,13 +210,14 @@ public final class StatusBadge {
 
     // ── Window ───────────────────────────────────────────────────────────────────────────────────
 
-    private record Sample(Model model, Rectangle mascotBounds) { }
+    private record Sample(Model model, Rectangle mascotBounds, long changedAt) { }
     private final AtomicReference<Sample> newest = new AtomicReference<>();
     private volatile boolean opening;
     private JWindow window;
     private Timer timer;
     private boolean ownsSlot;
     private Model painted;
+    private float paintedOpacity = 1f;
     /** Opening order and where this badge was last placed, so badges of nearby mascots stack instead of overlapping. */
     private static final List<StatusBadge> LIVE = new ArrayList<>();
     private static long nextOrder;
@@ -280,8 +303,8 @@ public final class StatusBadge {
     }
 
     /** Latest state and the mascot's bounds. Called from the mascot tick; the window is made and moved on the EDT. */
-    public void offer(Model model, Rectangle mascotBounds) {
-        newest.set(new Sample(model, new Rectangle(mascotBounds)));
+    public void offer(Model model, Rectangle mascotBounds, long changedAt) {
+        newest.set(new Sample(model, new Rectangle(mascotBounds), changedAt));
         if (!opening) {
             opening = true;
             EventQueue.invokeLater(this::open);
@@ -321,7 +344,7 @@ public final class StatusBadge {
                     try {
                         g.setComposite(AlphaComposite.Clear);
                         g.fillRect(0, 0, getWidth(), getHeight());
-                        g.setComposite(AlphaComposite.SrcOver);
+                        g.setComposite(AlphaComposite.SrcOver.derive(paintedOpacity));
                         if (painted != null) StatusBadge.paintWithTail(g, painted, above, tailX);
                     } finally { g.dispose(); }
                 }
@@ -336,6 +359,7 @@ public final class StatusBadge {
             window.addNotify();
             if (!setClickThrough(window)) { closeOnEdt(); return; }
             painted = sample.model();
+            paintedOpacity = opacity(System.nanoTime() - sample.changedAt());
             window.setVisible(true);
             if (!setClickThrough(window)) { closeOnEdt(); return; }
             timer = new Timer(33, e -> refresh());
@@ -352,12 +376,18 @@ public final class StatusBadge {
     private void refresh() {
         Sample sample = newest.get();
         if (sample == null) { closeOnEdt(); return; }
+        float alpha = opacity(System.nanoTime() - sample.changedAt());
+        if (alpha == 0f) {
+            if (newest.compareAndSet(sample, null)) closeOnEdt();
+            return;
+        }
         Dimension d = sample.model().size();
         Rectangle b = sample.mascotBounds();
         boolean wasAbove = above;
         int wasTail = tailX;
         placed = stacked(b, d);
-        boolean look = !sample.model().equals(painted) || wasAbove != above || wasTail != tailX;
+        boolean look = !sample.model().equals(painted) || wasAbove != above || wasTail != tailX || alpha != paintedOpacity;
+        paintedOpacity = alpha;
         painted = sample.model();
         if (window.getWidth() != placed.width || window.getHeight() != placed.height) window.setBounds(placed);
         else if (window.getX() != placed.x || window.getY() != placed.y) window.setLocation(placed.x, placed.y);

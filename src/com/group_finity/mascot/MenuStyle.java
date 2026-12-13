@@ -165,12 +165,13 @@ public final class MenuStyle
 
     /** A real menu item handles mouse press/release and selection more reliably than a nested JPanel. */
     static JMenuItem mascotHeaderAction( final String imageSet, final String name,
-                                         final String detail, final int iconSize,
-                                         final String actionLabel, final Runnable onClick )
+                                         final String actionLabel, final int iconSize,
+                                         final MascotHealth.Snapshot health, final com.group_finity.mascot.effect.StatusBadge.Model status,
+                                         final Runnable onClick )
     {
-        final MascotIdentityItem item = new MascotIdentityItem( name, detail, iconSize );
+        final MascotIdentityItem item = new MascotIdentityItem( name, actionLabel, iconSize, health, status );
         item.setToolTipText( actionLabel );
-        item.getAccessibleContext().setAccessibleDescription( actionLabel );
+        item.getAccessibleContext().setAccessibleDescription( actionLabel + ", " + item.healthLabel + " HP" );
         item.addActionListener( e -> onClick.run() );
 
         final Icon cached = MASCOT_THUMBNAILS.get( imageSet );
@@ -202,16 +203,25 @@ public final class MenuStyle
 
     private static final class MascotIdentityItem extends JMenuItem
     {
-        private final String detail;
+        private final String actionLabel;
+        private final String healthLabel;
+        private final int healthPercent;
+        private final com.group_finity.mascot.effect.StatusBadge.Model status;
+        private final boolean showStatus;
         private final int iconSize;
         private final Font titleFont;
         private final Font detailFont;
         private Icon thumbnail;
 
-        MascotIdentityItem( final String name, final String detail, final int iconSize )
+        MascotIdentityItem( final String name, final String actionLabel, final int iconSize,
+                            final MascotHealth.Snapshot health, final com.group_finity.mascot.effect.StatusBadge.Model status )
         {
             super( name );
-            this.detail = detail;
+            this.actionLabel = actionLabel;
+            this.healthLabel = health.remaining() + " / " + health.maximum();
+            this.healthPercent = Mascot.healthPercent(health);
+            this.status = status;
+            this.showStatus = status.hasMajor() || !status.tags().isEmpty() || !status.pills().isEmpty();
             this.iconSize = iconSize;
             titleFont = getFont().deriveFont( Font.BOLD, 14f );
             detailFont = getFont().deriveFont( Font.PLAIN, 11f );
@@ -241,9 +251,11 @@ public final class MenuStyle
         {
             final FontMetrics titleMetrics = getFontMetrics( titleFont );
             final FontMetrics detailMetrics = getFontMetrics( detailFont );
-            return new Dimension( Math.max( 170, iconSize + 32 + Math.max(
-                    titleMetrics.stringWidth( getText() ), detailMetrics.stringWidth( detail ) ) ),
-                    Math.max( 54, iconSize + 16 ) );
+            int textWidth = Math.max(112, Math.max(titleMetrics.stringWidth(getText()),
+                Math.max(detailMetrics.stringWidth(actionLabel), detailMetrics.stringWidth(healthLabel) + 12)));
+            Dimension badgeSize = status.size();
+            return new Dimension(iconSize + 31 + textWidth + (showStatus ? badgeSize.width + 10 : 0),
+                Math.max(Math.max(72, iconSize + 16), showStatus ? badgeSize.height + 16 : 0));
         }
 
         @Override protected void paintComponent( final Graphics graphics )
@@ -260,13 +272,21 @@ public final class MenuStyle
                 if( thumbnail != null ) thumbnail.paintIcon( this, g, 9,
                         ( getHeight() - iconSize ) / 2 );
                 final int textX = iconSize + 19;
-                final int titleY = getHeight() / 2 - 2;
+                final int titleY = 21;
                 g.setFont( titleFont );
                 g.setColor( highlighted ? SettingsLook.ACCENT : SettingsLook.TEXT );
                 g.drawString( getText(), textX, titleY );
                 g.setFont( detailFont );
                 g.setColor( highlighted ? SettingsLook.TEXT : SettingsLook.MUTED );
-                g.drawString( detail, textX, titleY + 15 );
+                g.drawString( actionLabel, textX, titleY + 36 );
+                int width = getWidth() - textX - 10;
+                if (showStatus) width -= status.size().width + 10;
+                g.translate(textX, titleY + 5);
+                com.group_finity.mascot.effect.StatusBadge.paintHealthBar(g, width, 17, healthPercent, healthLabel);
+                if (showStatus) {
+                    g.translate(width + 10, 8 - (titleY + 5));
+                    com.group_finity.mascot.effect.StatusBadge.paint(g, status);
+                }
             }
             finally { g.dispose(); }
         }

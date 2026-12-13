@@ -306,11 +306,23 @@ final class BattleBuildWindow extends JFrame {
         buttons.add(close);
         buttons.add(apply);
 
+        JButton call = new JButton("Call Another");
+        call.addActionListener(e -> Main.getInstance().createMascot(mascot.getImageSet()));
+        JButton respawn = new JButton("Respawn");
+        respawn.setToolTipText("Reload this set and respawn its instances using their applied builds");
+        respawn.addActionListener(e -> Main.getInstance().respawn(mascot.getImageSet()));
+        JPanel mascotActions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        mascotActions.add(call);
+        mascotActions.add(respawn);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(mascotActions, BorderLayout.WEST);
+        footer.add(buttons, BorderLayout.EAST);
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         content.add(summary, BorderLayout.NORTH);
         content.add(loadout, BorderLayout.CENTER);
-        content.add(buttons, BorderLayout.SOUTH);
+        content.add(footer, BorderLayout.SOUTH);
         setContentPane(content);
         getRootPane().setDefaultButton(apply);
         updateReadout();

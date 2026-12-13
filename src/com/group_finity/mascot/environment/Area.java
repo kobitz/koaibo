@@ -35,6 +35,15 @@ public class Area {
 
 	private final FloorCeiling bottomBorder = new FloorCeiling(this, true);
 
+	/** Whether a point on this area's border is available for contact. */
+	protected boolean edgeVisible(int x, int y) {
+		return true;
+	}
+
+	protected java.awt.Point lostContact(boolean vertical, int fixed, int from, int to) {
+		return null;
+	}
+
 	public boolean isVisible() {
 		return this.visible;
 	}

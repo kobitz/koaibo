@@ -47,6 +47,30 @@ public class WhisperProcess
         }
     }
 
+    /** A model can outlive the last microphone or loopback client. Never wait
+     * for startup or an in-flight transcription on the mascot or UI thread. */
+    static void releaseIfIdle()
+    {
+        final WhisperProcess server;
+        synchronized( INSTANCE_LOCK ) { server = instance; }
+        if( server == null ) return;
+        final Thread cleanup = new Thread( () ->
+        {
+            server.lock.lock();
+            try
+            {
+                synchronized( server )
+                {
+                    if( !AssistantShared.hasActiveMascots() && server.proc != null )
+                        server.restartServer();
+                }
+            }
+            finally { server.lock.unlock(); }
+        }, "whisper-idle" );
+        cleanup.setDaemon( true );
+        cleanup.start();
+    }
+
     // ── State ─────────────────────────────────────────────────────────────────
     private Process         proc          = null;
     private BufferedWriter  stdin         = null;
@@ -79,6 +103,8 @@ public class WhisperProcess
      */
     public synchronized boolean ensureStarted()
     {
+        // An audio job may already be queued when the last assistant switches off.
+        if( !AssistantShared.hasActiveMascots() ) return false;
         if( ready && proc != null && proc.isAlive() ) return true;
 
         // Find whisper_server.py relative to the jar
@@ -180,17 +206,10 @@ public class WhisperProcess
      */
     public String transcribe( final File wav, final File sysRef )
     {
-        if( !ensureStarted() ) return null;
-
         lock.lock();
         try
         {
-            // Check process is still alive
-            if( proc == null || !proc.isAlive() )
-            {
-                ready = false;
-                if( !ensureStarted() ) return null;
-            }
+            if( !ensureStarted() ) return null;
 
             final long startNs = System.nanoTime();
             if( sysRef != null )

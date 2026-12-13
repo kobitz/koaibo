@@ -28,7 +28,9 @@ struct Surface
     IDCompositionTarget* target = nullptr;
     IDCompositionVisual* visual = nullptr;
     // Dirty-region presents: what the previous frame covered, and the settings it was drawn with.
-    std::vector<RECT> prev;
+    std::vector<RECT> prev, current;
+    ID2D1SolidColorBrush* brush = nullptr;
+    ID2D1RadialGradientBrush* glow = nullptr;
     bool havePrev = false;
     int lastVisual = -1, lastColor = 0, lastTint = 0, lastWash = 0;
 };
@@ -74,7 +76,7 @@ static bool createDevices()
 static void releaseSurface(Surface& s)
 {
     if (s.ctx) s.ctx->SetTarget(nullptr);
-    drop(s.back); drop(s.ctx); drop(s.visual); drop(s.target); drop(s.chain);
+    drop(s.glow); drop(s.brush); drop(s.back); drop(s.ctx); drop(s.visual); drop(s.target); drop(s.chain);
     if (s.hwnd) DestroyWindow(s.hwnd);
 }
 
@@ -125,6 +127,7 @@ static HWND openSurface(int x, int y, int w, int h)
     desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
     bool ok = SUCCEEDED(factory->CreateSwapChainForComposition(d3d, &desc, nullptr, &s.chain))
         && SUCCEEDED(d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &s.ctx))
+        && SUCCEEDED(s.ctx->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &s.brush))
         && makeTarget(s)
         && SUCCEEDED(dcomp->CreateTargetForHwnd(s.hwnd, TRUE, &s.target))
         && SUCCEEDED(dcomp->CreateVisual(&s.visual))
@@ -149,9 +152,17 @@ static bool moveSurface(Surface& s, int x, int y, int w, int h)
 }
 
 // The area a primitive can touch, in back-buffer pixels (logical units times scale, a little extra for antialiasing).
-static void cover(std::vector<RECT>& out, const Surface& s, float scale, float l, float t, float r, float b)
+static void cover(std::vector<RECT>& out, const Surface& s, float scale, float l, float t, float r, float b, bool particle = false)
 {
-    RECT box = { (LONG)floorf(l * scale) - 2, (LONG)floorf(t * scale) - 2, (LONG)ceilf(r * scale) + 2, (LONG)ceilf(b * scale) + 2 };
+    // Particle bounds already include their stroke and antialiasing. Round out
+    // to shared scanlines before clipping to reduce DXGI region complexity.
+    LONG pad = particle ? 0 : 2;
+    RECT box = { (LONG)floorf(l * scale) - pad, (LONG)floorf(t * scale) - pad, (LONG)ceilf(r * scale) + pad, (LONG)ceilf(b * scale) + pad };
+    if (particle)
+    {
+        box.top &= ~7L;
+        box.bottom = (box.bottom + 7L) & ~7L;
+    }
     box.left = std::max<LONG>(0, box.left); box.top = std::max<LONG>(0, box.top);
     box.right = std::min<LONG>(s.w, box.right); box.bottom = std::min<LONG>(s.h, box.bottom);
     if (box.right > box.left && box.bottom > box.top) out.push_back(box);
@@ -166,17 +177,28 @@ static bool present(Surface& s, std::vector<RECT>& cur, bool full)
     HRESULT hr;
     if (partial)
     {
-        std::vector<RECT> all(s.prev);
-        all.insert(all.end(), cur.begin(), cur.end());
-        if (all.empty()) { s.prev.clear(); return true; }   // nothing was or is drawn: the window is already clear
+        // The two vectors alternate roles. Append the old damage in spare capacity,
+        // then retain only this frame's bounds for the next presentation.
+        size_t count = cur.size();
+        cur.insert(cur.end(), s.prev.begin(), s.prev.end());
+        if (cur.empty()) return true;
         DXGI_PRESENT_PARAMETERS params = {};
-        params.DirtyRectsCount = (UINT)all.size();
-        params.pDirtyRects = all.data();
+        params.DirtyRectsCount = (UINT)cur.size();
+        params.pDirtyRects = cur.data();
+        RECT glowBounds;
+        if (s.lastVisual == 4 && cur.size() == 2)
+        {
+            // The concentric glows overlap. Submit one enclosing rectangle.
+            UnionRect(&glowBounds, &cur[0], &cur[1]);
+            params.DirtyRectsCount = 1;
+            params.pDirtyRects = &glowBounds;
+        }
         hr = s.chain->Present1(0, 0, &params);
+        cur.resize(count);
     }
     else hr = s.chain->Present(0, 0);
     if (FAILED(hr)) return false;
-    s.prev = cur;
+    s.prev.swap(cur);
     s.havePrev = true;
     return true;
 }
@@ -199,14 +221,34 @@ static bool drawSurface(Surface& s, const Command& c)
     int r = (c.color >> 16) & 255, g = (c.color >> 8) & 255, b = c.color & 255;
     double t = c.seconds;
     ID2D1DeviceContext* ctx = s.ctx;
-    ID2D1SolidColorBrush* brush = nullptr;
-    if (FAILED(ctx->CreateSolidColorBrush(rgba(r, g, b, 255), &brush))) return false;
+    ID2D1SolidColorBrush* brush = s.brush;
     float scale = dpi / 96.f;
-    std::vector<RECT> cur;
-    bool full = c.visual == 4 || c.visual < 1 || c.visual > 4 || c.visual != s.lastVisual || c.color != s.lastColor
+    auto& cur = s.current;
+    cur.clear();
+    bool full = c.visual < 1 || c.visual > 4 || c.visual != s.lastVisual || c.color != s.lastColor
         || c.tint != s.lastTint || c.wash != s.lastWash;
+    if (c.color != s.lastColor || c.visual != 4) drop(s.glow);
     s.lastVisual = c.visual; s.lastColor = c.color; s.lastTint = c.tint; s.lastWash = c.wash;
     ctx->BeginDraw();
+    float radius = 0;
+    D2D1_POINT_2F centre = {};
+    bool clipped = false;
+    if (c.visual == 4)
+    {
+        radius = (float)(std::min(width, height) * 0.55 * (0.85 + 0.15 * sin(t)));
+        centre = D2D1::Point2F(width * 0.88f, height * 0.08f);
+        cover(cur, s, scale, centre.x - radius, centre.y - radius, centre.x + radius, centre.y + radius);
+        // A shrinking pulse must erase the old rim. Match the clear and wash
+        // to the exact pixel bounds sent to DXGI, including the antialias margin.
+        if (dirtyRects && !full && s.havePrev && s.prev.size() == 1 && cur.size() == 1)
+        {
+            RECT area;
+            UnionRect(&area, &cur[0], &s.prev[0]);
+            ctx->PushAxisAlignedClip(D2D1::RectF(area.left / scale, area.top / scale,
+                area.right / scale, area.bottom / scale), D2D1_ANTIALIAS_MODE_ALIASED);
+            clipped = true;
+        }
+    }
     ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
     ctx->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     if (c.visual == 1)
@@ -218,7 +260,7 @@ static bool drawSurface(Surface& s, const Command& c)
             int x = (int)(fmod(unit(i, 2) * (width + 200) + t * 120, width + 200) - 100);
             int y = (int)fmod(unit(i, 3) * height + t * speed, height);
             ctx->DrawLine(D2D1::Point2F(x + .5f, y + .5f), D2D1::Point2F(x - 4.5f, y + 18.5f), brush, 1.5f, square);
-            cover(cur, s, scale, x - 6.5f, y - 1.5f, x + 2.5f, y + 20.5f);
+            cover(cur, s, scale, x - 6.5f, y - 1.5f, x + 2.5f, y + 20.5f, true);
         }
     }
     else if (c.visual == 2)
@@ -231,7 +273,7 @@ static bool drawSurface(Surface& s, const Command& c)
             int y = (int)fmod(unit(i, 3) * height + t * speed, height);
             float radius = (3 + (int)(4 * unit(i, 4))) / 2.f;
             ctx->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x + radius, y + radius), radius, radius), brush);
-            cover(cur, s, scale, x - 1.f, y - 1.f, x + 2 * radius + 1.f, y + 2 * radius + 1.f);
+            cover(cur, s, scale, x - 1.f, y - 1.f, x + 2 * radius + 1.f, y + 2 * radius + 1.f, true);
         }
     }
     else if (c.visual == 3)
@@ -243,29 +285,34 @@ static bool drawSurface(Surface& s, const Command& c)
             int x = (int)fmod(unit(i, 2) * width + t * (400 + 300 * unit(i, 1)), width);
             int y = (int)(unit(i, 3) * height + 10 * sin(t * 3 + i));
             ctx->FillRectangle(D2D1::RectF((float)x, (float)y, x + 4.f, y + 2.f), brush);
-            cover(cur, s, scale, (float)x - 1, (float)y - 1, x + 5.f, y + 3.f);
+            cover(cur, s, scale, (float)x - 1, (float)y - 1, x + 5.f, y + 3.f, true);
         }
     }
     else if (c.visual == 4)
     {
-        float radius = (float)(std::min(width, height) * 0.55 * (0.85 + 0.15 * sin(t)));
-        D2D1_GRADIENT_STOP stops[2] = { { 0.f, rgba(r, g, b, 150) }, { 1.f, rgba(r, g, b, 0) } };
-        ID2D1GradientStopCollection* ramp = nullptr;
-        ID2D1RadialGradientBrush* glow = nullptr;
-        D2D1_POINT_2F centre = D2D1::Point2F(width * 0.88f, height * 0.08f);
-        if (SUCCEEDED(ctx->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &ramp))
-            && SUCCEEDED(ctx->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(centre, D2D1::Point2F(0, 0), radius, radius), ramp, &glow)))
-            ctx->FillEllipse(D2D1::Ellipse(centre, radius, radius), glow);
-        drop(glow);
-        drop(ramp);
+        if (!s.glow)
+        {
+            D2D1_GRADIENT_STOP stops[2] = { { 0.f, rgba(r, g, b, 150) }, { 1.f, rgba(r, g, b, 0) } };
+            ID2D1GradientStopCollection* ramp = nullptr;
+            if (SUCCEEDED(ctx->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &ramp)))
+                ctx->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(centre, D2D1::Point2F(0, 0), radius, radius), ramp, &s.glow);
+            drop(ramp);
+        }
+        if (s.glow)
+        {
+            s.glow->SetCenter(centre);
+            s.glow->SetRadiusX(radius);
+            s.glow->SetRadiusY(radius);
+            ctx->FillEllipse(D2D1::Ellipse(centre, radius, radius), s.glow);
+        }
     }
     if (c.wash > 0)
     {
         brush->SetColor(rgba((c.tint >> 16) & 255, (c.tint >> 8) & 255, c.tint & 255, std::min(255, c.wash * 255 / 100)));
         ctx->FillRectangle(D2D1::RectF(0, 0, width + 1.f, height + 1.f), brush);
     }
+    if (clipped) ctx->PopAxisAlignedClip();
     HRESULT hr = ctx->EndDraw();
-    brush->Release();
     if (FAILED(hr) || !present(s, cur, full)) return false;
     if (!IsWindowVisible(s.hwnd)) ShowWindow(s.hwnd, SW_SHOWNOACTIVATE);
     return true;
@@ -292,10 +339,10 @@ static bool uploadSprite(int id, int w, int h, const int* pixels)
 static bool paintSurface(Surface& s, const Command& c)
 {
     ID2D1DeviceContext* ctx = s.ctx;
-    ID2D1SolidColorBrush* brush = nullptr;
-    if (FAILED(ctx->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &brush))) return false;
+    ID2D1SolidColorBrush* brush = s.brush;
     float scale = (float)dpiOf(s.hwnd) / 96.f;
-    std::vector<RECT> cur;
+    auto& cur = s.current;
+    cur.clear();
     bool full = false;
     ctx->BeginDraw();
     ctx->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -336,7 +383,6 @@ static bool paintSurface(Surface& s, const Command& c)
         }
     }
     HRESULT hr = ctx->EndDraw();
-    brush->Release();
     if (FAILED(hr) || !present(s, cur, full)) return false;
     if (!IsWindowVisible(s.hwnd)) ShowWindow(s.hwnd, SW_SHOWNOACTIVATE);
     return true;

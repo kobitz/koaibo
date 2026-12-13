@@ -28,6 +28,7 @@ public final class FieldOverlay
     private static Timer timer;
     private static final Map<String, Surface> surfaces = new HashMap<>();
     private static int tick;
+    private static boolean hadTerrain;
 
     private FieldOverlay() { }
 
@@ -149,6 +150,12 @@ public final class FieldOverlay
         return out;
     }
 
+    // Preserve fractional cadence across timer ticks, but drop missed frames after a stall.
+    static long nextFrame(long previous, long now, long interval)
+    {
+        return previous == 0 || now - previous >= 2 * interval ? now + interval : previous + interval;
+    }
+
     /** Whether a surface is due for a redraw, and if so when the next one is. */
     private static boolean due(Surface s, long now)
     {
@@ -158,7 +165,7 @@ public final class FieldOverlay
         if (s.weather && !s.effect && s.field.visual().equals("sun")) interval *= 3;
         if (s.effect && s.blank) interval = Math.max(interval, BLANK_RECHECK_NANOS);
         // Scheduled from the previous due time, so the 33 ms timer tick does not round every rate down to a multiple of 30 fps.
-        s.nextPaint = Math.max(s.nextPaint + interval, now - interval);
+        s.nextPaint = nextFrame(s.nextPaint, now, interval);
         return true;
     }
 
@@ -169,18 +176,37 @@ public final class FieldOverlay
             long now = System.nanoTime();
             var weather = BattleField.SHARED.weather(now);
             var terrain = BattleField.SHARED.terrain(now);
+            boolean gpu = weather != null && GpuWeather.available() && GpuWeather.update(weather.field(), now);
+            if (!gpu) GpuWeather.clear();
+            // Native weather owns its monitor layout. Retire any previous Swing/terrain
+            // surfaces once, and stop polling when the last field expires. Both field
+            // activation paths enqueue ensureStarted on the EDT after setting a field.
+            if (terrain == null && (weather == null || gpu))
+            {
+                if (hadTerrain) GpuTerrain.clear();
+                hadTerrain = false;
+                if (!surfaces.isEmpty())
+                {
+                    for (Surface s : surfaces.values()) s.window.dispose();
+                    surfaces.clear();
+                }
+                if (weather == null && timer != null)
+                {
+                    timer.stop();
+                    timer = null;
+                }
+                return;
+            }
+            hadTerrain = terrain != null;
             List<GraphicsConfiguration> list = new ArrayList<>();
-            if (weather != null || terrain != null)
-                for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
-                    if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
+            for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+                if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
             // Mascot centres only matter to effects that gather around mascots.
             List<Point> centres = terrain != null && terrain.field().effect() != null
                 && terrain.field().effect().anchor().equals("mascot") ? mascotCentres() : List.of();
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();
-            boolean gpu = weather != null && GpuWeather.available() && GpuWeather.update(weather.field(), now);
-            if (!gpu) GpuWeather.clear();
             boolean gpuFx = terrain != null && terrain.field().effect() != null
                 && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null && GpuTerrain.available();
             List<Rectangle> fxAreas = new ArrayList<>();
@@ -254,7 +280,7 @@ public final class FieldOverlay
                 }
             }
             tick++;
-            List<Pointer> order = surfaces.values().stream().anyMatch(s -> s.weather) ? ZOrder.stacking() : List.of();
+            var order = new ZOrder.OverlayStack();
             for (var entry : surfaces.entrySet())
             {
                 Surface s = entry.getValue();
@@ -270,7 +296,7 @@ public final class FieldOverlay
                 if (s.weather)
                 {
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
-                    boolean covered = ZOrder.keepBehindTop(hwnd, order) || full;
+                    boolean covered = order.keepBehindTop(hwnd) || full;
                     // The sun's glow barely moves, so it is redrawn less often to spare the GPU.
                     if (!covered && due(s, now)) s.window.getContentPane().repaint();
                 }

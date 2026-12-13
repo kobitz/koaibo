@@ -37,6 +37,7 @@ public final class AssistantShared
         }
         if( becameIdle )
         {
+            WhisperProcess.releaseIfIdle();
             // Release the audio device and conversion thread once the last
             // assistant is off; do not hold the activity lock during close().
             synchronized( AUDIO_LOCK )

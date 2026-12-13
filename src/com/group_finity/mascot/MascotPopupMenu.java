@@ -145,7 +145,7 @@ final class MascotPopupMenu
         } );
 
         // "Reduce to One!" menu item
-        final JMenuItem oneMenu = new JMenuItem( languageBundle.getString( "DismissOthers" ) );
+        final JMenuItem oneMenu = new JMenuItem( Main.getInstance().getLanguageString("KeepOneOfThisSet", "Keep One of This Set") );
         oneMenu.addActionListener( new ActionListener( )
         {
             public void actionPerformed( final ActionEvent event )
@@ -155,7 +155,7 @@ final class MascotPopupMenu
         } );
 
         // "Reduce to One!" menu item
-        final JMenuItem onlyOneMenu = new JMenuItem( languageBundle.getString( "DismissAllOthers" ) );
+        final JMenuItem onlyOneMenu = new JMenuItem( Main.getInstance().getLanguageString("KeepOnlyThisMascot", "Keep Only This Mascot") );
         onlyOneMenu.addActionListener( new ActionListener( )
         {
             public void actionPerformed( final ActionEvent event )
@@ -186,6 +186,7 @@ final class MascotPopupMenu
                     //debugWindow.setIcon
                 }
                 m.debugWindow.setAlwaysOnTop( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "AlwaysOnTopDebugWindow", "false" ) ) );
+                m.debugWindow.setTitle( m.getImageSet() + " — Mascot #" + m.getId() );
                 m.debugWindow.setVariables( m.debugVariables() );
                 m.debugWindow.setVisible( true );
             }
@@ -204,7 +205,8 @@ final class MascotPopupMenu
         // "Save Location" checkbox — pins this mascot's current position and behavior
         // so it is restored at the same spot on next launch.
         final JCheckBoxMenuItem saveLocationMenu = new JCheckBoxMenuItem(
-            languageBundle.getString( "SaveLocation" ), m.pinnedLocation );
+            Main.getInstance().getLanguageString("PinMascotLocation", "Pin This Mascot’s Location"), m.pinnedLocation );
+        saveLocationMenu.setToolTipText("Restore this mascot at its pinned position, with the same behavior and facing");
         saveLocationMenu.addItemListener( new ItemListener( )
         {
             public void itemStateChanged( final ItemEvent e )
@@ -243,8 +245,8 @@ final class MascotPopupMenu
         // Add the Behaviors submenu.  Currently slightly buggy, sometimes the menu ghosts.
         // Keep long menus navigable at 720p after enlarging the hit areas.
         // Overflow remains accessible through the existing "More" submenu.
-        JLongMenu submenu = new JLongMenu( languageBundle.getString( "SetBehaviour" ), 20 );
-        JLongMenu allowedSubmenu = new JLongMenu( languageBundle.getString( "PersonalBehaviours" ), 20 );
+        JLongMenu submenu = new JLongMenu( Main.getInstance().getLanguageString("RunBehavior", "Run Behavior"), 20 );
+        JLongMenu allowedSubmenu = new JLongMenu( Main.getInstance().getLanguageString("AllowedBehaviors", "Allowed Behaviors"), 20 );
         // The MenuScroller would look better than the JLongMenu, but the initial positioning is not working correctly.
         //MenuScroller.setScrollerFor(submenu, 30, 125);
         submenu.setAutoscrolls( true );
@@ -496,18 +498,22 @@ final class MascotPopupMenu
             }
         } );
 
-        JLongMenu universalSubmenu = new JLongMenu( languageBundle.getString( "UniversalBehaviours" ), 20 );
-        universalSubmenu.add( breedingMenu );
-        universalSubmenu.add( transientMenu );
-        universalSubmenu.add( transformationMenu );
-        universalSubmenu.add( throwingMenu );
-        universalSubmenu.add( soundsMenu );
-        universalSubmenu.add( multiscreenMenu );
-        universalSubmenu.add( screenLoopMenu );
-        universalSubmenu.add( floorMenu );
-        universalSubmenu.add( collisionMenu );
-        universalSubmenu.add( lightingMenu );
-        universalSubmenu.add( emitLightMenu );
+        JMenu movementMenu = new JMenu("Movement & Interaction");
+        JMenu appearanceMenu = new JMenu("Appearance & Sound");
+        JMenu soundMenu = new JMenu("Sound");
+        soundMenu.add(soundsMenu);
+        movementMenu.add(breedingMenu);
+        movementMenu.add(transientMenu);
+        movementMenu.add(transformationMenu);
+        movementMenu.add(throwingMenu);
+        movementMenu.add(multiscreenMenu);
+        movementMenu.add(screenLoopMenu);
+        movementMenu.add(floorMenu);
+        movementMenu.add(collisionMenu);
+        movementMenu.add(manualOnlyMenu);
+        appearanceMenu.add(lightingMenu);
+        appearanceMenu.add(emitLightMenu);
+        appearanceMenu.add(tooltipMenu);
         String faceSet = m.getTransformOrigin() == null ? m.getImageSet() : m.getTransformOrigin();
         if(com.group_finity.mascot.image.FaceDefinition.forSet(faceSet)!=null) {
             final JMenu trackingMenu=new JMenu("Default eye tracking");
@@ -533,13 +539,13 @@ final class MascotPopupMenu
                 trackingGroup.add(option);
                 trackingMenu.add(option);
             }
-            universalSubmenu.add(trackingMenu);
+            appearanceMenu.add(trackingMenu);
         }
         if(m.hasFaceReactions()) {
             javax.swing.JCheckBoxMenuItem reactionsMenu=new javax.swing.JCheckBoxMenuItem(
                 "Automatic face reactions",m.isFaceReactionsEnabled());
             reactionsMenu.addActionListener(e -> m.selectFaceReactionsEnabled(reactionsMenu.isSelected()));
-            universalSubmenu.add(reactionsMenu);
+            appearanceMenu.add(reactionsMenu);
         }
 
         // Personal Filter submenu — lets users override the global filter for this imageSet
@@ -635,19 +641,14 @@ final class MascotPopupMenu
         toolsMenu.add( restoreMenu );
         toolsMenu.add( debugMenu );
         toolsMenu.addSeparator();
-        toolsMenu.add( tooltipMenu );
         toolsMenu.add( saveLocationMenu );
-        final JCheckBoxMenuItem saveDataMenu=new JCheckBoxMenuItem("Save Data",
+        final JCheckBoxMenuItem saveDataMenu = new JCheckBoxMenuItem(
+            Main.getInstance().getLanguageString("SaveSetInstances", "Save This Set’s Instances"),
             Main.getInstance().isSaveDataEnabled(m.getImageSet()));
-        saveDataMenu.setToolTipText("Save the number of copies and their individual settings for this image set");
+        saveDataMenu.setToolTipText("Restore this set’s copies and their individual builds and settings");
         saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
         toolsMenu.add(saveDataMenu);
-        toolsMenu.add( manualOnlyMenu );
-
-        popup.add( toolsMenu );
-        // Per-image-set sound-effect volume (0-100%) stays in the main menu.
-        // Persisted as Volume.imageset.<name>. Uses MenuSlider so dragging it does not dismiss the
-        // popup. Applied live at playback; written to disk only when the drag settles.
+        // Apply sound volume live, then write it when the slider settles.
         int initVolPct;
         try { initVolPct = Math.max( 0, Math.min( 100, Integer.parseInt(
             props.getProperty( "Volume.imageset." + m.getImageSet( ), "100" ).trim( ) ) ) ); }
@@ -675,16 +676,13 @@ final class MascotPopupMenu
                     Main.getInstance( ).updateConfigFile( );
             }
         } );
-        popup.add( volumeLabel );
-        popup.add( new SliderMenuItem( volumeSlider ) );
-        popup.add( new JSeparator( ) );
-        if( submenu.getMenuComponentCount( ) > 0 )
-            popup.add( submenu );
+        soundMenu.addSeparator();
+        soundMenu.add(volumeLabel);
+        soundMenu.add(new SliderMenuItem(volumeSlider));
+        appearanceMenu.add(personalFilterSubmenu);
+        appearanceMenu.add(soundMenu);
         if (m.getOwnerId() < 0)
         {
-            JMenuItem build = new JMenuItem("Build");
-            build.addActionListener(e -> SwingUtilities.invokeLater(() -> BattleBuildWindow.open(m)));
-            popup.add(build);
 
             JMenu moves = new JMenu("Moves");
             String locked = m.choiceLockedMove();
@@ -710,10 +708,12 @@ final class MascotPopupMenu
             }
             popup.add(moves);
         }
-        popup.add( universalSubmenu );
-        if( allowedSubmenu.getMenuComponentCount( ) > 0 )
-            popup.add( allowedSubmenu );
-        popup.add( personalFilterSubmenu );
+        if (submenu.getMenuComponentCount() > 0) popup.add(submenu);
+        if (allowedSubmenu.getMenuComponentCount() > 0) popup.add(allowedSubmenu);
+        popup.addSeparator();
+        popup.add(movementMenu);
+        popup.add(appearanceMenu);
+        popup.add(toolsMenu);
         popup.add( new JSeparator( ) );
         // Assistant mode toggle — lets the mascot respond to left-clicks via local LLM
         final JCheckBoxMenuItem assistantModeMenu = new JCheckBoxMenuItem( "Assistant Mode", m.assistantMode );
@@ -794,15 +794,13 @@ final class MascotPopupMenu
         dismissOptions.add( closeMenu );
         popup.add( dismissOptions );
 
-        // A real JMenuItem acts as the identity card and Call Another action;
-        // Swing's menu selection manager now owns its hover and click lifecycle.
+        // Use a regular menu action so mouse and keyboard activate the badge consistently.
         final String mascotName = m.getImageSet();
         popup.insert( MenuStyle.mascotHeaderAction( mascotName, mascotName,
-                "MASCOT " + m.id + ( m.isPaused() ? "  |  PAUSED" : "  |  ACTIVE" ), 36,
-                languageBundle.getString( "CallAnother" ), () ->
+                "Open Build", 36, m.battleHealth(), m.menuBattleBadge(), () ->
         {
             popup.setVisible( false );
-            Main.getInstance().createMascot( m.imageSet );
+            SwingUtilities.invokeLater(() -> BattleBuildWindow.open(m));
         } ), 0 );
         MenuStyle.mascotPopup( popup );
 
@@ -836,12 +834,13 @@ final class MascotPopupMenu
                         @Override
                         public void run( )
                         {
+                            if (m.activePopup != popup || openSubmenuContains(e.getX(), e.getY())) return;
                             javax.swing.Timer t = new javax.swing.Timer( 150, new ActionListener( )
                             {
                                 @Override
                                 public void actionPerformed( ActionEvent ae )
                                 {
-                                    if( m.activePopup != null )
+                                    if (m.activePopup == popup)
                                     {
                                         try
                                         {
@@ -893,6 +892,15 @@ final class MascotPopupMenu
                 m.activePopupBounds = new java.awt.Rectangle( popup.getLocationOnScreen( ), popup.getSize( ) );
         }
         catch( final Exception ex ) { m.activePopupBounds = null; }
+    }
+
+    private static boolean openSubmenuContains(int screenX, int screenY) {
+        for (var selected : javax.swing.MenuSelectionManager.defaultManager().getSelectedPath()) {
+            if (!(selected instanceof JPopupMenu menu) || !menu.isShowing()) continue;
+            var bounds = new java.awt.Rectangle(menu.getLocationOnScreen(), menu.getSize());
+            if (bounds.contains(screenX, screenY)) return true;
+        }
+        return false;
     }
 
     /**

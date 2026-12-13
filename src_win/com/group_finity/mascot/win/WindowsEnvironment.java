@@ -7,9 +7,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.WindowSurface;
 import com.group_finity.mascot.environment.Environment;
 import com.group_finity.mascot.win.jna.Dwmapi;
 import com.group_finity.mascot.win.jna.Gdi32;
@@ -63,8 +66,7 @@ public class WindowsEnvironment extends Environment
             }
         };
 
-    private static String[]  windowTitles          = null;
-    private static String[]  windowTitlesBlacklist = null;
+    private static volatile com.group_finity.mascot.config.WindowInteractionRules interactionRules;
 
     private static final Logger log = Logger.getLogger( Environment.class.getName( ) );
 
@@ -82,11 +84,16 @@ public class WindowsEnvironment extends Environment
         final List<Rectangle> rects;
         final List<IEResult>  viability;
         final List<Integer>   exStyles;
-        Snapshot( List<Pointer> h, List<Rectangle> r, List<IEResult> v, List<Integer> e )
-        { handles = h; rects = r; viability = v; exStyles = e; }
-        static final Snapshot EMPTY = new Snapshot(
-            java.util.Collections.<Pointer>emptyList(),   java.util.Collections.<Rectangle>emptyList(),
-            java.util.Collections.<IEResult>emptyList(),  java.util.Collections.<Integer>emptyList() );
+        final List<Rectangle> occluders;
+        final Map<Rectangle, String> videoIds;
+        Snapshot(List<Pointer> h, List<Rectangle> r, List<IEResult> v, List<Integer> e,
+                 List<Rectangle> occluders, Map<Rectangle, String> videoIds)
+        {
+            handles = h; rects = r; viability = v; exStyles = e;
+            this.occluders = occluders;
+            this.videoIds = videoIds;
+        }
+        static final Snapshot EMPTY = new Snapshot(List.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
     }
     private static volatile Snapshot snapshot = Snapshot.EMPTY;
 
@@ -231,44 +238,64 @@ public class WindowsEnvironment extends Environment
         final List<IEResult>  viability = new ArrayList<>( 64 );
         final List<Integer>   exStyles  = new ArrayList<>( 64 );
 
+        final List<Rectangle> occluders = new ArrayList<>(64);
         final long enumStartNs = System.nanoTime();
-        User32.INSTANCE.EnumWindows( new User32.WNDENUMPROC( )
+        final Pointer region = Gdi32.INSTANCE.CreateRectRgn( 0, 0, 0, 0 );
+        try
         {
-            @Override
-            public boolean callback( Pointer ie, Pointer data )
+            User32.INSTANCE.EnumWindows( ( ie, data ) ->
             {
                 if( User32.INSTANCE.IsWindowVisible( ie ) == 0 )
                     return true;
 
-                // getIERectReuse uses static RECT structs — safe here (single thread, non-reentrant)
-                Rectangle r = getIERectReuse( ie );
+                // Only the scanner uses the reusable RECTs and region during enumeration.
+                Rectangle r = getIERectReuse( ie, region );
                 handles.add( ie );
                 rects.add( r );
-                viability.add( computeViabilityReuse( ie, r ) );
-                exStyles.add( User32.INSTANCE.GetWindowLongW( ie, User32.GWL_EXSTYLE ) );
+                int ex = User32.INSTANCE.GetWindowLongW(ie, User32.GWL_EXSTYLE);
+                boolean minimized = User32.INSTANCE.IsIconic(ie) != 0;
+                reuseFlags.setValue(0);
+                long result = Dwmapi.INSTANCE.DwmGetWindowAttribute(ie, Dwmapi.DWMWA_CLOAKED, reuseFlags, 8).longValue();
+                boolean cloaked = result == 0 && reuseFlags.getValue() != 0;
+                boolean unavailable = result != 0x80070057 && (result != 0 || cloaked);
+                viability.add(computeViabilityReuse(ie, r, minimized, unavailable));
+                exStyles.add(ex);
+                occluders.add(!cloaked && !minimized && (ex & (User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT)) == 0 ? r : null);
                 return true;
-            }
-        }, null );
+            }, null );
+        }
+        finally
+        {
+            if( region != null )
+                Gdi32.INSTANCE.DeleteObject( region );
+        }
         lastEnumWindowsNs = System.nanoTime() - enumStartNs;
 
         // Detect which monitors have a fullscreen application this tick.
         // A window is fullscreen if it covers the full monitor bounds (rcMonitor)
         // and is not a shell/desktop window.
         final Set<Rectangle> fsMonitors = new HashSet<>( );
+        final char[] fullscreenClass = new char[ 256 ];
         for( int i = 0; i < handles.size( ); i++ )
         {
             final Pointer hwnd = handles.get( i );
             // Skip synthetic sentinels
             if( com.sun.jna.Pointer.createConstant( -1L ).equals( hwnd ) ) continue;
-            // Skip minimized windows
-            if( User32.INSTANCE.IsIconic( hwnd ) != 0 ) continue;
+            // Fullscreen means "this window covers the whole monitor, taskbar area included" (checked
+            // below) -- whatever kind of window it is: a game, a video player, or a browser in
+            // F11 / video fullscreen (browsers keep their normal window style, which is why the old
+            // WS_POPUP requirement missed them). A normal maximized window stops at the taskbar, so
+            // it never matches. Click-through / tool / no-activate overlays and cloaked windows are excluded.
             final Rectangle wr = rects.get( i );
             if( wr == null || wr.width <= 0 || wr.height <= 0 ) continue;
             if( !couldCoverMonitor( wr ) ) continue;
+            final int ex = exStyles.get( i );
+            if( ( ex & ( User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | 0x08000000 /*WS_EX_NOACTIVATE*/ ) ) != 0 ) continue;
+            if( occluders.get(i) == null
+                && User32.INSTANCE.IsIconic( hwnd ) != 0 ) continue;
             // Skip shell/desktop windows that always cover the monitor
-            final char[] cls = new char[ 256 ];
-            User32.INSTANCE.GetClassNameW( hwnd, cls, 256 );
-            final String className = new String( cls ).trim( ).replaceAll( "\0.*", "" );
+            final int length = User32.INSTANCE.GetClassNameW( hwnd, fullscreenClass, fullscreenClass.length );
+            final String className = new String( fullscreenClass, 0, length ).trim( );
             if( className.equals( "Progman" )       // desktop
              || className.equals( "WorkerW" )        // desktop wallpaper worker
              || className.equals( "Shell_TrayWnd" )  // taskbar
@@ -276,14 +303,7 @@ public class WindowsEnvironment extends Environment
              || className.equals( "DV2ControlHost" ) // start menu
              || className.equals( "Windows.UI.Core.CoreWindow" ) ) // UWP shell chrome
                 continue;
-            // Fullscreen means "this window covers the whole monitor, taskbar area included" (checked
-            // below) -- whatever kind of window it is: a game, a video player, or a browser in
-            // F11 / video fullscreen (browsers keep their normal window style, which is why the old
-            // WS_POPUP requirement missed them). A normal maximized window stops at the taskbar, so
-            // it never matches. Click-through / tool / no-activate overlays (game and recording
-            // overlays) and cloaked (hidden UWP) windows are not fullscreen apps.
-            final int ex = exStyles.get( i );
-            if( ( ex & ( User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | 0x08000000 /*WS_EX_NOACTIVATE*/ ) ) != 0 ) continue;
+            // Cloaked windows can still have monitor-sized bounds.
             reuseFlags.setValue( 0 );
             final NativeLong cloakRes = Dwmapi.INSTANCE.DwmGetWindowAttribute( hwnd, Dwmapi.DWMWA_CLOAKED, reuseFlags, 8 );
             if( cloakRes.longValue( ) == 0 && reuseFlags.getValue( ) != 0 ) continue;
@@ -335,25 +355,48 @@ public class WindowsEnvironment extends Environment
         if( !newFs.equals( fullscreenMonitors ) )
             log.fine( "[Fullscreen] monitors now fullscreen: " + newFs );   // transitions only; FINE to keep the log quiet
         fullscreenMonitors = newFs;
-        // They use a null handle (no real HWND) and are marked IEResult.IE so
-        // findNearestIEFromSnapshot treats them identically to real windows.
-        com.group_finity.mascot.VideoAreaServer vas =
-            com.group_finity.mascot.VideoAreaServer.getInstance();
-        if( vas != null )
+        // Place each video in front of its browser, below real windows that cover the browser.
+        Map<Rectangle, String> videoIds = Map.of();
+        var server = com.group_finity.mascot.VideoAreaServer.getInstance();
+        if (server != null)
         {
-            for( java.awt.Rectangle sr : vas.getSyntheticAreas() )
+            var videos = server.getSyntheticAreasById();
+            if (!videos.isEmpty())
             {
-                if( onFullscreenMonitor( sr, newFs ) ) continue;   // the monitor's own edges serve
-                handles.add( com.sun.jna.Pointer.createConstant( -1L ) ); // synthetic sentinel
-                rects.add( sr );
-                viability.add( IEResult.IE );
-                exStyles.add( 0 );
+                final Map<Rectangle, String> ids = new java.util.IdentityHashMap<>();
+                final char[] classBuffer = new char[128];
+                for (var video : videos.entrySet())
+                {
+                    Rectangle bounds = video.getValue();
+                    if (onFullscreenMonitor(bounds, newFs)) continue;
+                    int owner = -1;
+                    for (int i = 0; i < handles.size(); i++)
+                    {
+                        Rectangle host = occluders.get(i);
+                        if (host == null || !host.contains(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+                            continue;
+                        int length = User32.INSTANCE.GetClassNameW(handles.get(i), classBuffer, classBuffer.length);
+                        String name = new String(classBuffer, 0, length);
+                        if (!name.equals("MozillaWindowClass") && !name.equals("Chrome_WidgetWin_1")) continue;
+                        if (owner < 0) owner = i;
+                        if (host.contains(bounds)) { owner = i; break; }
+                    }
+                    if (owner >= 0)
+                    {
+                        handles.add(owner, VIDEO_HANDLE);
+                        rects.add(owner, bounds);
+                        viability.add(owner, IEResult.IE);
+                        exStyles.add(owner, 0);
+                        occluders.add(owner, null);
+                        ids.put(bounds, video.getKey());
+                    }
+                }
+                videoIds = ids;
             }
         }
 
-        // Publish atomically — one volatile write makes all four lists visible together,
-        // so a reader on the manager thread can never see a torn/mismatched set.
-        snapshot = new Snapshot( handles, rects, viability, exStyles );
+        // Publish atomically so geometry, z-order and visibility stay paired for a tick.
+        snapshot = new Snapshot(handles, rects, viability, exStyles, occluders, videoIds);
     }
 
     /** True when a video-tracker strip sits on a fullscreen monitor: there the screen's own
@@ -378,61 +421,25 @@ public class WindowsEnvironment extends Environment
         final int titleLength = User32.INSTANCE.GetWindowTextW( ie, title, 1024 );
         final String ieTitle = new String( title, 0, titleLength );
 
-        if( ieTitle.isEmpty( ) || ieTitle.equals( "Program Manager" ) )
-            return false;
-
-        boolean blacklistInUse = false;
-        if( windowTitlesBlacklist == null )
-            windowTitlesBlacklist = Main.getInstance( ).getProperties( )
-                .getProperty( "InteractiveWindowsBlacklist", "" ).split( "/" );
-        for( String t : windowTitlesBlacklist )
-        {
-            if( !t.trim( ).isEmpty( ) )
-            {
-                blacklistInUse = true;
-                if( ieTitle.contains( t ) )
-                    return false;
-            }
+        var rules = interactionRules;
+        if (rules == null) {
+            rules = com.group_finity.mascot.config.WindowInteractionRules.read(Main.getInstance().getProperties());
+            interactionRules = rules;
         }
-
-        boolean whitelistInUse = false;
-        if( windowTitles == null )
-            windowTitles = Main.getInstance( ).getProperties( )
-                .getProperty( "InteractiveWindows", "" ).split( "/" );
-        for( String t : windowTitles )
-        {
-            if( !t.trim( ).isEmpty( ) )
-            {
-                whitelistInUse = true;
-                if( ieTitle.contains( t ) )
-                {
-                    ieCache.put( ie, true );
-                    return true;
-                }
-            }
-        }
-
-        if( whitelistInUse || !blacklistInUse )
-            return false;
-
-        ieCache.put( ie, true );
+        if (!rules.accepts(ieTitle)) return false;
+        ieCache.put(ie, true);
         return true;
     }
 
-    /** Reuses static structs — manager thread only. rect already computed by caller. */
-    private static IEResult computeViabilityReuse( final Pointer ie, final Rectangle r )
+    private static IEResult computeViabilityReuse(final Pointer ie, final Rectangle r,
+                                                   boolean minimized, boolean unavailable)
     {
-        reuseFlags.setValue( 0 );
-        NativeLong result = Dwmapi.INSTANCE.DwmGetWindowAttribute(
-            ie, Dwmapi.DWMWA_CLOAKED, reuseFlags, 8 );
-        if( result.longValue( ) != 0x80070057 &&
-            ( result.longValue( ) != 0 || reuseFlags.getValue( ) != 0 ) )
-            return IEResult.NOT_IE;
+        if (unavailable) return IEResult.NOT_IE;
 
         if( User32.INSTANCE.IsZoomed( ie ) != 0 )
             return IEResult.INVALID;
 
-        if( isIE( ie ) && User32.INSTANCE.IsIconic( ie ) == 0 )
+        if( !minimized && isIE( ie ) )
         {
             if( r != null && r.intersects( getScreenRect( ) ) )
                 return IEResult.IE;
@@ -471,11 +478,12 @@ public class WindowsEnvironment extends Environment
 
     // ── Window geometry ───────────────────────────────────────────────────────
 
-    /** Uses static RECT objects — manager thread only. Returns a fresh Rectangle. */
-    private static Rectangle getIERectReuse( final Pointer ie )
+    /** Uses scanner-owned scratch resources. Returns a fresh Rectangle. */
+    private static Rectangle getIERectReuse( final Pointer ie, final Pointer region )
     {
         User32.INSTANCE.GetWindowRect( ie, reuseOut );
-        if( getWindowRgnBox( ie, reuseIn ) == User32.ERROR )
+        if( region == null || User32.INSTANCE.GetWindowRgn( ie, region ) == User32.ERROR
+            || Gdi32.INSTANCE.GetRgnBox( region, reuseIn ) == User32.ERROR )
         {
             reuseIn.left   = 0;
             reuseIn.top    = 0;
@@ -570,25 +578,21 @@ public class WindowsEnvironment extends Environment
 
     // ── Per-instance state ────────────────────────────────────────────────────
 
-    private final Area activeIE  = new Area( );
+    private static final Pointer VIDEO_HANDLE = Pointer.createConstant(-1L);
+    private final Area missingIE = new Area();
+    private Area activeIE = missingIE;
+    private final Map<Object, WindowSurface> surfaces = new HashMap<>();
     /** Rect of the synthetic IE that won the last nearest-IE selection, or null. */
     private java.awt.Rectangle synthActiveRect = null;
     private final Area workArea  = new Area( );
 
     private Pointer activeIEobject = null;
+    private String activeVideoId;
     private boolean activeIELocked = false;
 
     // Reused across ticks — Area objects recycled, not re-allocated.
     private final List<Area> allIEAreas = new ArrayList<>( );
 
-    // IE_SCAN_INTERVAL = 1: every tick. Affordable now that scan cost is shared.
-    private static final int IE_SCAN_INTERVAL = 1;
-
-    private static final java.util.concurrent.atomic.AtomicInteger instanceCounter =
-        new java.util.concurrent.atomic.AtomicInteger( 0 );
-
-    private int ticksSinceIEScan = IE_SCAN_INTERVAL +
-        ( instanceCounter.getAndIncrement( ) % IE_SCAN_INTERVAL );
 
     // ── Mascot collision boxes ────────────────────────────────────────────────
     /** HWND per mascot window, looked up once (weak keys, so disposed windows drop out). */
@@ -633,7 +637,7 @@ public class WindowsEnvironment extends Environment
 
     private static boolean isSyntheticHandle( final Pointer p )
     {
-        return isCollisionHandle( p ) || Pointer.createConstant( -1L ).equals( p );
+        return isCollisionHandle( p ) || VIDEO_HANDLE.equals( p );
     }
 
     /** Fresh (this-tick) rectangle of the collision box a pseudo-handle refers to, or null. */
@@ -645,154 +649,92 @@ public class WindowsEnvironment extends Environment
 
     // ── Per-mascot window selection ───────────────────────────────────────────
 
-    /**
-     * Reads the shared snapshot to find the nearest/floor IE window for this mascot.
-     * No native calls — all data was computed in beginTick().
-     */
-    private Pointer findNearestIEFromSnapshot( final Point anchor )
+    private void updateSurfaces(Point anchor, boolean lookRight, Snapshot snap)
     {
-        final Snapshot        snap      = snapshot;   // one volatile read — consistent set
-        List<Pointer>   handles   = snap.handles;
-        List<Rectangle> rects     = snap.rects;
-        List<IEResult>  viability = snap.viability;
-        List<Integer>   exStyles  = snap.exStyles;
-
-        // A window this mascot is carrying is glued to it: never a surface for the carrier itself
-        // (other mascots still see it and ride along as it moves, like a window the user drags).
-        if( com.group_finity.mascot.assistant.AgentCarry.anyCarried( ) )
-        {
-            List<Pointer> fh = null; List<Rectangle> fr = null; List<IEResult> fv = null; List<Integer> fe = null;
-            for( int i = 0; i < handles.size( ); i++ )
-            {
-                if( com.group_finity.mascot.assistant.AgentCarry.isCarriedBy( Pointer.nativeValue( handles.get( i ) ), ownerId ) )
-                {
-                    if( fh == null )
-                    {
-                        fh = new ArrayList<>( handles.subList( 0, i ) );  fr = new ArrayList<>( rects.subList( 0, i ) );
-                        fv = new ArrayList<>( viability.subList( 0, i ) ); fe = new ArrayList<>( exStyles.subList( 0, i ) );
-                    }
-                    continue;
-                }
-                if( fh != null ) { fh.add( handles.get( i ) ); fr.add( rects.get( i ) ); fv.add( viability.get( i ) ); fe.add( exStyles.get( i ) ); }
-            }
-            if( fh != null ) { handles = fh; rects = fr; viability = fv; exStyles = fe; }
-        }
-
-        // Mascots with Collision enabled act as windows for everyone else. Appended AFTER the
-        // real windows (so they never occlude anything) and read live from the registry,
-        // not from the 40ms scanner, so a mascot standing on a moving block rides it smoothly.
-        if( !com.group_finity.mascot.environment.CollisionRegistry.all( ).isEmpty( ) )
-        {
-            List<Pointer> mh = null; List<Rectangle> mr = null; List<IEResult> mv = null; List<Integer> me = null;
-            for( final java.util.Map.Entry<Integer, Rectangle> en : com.group_finity.mascot.environment.CollisionRegistry.all( ).entrySet( ) )
-            {
-                if( en.getKey( ) == ownerId ) continue;
-                if( mh == null )
-                {
-                    mh = new ArrayList<>( handles );  mr = new ArrayList<>( rects );
-                    mv = new ArrayList<>( viability ); me = new ArrayList<>( exStyles );
-                }
-                mh.add( Pointer.createConstant( com.group_finity.mascot.environment.CollisionRegistry.handleValueFor( en.getKey( ) ) ) );
-                mr.add( en.getValue( ) );
-                mv.add( IEResult.IE );
-                me.add( 0 );
-            }
-            if( mh != null ) { handles = mh; rects = mr; viability = mv; exStyles = me; }
-        }
-
         Rectangle mascotScreen = null;
-        for( Rectangle sr : screenRects.values( ) )
-            if( sr.contains( anchor ) ) { mascotScreen = sr; break; }
-        if( mascotScreen == null ) mascotScreen = getScreenRect( );
+        for (Rectangle screen : screenRects.values())
+            if (screen.contains(anchor)) { mascotScreen = screen; break; }
+        if (mascotScreen == null) mascotScreen = getScreenRect();
 
-        Pointer bestFloor        = null;
-        int     bestFloorTop     = Integer.MIN_VALUE;
-        Pointer bestFallback     = null;
-        double  bestFallbackDist = Double.MAX_VALUE;
-
-        final int n = handles.size( );
-        for( int i = 0; i < n; i++ )
+        List<Rectangle> covers = snap.occluders;
+        boolean carried = com.group_finity.mascot.assistant.AgentCarry.anyCarried();
+        if (carried)
         {
-            if( viability.get( i ) != IEResult.IE ) continue;
-            Rectangle r = rects.get( i );
-            if( !r.intersects( mascotScreen ) ) continue;
+            covers = new ArrayList<>(covers);
+            for (int i = 0; i < covers.size(); i++)
+                if (isCarriedByMe(snap.handles.get(i))) covers.set(i, null);
+        }
+        for (Area area : allIEAreas) area.setVisible(false);
+        allIEAreas.clear();
+        for (int i = 0; i < snap.handles.size(); i++)
+        {
+            Pointer hwnd = snap.handles.get(i);
+            Rectangle bounds = snap.rects.get(i);
+            if (snap.viability.get(i) != IEResult.IE || !bounds.intersects(mascotScreen)
+                || (carried && isCarriedByMe(hwnd))) continue;
+            Object key = VIDEO_HANDLE.equals(hwnd) ? snap.videoIds.get(bounds) : hwnd;
+            WindowSurface area = surfaces.computeIfAbsent(key, unused -> new WindowSurface());
+            area.update(bounds, covers, i);
+            allIEAreas.add(area);
+        }
+        for (var collision : com.group_finity.mascot.environment.CollisionRegistry.all().entrySet())
+        {
+            if (collision.getKey() == ownerId || !collision.getValue().intersects(mascotScreen)) continue;
+            Pointer hwnd = Pointer.createConstant(com.group_finity.mascot.environment.CollisionRegistry.handleValueFor(collision.getKey()));
+            WindowSurface area = surfaces.computeIfAbsent(hwnd, unused -> new WindowSurface());
+            area.update(collision.getValue(), List.of(), 0);
+            allIEAreas.add(area);
+        }
+        surfaces.values().removeIf(area -> !area.isVisible());
 
-            int     sampleX  = Math.max( r.x, Math.min( anchor.x, r.x + r.width - 1 ) );
-            // Synthetic rects bypass occlusion — they represent content drawn ON TOP
-            // of a browser window (e.g. a video player), so they're intentionally
-            // inside another window's bounds.
-            final boolean isSynthetic = isSyntheticHandle( handles.get(i) );
-            boolean occluded = false;
-            if( !isSynthetic )
-            {
-                for( int j = 0; j < i; j++ )
+        Area selected = contactArea(anchor, lookRight);
+        if (selected == null) selected = nearestArea(anchor);
+        activeIE = selected == null ? missingIE : selected;
+        activeIEobject = null;
+        activeVideoId = null;
+        if (selected != null)
+            for (var entry : surfaces.entrySet())
+                if (entry.getValue() == selected)
                 {
-                    if( ( exStyles.get( j ) & User32.WS_EX_LAYERED ) != 0 ) continue;
-                    if( rects.get( j ).contains( sampleX, r.y ) ) { occluded = true; break; }
+                    if (entry.getKey() instanceof Pointer hwnd) activeIEobject = hwnd;
+                    else
+                    {
+                        activeIEobject = VIDEO_HANDLE;
+                        activeVideoId = (String) entry.getKey();
+                    }
+                    break;
                 }
-            }
-            if( occluded ) continue;
-
-            boolean coversX  = anchor.x >= r.x - 4 && anchor.x <= r.x + r.width + 4;
-            boolean belowTop = r.y <= anchor.y;
-            if( coversX && belowTop )
-            {
-                if( r.y > bestFloorTop ) { bestFloorTop = r.y; bestFloor = handles.get( i ); }
-                continue;
-            }
-
-            int dx = Math.max( r.x - anchor.x, Math.max( 0, anchor.x - ( r.x + r.width  ) ) );
-            int dy = Math.max( r.y - anchor.y, Math.max( 0, anchor.y - ( r.y + r.height ) ) );
-            double dist = Math.sqrt( (double)(dx * dx + dy * dy) );
-            if( dist < bestFallbackDist ) { bestFallbackDist = dist; bestFallback = handles.get( i ); }
-        }
-
-        // Rebuild allIEAreas, recycling existing Area objects
-        int areaIdx = 0;
-        for( int i = 0; i < n; i++ )
-        {
-            if( viability.get( i ) != IEResult.IE ) continue;
-            Rectangle r = rects.get( i );
-            if( !r.intersects( mascotScreen ) ) continue;
-
-            int     sampleX  = r.x + r.width / 2;
-            boolean occluded = false;
-            for( int j = 0; j < i && !isCollisionHandle( handles.get( i ) ); j++ )
-            {
-                if( ( exStyles.get( j ) & User32.WS_EX_LAYERED ) != 0 ) continue;
-                if( rects.get( j ).contains( sampleX, r.y ) ) { occluded = true; break; }
-            }
-            if( occluded ) continue;
-
-            Area a;
-            if( areaIdx < allIEAreas.size( ) ) a = allIEAreas.get( areaIdx );
-            else { a = new Area( ); allIEAreas.add( a ); }
-            a.set( r );
-            a.setVisible( true );
-            areaIdx++;
-        }
-        while( allIEAreas.size( ) > areaIdx )
-            allIEAreas.remove( allIEAreas.size( ) - 1 );
-
-        // Append synthetic video areas from browser extension
-        com.group_finity.mascot.VideoAreaServer vas =
-            com.group_finity.mascot.VideoAreaServer.getInstance();
-        if( vas != null )
-        {
-            for( java.awt.Rectangle r : vas.getSyntheticAreas() )
-            {
-                if( onFullscreenMonitor( r, fullscreenMonitors ) ) continue;
-                Area a = new Area();
-                a.set( r );
-                a.setVisible( true );
-                allIEAreas.add( a );
-            }
-        }
-
-        return bestFloor != null ? bestFloor : bestFallback;
     }
 
-    // ── tickForMascot ─────────────────────────────────────────────────────────
+    private Area contactArea(Point anchor, boolean lookRight)
+    {
+        return WindowSurface.findContact(allIEAreas, anchor, lookRight);
+    }
+
+    private final Point floorSample = new Point();
+
+    private Area nearestArea(Point anchor)
+    {
+        Area floor = null, nearest = null;
+        long bestDistance = Long.MAX_VALUE;
+        for (int i = 0; i < allIEAreas.size(); i++)
+        {
+            Area area = allIEAreas.get(i);
+            floorSample.setLocation(Math.max(area.getLeft(), Math.min(anchor.x, area.getRight() - 1)), area.getTop());
+            if (!area.getTopBorder().isOn(floorSample)) continue;
+            if (anchor.x >= area.getLeft() - 4 && anchor.x <= area.getRight() + 4
+                && area.getTop() <= anchor.y)
+            {
+                if (floor == null || area.getTop() > floor.getTop()) floor = area;
+                continue;
+            }
+            int dx = Math.max(area.getLeft() - anchor.x, Math.max(0, anchor.x - area.getRight()));
+            int dy = Math.max(area.getTop() - anchor.y, Math.max(0, anchor.y - area.getBottom()));
+            long distance = (long) dx * dx + (long) dy * dy;
+            if (distance < bestDistance) { bestDistance = distance; nearest = area; }
+        }
+        return floor != null ? floor : nearest;
+    }
 
     /**
      * The attached window's current IE-rect from the background snapshot — NO native call, so it
@@ -804,10 +746,9 @@ public class WindowsEnvironment extends Environment
      * longer in the snapshot (closed/minimized → mascot stops tracking it), matching getIERect's
      * "window gone" semantics. Fresh Rectangle, so callers can't alias the snapshot's copy.
      */
-    private static Rectangle rectFromSnapshot( final Pointer hwnd )
+    private static Rectangle rectFromSnapshot( final Pointer hwnd, final Snapshot snap )
     {
         if( hwnd == null ) return null;
-        final Snapshot        snap = snapshot;
         final List<Pointer>   h    = snap.handles;
         final List<Rectangle> r    = snap.rects;
         for( int i = 0; i < h.size( ); i++ )
@@ -822,95 +763,46 @@ public class WindowsEnvironment extends Environment
     }
 
     @Override
-    public void tickForMascot( final Point mascotAnchor )
+    public void tickForMascot(Point anchor)
     {
-        super.tick( );
+        tickForMascot(anchor, true);
+    }
 
-        // The monitor table and fullscreen state are shared by every mascot.
-        // Always refresh this mascot's selected work-area rectangle from that
-        // shared snapshot, including while a carried window is locked. An IE
-        // lock must affect only window selection, never the taskbar boundary.
-        workArea.set( getWorkAreaRect( mascotAnchor ) );
-
-        if( activeIELocked )
+    @Override
+    public void tickForMascot(Point anchor, boolean lookRight)
+    {
+        super.tick();
+        workArea.set(getWorkAreaRect(anchor));
+        final Snapshot snap = snapshot;
+        if (activeIELocked)
         {
-            if( activeIEobject != null )
+            Rectangle bounds = isCollisionHandle(activeIEobject) ? collisionRect(activeIEobject)
+                : activeIEobject == null || VIDEO_HANDLE.equals(activeIEobject) || isCarriedByMe(activeIEobject)
+                    ? null : rectFromSnapshot(activeIEobject, snap);
+            if (bounds != null)
             {
-                final com.sun.jna.Pointer SEN = com.sun.jna.Pointer.createConstant( -1L );
-                Rectangle r = isCollisionHandle( activeIEobject ) ? collisionRect( activeIEobject )
-                            : SEN.equals( activeIEobject ) || isCarriedByMe( activeIEobject ) ? null : rectFromSnapshot( activeIEobject );
-                if( r != null )
-                {
-                    activeIE.setVisible( r.intersects( getScreen( ).toRectangle( ) ) );
-                    activeIE.set( r );
-                }
+                activeIE.setVisible(bounds.intersects(getScreen().toRectangle()));
+                activeIE.set(bounds);
             }
             return;
         }
-
-        ticksSinceIEScan++;
-        if( ticksSinceIEScan >= IE_SCAN_INTERVAL )
-        {
-            ticksSinceIEScan = 0;
-            // Read from the shared snapshot populated by beginTick() this tick
-            activeIEobject = findNearestIEFromSnapshot( mascotAnchor );
-        }
-
-        if( activeIEobject == null )
-        {
-            activeIE.setVisible( false );
-            activeIE.set( new Rectangle( -1, -1, 0, 0 ) );
-        }
-        else
-        {
-            // Check if this is a synthetic sentinel handle
-            final com.sun.jna.Pointer SENTINEL = com.sun.jna.Pointer.createConstant( -1L );
-            Rectangle r;
-            if( isCollisionHandle( activeIEobject ) )
-            {
-                r = collisionRect( activeIEobject );
-            }
-            else if( SENTINEL.equals( activeIEobject ) )
-            {
-                // Find the synthetic rect that matches the selected sentinel
-                // by finding the nearest one to mascotAnchor (mirrors findNearest logic)
-                r = null;
-                final Snapshot            snap = snapshot;   // one volatile read — h and rr stay paired
-                List<com.sun.jna.Pointer> h    = snap.handles;
-                List<Rectangle>           rr   = snap.rects;
-                double bestDist = Double.MAX_VALUE;
-                for( int i = 0; i < h.size(); i++ ) {
-                    if( !SENTINEL.equals( h.get(i) ) ) continue;
-                    Rectangle sr = rr.get(i);
-                    int dx = Math.max(sr.x - mascotAnchor.x, Math.max(0, mascotAnchor.x - (sr.x+sr.width)));
-                    int dy = Math.max(sr.y - mascotAnchor.y, Math.max(0, mascotAnchor.y - (sr.y+sr.height)));
-                    double dist = Math.sqrt(dx*dx + dy*dy);
-                    if( dist < bestDist ) { bestDist = dist; r = sr; }
-                }
-            }
-            else if( isCarriedByMe( activeIEobject ) )
-            {
-                r = null;   // the window I am carrying is never my own surface
-            }
-            else
-            {
-                r = rectFromSnapshot( activeIEobject );
-            }
-            if( r == null )
-            {
-                activeIE.setVisible( false );
-                activeIE.set( new Rectangle( -1, -1, 0, 0 ) );
-            }
-            else
-            {
-                activeIE.setVisible( r.intersects( getScreen( ).toRectangle( ) ) );
-                activeIE.set( r );
-            }
-        }
-
+        missingIE.setVisible(false);
+        updateSurfaces(anchor, lookRight, snap);
     }
 
-    // ── Carry lock ────────────────────────────────────────────────────────────
+    @Override
+    public Area getActiveIE(Point anchor, boolean lookRight)
+    {
+        if (activeIELocked) return activeIE;
+        Area contact = contactArea(anchor, lookRight);
+        return contact == null ? activeIE : contact;
+    }
+
+    @Override
+    public List<Area> getContactAreas()
+    {
+        return activeIELocked ? List.of(activeIE) : allIEAreas;
+    }
 
     @Override public void lockActiveIE( )   { activeIELocked = true;  }
     @Override public void unlockActiveIE( ) { activeIELocked = false; }
@@ -952,19 +844,9 @@ public class WindowsEnvironment extends Environment
     public String getActiveIETitle( )
     {
         if( activeIEobject == null ) return "";
-        final com.sun.jna.Pointer SENTINEL = com.sun.jna.Pointer.createConstant( -1L );
         if( isCollisionHandle( activeIEobject ) ) return "Mascot";
-        if( SENTINEL.equals( activeIEobject ) )
-        {
-            com.group_finity.mascot.VideoAreaServer vas =
-                com.group_finity.mascot.VideoAreaServer.getInstance();
-            if( vas != null )
-            {
-                String site = vas.getSiteIdForRect( activeIE.toRectangle() );
-                if( !site.isEmpty() ) return site;
-            }
-            return "Video Area";
-        }
+        if( VIDEO_HANDLE.equals( activeIEobject ) )
+            return activeVideoId == null ? "Video Area" : activeVideoId.replaceFirst("_(top|bottom|left|right)$", "");
         final char[] title = new char[ 1024 ];
         final int len = User32.INSTANCE.GetWindowTextW( activeIEobject, title, 1024 );
         return new String( title, 0, len );
@@ -1041,7 +923,6 @@ public class WindowsEnvironment extends Environment
     public void refreshCache( )
     {
         ieCache.clear( );
-        windowTitles          = null;
-        windowTitlesBlacklist = null;
+        interactionRules = null;
     }
 }

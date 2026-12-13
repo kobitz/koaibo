@@ -41,14 +41,21 @@ public class CpuTempMonitor
     private static final long FAST_POLL_MS = 1000;
     private static final long TEMP_RESTART_DELAY_MS = 5000;
 
-    private static CpuTempMonitor instance;
+    private static volatile CpuTempMonitor instance;
+
+    /** Returns the monitor when a sensor consumer has started it. */
+    public static CpuTempMonitor existingInstance()
+    {
+        return instance;
+    }
 
     public static synchronized CpuTempMonitor getInstance( )
     {
         if( instance == null )
         {
-            instance = new CpuTempMonitor( );
-            instance.start( );
+            CpuTempMonitor monitor = new CpuTempMonitor();
+            monitor.start();
+            instance = monitor;
         }
         return instance;
     }

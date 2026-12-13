@@ -105,6 +105,16 @@ public class Move extends BorderedAction
                 getMascot( ).setAnchor( new Point( getMascot( ).getAnchor( ).x, targetY ) );
             }
         }
+        if (getBorder() != null)
+        {
+            Point lost = getBorder().lostContact(walkX0, walkY0, getMascot().getAnchor());
+            if (lost != null)
+            {
+                getMascot().setAnchor(lost);
+                getMascot().setUserData("jumpExitVelocityX", 0);
+                throw new LostGroundException();
+            }
+        }
     }
     
     /** Accumulates on-foot distance (unscaled px) into the "walked" counter, flushed per ~second of walking. */

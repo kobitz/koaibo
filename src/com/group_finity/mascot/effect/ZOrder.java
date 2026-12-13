@@ -90,6 +90,23 @@ public final class ZOrder
         return true;
     }
 
+    /** Shared by the monitors in one update. Enumerate only if adjacency cannot prove placement. */
+    static final class OverlayStack
+    {
+        private java.util.List<Pointer> windows;
+
+        boolean keepBehindTop(Pointer weather)
+        {
+            return ZOrder.keepBehindTop(weather, this::windows);
+        }
+
+        private java.util.List<Pointer> windows()
+        {
+            if (windows == null) windows = stacking();
+            return windows;
+        }
+    }
+
     /** Every top-level window, front to back. */
     public static java.util.List<Pointer> stacking()
     {
@@ -109,11 +126,19 @@ public final class ZOrder
      */
     public static boolean keepBehindTop(Pointer weather, java.util.List<Pointer> order)
     {
+        return keepBehindTop(weather, () -> order);
+    }
+
+    private static boolean keepBehindTop(Pointer weather, java.util.function.Supplier<java.util.List<Pointer>> stackingOrder)
+    {
         RECT area = new RECT();
         if (weather == null || User32.INSTANCE.GetWindowRect(weather, area) == 0) return false;
         int own = (int) ProcessHandle.current().pid();
         Pointer anchor = User32.INSTANCE.GetForegroundWindow();
         if (anchor == null || !normal(anchor, area) || shell(anchor)) anchor = null;
+        if (anchor != null && weather.equals(User32.INSTANCE.GetWindow(anchor, User32.GW_HWNDNEXT)))
+            return covers(anchor, area);
+        var order = stackingOrder.get();
         if (anchor == null)
             for (Pointer hwnd : order)
                 if (candidate(hwnd, area, own)) { anchor = hwnd; break; }
@@ -138,7 +163,11 @@ public final class ZOrder
         if (!placed)
             User32.INSTANCE.SetWindowPos(weather, anchor != null ? anchor : Pointer.createConstant(0), 0, 0, 0, 0,
                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-        if (anchor == null) return false;
+        return anchor != null && covers(anchor, area);
+    }
+
+    private static boolean covers(Pointer anchor, RECT area)
+    {
         RECT r = new RECT();
         return User32.INSTANCE.GetWindowRect(anchor, r) != 0
             && r.left <= area.left + 2 && r.top <= area.top + 2 && r.right >= area.right - 2 && r.bottom >= area.bottom - 2;

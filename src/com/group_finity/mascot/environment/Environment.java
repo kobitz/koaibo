@@ -30,6 +30,23 @@ public abstract class Environment
         return Collections.emptyList( );
     }
         
+    /** Candidates for collision, ordered front to back. */
+    public List<Area> getContactAreas()
+    {
+        Area active = getActiveIE();
+        return active == null ? List.of() : List.of(active);
+    }
+
+    public Area getActiveIE(Point anchor, boolean lookRight)
+    {
+        return getActiveIE();
+    }
+
+    public void tickForMascot(Point anchor, boolean lookRight)
+    {
+        tickForMascot(anchor);
+    }
+
     public abstract String getActiveIETitle( );
 
     /** Returns the title of the OS foreground window, regardless of what the mascot is sitting on. */

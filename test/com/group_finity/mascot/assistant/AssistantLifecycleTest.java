@@ -82,6 +82,7 @@ public final class AssistantLifecycleTest
         check( AssistantShared.activityGeneration() > beforeOff, "AI off wakes services so they can sleep" );
         check( aiCapture.stopped && AssistantShared.audioBuffer == null, "AI off stops audio capture" );
         check( AssistantShared.ensureAudioBuffer() == null, "AI off blocks new capture" );
+        check( !WhisperProcess.getInstance().ensureStarted(), "AI off blocks queued speech work" );
         final boolean[] replied = new boolean[ 1 ];
         new OllamaClient( "http://localhost:1/api/generate", "m" ).generate( "s", "u", new OllamaClient.Callback()
         {
@@ -93,6 +94,7 @@ public final class AssistantLifecycleTest
         check( AssistantShared.hasActiveMascots(), "AI on again: mascot active" );
         AssistantShared.setMascotActive( ai, false );
 
+        check( !WhisperProcess.getInstance().ensureStarted(), "No assistant blocks queued speech work" );
         System.out.println( "AssistantLifecycleTest: " + checks + "/" + checks + " passed" );
     }
 }

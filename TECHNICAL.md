@@ -61,6 +61,8 @@ makes only Frieren sit on `F2`, regardless of what the global file binds `F2` to
 
 A bundled Firefox extension (`shimeji-video-tracker.xpi`) lets mascots treat web videos as physical surfaces. The extension watches for video elements on a page (YouTube, Twitch, and the like) and reports each one's on-screen rectangle to a small HTTP server the app runs locally on `127.0.0.1:41221`. The engine treats those rectangles the same way it treats window edges — so a mascot can sit on, walk along, and climb the borders of a video playing in your browser, and it knows which site the video is on. The extension also reports when a tab enters or exits fullscreen, so mascots yield to fullscreen video.
 
+On Windows, a video keeps four climbable strips, including the floor inside the player. Foreground windows hide only the parts of each strip they cover. The same rule applies to overlapping desktop windows, including exposed wall sections below a smaller foreground window.
+
 Everything stays on localhost; no page data leaves the machine. Load `shimeji-video-tracker.xpi` in Firefox to enable it — without the extension there are simply no web-video surfaces, and nothing else changes.
 
 ## What the mascots can do (the AI layer)

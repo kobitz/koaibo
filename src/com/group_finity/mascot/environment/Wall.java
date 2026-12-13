@@ -57,7 +57,13 @@ public class Wall implements Border {
 	@Override
 	public boolean isOn(final Point location) {
 		return getArea().isVisible() && (getX() == location.x) && (getTop() <= location.y)
-				&& (location.y <= getBottom());
+				&& (location.y <= getBottom()) && getArea().edgeVisible(location.x, location.y);
+	}
+
+	@Override
+	public Point lostContact(int fromX, int fromY, Point to) {
+		int x = getX();
+		return fromX == x && to.x == x ? area.lostContact(true, x, fromY, to.y) : null;
 	}
 
 	public Point move(final Point location) {

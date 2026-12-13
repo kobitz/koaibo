@@ -56,7 +56,7 @@ final class GpuTerrain
             int id = upload(renderer, field.effect().sprite(), image);
             int[] native_ = new int[4 * 8];
             int count = GpuWeather.monitorRects(native_);
-            List<Pointer> order = null;
+            var order = new ZOrder.OverlayStack();
             for (int i = 0; i < areas.size(); i++)
             {
                 Rectangle area = areas.get(i);
@@ -87,13 +87,12 @@ final class GpuTerrain
                     m.nextPaint = 0;
                 }
                 m.rect = rect;
-                if (order == null) order = ZOrder.stacking();
-                boolean covered = ZOrder.keepBehindTop(m.hwnd, order) || ZOrder.foregroundCovers(m.hwnd);
+                boolean covered = order.keepBehindTop(m.hwnd) || ZOrder.foregroundCovers(m.hwnd);
                 long interval = 1_000_000_000L / FieldOverlay.frameRate(field, false, true);
                 if (m.blank) interval = Math.max(interval, BLANK_RECHECK_NANOS);
                 boolean due = opened || now >= m.nextPaint;
                 if (!due || (covered && !opened)) continue;
-                m.nextPaint = Math.max(m.nextPaint + interval, now - interval);
+                m.nextPaint = FieldOverlay.nextFrame(m.nextPaint, now, interval);
                 draw(renderer, m, field, id, image, area, logicalHeight, centres, now);
             }
             for (var it = monitors.entrySet().iterator(); it.hasNext(); )

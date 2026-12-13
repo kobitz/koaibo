@@ -6,6 +6,8 @@
 package com.group_finity.mascot;
 
 import com.group_finity.mascot.environment.ScreenLight;
+import com.group_finity.mascot.config.WindowInteractionRules;
+import com.group_finity.mascot.config.WindowInteractionRules.Mode;
 import java.awt.Desktop;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -101,6 +103,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private int    whisperThreads = 1;
     private int    voicePollMs    = 6000;
     // Pass 1: move existing controls without rebuilding their listeners or save path.
+    private javax.swing.JComboBox<Mode> windowInteractionMode;
     private javax.swing.JComponent mascotSettingsPage;
     private javax.swing.JComponent appearanceSettingsPage;
     private SettingsNavigation settingsNavigation;
@@ -361,8 +364,6 @@ public class SettingsWindow extends javax.swing.JFrame
         radFilterNearest.setText( language.getString( "NearestNeighbour" ) );
         radFilterHqx.setText( language.getString( "Filter" ) );
         radFilterBicubic.setText( language.getString( "BicubicFilter" ) );
-        pnlInteractiveTabs.setTitleAt( 0, language.getString( "Whitelist" ) );
-        pnlInteractiveTabs.setTitleAt( 1, language.getString( "Blacklist" ) );
         btnAddInteractiveWindow.setText( language.getString( "Add" ) );
         btnRemoveInteractiveWindow.setText( language.getString( "Remove" ) );
         lblPrimaryColour1.setText( language.getString( "PrimaryColour1" ) );
@@ -754,6 +755,10 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JTabbedPane chatGroups = new javax.swing.JTabbedPane();
         chatGroups.addTab( "Provider & Models", columnScroll( providerControls ) );
         chatGroups.addTab( "Bubble Appearance", columnScroll( bubbleControls ) );
+        voiceControls.add(settingsSection("Mascot sound effects"), 0);
+        voiceControls.add(option(properties, "Sounds", true,
+            Main.getInstance().getLanguageString("SoundEffects", "Sound effects")), 1);
+        voiceControls.add(javax.swing.Box.createVerticalStrut(12), 2);
         installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );
 
         return true;
@@ -997,7 +1002,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
         final javax.swing.JTabbedPane appearance = new javax.swing.JTabbedPane();
         appearance.addTab( "Mascot Display & Effects", appearanceSettingsPage );
-        appearance.addTab( "Windowed Mode", windowedModeSettings );
+
         appearance.addTab( "Color Themes", createAppearanceThemesPage( Main.getInstance().getProperties() ) );
 
         final javax.swing.JPanel advanced = settingsColumn();
@@ -1090,8 +1095,9 @@ public class SettingsWindow extends javax.swing.JFrame
                 "AI providers, models, and chat bubbles", chat );
         navigation.addPage( "voice", "Voice & Audio",
                 "Whisper model and voice polling", voice );
-        navigation.addPage( "desktop", "Desktop Interaction",
-                "Rules for interacting with other application windows", interactions );
+        navigation.addPage( "desktop", "Desktop",
+                "Monitors, window interaction, and windowed mode",
+                desktopSettings(interactions, windowedModeSettings) );
         navigation.addPage( "advanced", "Advanced",
                 "Performance settings and diagnostics", columnScroll( advanced ) );
         navigation.addPage( "about", language.getString( "About" ),
@@ -1124,6 +1130,53 @@ public class SettingsWindow extends javax.swing.JFrame
         getContentPane().revalidate();
     }
     
+    private java.awt.Component desktopSettings(java.awt.Component interactions, java.awt.Component windowedMode) {
+        var main = Main.getInstance();
+        var properties = main.getProperties();
+        var monitors = settingsColumn();
+        monitors.add(settingsSection("Monitors"));
+        monitors.add(option(properties, "Multiscreen", true,
+            main.getLanguageString("Multiscreen", "Multiple monitors")));
+        monitors.add(option(properties, "ScreenLoop", false,
+            main.getLanguageString("ScreenLoop", "Screen loop")));
+
+        windowInteractionMode = new javax.swing.JComboBox<>(
+            Mode.values());
+        windowInteractionMode.setSelectedItem(WindowInteractionRules.read(properties).mode());
+        var rules = settingsGrid();
+        var ruleLabel = new JLabel("Windows mascots can interact with");
+        ruleLabel.setLabelFor(windowInteractionMode);
+        addRow(rules, ruleLabel, 0);
+        addRow(rules, windowInteractionMode, 4);
+        addRow(rules, wrappingNote("Match any part of a window title. Ignored titles always take precedence."), 4);
+        var windowRules = new JPanel(new java.awt.BorderLayout());
+        windowRules.add(rules, java.awt.BorderLayout.NORTH);
+        windowRules.add(interactions, java.awt.BorderLayout.CENTER);
+        windowInteractionMode.addActionListener(e -> updateWindowLists());
+        updateWindowLists();
+
+        var pages = new javax.swing.JTabbedPane();
+        pages.addTab("Window Interaction", windowRules);
+        pages.addTab("Windowed Mode", windowedMode);
+        var desktop = new JPanel(new java.awt.BorderLayout());
+        desktop.add(monitors, java.awt.BorderLayout.NORTH);
+        desktop.add(pages, java.awt.BorderLayout.CENTER);
+        return desktop;
+    }
+
+    private void updateWindowLists() {
+        var mode = (Mode) windowInteractionMode.getSelectedItem();
+        boolean listed = mode == Mode.LISTED;
+        boolean disabled = mode == Mode.NONE;
+        var previous = pnlInteractiveTabs.getSelectedComponent();
+        pnlInteractiveTabs.removeAll();
+        if (listed) pnlInteractiveTabs.addTab("Allowed Windows", pnlWhitelistTab);
+        if (!disabled) pnlInteractiveTabs.addTab("Ignored Windows", pnlBlacklistTab);
+        if (previous != null && pnlInteractiveTabs.indexOfComponent(previous) >= 0)
+            pnlInteractiveTabs.setSelectedComponent(previous);
+        pnlInteractiveButtons.setVisible(!disabled);
+    }
+
     /** Separate the original General controls into logical pages without replacing them. */
     private void buildGeneralTab( final Properties properties )
     {
@@ -1145,13 +1198,6 @@ public class SettingsWindow extends javax.swing.JFrame
                 "Language changes take effect when you choose Done." ), 6 );
         addRow( general, settingsSection( "Application windows" ), 18 );
         addRow( general, chkAlwaysOnTop, 6 );
-        addRow( general, settingsSection( "Sound and displays" ), 18 );
-        addRow( general, option( properties, "Sounds", true,
-                Main.getInstance().getLanguageString( "SoundEffects", "Sound effects" ) ), 4 );
-        addRow( general, option( properties, "Multiscreen", true,
-                Main.getInstance().getLanguageString( "Multiscreen", "Multiple monitors" ) ), 4 );
-        addRow( general, option( properties, "ScreenLoop", false,
-                Main.getInstance().getLanguageString( "ScreenLoop", "Screen loop" ) ), 4 );
         addRow( mascots, settingsSection( "Your mascot library" ), 2 );
         final int installed = MascotLibraryWindow.discoverInstalled( Paths.get( "img" ) ).size();
         final int active = Main.getInstance().getImageSets().size();
@@ -1183,6 +1229,11 @@ public class SettingsWindow extends javax.swing.JFrame
         for( final java.awt.Component c : new java.awt.Component[ ] {
                 lblOpacity, sldOpacity, lblScaling, sldScaling } )
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
+
+        addRow( page, settingsSection( "Battle overlays" ), 12 );
+        addRow( page, option( properties, com.group_finity.mascot.effect.StatusBadge.SHOW_SETTING,
+                true, "Show health and status above mascots" ), 4 );
+        addRow( page, wrappingNote( "Overlays begin fading after 20 seconds without a change and disappear after 30." ), 4 );
 
         final javax.swing.JLabel lblLighting = new javax.swing.JLabel( Main.getInstance( ).getLanguageString( "AmbientLighting", "Ambient Lighting" ) );
         addRow( page, lblLighting, 8 );
@@ -3206,8 +3257,9 @@ public class SettingsWindow extends javax.swing.JFrame
                         "Setting out of range", JOptionPane.WARNING_MESSAGE );
                 return;
             }
-            String interactiveWindows = listData.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" );
-            String interactiveWindowsBlacklist = blacklistData.toString( ).replace( "[", "" ).replace( "]", "" ).replace( ", ", "/" );
+            String interactiveWindows = String.join("/", listData);
+            String interactiveWindowsBlacklist = String.join("/", blacklistData);
+            var mode = (Mode) windowInteractionMode.getSelectedItem();
             String[ ] windowArray = properties.getProperty( "WindowSize", "600x500" ).split( "x" );
             Dimension window = new Dimension( Integer.parseInt( windowArray[ 0 ] ), Integer.parseInt( windowArray[ 1 ] ) );
             environmentReloadRequired = properties.getProperty( "Environment", "generic" ).equals( "virtual" ) != windowedMode ||
@@ -3218,7 +3270,8 @@ public class SettingsWindow extends javax.swing.JFrame
             imageReloadRequired = !properties.getProperty( "Filter", "false" ).equalsIgnoreCase( filter ) || 
                                   Double.parseDouble( properties.getProperty( "Scaling", "1.0" ) ) != scaling || 
                                   Double.parseDouble( properties.getProperty( "Opacity", "1.0" ) ) != opacity;
-            interactiveWindowReloadRequired = !properties.getProperty( "InteractiveWindows", "" ).equals( interactiveWindows ) || 
+            interactiveWindowReloadRequired = mode != WindowInteractionRules.read(properties).mode() ||
+                                              !properties.getProperty( "InteractiveWindows", "" ).equals( interactiveWindows ) ||
                                               !properties.getProperty( "InteractiveWindowsBlacklist", "" ).equals( interactiveWindowsBlacklist );
             FileOutputStream output = new FileOutputStream( configPath.toFile( ) );
             
@@ -3255,6 +3308,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( LightingProfiles.ACTIVE_KEY, lightingProfile );
                 properties.setProperty( "AmbientLightingStrength", String.format( java.util.Locale.ROOT, "%.2f", lightingStrength ) );
                 properties.setProperty( "AmbientLightingBrightness", String.format( java.util.Locale.ROOT, "%.2f", lightingBrightness ) );
+                properties.setProperty(WindowInteractionRules.MODE_PROPERTY, mode.name());
                 properties.setProperty( "InteractiveWindows", interactiveWindows );
                 properties.setProperty( "InteractiveWindowsBlacklist", interactiveWindowsBlacklist );
                 properties.setProperty( "Environment", windowedMode ? "virtual" : "generic" );
@@ -3342,10 +3396,12 @@ public class SettingsWindow extends javax.swing.JFrame
     private void btnAddInteractiveWindowActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnAddInteractiveWindowActionPerformed
     {//GEN-HEADEREND:event_btnAddInteractiveWindowActionPerformed
         // add button
-        String inputValue = JOptionPane.showInputDialog( rootPane, Main.getInstance( ).getLanguageBundle( ).getString( "InteractiveWindowHintMessage" ), Main.getInstance( ).getLanguageBundle( ).getString( pnlInteractiveTabs.getSelectedIndex( ) == 0 ? "AddInteractiveWindow" : "BlacklistInteractiveWindow" ), JOptionPane.QUESTION_MESSAGE );
+        boolean allowed = pnlInteractiveTabs.getSelectedComponent() == pnlWhitelistTab;
+        String inputValue = JOptionPane.showInputDialog(rootPane, "Enter part of the window title. Leave out the / character.",
+            allowed ? "Add Allowed Window" : "Add Ignored Window", JOptionPane.QUESTION_MESSAGE);
         if( inputValue != null && !inputValue.trim( ).isEmpty( ) && !inputValue.contains( "/" ) )
         {
-            if( pnlInteractiveTabs.getSelectedIndex( ) == 0 )
+            if( allowed )
             {
                 listData.add( inputValue.trim( ) );
                 lstInteractiveWindows.setListData( listData.toArray( ) );
@@ -3361,7 +3417,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private void btnRemoveInteractiveWindowActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnRemoveInteractiveWindowActionPerformed
     {//GEN-HEADEREND:event_btnRemoveInteractiveWindowActionPerformed
         // delete button
-        if( pnlInteractiveTabs.getSelectedIndex( ) == 0 )
+        if( pnlInteractiveTabs.getSelectedComponent() == pnlWhitelistTab )
         {
             if( lstInteractiveWindows.getSelectedIndex( ) != -1 )
             {

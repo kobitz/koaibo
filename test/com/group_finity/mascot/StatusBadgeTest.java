@@ -9,6 +9,11 @@ public final class StatusBadgeTest
 {
     public static void main(String[] args) throws Exception
     {
+        assert StatusBadge.opacity(0L) == 1f;
+        assert StatusBadge.opacity(20_000_000_000L) == 1f;
+        assert StatusBadge.opacity(25_000_000_000L) == .5f;
+        assert StatusBadge.opacity(30_000_000_000L) == 0f;
+        assert StatusBadge.opacity(45_000_000_000L) == 0f;
         var model = StatusBadge.Model.of("PARALYSIS", true, false, List.of(2, 0, 0, -1, 0, 0));
         assert model.hasMajor() && model.tags().equals(List.of("CONF"));
         assert model.pills().size() == 2 && model.pills().get(0).text().equals("Atk +2") && model.pills().get(0).boost();

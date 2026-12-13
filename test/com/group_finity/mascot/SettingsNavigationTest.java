@@ -1,6 +1,9 @@
 package com.group_finity.mascot;
 
+import com.group_finity.mascot.config.WindowInteractionRules;
+import com.group_finity.mascot.config.WindowInteractionRules.Mode;
 import java.awt.Color;
+import java.util.Properties;
 import java.awt.Image;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -25,8 +28,30 @@ public final class SettingsNavigationTest
         if( !condition ) throw new AssertionError( message );
     }
 
+    private static void checkWindowRules() {
+        var settings = new Properties();
+        check(WindowInteractionRules.read(settings).mode() == Mode.NONE, "legacy empty rules disable window interaction");
+        settings.setProperty("InteractiveWindowsBlacklist", "Private");
+        var ignoredOnly = WindowInteractionRules.read(settings);
+        check(ignoredOnly.mode() == Mode.ALL && ignoredOnly.accepts("Files"), "legacy ignore-only rules allow other windows");
+        settings.setProperty("InteractiveWindows", "Editor");
+        var listed = WindowInteractionRules.read(settings);
+        check(listed.mode() == Mode.LISTED && listed.accepts("Text Editor") && !listed.accepts("Files"), "legacy allow list limits matching");
+        check(!listed.accepts("Private Editor"), "ignored titles take precedence over allowed titles");
+        settings.setProperty(WindowInteractionRules.MODE_PROPERTY, Mode.ALL.name());
+        var all = WindowInteractionRules.read(settings);
+        check(all.accepts("Files") && !all.accepts("Private Editor"), "all-windows mode keeps ignored titles and bypasses the saved allow list");
+        check(!all.accepts("") && !all.accepts("Program Manager"), "all-windows mode preserves desktop exclusions");
+        settings.setProperty(WindowInteractionRules.MODE_PROPERTY, Mode.NONE.name());
+        check(!WindowInteractionRules.read(settings).accepts("Text Editor"), "off mode bypasses both lists");
+        settings.setProperty(WindowInteractionRules.MODE_PROPERTY, Mode.ALL.name());
+        settings.remove("InteractiveWindowsBlacklist");
+        check(WindowInteractionRules.read(settings).accepts("Files"), "an empty ignore list still allows eligible windows");
+    }
+
     public static void main( final String[] args ) throws Exception
     {
+        checkWindowRules();
         SwingUtilities.invokeAndWait( () ->
         {
             // Icons belong to page identifiers (also used by the two-page Mascot Library),

@@ -2287,7 +2287,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             stats = stats.withAbility(build.ability());
         var item = heldItem();
         stats = item == null ? stats : stats.holding(item.name(), item.stat());
-        var points = build().points();
+        var points = build.points();
         return stats.withPoints(points.get(1), points.get(2), points.get(3), points.get(4), points.get(5));
     }
 
@@ -2359,6 +2359,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     private final BattleStatus battleStatus = new BattleStatus();
+    private long badgeChangedAt;
+    private MascotHealth.Snapshot lastBadgeHealth;
+    private BattleStatus.Snapshot lastBadgeStatus;
+    private com.group_finity.mascot.effect.StatusBadge.Model badgeModel;
     private final com.group_finity.mascot.effect.StatusBadge statusBadge = new com.group_finity.mascot.effect.StatusBadge();
     private boolean badgeShown;
 
@@ -2419,9 +2423,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     private int speedSteps()
     {
-        double multiplier = ownerId < 0 ? battleStatus.speedMultiplier()
-            * BattleData.abilities().fieldSpeed(battleStats().ability(), BattleField.SHARED.keys(System.nanoTime()))
-            * BattleData.items().speedScale(battleStats().item()) : 1;
+        double multiplier = 1;
+        if (ownerId < 0)
+        {
+            var stats = battleStats();
+            multiplier = battleStatus.speedMultiplier()
+                * BattleData.abilities().fieldSpeed(stats.ability(), BattleField.SHARED.keys(System.nanoTime()))
+                * BattleData.items().speedScale(stats.item());
+        }
         if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
             || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
         {
@@ -2482,11 +2491,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 if (BattleData.abilities().fieldCures(stats.ability(), keys)) receiveEffect(new MoveEffect("cure", 0, 100, true), 0);
             }
         }
-        String brings = BattleData.abilities().fieldSet(battleStats().ability());
+        String brings = BattleData.abilities().fieldSet(ownAbility);
         if (!brings.isEmpty() && !isFainted() && !isMoveFainted() && !isDisposed() && now >= fieldSetAt)
         {
             boolean first = fieldSetAt == 0;
-            fieldSetAt = now + BattleData.abilities().fieldSetSeconds(battleStats().ability()) * BattleStatus.SECOND;
+            fieldSetAt = now + BattleData.abilities().fieldSetSeconds(ownAbility) * BattleStatus.SECOND;
             var slot = BattleData.field().get(brings);
             var running = slot == null ? null : slot.weather() ? BattleField.SHARED.weather(now) : BattleField.SHARED.terrain(now);
             // Brings it back when the slot is empty, and renews its own field so a long-lasting one never lapses.
@@ -2494,7 +2503,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (slot != null && (first || empty) && BattleField.SHARED.set(brings, now, fieldScale(brings)))
                 com.group_finity.mascot.effect.FieldOverlay.ensureStarted();
         }
-        var every = BattleData.abilities().every(battleStats().ability());
+        var every = BattleData.abilities().every(ownAbility);
         if (every != null && !isFainted() && !isMoveFainted() && !isDisposed()) {
             if (abilityTickAt == 0) abilityTickAt = now + every.seconds() * BattleStatus.SECOND;
             else if (now >= abilityTickAt) {
@@ -2504,15 +2513,39 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         var snapshot = battleStatus.snapshot(now);
         var hp = health.snapshot();
-        boolean hurt = hp.damage() > 0;
-        if ((snapshot.empty() && !hurt) || isDisposed() || isMoveFainted()) {
+        if (isDisposed() || isMoveFainted() || !Boolean.parseBoolean(Main.getInstance().getProperties()
+                .getProperty(com.group_finity.mascot.effect.StatusBadge.SHOW_SETTING, "true"))) {
+            lastBadgeHealth = null;
+            lastBadgeStatus = null;
+            badgeModel = null;
+        } else if (!hp.equals(lastBadgeHealth) || !snapshot.equals(lastBadgeStatus)) {
+            boolean healthChanged = lastBadgeHealth != null && !hp.equals(lastBadgeHealth);
+            lastBadgeHealth = hp;
+            lastBadgeStatus = snapshot;
+            boolean showHealth = healthChanged || hp.damage() > 0;
+            badgeModel = snapshot.empty() && !showHealth ? null
+                : battleBadge(snapshot, showHealth ? healthPercent(hp) : -1);
+            badgeChangedAt = now;
+        }
+        if (badgeModel == null || com.group_finity.mascot.effect.StatusBadge.opacity(now - badgeChangedAt) == 0f) {
             if (badgeShown) { statusBadge.clear(); badgeShown = false; }
             return;
         }
         badgeShown = true;
-        statusBadge.offer(com.group_finity.mascot.effect.StatusBadge.Model.of(
-            snapshot.major().name(), snapshot.confused(), snapshot.flinched(), snapshot.protecting(), snapshot.stages(),
-            hurt ? (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum())) : -1), anchoredBounds());
+        statusBadge.offer(badgeModel, anchoredBounds(), badgeChangedAt);
+    }
+
+    static int healthPercent(MascotHealth.Snapshot hp) {
+        return (int) Math.ceil(hp.remaining() * 100.0 / Math.max(1, hp.maximum()));
+    }
+
+    com.group_finity.mascot.effect.StatusBadge.Model menuBattleBadge() {
+        return battleBadge(battleStatus.snapshot(System.nanoTime()), -1);
+    }
+
+    private static com.group_finity.mascot.effect.StatusBadge.Model battleBadge(BattleStatus.Snapshot snapshot, int hp) {
+        return com.group_finity.mascot.effect.StatusBadge.Model.of(snapshot.major().name(), snapshot.confused(),
+            snapshot.flinched(), snapshot.protecting(), snapshot.stages(), hp);
     }
 
     private boolean sleepEntered;
@@ -4442,6 +4475,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             // A variable changed mid-copy; show what we have and refresh next tick.
         }
         final var hp = health.snapshot();
+        out.put("Mascot #", getId());
         out.put("HP", hp.remaining() + "/" + hp.maximum());
         out.put("Damage", hp.damage());
         var stats = battleStats();

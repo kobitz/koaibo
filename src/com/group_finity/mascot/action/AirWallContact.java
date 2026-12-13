@@ -27,16 +27,18 @@ final class AirWallContact {
         final int rise = (int)Math.round(nativeRise*m.statScale());
         final boolean right = x1 > x0;
         final var env = m.getEnvironment();
-        final Area ie = env.getActiveIE(), work = env.getWorkArea();
-        final Wall[] candidates = {right ? ie.getLeftBorder() : ie.getRightBorder(),
-                                   right ? work.getRightBorder() : work.getLeftBorder()};
+        final Area work = env.getWorkArea();
+        final var windows = env.getWindowContactAreas();
         final int oldX = m.getAnchor().x, oldY = m.getAnchor().y;
         final boolean oldFacing = m.isLookRight();
         double best = Double.POSITIVE_INFINITY;
         int hitX = 0, hitY = 0;
         try {
-            for (Wall wall : candidates) {
-                if (!wall.getArea().isVisible()) continue;
+            for (int i = 0; i <= windows.size(); i++) {
+                Area area = i == windows.size() ? work : windows.get(i);
+                boolean rightBorder = area == work ? right : !right;
+                Wall wall = rightBorder ? area.getRightBorder() : area.getLeftBorder();
+                if (!area.isVisible()) continue;
                 double t = crossing(x0,x1,wall.getX(),reach);
                 if (!Double.isFinite(t) || t >= best) continue;
                 int y = (int)Math.round(y0+(y1-y0)*t)-rise;
@@ -45,7 +47,7 @@ final class AirWallContact {
                 m.setLookRight(right);
                 m.setAnchorXY(wall.getX(),y);
                 // Reuse engine wall policy (screen loop, monitor seams, active window).
-                if (!env.getWall(true).isOn(m.getAnchor())) continue;
+                if (env.getWall(true) != wall) continue;
                 best=t; hitX=wall.getX(); hitY=y;
             }
         } finally {

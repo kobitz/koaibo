@@ -106,7 +106,9 @@ public final class BattleField
     /** Keys of the weather and terrain running now, for example {@code [rain, electricterrain]}. */
     public java.util.List<String> keys(long now)
     {
-        return running(now).stream().map(FieldBook.Field::key).toList();
+        Active w = weather(now), t = terrain(now);
+        if (w == null) return t == null ? List.of() : List.of(t.field().key());
+        return t == null ? List.of(w.field().key()) : List.of(w.field().key(), t.field().key());
     }
 
     /** Chip damage like {@link #chipPercent(String, String, long)}, skipping fields the holder is immune to. */

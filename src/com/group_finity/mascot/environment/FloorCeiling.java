@@ -57,9 +57,15 @@ public class FloorCeiling implements Border {
 	@Override
 	public boolean isOn(final Point location) {
 		return getArea().isVisible() && (getY() == location.y) && (getLeft() <= location.x)
-				&& (location.x <= getRight());
+				&& (location.x <= getRight()) && getArea().edgeVisible(location.x, location.y);
 	}
 
+
+	@Override
+	public Point lostContact(int fromX, int fromY, Point to) {
+		int y = getY();
+		return fromY == y && to.y == y ? area.lostContact(false, y, fromX, to.x) : null;
+	}
 
 	public Point move(final Point location) {
 

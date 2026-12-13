@@ -64,7 +64,7 @@ public class MascotEnvironment
         final java.awt.Rectangle prevWorkRect =
             ( currentWorkArea != null ) ? currentWorkArea.toRectangle( ) : null;
 
-        impl.tickForMascot( mascot.getAnchor( ) );
+        impl.tickForMascot( mascot.getAnchor(), mascot.isLookRight() );
 
         if( currentWorkArea == null || currentWorkArea == impl.getWorkArea( ) )
             currentWorkArea = new Area( );
@@ -114,7 +114,7 @@ public class MascotEnvironment
 
     public Area getActiveIE( )
     {
-        return usableActiveIE( impl.getActiveIE( ), currentWorkArea, isMultiscreen( ) );
+        return usableActiveIE( impl.getActiveIE( mascot.getAnchor(), mascot.isLookRight() ), currentWorkArea, isMultiscreen( ) );
     }
 
     /** A missing/off-monitor window must not look visible to legacy IE behaviors.
@@ -140,6 +140,33 @@ public class MascotEnvironment
         return impl.getAllIE( );
     }
     
+    public java.util.List<Area> getWindowContactAreas()
+    {
+        return impl.getContactAreas();
+    }
+
+    private boolean onWorkArea(Area area)
+    {
+        if (isMultiscreen()) return true;
+        Area work = getWorkArea();
+        return area.getLeft() < work.getRight() && area.getRight() > work.getLeft()
+            && area.getTop() < work.getBottom() && area.getBottom() > work.getTop();
+    }
+
+    private Border windowBorder(boolean vertical, boolean farSide)
+    {
+        Point anchor = mascot.getAnchor();
+        var areas = getWindowContactAreas();
+        for (int i = 0; i < areas.size(); i++)
+        {
+            Area area = areas.get(i);
+            Border border = vertical ? (farSide ? area.getRightBorder() : area.getLeftBorder())
+                : (farSide ? area.getBottomBorder() : area.getTopBorder());
+            if (border.isOn(anchor) && onWorkArea(area)) return border;
+        }
+        return NotOnBorder.INSTANCE;
+    }
+
     public String getActiveIETitle( )
     {
         return impl.getActiveIETitle( );
@@ -152,10 +179,8 @@ public class MascotEnvironment
 
     public Border getCeiling( boolean ignoreSeparator )
     {
-        if( getActiveIE( ).getBottomBorder( ).isOn( mascot.getAnchor( ) ) )
-        {
-            return getActiveIE( ).getBottomBorder( );
-        }
+        Border window = windowBorder(false, true);
+        if (window != NotOnBorder.INSTANCE) return window;
         if( getWorkArea( ).getTopBorder( ).isOn( mascot.getAnchor( ) ) )
         {
             if ( !ignoreSeparator || isScreenTopBottom( ) )
@@ -183,10 +208,8 @@ public class MascotEnvironment
 
     public Border getFloor( boolean ignoreSeparator )
     {
-        if( getActiveIE( ).getTopBorder( ).isOn( mascot.getAnchor( ) ) )
-        {
-            return getActiveIE( ).getTopBorder( );
-        }
+        Border window = windowBorder(false, false);
+        if (window != NotOnBorder.INSTANCE) return window;
         if( mascot.isFloorEnabled( ) && getWorkArea( ).getBottomBorder( ).isOn( mascot.getAnchor( ) ) )
         {
             if( !ignoreSeparator || isScreenTopBottom( ) )
@@ -195,6 +218,34 @@ public class MascotEnvironment
             }
         }
         return NotOnBorder.INSTANCE;
+    }
+
+    private final Point floorProbe = new Point();
+
+    /** First exposed floor in the same upward snap range used by Fall. */
+    public int landingY(int x, int lowY, int highY)
+    {
+        int best = Integer.MAX_VALUE;
+        var areas = getWindowContactAreas();
+        for (int i = 0; i < areas.size(); i++)
+        {
+            Area area = areas.get(i);
+            int top = area.getTop();
+            if (top < lowY || top > highY || top >= best) continue;
+            floorProbe.setLocation(x, top);
+            if (area.getTopBorder().isOn(floorProbe) && onWorkArea(area)) best = top;
+        }
+        if (mascot.isFloorEnabled())
+        {
+            var floor = getWorkArea().getBottomBorder();
+            int bottom = floor.getY();
+            if (bottom >= lowY && bottom <= highY && bottom < best)
+            {
+                floorProbe.setLocation(x, bottom);
+                if (floor.isOn(floorProbe) && impl.isScreenTopBottom(floorProbe)) best = bottom;
+            }
+        }
+        return best;
     }
 
     public Area getScreen( )
@@ -213,14 +264,11 @@ public class MascotEnvironment
         // are invisible — the mascot teleports to the opposite side of its current screen.
         // Window borders always act normally.
         final boolean screenLoop = mascot.isScreenLoop( );
+        Border window = windowBorder(true, !mascot.isLookRight());
+        if (window != NotOnBorder.INSTANCE) return window;
 
         if( mascot.isLookRight( ) )
         {
-            if( getActiveIE( ).getLeftBorder( ).isOn( mascot.getAnchor( ) ) )
-            {
-                return getActiveIE( ).getLeftBorder( );
-            }
-
             if( getWorkArea( ).getRightBorder( ).isOn( mascot.getAnchor( ) ) )
             {
                 if( screenLoop )
@@ -235,11 +283,6 @@ public class MascotEnvironment
         }
         else
         {
-            if( getActiveIE( ).getRightBorder( ).isOn( mascot.getAnchor( ) ) )
-            {
-                return getActiveIE( ).getRightBorder( );
-            }
-
             if( getWorkArea( ).getLeftBorder( ).isOn( mascot.getAnchor( ) ) )
             {
                 if( screenLoop )

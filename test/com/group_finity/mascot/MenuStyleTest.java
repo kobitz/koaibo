@@ -281,10 +281,12 @@ public final class MenuStyleTest
             action.doClick();
             check( invoked[0] == 1, "restyling preserves action handlers" );
 
-            final int[] spawned = { 0 };
+            final int[] opened = { 0 };
             final JMenuItem identity = MenuStyle.mascotHeaderAction(
-                    "__missing_test_sprite__", "koaibo", "MASCOT 2 | ACTIVE", 36,
-                    "Call Another", () -> spawned[0]++ );
+                    "__missing_test_sprite__", "koaibo", "Open Build", 36,
+                    new MascotHealth.Snapshot(100, 27),
+                    com.group_finity.mascot.effect.StatusBadge.Model.of("BURN", true, false, java.util.List.of(1)),
+                    () -> opened[0]++ );
             final JMenu oldSelection = new JMenu( "Desktop & Tools" );
             final JPopupMenu mascotPopup = new JPopupMenu();
             mascotPopup.add( identity );
@@ -292,23 +294,25 @@ public final class MenuStyleTest
             MenuStyle.popup( mascotPopup );
             check( identity instanceof MenuElement && identity.getCursor().getType() == Cursor.HAND_CURSOR,
                     "the card is a standard, fully clickable menu action" );
-            check( "Call Another".equals( identity.getToolTipText() ),
-                    "the card retains the localized action hint" );
+            check( "Open Build".equals( identity.getToolTipText() ),
+                    "the card identifies the build action" );
+            check( identity.getAccessibleContext().getAccessibleDescription().contains("73 / 100 HP"),
+                    "the card exposes the exact HP" );
             final MenuSelectionManager selections = MenuSelectionManager.defaultManager();
             selections.setSelectedPath( new MenuElement[]{ mascotPopup, oldSelection } );
             identity.dispatchEvent( mouse( identity, MouseEvent.MOUSE_ENTERED, MouseEvent.NOBUTTON ) );
             final MenuElement[] path = selections.getSelectedPath();
             check( path.length == 2 && path[1] == identity && !oldSelection.isSelected(),
                     "hovering the card clears other highlighted menu rows" );
-            identity.setSize( 215, 54 );
-            final BufferedImage highlighted = new BufferedImage( 215, 54, BufferedImage.TYPE_INT_ARGB );
+            identity.setSize(identity.getPreferredSize());
+            final BufferedImage highlighted = new BufferedImage(identity.getWidth(), identity.getHeight(), BufferedImage.TYPE_INT_ARGB);
             final Graphics2D selectedGraphics = highlighted.createGraphics();
             identity.paint( selectedGraphics );
             selectedGraphics.dispose();
             check( highlighted.getRGB( 3, 3 ) == SettingsLook.SELECTED.getRGB(),
                     "the active card uses the same highlight as other menu rows" );
             identity.doClick();
-            check( spawned[0] == 1, "the card invokes the existing spawn action" );
+            check( opened[0] == 1, "the card invokes the build action" );
             selections.clearSelectedPath();
 
             final JSlider volume = new JSlider( 0, 100, 50 );

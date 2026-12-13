@@ -286,11 +286,13 @@ public class Manager {
 			// O(1)/O(bucket), which is what lets the population scale.
 			{
 				final java.util.HashMap<String,Integer> counts = new java.util.HashMap<>();
-				final java.util.HashMap<String,List<Mascot>> affs = new java.util.HashMap<>();
+				java.util.Map<String,List<Mascot>> affs = java.util.Collections.emptyMap();
 				for( final Mascot m : this.getMascots() )
 				{
 					counts.merge( m.getImageSet( ), 1, Integer::sum );
 					final java.util.ArrayList<String> mAff = m.getAffordances( );
+					if( !mAff.isEmpty() && affs.isEmpty() )
+						affs = new java.util.HashMap<>();
 					for( int a = 0; a < mAff.size( ); a++ )
 						affs.computeIfAbsent( mAff.get( a ), k -> new ArrayList<>() ).add( m );
 				}
@@ -303,7 +305,7 @@ public class Manager {
 			// FanController de-dupes, so this only spawns a WMI call on an actual transition.
 			checkCoolerBoostState( );
 
-			tickList = new java.util.ArrayList<>( this.getMascots() );
+			tickList = mascotListSnapshot;
 		}
 
 		// Use the same prior rendered scene for all receivers, independent of iteration order.
@@ -524,9 +526,11 @@ public class Manager {
 			double cpu = -1, gpu = -1;
 			try {
 				final com.group_finity.mascot.environment.CpuTempMonitor mon =
-					com.group_finity.mascot.environment.CpuTempMonitor.getInstance();
-				cpu = mon.getCpuLoad();
-				gpu = mon.getGpuLoad();
+					com.group_finity.mascot.environment.CpuTempMonitor.existingInstance();
+				if (mon != null) {
+					cpu = mon.getCpuLoad();
+					gpu = mon.getGpuLoad();
+				}
 			} catch (final Exception ignored) {}
 			final long envScanMs = envScanNs / 1_000_000L;
 			final long enumMs = com.group_finity.mascot.win.WindowsEnvironment.lastEnumWindowsNs / 1_000_000L;

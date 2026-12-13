@@ -423,13 +423,18 @@ public class VideoAreaServer
 
     public synchronized List<Rectangle> getSyntheticAreas()
     {
+        return new ArrayList<>(getSyntheticAreasById().values());
+    }
+
+    /** A single smoothed snapshot with stable extension IDs for tracking moving borders. */
+    public synchronized Map<String, Rectangle> getSyntheticAreasById()
+    {
         pruneExpired();
         final long now = System.nanoTime();
         final double dt = smoothLastNs == 0 ? 0 : Math.min( 0.25, ( now - smoothLastNs ) / 1e9 );
         smoothLastNs = now;
         final double a = 1 - Math.exp( -dt / SMOOTH_TAU_S );
         smoothCur.keySet().retainAll( areas.keySet() );
-        final List<Rectangle> out = new ArrayList<>( areas.size() );
         final Map<String,Rectangle> byId = new HashMap<>();
         for( Map.Entry<String,Rectangle> e : areas.entrySet() )
         {
@@ -439,11 +444,10 @@ public class VideoAreaServer
             if( c == null || Math.abs( tv[0] - c[0] ) + Math.abs( tv[1] - c[1] ) > SNAP_PX ) { c = tv.clone(); smoothCur.put( e.getKey(), c ); }
             else for( int i = 0; i < 4; i++ ) c[i] += ( tv[i] - c[i] ) * a;
             final Rectangle r = new Rectangle( (int) Math.round( c[0] ), (int) Math.round( c[1] ), (int) Math.round( c[2] ), (int) Math.round( c[3] ) );
-            out.add( r );
             byId.put( e.getKey(), r );
         }
-        smoothedById = byId;
-        return out;
+        smoothedById = Collections.unmodifiableMap(byId);
+        return smoothedById;
     }
     public List<Rectangle> getFullscreenAreas()  { pruneExpired(); return fullscreenSnapshot; }
 

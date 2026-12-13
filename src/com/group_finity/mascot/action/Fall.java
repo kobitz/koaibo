@@ -116,7 +116,8 @@ public class Fall extends ActionBase {
         final double airReach = eval("AirWallReach", Number.class, 0).doubleValue();
         final double airRise = eval("AirWallRise", Number.class, 0).doubleValue();
         int previousX=startX, previousY=startY;
-        OUTER: for( int i = 0; i <= dev; ++i )
+        final int snapRange = (int) (21 * getMascot().getCurrentScale());
+        for( int i = 0; i <= dev; ++i )
         {
             int x = startX + dx * i / dev;
             int y = startY + dy * i / dev;
@@ -124,15 +125,11 @@ public class Fall extends ActionBase {
             getMascot( ).setAnchorXY( x, y );
             if( dy > 0 )
             {
-                // HACK IE — snap onto window top only if within 21 scaled px above
-                int snapRange = (int)( 21 * getMascot( ).getCurrentScale( ) );
-                for( int j = -snapRange; j<=0; ++j )
+                int landing = getEnvironment().landingY(x, y - snapRange, y);
+                if (landing != Integer.MAX_VALUE)
                 {
-                    getMascot( ).setAnchorXY( x, y + j );
-                    if( getEnvironment( ).getFloor( true ).isOn( getMascot( ).getAnchor( ) ) )
-                    {
-                        break OUTER;
-                    }
+                    getMascot().setAnchorXY(x, landing);
+                    break;
                 }
             }
             if (AirWallContact.check(getMascot(), previousX, previousY, x, y, airReach, airRise))
