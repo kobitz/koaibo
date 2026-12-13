@@ -949,10 +949,7 @@
     "source": "v14 unchanged",
     "legacy_v20_id": 32,
     "previous_filename": "shime15.png",
-    "actions": [
-      "SitWithLegsDown",
-      "SitAndDangleLegs"
-    ],
+    "actions": [],
     "face_rotation_hint": false
   },
   "sit_edge_upright.png": {
@@ -960,9 +957,7 @@
     "legacy_v20_id": 31,
     "previous_filename": "shime14.png",
     "actions": [
-      "SitAndLookAtMouse",
-      "SitWithLegsUp",
-      "SitAndDangleLegs"
+      "SitAndLookAtMouse"
     ],
     "face_rotation_hint": false
   },
@@ -977,6 +972,7 @@
     "previous_filename": "shime90.png",
     "actions": [
       "Sit",
+      "SitWithLegsUp",
       "CuriousTilt"
     ],
     "face_rotation_hint": false
@@ -1141,14 +1137,21 @@
     ],
     "face_rotation_hint": false
   },
+  "rest_melt.png": {
+    "source": "Fuller rest sprite derived from sleep_deep.png with built-in image generation",
+    "actions": [
+      "SitAndDangleLegs",
+      "Sleep",
+      "SleepyFlatten"
+    ],
+    "face_rotation_hint": false
+  },
   "sleep_deep.png": {
     "source": "v16 dedicated idle-only scaled copy of shime69.png",
     "target_body_width": 114,
     "legacy_v20_id": 121,
     "previous_filename": "shime87.png",
-    "actions": [
-      "Sleep"
-    ],
+    "actions": [],
     "face_rotation_hint": false
   },
   "sleep_drowsy.png": {
@@ -1167,9 +1170,7 @@
     "target_body_width": 110,
     "legacy_v20_id": 113,
     "previous_filename": "shime82.png",
-    "actions": [
-      "Sleep"
-    ],
+    "actions": [],
     "face_rotation_hint": false
   },
   "sleepy_flatten_01.png": {
@@ -1183,6 +1184,8 @@
     },
     "previous_filename": "shime131.png",
     "actions": [
+      "KoaiboEdgeSoften",
+      "Sleep",
       "SleepyFlatten"
     ],
     "face_rotation_hint": false
@@ -1202,6 +1205,8 @@
     },
     "previous_filename": "shime43.png",
     "actions": [
+      "SitWithLegsDown",
+      "Sleep",
       "SleepyFlatten"
     ],
     "face_rotation_hint": false
@@ -1215,9 +1220,7 @@
       "positioning": "bottom center, existing ImageAnchor unchanged"
     },
     "previous_filename": "shime44.png",
-    "actions": [
-      "SleepyFlatten"
-    ],
+    "actions": [],
     "face_rotation_hint": false
   },
   "split_clone_00.png": {
