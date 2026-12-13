@@ -74,6 +74,40 @@ public class Configuration
     /** Behavior this pack plays when it casts a move of the style (orb, contact, beam, area, self), or when it is hurt (hurt), or null for none. */
     public String getMoveAnimation(String style) { return moveAnimations.get(style.toLowerCase(java.util.Locale.ROOT)); }
 
+    private record Origin(String condition, String x, String y) { }
+    private final List<Origin> moveOrigins = new ArrayList<>();
+
+    /**
+     * Where a cast leaves this pack's mascot, as a screen offset from its anchor, or null for the middle of the sprite. Taken from the
+     * first {@code <MoveOrigin Condition= X= Y=/>} whose condition holds; the expressions see {@code mascot} and {@code target}, so a pack
+     * can place the staff tip differently on the floor, on a wall or on the ceiling. The offset is scaled by the mascot's size.
+     */
+    public java.awt.Point getMoveOrigin(Mascot mascot, java.awt.Point target)
+    {
+        if (moveOrigins.isEmpty()) return null;
+        var context = new VariableMap();
+        context.putAll(getConstants());
+        context.put("mascot", mascot);
+        context.put("target", target);
+        try
+        {
+            for (Origin origin : moveOrigins)
+            {
+                if (origin.condition() != null && !origin.condition().isBlank()
+                    && !Boolean.TRUE.equals(Variable.parse(origin.condition()).get(context))) continue;
+                double scale = mascot.statScale();
+                double x = ((Number) Variable.parse(origin.x()).get(context)).doubleValue() * scale;
+                double y = ((Number) Variable.parse(origin.y()).get(context)).doubleValue() * scale;
+                return new java.awt.Point((int) Math.round(x), (int) Math.round(y));
+            }
+        }
+        catch (VariableException | ClassCastException | NullPointerException failure)
+        {
+            log.log(Level.WARNING, "Bad MoveOrigin", failure);
+        }
+        return null;
+    }
+
     private final Map<String, String> personalLikes = new LinkedHashMap<>();
     private boolean likesApplied;
 
@@ -341,6 +375,13 @@ public class Configuration
                 String behavior = list.getAttribute(style);
                 if (behavior != null && !behavior.isBlank()) moveAnimations.put(style.toLowerCase(java.util.Locale.ROOT), behavior.trim());
             }
+
+        moveOrigins.clear();
+        for (Entry entry : configurationNode.selectChildren("MoveOrigin"))
+        {
+            String x = entry.getAttribute("X"), y = entry.getAttribute("Y");
+            if (x != null && y != null) moveOrigins.add(new Origin(entry.getAttribute("Condition"), x, y));
+        }
 
         battleStats = null;
         spriteSet = imageSet;

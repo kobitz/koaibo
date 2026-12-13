@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Cast origin:** a pack can add `<MoveOrigin Condition= X= Y=/>` lines (first match wins; expressions see `mascot` and `target`) to say where a move's projectile or beam leaves the mascot, as a screen offset from its anchor. Without one, shots still leave the middle of the sprite. Frieren uses it for her staff on the floor, walls and ceiling.
+- **Approach:** a mascot clinging to a wall no longer climbs toward an out-of-range target before casting an orb; it casts from where it is.
 - **Move effects:** orb moves gain `tail=` (trail of shrinking sprites, optional `tailsprite=`), `stream=` (keeps firing for a few seconds) and `reverse=yes` (starts at the target and flies to the caster); beams gain `beam=wavy`, `width=` and `span=`. Rock and Fire types now use the new rock.png and fire1-3.png sprites. Flamethrower streams, Will-O-Wisp and Confuse Ray have tails, Absorb/Mega Drain/Giga Drain are reversed, Hydro Pump/Psybeam/Psywave are wavy beams, Moonblast falls from the sky.
 - **Sleep:** a sleeping mascot plays its Sleep behavior (else Sit, else Stand), can't use moves or run automatic behaviors other than rest and falling, and the Moves menu is greyed out. Dragging or picking a behavior from the menu still works.
 - **Badges:** health bars, status symbols and stat badges follow the mascot's anchor like chat bubbles, so they no longer drift when the sprite width changes.

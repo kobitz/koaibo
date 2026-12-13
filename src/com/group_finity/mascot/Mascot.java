@@ -4215,6 +4215,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         try {
             Rectangle bounds = getBounds();
             Point caster = new Point((int) bounds.getCenterX(), (int) bounds.getCenterY());
+            // Projectiles leave from the pack's cast origin (a staff tip, say) where it names one; a reverse one still ends on the body.
+            var config = getConfiguration();
+            Point muzzle = reverse || config == null ? null : config.getMoveOrigin(this, aim);
+            Point start = muzzle == null ? caster : new Point(getAnchor().x + muzzle.x, getAnchor().y + muzzle.y);
             Point far = new Point(aim);
             if (spread)
             {
@@ -4225,7 +4229,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             projectile.ownedMenuMove = true;
             projectile.setUserData("MoveTarget", reverse ? caster : far);
             projectile.setLookRight(isLookRight());
-            projectile.setAnchor(reverse ? far : caster);
+            projectile.setAnchor(reverse ? far : start);
             projectile.setBehavior(behavior);
             getManager().add(projectile);
         } catch (CantBeAliveException | RuntimeException failure) {

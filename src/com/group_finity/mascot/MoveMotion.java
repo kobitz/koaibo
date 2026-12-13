@@ -66,7 +66,7 @@ final class MoveMotion
             var environment = caster.getEnvironment();
             Point anchor = caster.getAnchor();
             for (Border border : new Border[] { environment.getFloor(), environment.getCeiling(), environment.getWall() })
-                if (border.isOn(anchor) && (border instanceof FloorCeiling || border instanceof Wall))
+                if (border.isOn(anchor) && border instanceof FloorCeiling)
                     return new Approach(border, new Point(target), range, done);
             return null;
         }
