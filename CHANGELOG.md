@@ -6,6 +6,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 - **Tinted orbs and rings:** orbs and burst rings are now one grey set (`orb_base_*`, `ring_base_*`) coloured at load from `type-colors.txt`, or from a move's `color=`. The 162 per-type PNGs and the need for `make_orbs.py` are gone; a new type needs only a colour line. Hand-drawn files named for a type still win.
 
+- **Saved status:** a saved mascot now keeps its status condition (with the sleep it has left), confusion, stat stages and type boosts across restarts.
+
 ## v2.1.2 (Dec 2026)
 
 - **Shared move effects:** Windows setup includes the hidden Moves pack. Its transparent thumbnail lets the app load it without a visible mascot portrait.

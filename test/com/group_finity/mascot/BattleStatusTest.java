@@ -22,6 +22,22 @@ public final class BattleStatusTest
         assert effects.get(1).describe().equals("Sharply raise the user's Attack by 2");
         assert effects.get(2).describe().equals("20% chance to lower the target's Sp. Def by 1");
 
+        // A saved mascot (ball, restart) keeps its status, remaining sleep and confusion, stat stages and type boosts.
+        var saved = new BattleStatus();
+        assert saved.inflict("sleep", List.of("Normal", ""), 0) && saved.inflict("confusion", List.of("Normal", ""), 0);
+        saved.changeStage("atk", 2);
+        saved.changeStage("spdef", -1);
+        saved.boostType("Fire");
+        String text = saved.export(S / 10);
+        var back = new BattleStatus();
+        back.restore(text, 100 * S);
+        assert back.major() == BattleStatus.Major.SLEEP && back.asleep(100 * S) && back.confused(100 * S);
+        assert back.stage("atk") == 2 && back.stage("spdef") == -1 && back.boosts("fire");
+        assert !back.asleep(100 * S + 10_000 * S) : "sleep still ends";
+        var clean = new BattleStatus();
+        clean.restore("nonsense", 0);
+        assert clean.major() == BattleStatus.Major.NONE && clean.stage("atk") == 0;
+
         // Baton Pass: stages and confusion move from one mascot's status to another's.
         assert MoveEffect.valid("pass") && MoveEffect.parse("pass").get(0).describe().contains("stat changes and confusion");
         var giver = new BattleStatus();

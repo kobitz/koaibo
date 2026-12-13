@@ -235,6 +235,42 @@ final class BattleStatus
         boostedTypes.clear();
     }
 
+    /**
+     * The status and stat stages as text for a saved mascot: {@code MAJOR|sleepLeftNanos|confusionLeftNanos|stages|boostedTypes}.
+     * Times are what is left, not clock readings, so they survive a restart or a stay in a ball.
+     */
+    synchronized String export(long now)
+    {
+        var stageText = new StringBuilder();
+        for (int stage : stages) stageText.append(stageText.length() == 0 ? "" : ",").append(stage);
+        return major.name() + "|" + Math.max(0, wakeAt - now) + "|" + Math.max(0, confusedUntil - now) + "|" + stageText + "|" + String.join(",", boostedTypes);
+    }
+
+    /** Puts back what {@link #export} wrote; unreadable text leaves the status clear. */
+    synchronized void restore(String text, long now)
+    {
+        clear();
+        if (text == null) return;
+        String[] part = text.split("\\|", -1);
+        if (part.length < 4) return;
+        try
+        {
+            Major saved = Major.valueOf(part[0]);
+            if (saved != Major.NONE)
+            {
+                major = saved;
+                nextTick = now + rule(saved).intervalNanos();
+                nextThaw = now + THAW_CHECK;
+                wakeAt = now + Long.parseLong(part[1]);
+            }
+            confusedUntil = now + Long.parseLong(part[2]);
+            String[] values = part[3].isEmpty() ? new String[0] : part[3].split(",");
+            for (int i = 0; i < Math.min(values.length, stages.length); i++) stages[i] = Math.max(-6, Math.min(6, Integer.parseInt(values[i].strip())));
+            if (part.length > 4) for (String type : part[4].split(",")) if (!type.isBlank()) boostedTypes.add(type.strip());
+        }
+        catch (IllegalArgumentException unreadable) { clear(); }
+    }
+
     synchronized Snapshot snapshot(long now)
     {
         List<Integer> copy = new ArrayList<>();

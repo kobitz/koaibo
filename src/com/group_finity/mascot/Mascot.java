@@ -622,6 +622,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         health = new MascotHealth(configuredHitPoints(imageSet), saved == null ? null : saved.get("damage"));
         if(saved!=null) {
             persistentInstanceId=saved.id();
+            battleStatus.restore(saved.get("status"),System.nanoTime());
             restoreTransformOrigin(saved.get("transformOrigin"));
             String slots = saved.get("battleMoves");
             if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)),
@@ -3578,6 +3579,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             settings.put("battleMoves", String.join("\n", build.slots()));
             settings.put("battlePoints", build.points().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         }
+        settings.put("status",battleStatus.export(System.nanoTime()));
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
         var props=Main.getInstance().getProperties();
