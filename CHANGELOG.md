@@ -4,6 +4,11 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.3 prerelease (Dec 2026)
 
+- **Quick Battle.** Short-click a mascot for HP, status, stat stages, and a two-column move menu. Assistant Mode adds the command field below the moves.
+- **Orb Capsule storage popup.** Short-click the capsule to see captured mascots and release one directly from the list.
+- **Individual movesets.** Copies of the same mascot can equip and save different moves without changing the image set's defaults.
+- **Move visuals and range.** The shared catalog has new impact sprites, beams, streams, falling projectiles, and bursts. Bonemerang lands two strikes on a successful hit and flies back. Contact moves start their leap from up to 300 px at base scale, positive priority extends range, and mascots can jump into range from walls without wrapping across the screen.
+
 - **Orb Capsule ships with Windows Setup.** Enable the installed Orb Capsule once in the Mascot Library. Throw it directly at a mascot on the floor, a wall, or the ceiling to store it. Right-click the ball and choose **Release** to bring that mascot back. Idle rolls and rebounds cannot capture.
 - **Storage from the right-click badge.** Click **Storage** to see captured mascots, their saved HP and status, and any held items. Each ball keeps its own inventory across restarts. Stored mascots stay off the desktop until released.
 - **Item mascots.** Orb Capsule rolls on its own between throws and ignores battle damage and forced battle effects. It has no HP bar, battle stats, ability, held-item slot, or move slots. Pack authors can opt into item behavior with `ItemMascot="true"`.
