@@ -55,12 +55,29 @@ public class RollingBall extends ActionBase {
     protected void tick() throws LostGroundException, VariableException {
         var env = getEnvironment();
         var work = env.getWorkArea();
-        ball.step((x, lo, hi) -> env.landingY(x, lo, hi),
+        ball.step((x, lo, hi) -> landing(env, x, lo, hi),
             work.getLeftBorder().getX(), work.getRightBorder().getX(), work.getTopBorder().getY());
         getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
         draw();
         getAnimation().next(getMascot(), getTime());
         draw();
+    }
+
+    private final Point probe = new Point();
+
+    /** Floors the engine reports, plus the top of every window on this screen: the engine only lists the window
+     *  nearest the anchor, which a fast, bouncing ball can be far from. */
+    private int landing(com.group_finity.mascot.environment.MascotEnvironment env, int x, int lo, int hi) {
+        int best = env.landingY(x, lo, hi);
+        var windows = env.getAllIE();
+        for (int i = 0; i < windows.size(); i++) {
+            var area = windows.get(i);
+            int top = area.getTop();
+            if (top < lo || top > hi || top >= best) continue;
+            probe.setLocation(x, top);
+            if (area.getTopBorder().isOn(probe)) best = top;
+        }
+        return best;
     }
 
     private void draw() {

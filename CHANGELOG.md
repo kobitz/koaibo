@@ -4,7 +4,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
-- **Capsule orb mascot (first step):** a new `orb-capsule` set with placeholder art that falls, bounces off floors, walls and the ceiling, rolls with friction and spins its one sprite (`RollingBall` action, `Bounce`/`RollDrag`/`Gravity` options). Throwing it carries your cursor speed. Capture and release come next (see `docs/POKEBALL.md`).
+- **Capsule orb mascot (first step):** it also lands on any window on its screen, and is held by its middle when dragged. a new `orb-capsule` set with placeholder art that falls, bounces off floors, walls and the ceiling, rolls with friction and spins its one sprite (`RollingBall` action, `Bounce`/`RollDrag`/`Gravity` options). Throwing it carries your cursor speed. Capture and release come next (see `docs/POKEBALL.md`).
 
 - **Tinted orbs and rings:** orbs and burst rings are now one grey set (`orb_base_*`, `ring_base_*`) coloured at load from `type-colors.txt`, or from a move's `color=`. The 162 per-type PNGs and the need for `make_orbs.py` are gone; a new type needs only a colour line. Hand-drawn files named for a type still win.
 
