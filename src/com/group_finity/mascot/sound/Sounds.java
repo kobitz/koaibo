@@ -103,6 +103,12 @@ public class Sounds
         BASE_GAIN.clear( );
     }
 
+    /** Per-set sound preference, with the global preference as the default. */
+    public static boolean isEnabledForSet(java.util.Properties settings, String set) {
+        return Boolean.parseBoolean(settings.getProperty("Sounds.imageset." + set,
+            settings.getProperty("Sounds", "true")));
+    }
+
     public static boolean isMuted( )
     {
         return ! Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Sounds", "true" ) );

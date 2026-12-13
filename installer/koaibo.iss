@@ -3,7 +3,7 @@
 ; the bundle carrying it. Without /DJreUrl the bundle must already contain jre\ (offline installer).
 
 #ifndef AppVersion
-  #define AppVersion "2.1.1"
+  #define AppVersion "2.1.2"
 #endif
 #ifndef JreUrl
   #define JreUrl ""

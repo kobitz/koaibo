@@ -15,7 +15,17 @@ import static com.group_finity.mascot.assistant.ReplyText.isEphemeralQuery;
 import static com.group_finity.mascot.assistant.ReplyText.isScreenQuery;
 import static com.group_finity.mascot.assistant.ReplyText.isWeatherQuery;
 import static com.group_finity.mascot.assistant.ReplyText.isValidTone;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Path2D;
+import java.awt.event.KeyEvent;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -34,7 +44,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.ArrayList;
 import java.util.ResourceBundle;
+import java.util.Properties;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.Icon;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JSlider;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -406,17 +423,6 @@ final class MascotPopupMenu
             }
         } );
 
-        final JCheckBoxMenuItem soundsMenu = new JCheckBoxMenuItem( languageBundle.getString( "SoundEffects" ),
-            ( props.getProperty( "Sounds.imageset." + m.getImageSet( ) ) != null ? Boolean.parseBoolean( props.getProperty( "Sounds.imageset." + m.getImageSet( ) ) ) : Boolean.parseBoolean( props.getProperty( "Sounds", "true" ) ) ) );
-        soundsMenu.addItemListener( new ItemListener( )
-        {
-            public void itemStateChanged( final ItemEvent e )
-            {
-                props.setProperty( "Sounds.imageset." + m.getImageSet( ), String.valueOf( soundsMenu.isSelected( ) ) );
-                Main.getInstance( ).updateConfigFile( );
-            }
-        } );
-
         final JCheckBoxMenuItem multiscreenMenu = new JCheckBoxMenuItem( languageBundle.getString( "Multiscreen" ),
             ( props.getProperty( "Multiscreen.imageset." + m.getImageSet( ) ) != null ? Boolean.parseBoolean( props.getProperty( "Multiscreen.imageset." + m.getImageSet( ) ) ) : Boolean.parseBoolean( props.getProperty( "Multiscreen", "true" ) ) ) );
         multiscreenMenu.addItemListener( new ItemListener( )
@@ -499,9 +505,7 @@ final class MascotPopupMenu
         } );
 
         JMenu movementMenu = new JMenu("Movement & Interaction");
-        JMenu appearanceMenu = new JMenu("Appearance & Sound");
-        JMenu soundMenu = new JMenu("Sound");
-        soundMenu.add(soundsMenu);
+        JMenu appearanceMenu = new JMenu("Appearance");
         movementMenu.add(breedingMenu);
         movementMenu.add(transientMenu);
         movementMenu.add(transformationMenu);
@@ -648,39 +652,7 @@ final class MascotPopupMenu
         saveDataMenu.setToolTipText("Restore this set’s copies and their individual builds and settings");
         saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
         toolsMenu.add(saveDataMenu);
-        // Apply sound volume live, then write it when the slider settles.
-        int initVolPct;
-        try { initVolPct = Math.max( 0, Math.min( 100, Integer.parseInt(
-            props.getProperty( "Volume.imageset." + m.getImageSet( ), "100" ).trim( ) ) ) ); }
-        catch( final Exception ex ) { initVolPct = 100; }
-        final javax.swing.JSlider volumeSlider = new javax.swing.JSlider( 0, 100, initVolPct );
-        MenuStyle.slider( volumeSlider );
-        // The "Volume: X%" label is a real (non-activating) menu item — LabelMenuItem — so the L&F
-        // positions its text in EXACTLY the same column as every other item, with no hand-computed
-        // gutter offset to get wrong. The slider sits on its own row below (SliderMenuItem). A titled
-        // border was avoided earlier because a framed box reads as a nested sub-category.
-        final LabelMenuItem volumeLabel = new LabelMenuItem( "Volume: " + initVolPct + "%" );
-        volumeSlider.setOpaque( false );
-        volumeSlider.setToolTipText( "Sound effect volume for " + m.getImageSet( ) );
-        final java.awt.Dimension volPref = volumeSlider.getPreferredSize( );
-        volumeSlider.setPreferredSize( new java.awt.Dimension( 130, volPref.height ) );
-        volumeSlider.addChangeListener( new javax.swing.event.ChangeListener( )
-        {
-            @Override
-            public void stateChanged( final javax.swing.event.ChangeEvent e )
-            {
-                final int v = volumeSlider.getValue( );
-                volumeLabel.setText( "Volume: " + v + "%" );
-                props.setProperty( "Volume.imageset." + m.getImageSet( ), String.valueOf( v ) );
-                if( !volumeSlider.getValueIsAdjusting( ) )
-                    Main.getInstance( ).updateConfigFile( );
-            }
-        } );
-        soundMenu.addSeparator();
-        soundMenu.add(volumeLabel);
-        soundMenu.add(new SliderMenuItem(volumeSlider));
         appearanceMenu.add(personalFilterSubmenu);
-        appearanceMenu.add(soundMenu);
         if (m.getOwnerId() < 0)
         {
 
@@ -793,6 +765,8 @@ final class MascotPopupMenu
         dismissOptions.addSeparator();
         dismissOptions.add( closeMenu );
         popup.add( dismissOptions );
+        popup.addSeparator();
+        popup.add(new VolumeMenuItem(props, m.getImageSet(), Main.getInstance()::updateConfigFile));
 
         // Use a regular menu action so mouse and keyboard activate the badge consistently.
         final String mascotName = m.getImageSet();
@@ -903,111 +877,138 @@ final class MascotPopupMenu
         return false;
     }
 
-    /**
-     * Hosts a JSlider inside a JPopupMenu without the popup closing on click. A JMenuItem is
-     * fully recognized by the popup's mouse grabber as part of the menu (so the grabber won't
-     * cancel the popup), while we override its event handling to (a) forward every mouse event
-     * to the embedded slider so the thumb tracks, and (b) never arm/activate the item, since
-     * activation is what calls clearSelectedPath() and closes the menu. menuSelectionChanged is
-     * a no-op so the item never highlights or auto-closes.
-     */
-    private static final class SliderMenuItem extends javax.swing.JMenuItem
-    {
-        private final javax.swing.JSlider slider;
+    /** Keep both sound controls in the popup when Swing routes a mouse gesture through the menu row. */
+    static final class VolumeMenuItem extends JMenuItem {
+        private final JSlider slider;
+        private final JButton mute = new JButton();
+        private Component pressed;
 
-        SliderMenuItem( final javax.swing.JSlider slider )
-        {
-            this.slider = slider;
+        VolumeMenuItem(Properties settings, String set, Runnable save) {
+            super("Sound volume");
+            String volumeKey = "Volume.imageset." + set;
+            String soundKey = "Sounds.imageset." + set;
+            String restoreKey = "VolumeBeforeMute.imageset." + set;
+            int savedVolume = readVolume(settings, volumeKey, 100);
+            int initialVolume = Sounds.isEnabledForSet(settings, set) ? savedVolume : 0;
+            slider = new JSlider(0, 100, initialVolume);
+            MenuStyle.slider(slider);
+            slider.setPreferredSize(new Dimension(130, slider.getPreferredSize().height));
+            slider.getAccessibleContext().setAccessibleName("Sound effects volume for " + set);
+            updateVolumeDisplay(initialVolume);
+            slider.addChangeListener(e -> {
+                int volume = slider.getValue();
+                updateVolumeDisplay(volume);
+                settings.setProperty(volumeKey, Integer.toString(volume));
+                settings.setProperty(soundKey, Boolean.toString(volume > 0));
+                if (!slider.getValueIsAdjusting()) {
+                    if (volume > 0) settings.setProperty(restoreKey, Integer.toString(volume));
+                    save.run();
+                }
+            });
 
-            // The redesigned menu no longer has a leading checkbox gutter.
-            // Line the slider up with the left-aligned command labels instead.
-            setBorder( javax.swing.BorderFactory.createEmptyBorder( 0, 15, 3, 15 ) );
+            SettingsLook.styleButton(mute, false);
+            mute.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+            mute.setPreferredSize(new Dimension(36, 34));
+            mute.addActionListener(e -> {
+                int volume = slider.getValue();
+                if (volume > 0) {
+                    settings.setProperty(restoreKey, Integer.toString(volume));
+                    slider.setValue(0);
+                } else {
+                    int fallback = savedVolume > 0 ? savedVolume : 100;
+                    int restored = readVolume(settings, restoreKey, fallback);
+                    slider.setValue(restored > 0 ? restored : fallback);
+                }
+            });
 
-            setLayout( new java.awt.BorderLayout( ) );
-            add( slider, java.awt.BorderLayout.CENTER );
-            setOpaque( false );
-
-            // JMenuItem's UI sizes from text/icon, ignoring our child layout, so set it explicitly.
-            final java.awt.Dimension sp = slider.getPreferredSize( );
-            setPreferredSize( new java.awt.Dimension(
-                30 + sp.width, sp.height + 3 ) );
+            setBorder(BorderFactory.createEmptyBorder(3, 15, 5, 15));
+            setLayout(new BorderLayout(8, 0));
+            add(slider, BorderLayout.CENTER);
+            add(mute, BorderLayout.EAST);
         }
 
-        @Override protected void paintComponent( final java.awt.Graphics graphics )
-        {
-            // This row has no text or icon. A default JMenuItem UI can still
-            // draw its reserved leading-icon/check gutter as a tiny square.
-            // Paint only the surface; Swing paints the child slider afterward.
-            graphics.setColor( SettingsLook.RAIL );
-            graphics.fillRect( 0, 0, getWidth(), getHeight() );
-        }
-
-        @Override
-        public void processMouseEvent( final java.awt.event.MouseEvent e,
-                                       final javax.swing.MenuElement[] path,
-                                       final javax.swing.MenuSelectionManager manager )
-        {
-            // Redirect the interaction to the slider (with coordinates converted into the
-            // slider's space); deliberately do NOT call super, so the item never activates/closes.
-            final java.awt.Point p = javax.swing.SwingUtilities.convertPoint( this, e.getPoint( ), slider );
-            slider.dispatchEvent( new java.awt.event.MouseEvent(
-                slider, e.getID( ), e.getWhen( ), e.getModifiersEx( ),
-                p.x, p.y, e.getClickCount( ), e.isPopupTrigger( ), e.getButton( ) ) );
-        }
-
-        @Override
-        public void processKeyEvent( final java.awt.event.KeyEvent e,
-                                     final javax.swing.MenuElement[] path,
-                                     final javax.swing.MenuSelectionManager manager ) { }
-
-        @Override
-        public void menuSelectionChanged( final boolean isIncluded ) { }
-    }
-
-    /**
-     * A non-interactive text row inside a JPopupMenu. It is a real JMenuItem, so the L&F renders
-     * its text in the exact same column as every other menu item — no hand-computed gutter offset
-     * to get wrong (that guesswork is what kept the volume label misaligned). Event handling is
-     * overridden so it never activates/highlights/closes the popup; it's purely a label.
-     */
-    private static final class LabelMenuItem extends javax.swing.JMenuItem
-    {
-        LabelMenuItem( final String text )
-        {
-            super( text );
-            setOpaque( false );
-            // The inherited Metal menu-item border is drawn AFTER paintComponent;
-            // it produces a tiny pale vertical mark beside this custom label.
-            setBorderPainted( false );
-            setBorder( javax.swing.BorderFactory.createEmptyBorder() );
-        }
-
-        @Override protected void paintComponent( final java.awt.Graphics graphics )
-        {
-            final java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
-            try
-            {
-                g.setColor( SettingsLook.RAIL );
-                g.fillRect( 0, 0, getWidth(), getHeight() );
-                g.setFont( getFont() );
-                g.setColor( SettingsLook.MUTED );
-                final java.awt.FontMetrics fm = g.getFontMetrics();
-                g.drawString( getText(), 15, ( getHeight() - fm.getHeight() ) / 2 + fm.getAscent() );
+        private static int readVolume(Properties settings, String key, int fallback) {
+            try {
+                return Math.max(0, Math.min(100, Integer.parseInt(settings.getProperty(key, Integer.toString(fallback)).trim())));
+            } catch (NumberFormatException invalid) {
+                return fallback;
             }
-            finally { g.dispose(); }
         }
 
-        @Override
-        public void processMouseEvent( final java.awt.event.MouseEvent e,
-                                       final javax.swing.MenuElement[] path,
-                                       final javax.swing.MenuSelectionManager manager ) { }
+        private void updateVolumeDisplay(int volume) {
+            slider.setToolTipText("Volume: " + volume + "%");
+            int waves = volume == 0 ? 0 : volume <= 33 ? 1 : volume <= 66 ? 2 : 3;
+            mute.setIcon(new SpeakerIcon(waves));
+            String action = volume == 0 ? "Unmute sound effects" : "Mute sound effects";
+            mute.getAccessibleContext().setAccessibleName(action);
+            mute.setToolTipText(action + " (" + volume + "%)");
+        }
 
-        @Override
-        public void processKeyEvent( final java.awt.event.KeyEvent e,
-                                     final javax.swing.MenuElement[] path,
-                                     final javax.swing.MenuSelectionManager manager ) { }
+        record SpeakerIcon(int waves) implements Icon {
+            @Override public int getIconWidth() { return 22; }
+            @Override public int getIconHeight() { return 22; }
 
-        @Override
-        public void menuSelectionChanged( final boolean isIncluded ) { }
+            @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                try {
+                    g.translate(x, y);
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g.setColor(component.getForeground());
+                    var speaker = new Path2D.Double();
+                    speaker.moveTo(1.5, 8);
+                    speaker.lineTo(5, 8);
+                    speaker.lineTo(9.5, 4.5);
+                    speaker.lineTo(9.5, 17.5);
+                    speaker.lineTo(5, 14);
+                    speaker.lineTo(1.5, 14);
+                    speaker.closePath();
+                    g.fill(speaker);
+                    g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    if (waves == 0) {
+                        g.drawLine(13, 8, 19, 14);
+                        g.drawLine(13, 14, 19, 8);
+                    } else {
+                        for (int wave = 0; wave < waves; wave++) {
+                            int radius = 5 + 3 * wave;
+                            g.draw(new Arc2D.Double(9.5 - radius, 11 - radius,
+                                2 * radius, 2 * radius, -38, 76, Arc2D.OPEN));
+                        }
+                    }
+                } finally {
+                    g.dispose();
+                }
+            }
+        }
+
+        @Override public Dimension getPreferredSize() {
+            return getLayout().preferredLayoutSize(this);
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics g) {
+            g.setColor(getModel().isArmed() ? SettingsLook.SELECTED : SettingsLook.RAIL);
+            g.fillRect(0, 0, getWidth(), getHeight());
+        }
+
+        @Override public void processMouseEvent(MouseEvent event, MenuElement[] path, MenuSelectionManager manager) {
+            Component target = getComponentAt(event.getPoint());
+            if (event.getID() == MouseEvent.MOUSE_PRESSED) pressed = target;
+            else if ((event.getID() == MouseEvent.MOUSE_DRAGGED || event.getID() == MouseEvent.MOUSE_RELEASED)
+                    && pressed != null) target = pressed;
+            if (event.getID() == MouseEvent.MOUSE_RELEASED) pressed = null;
+            if (target == slider || target == mute)
+                target.dispatchEvent(SwingUtilities.convertMouseEvent(this, event, target));
+        }
+
+        @Override public void processKeyEvent(KeyEvent event, MenuElement[] path, MenuSelectionManager manager) {
+            if (event.getID() != KeyEvent.KEY_PRESSED || path.length == 0
+                    || path[path.length - 1] != this) return;
+            switch (event.getKeyCode()) {
+                case KeyEvent.VK_LEFT -> slider.setValue(slider.getValue() - 5);
+                case KeyEvent.VK_RIGHT -> slider.setValue(slider.getValue() + 5);
+                case KeyEvent.VK_SPACE, KeyEvent.VK_ENTER -> mute.doClick(0);
+                default -> { return; }
+            }
+            event.consume();
+        }
     }
 }

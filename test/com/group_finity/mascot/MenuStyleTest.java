@@ -315,6 +315,32 @@ public final class MenuStyleTest
             check( opened[0] == 1, "the card invokes the build action" );
             selections.clearSelectedPath();
 
+            var soundSettings = new java.util.Properties();
+            soundSettings.setProperty("Sounds", "false");
+            soundSettings.setProperty("Volume.imageset.example", "67");
+            var volumeRow = new MascotPopupMenu.VolumeMenuItem(soundSettings, "example", () -> {});
+            var soundSlider = (JSlider) volumeRow.getComponent(0);
+            var mute = (javax.swing.JButton) volumeRow.getComponent(1);
+            check(soundSlider.getValue() == 0 && "Unmute sound effects".equals(mute.getAccessibleContext().getAccessibleName()),
+                "the inherited mute state shows zero volume");
+            mute.doClick(0);
+            check(soundSlider.getValue() == 67, "unmute restores the previous nonzero setting");
+            int[][] levels = {{1, 1}, {33, 1}, {34, 2}, {66, 2}, {67, 3}, {100, 3}, {0, 0}};
+            for (int[] level : levels) {
+                soundSlider.setValue(level[0]);
+                var icon = (MascotPopupMenu.VolumeMenuItem.SpeakerIcon) mute.getIcon();
+                check(icon.waves() == level[1], "speaker shows the expected waves at " + level[0] + " percent");
+            }
+            soundSlider.setValue(57);
+            mute.doClick(0);
+            check(soundSlider.getValue() == 0 && "0".equals(soundSettings.getProperty("Volume.imageset.example"))
+                && !com.group_finity.mascot.sound.Sounds.isEnabledForSet(soundSettings, "example"),
+                "mute moves the slider to zero and silences the set");
+            var reopened = new MascotPopupMenu.VolumeMenuItem(soundSettings, "example", () -> {});
+            ((javax.swing.JButton) reopened.getComponent(1)).doClick(0);
+            check(((JSlider) reopened.getComponent(0)).getValue() == 57
+                && com.group_finity.mascot.sound.Sounds.isEnabledForSet(soundSettings, "example"),
+                "unmute restores the previous level after closing and reopening the popup");
             final JSlider volume = new JSlider( 0, 100, 50 );
             MenuStyle.slider( volume );
             check( !( volume.getUI() instanceof KoaiboSliderUI ),

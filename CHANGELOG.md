@@ -2,7 +2,15 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.1.2 (Dec 2026)
+
+- **Shared move effects:** Windows setup includes the hidden Moves pack. Its transparent thumbnail lets the app load it without a visible mascot portrait.
+
+- **Windows startup:** packaged builds can load their installed language and schema files on Java 17.
+
+- **Window contacts:** exposed walls, roofs and ceilings stay usable when windows overlap. Browser video walls keep the four climbable strips and their interior floor.
+- **Background performance:** field overlays stop polling when idle, native weather draws more efficiently, and local speech resources are released when the last assistant switches off.
+- **Mascot menu:** appearance controls are grouped together. A single sound row combines per-pack volume and mute, with the previous volume restored when unmuting.
 
 - **Cast origin:** a pack can add `<MoveOrigin Condition= X= Y=/>` lines (first match wins; expressions see `mascot` and `target`) to say where a move's projectile or beam leaves the mascot, as a screen offset from its anchor. Without one, shots still leave the middle of the sprite. Frieren uses it for her staff on the floor, walls and ceiling.
 - **Approach:** a mascot clinging to a wall no longer climbs toward an out-of-range target before casting an orb; it casts from where it is.

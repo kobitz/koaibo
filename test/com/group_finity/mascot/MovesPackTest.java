@@ -13,6 +13,11 @@ public final class MovesPackTest
     {
         Path pack = Path.of("img", "moves");
         assert Files.exists(pack.resolve("conf/hidden.txt"));
+        var thumbnail = javax.imageio.ImageIO.read(pack.resolve("shime1.png").toFile());
+        assert thumbnail != null && thumbnail.getWidth() == 64 && thumbnail.getHeight() == 64;
+        for (int y = 0; y < thumbnail.getHeight(); y++)
+            for (int x = 0; x < thumbnail.getWidth(); x++)
+                assert (thumbnail.getRGB(x, y) >>> 24) == 0 : "Moves thumbnail must stay invisible";
         var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
         Document actions = parser.parse(pack.resolve("conf/actions.xml").toFile());
         Document behaviors = parser.parse(pack.resolve("conf/behaviors.xml").toFile());

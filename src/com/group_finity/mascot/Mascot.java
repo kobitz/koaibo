@@ -4395,8 +4395,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         try
         {
-            int pct = Integer.parseInt(
-                Main.getInstance( ).getProperties( ).getProperty( "Volume.imageset." + getImageSet( ), "100" ).trim( ) );
+            var settings = Main.getInstance().getProperties();
+            String set = getImageSet();
+            if (!Sounds.isEnabledForSet(settings, set)) return 0f;
+            int pct = Integer.parseInt(settings.getProperty("Volume.imageset." + set, "100").trim());
             if( pct < 0 ) pct = 0;
             if( pct > 100 ) pct = 100;
             return pct / 100f;

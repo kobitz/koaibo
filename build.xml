@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <project name="koaibo" basedir="." default="jar">
 
-	<property name="version" value="2.1.1" />
+	<property name="version" value="2.1.2" />
 
 	<target name="clean">
 		<delete dir="target" />
@@ -29,7 +29,9 @@
 			<zipfileset dir="." includes="img/icon-large.png" />
 			<!-- GPU weather renderer, built from native/ by native/build.sh. -->
 			<zipfileset dir="native/bin" includes="*.dll" prefix="native" />
-			<zipgroupfileset dir="lib" includes="*.jar" />
+			<!-- A dependency index describes Nashorn on its own and hides manifest Class-Path resources in the fat JAR. -->
+			<zipfileset src="lib/nashorn-core-15.4.jar" excludes="META-INF/INDEX.LIST" />
+			<zipgroupfileset dir="lib" includes="*.jar" excludes="nashorn-core-15.4.jar" />
 		</jar>
 	</target>
 
