@@ -332,22 +332,22 @@
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/>
                 <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
                 <Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/>
-                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,127" Velocity="0,0" Duration="8"/>
+                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,124" Velocity="0,0" Duration="8"/>
                 <Pose Image="/sleep_grounded.png" ImageAnchor="80,128" Velocity="0,0" Duration="391"/>
-                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="8"/>
-                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,124" Velocity="0,0" Duration="8"/>
+                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,127" Velocity="0,0" Duration="8"/>
                 <Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
             </Animation>
         </Action><Action Name="Happy" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/stand_happy.png" ImageAnchor="64,128" Velocity="0,0" Duration="11"/><Pose Image="/happy_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="22"/><Pose Image="/happy_recover.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/></Animation></Action><Action Name="Surprised" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Confused" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="19"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="15"/><Pose Image="/sleep_drowsy.png" ImageAnchor="64,128" Velocity="0,0" Duration="14"/><Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/></Animation></Action><Action Name="Curious" Type="Animate" BorderType="Floor"><Animation><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_tilt_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/curious_look_up.png" ImageAnchor="64,128" Velocity="0,0" Duration="18"/><Pose Image="/surprised_idle.png" ImageAnchor="64,128" Velocity="0,0" Duration="12"/><Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="17"/></Animation></Action><Action Name="SleepyFlatten" Type="Animate" BorderType="Floor">
             <Animation>
                 <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
-                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/>
-                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="14"/>
+                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,127" Velocity="0,0" Duration="13"/>
+                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,124" Velocity="0,0" Duration="14"/>
                 <Pose Image="/sleep_grounded.png" ImageAnchor="80,128" Velocity="0,0" Duration="52"/>
-                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,128" Velocity="0,0" Duration="14"/>
-                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,128" Velocity="0,0" Duration="13"/>
+                <Pose Image="/sleepy_flatten_02.png" ImageAnchor="80,124" Velocity="0,0" Duration="14"/>
+                <Pose Image="/sleepy_flatten_01.png" ImageAnchor="64,127" Velocity="0,0" Duration="13"/>
                 <Pose Image="/stand_blink.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
                 <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="20"/>
             </Animation>
