@@ -29,7 +29,7 @@ public class ImagePairLoader
         if( ImagePairs.contains( key ) )
             return;
 
-        final BufferedImage leftSource = ImageIO.read( path.toFile( ) );
+        final BufferedImage leftSource = readSprite( path );
         final BufferedImage leftImage = scale( premultiply( leftSource, opacity ), scaling, filter );
         final int leftLightRgb = opacity > 0 ? averageLightRgb( leftSource ) : -1;
         final BufferedImage rightImage;
@@ -41,7 +41,7 @@ public class ImagePairLoader
         }
         else
         {
-            final BufferedImage rightSource = ImageIO.read( rightPath.toFile( ) );
+            final BufferedImage rightSource = readSprite( rightPath );
             rightImage = scale( premultiply( rightSource, opacity ), scaling, filter );
             rightLightRgb = opacity > 0 ? averageLightRgb( rightSource ) : -1;
         }
@@ -63,6 +63,13 @@ public class ImagePairLoader
 
 	/**
 	 */
+    private static BufferedImage readSprite( final Path path ) throws IOException
+    {
+        final BufferedImage image = SpriteTint.read( path );
+        if( image == null ) throw new IOException( "Missing image " + path );
+        return image;
+    }
+
     public static int averageLightRgb( final BufferedImage image )
     {
         int width = image.getWidth( );

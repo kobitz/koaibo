@@ -32,7 +32,8 @@ public final class MovesPackTest
             for (int i = 0; i < poses.getLength(); i++)
             {
                 String sprite = ((Element) poses.item(i)).getAttribute("Image");
-                assert sprite.startsWith("/") && Files.isRegularFile(pack.resolve(sprite.substring(1))) : sprite;
+                assert sprite.startsWith("/") && (Files.isRegularFile(pack.resolve(sprite.substring(1)))
+                    || com.group_finity.mascot.image.SpriteTint.virtual(sprite.substring(1, sprite.length() - 4)) != null) : sprite;
             }
         }
         var catalog = MoveCatalog.shippedDocuments();
@@ -40,10 +41,12 @@ public final class MovesPackTest
         assert named(catalog.get(0), "Action", "Ember").getAttribute("Class").endsWith(".MoveProjectile");
         assert named(catalog.get(1), "Behavior", "Ember") != null;
         var generatedPoses = catalog.get(0).getElementsByTagName("Pose");
+        com.group_finity.mascot.image.SpriteTint.setColors(com.group_finity.mascot.MoveCatalog.parseColors(com.group_finity.mascot.BattleData.read("type-colors.txt")));
         for (int i = 0; i < generatedPoses.getLength(); i++)
         {
             String sprite = ((Element) generatedPoses.item(i)).getAttribute("Image");
-            assert Files.isRegularFile(pack.resolve(sprite.substring(1))) : sprite;
+            assert Files.isRegularFile(pack.resolve(sprite.substring(1)))
+                || com.group_finity.mascot.image.SpriteTint.virtual(sprite.substring(1, sprite.length() - 4)) != null : sprite;
         }
 
         Path koaibo = Path.of("img", "koaibo", "conf");

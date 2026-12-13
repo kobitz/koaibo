@@ -27,7 +27,7 @@
 #   hits+2 is exactly two strikes, multihit rolls 2–5 strikes, and recoil+3 costs the user one third of the HP dealt.
 #   Power is per strike. Recoil uses HP actually lost, including when the target faints.
 # Orb sprites come from tools/make_orbs.py using type-colors.txt.
-# Orb sprites: a type uses files named for it when they exist (fire1.png, fire2.png, fire3.png, rock.png), else tools/make_orbs.py output (orb_<type>_0..2).
+# Orb and ring sprites: a type uses files named for it when they exist (fire1.png, fire2.png, fire3.png, rock.png), else the grey orb_base_0..2 / ring_base_0..5 tinted to the type colour (color= tints them to that colour instead).
 #   Several sprites alternate. sprite=name overrides.
 # Orb modifiers (orb style; tail also works on area):
 #   tail=N       a trail of N (default 5, max 12) ever smaller copies of the sprites behind the orb. Visual only, damage unchanged.

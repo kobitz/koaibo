@@ -262,7 +262,7 @@ public class ScalableNativeImage
             {
                 final double opacity = Double.parseDouble(
                     Main.getInstance( ).getProperties( ).getProperty( "Opacity", "1.0" ) );
-                BufferedImage raw = javax.imageio.ImageIO.read( path.toFile( ) );
+                BufferedImage raw = SpriteTint.read( path );
                 if( raw != null )
                 {
                     BufferedImage pm = ImagePairLoader.premultiply( raw, opacity );

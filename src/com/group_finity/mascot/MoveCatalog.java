@@ -131,8 +131,10 @@ public final class MoveCatalog
     /** Sprite name stem of a type's orb, for example {@code orb_fire}; unknown types use the normal orb. */
     public static String orbStem(Spec spec, Map<String, String> colors)
     {
+        String own = spec.options().get("color");
+        if (own != null && own.matches("#[0-9A-Fa-f]{6}")) return "orb_x" + own.substring(1).toLowerCase(Locale.ROOT);
         String key = spec.type().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        return colors.containsKey(spec.type().toLowerCase(Locale.ROOT)) && !key.isEmpty() ? "orb_" + key : "orb_normal";
+        return colors.containsKey(spec.type().toLowerCase(Locale.ROOT)) && !key.isEmpty() ? "orb_" + key : "orb_base";
     }
 
     /** Segments in a tail: {@code yes} means 5, otherwise a number from 1 to 12; 0 when unreadable. */
@@ -185,7 +187,7 @@ public final class MoveCatalog
             if (!found.isEmpty()) return found;
         }
         String key = spec.type().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        if (own == null && colors.containsKey(spec.type().toLowerCase(Locale.ROOT)))
+        if (own == null && !spec.options().containsKey("color") && colors.containsKey(spec.type().toLowerCase(Locale.ROOT)))
         {
             var typed = spritesFor(key);
             if (!typed.isEmpty()) return typed;
@@ -225,7 +227,7 @@ public final class MoveCatalog
             if (s.style().equals("substitute"))
             {
                 boolean supplied = java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", "substitute_doll.png"));
-                String image = supplied ? "/substitute_doll.png" : "/orb_grass_0.png";
+                String image = supplied ? "/substitute_doll.png" : "/orb_base_0.png";
                 String anchor = supplied ? "125,249" : "32,63";
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.Animate\"")
                     .append(" ForceSubstitute=\"true\" SubstituteScale=\"").append(supplied ? ".24" : "1").append("\" ForceType=\"").append(s.type()).append("\" ForceCategory=\"Status\">\n")
@@ -330,7 +332,7 @@ public final class MoveCatalog
         if (!stem.matches("[A-Za-z0-9_\\-]+")) return null;
         try
         {
-            var image = javax.imageio.ImageIO.read(java.nio.file.Path.of("img", "moves", stem + ".png").toFile());
+            var image = com.group_finity.mascot.image.SpriteTint.read(java.nio.file.Path.of("img", "moves", stem + ".png"));
             return image == null ? null : new int[] { image.getWidth(), image.getHeight() };
         }
         catch (java.io.IOException | RuntimeException missing) { return null; }
@@ -361,6 +363,7 @@ public final class MoveCatalog
         List<Spec> specs = parse(BattleData.read("moves.txt"));
         if (specs.isEmpty()) return List.of();
         Map<String, String> colors = parseColors(BattleData.read("type-colors.txt"));
+        com.group_finity.mascot.image.SpriteTint.setColors(colors);
         var builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
         return List.of(
             builder.parse(new ByteArrayInputStream(actionsXml(specs, colors).getBytes(StandardCharsets.UTF_8))),

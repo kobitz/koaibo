@@ -2,6 +2,10 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Next
+
+- **Tinted orbs and rings:** orbs and burst rings are now one grey set (`orb_base_*`, `ring_base_*`) coloured at load from `type-colors.txt`, or from a move's `color=`. The 162 per-type PNGs and the need for `make_orbs.py` are gone; a new type needs only a colour line. Hand-drawn files named for a type still win.
+
 ## v2.1.2 (Dec 2026)
 
 - **Shared move effects:** Windows setup includes the hidden Moves pack. Its transparent thumbnail lets the app load it without a visible mascot portrait.

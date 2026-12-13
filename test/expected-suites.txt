@@ -70,3 +70,4 @@ com.group_finity.mascot.action.MoveProjectileTest
 com.group_finity.mascot.MoveOptionsTest
 com.group_finity.mascot.effect.OverlayTimingTest
 com.group_finity.mascot.environment.WindowOcclusionTest
+com.group_finity.mascot.SpriteTintTest

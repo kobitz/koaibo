@@ -108,7 +108,7 @@ public final class MoveProjectile extends SelfDestruct {
             stem = stem.strip();
             if (!stem.matches("[A-Za-z0-9_\\-]+")) continue;
             BufferedImage image = SPRITES.computeIfAbsent(stem, name -> {
-                try { return javax.imageio.ImageIO.read(java.nio.file.Path.of("img", "moves", name + ".png").toFile()); }
+                try { return com.group_finity.mascot.image.SpriteTint.read(java.nio.file.Path.of("img", "moves", name + ".png")); }
                 catch (java.io.IOException | RuntimeException missing) { return null; }
             });
             if (image != null) found.add(image);

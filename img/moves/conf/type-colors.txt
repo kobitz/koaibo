@@ -1,6 +1,6 @@
-# Colour of each type's move effects: orb sprites (see tools/make_orbs.py) and beam colour.
+# Colour of each type's move effects: orb and ring sprites (the grey orb_base_* and ring_base_* tinted to it) and beam colour.
 #   <type> | #RRGGBB
-# A move's own "color=#RRGGBB" option in moves.txt overrides this. Restart to apply; run tools/make_orbs.py after adding a type.
+# A move's own "color=#RRGGBB" option in moves.txt overrides this. Restart to apply. A new type needs only a line here. A file named for the type (orb_fire_0.png, fire1.png) overrides the tint.
 Normal   | #A8A878
 Fire     | #F08030
 Water    | #6890F0

@@ -18,7 +18,7 @@ public final class MoveCatalogTest
         assert MoveCatalog.colorOf(specs.get(1), colors).equals("#112233");
         assert MoveCatalog.colorOf(specs.get(0), colors).equals("#F08030");
         assert MoveCatalog.orbStem(specs.get(0), colors).equals("orb_fire");
-        assert MoveCatalog.orbStem(new MoveCatalog.Spec("X", "Mystery", "Special", 1, 100, "orb", Map.of()), colors).equals("orb_normal");
+        assert MoveCatalog.orbStem(new MoveCatalog.Spec("X", "Mystery", "Special", 1, 100, "orb", Map.of()), colors).equals("orb_base");
 
         String actions = MoveCatalog.actionsXml(specs, colors);
         assert actions.contains("MoveProjectile") && (actions.contains("/orb_fire_2.png") || actions.contains("/fire3.png"));
@@ -29,10 +29,15 @@ public final class MoveCatalogTest
         var shipped = MoveCatalog.parse(BattleData.read("moves.txt"));
         assert shipped.stream().map(MoveCatalog.Spec::name).toList().containsAll(List.of("Ember", "Tackle", "Water Gun", "Thunderbolt"));
         var shippedColors = MoveCatalog.parseColors(BattleData.read("type-colors.txt"));
+        com.group_finity.mascot.image.SpriteTint.setColors(shippedColors);
         for (var spec : shipped)
-            if (!spec.style().equals("beam"))
+            if (!spec.style().equals("beam") && !spec.style().equals("substitute"))
                 for (int frame = 0; frame < 3; frame++)
-                    assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", MoveCatalog.orbStem(spec, shippedColors) + "_" + frame + ".png")) : spec;
+                {
+                    String stem = MoveCatalog.orbStem(spec, shippedColors) + "_" + frame;
+                    assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", stem + ".png"))
+                        || com.group_finity.mascot.image.SpriteTint.virtual(stem) != null : spec;
+                }
         var seen = new java.util.HashSet<String>();
         for (var spec : shipped)
         {
@@ -75,7 +80,7 @@ public final class MoveCatalogTest
         assert MoveCatalog.behaviorsXml(ranged).contains("Name=\"C#burst\"");
         for (var spec : shipped) if (spec.style().equals("area"))
             for (int frame = 0; frame < 6; frame++)
-                assert java.nio.file.Files.isRegularFile(java.nio.file.Path.of("img", "moves", MoveCatalog.ringStem(spec, shippedColors) + "_" + frame + ".png")) : spec;
+                assert com.group_finity.mascot.image.SpriteTint.virtual(MoveCatalog.ringStem(spec, shippedColors) + "_" + frame) != null : spec;
         var bolts = MoveCatalog.parse("Bolt | Electric | Special | 90 | 100 | beam | beam=lightning\nStrike | Electric | Special | 110 | 70 | beam | beam=lightning,from=sky\nRod | Normal | Status | 0 | 100 | orb | effect=pass,sprite=baton");
         assert bolts.size() == 3;
         String boltXml = MoveCatalog.actionsXml(bolts, shippedColors);

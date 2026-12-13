@@ -8,13 +8,13 @@
 	<ActionList>
 		<!-- The engine requires these three. An effect that is grabbed or loses its flight simply goes out. -->
 		<Action Name="Fall" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/orb_normal_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/orb_base_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Dragged" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/orb_normal_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/orb_base_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Thrown" Type="Embedded" Class="com.group_finity.mascot.action.SelfDestruct">
-			<Animation><Pose Image="/orb_normal_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/orb_base_0.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 	</ActionList>
 </Mascot>
