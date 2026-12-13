@@ -43,6 +43,20 @@ public final class BallPhysicsTest {
         b.x = 300; b.y = 300; b.vy = 150;
         b.step(floor, 0, 1000, 0);
         check(b.y <= floorY, "no tunnelling");
+        // Window box: side hit bounces back, underside hit bounces down, top is not blocked.
+        java.util.List<int[]> win = java.util.List.<int[]>of(new int[] {200, 300, 400, 400});
+        b = new BallPhysics(10);
+        b.x = 170; b.y = 380; b.vx = 25; b.vy = -2;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vx < 0 && b.x + 10 <= 200, "window left side bounce");
+        b = new BallPhysics(10);
+        b.x = 300; b.y = 430; b.vy = -30;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vy > 0 && b.y - 20 >= 400, "window underside bounce");
+        b = new BallPhysics(10);
+        b.x = 430; b.y = 380; b.vx = -25; b.vy = -2;
+        b.step(floor, 0, 1000, 0, win);
+        check(b.vx > 0 && b.x - 10 >= 400, "window right side bounce");
         System.out.println("BallPhysicsTest fail=0");
     }
 }

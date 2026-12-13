@@ -55,14 +55,21 @@ public class RollingBall extends ActionBase {
     protected void tick() throws LostGroundException, VariableException {
         var env = getEnvironment();
         var work = env.getWorkArea();
+        var windows = env.getAllIE();
+        boxes.clear();
+        for (int i = 0; i < windows.size(); i++) {
+            var a = windows.get(i);
+            boxes.add(new int[] {a.getLeft(), a.getTop(), a.getRight(), a.getBottom()});
+        }
         ball.step((x, lo, hi) -> landing(env, x, lo, hi),
-            work.getLeftBorder().getX(), work.getRightBorder().getX(), work.getTopBorder().getY());
+            work.getLeftBorder().getX(), work.getRightBorder().getX(), work.getTopBorder().getY(), boxes);
         getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
         draw();
         getAnimation().next(getMascot(), getTime());
         draw();
     }
 
+    private final java.util.List<int[]> boxes = new java.util.ArrayList<>();
     private final Point probe = new Point();
 
     /** Floors the engine reports, plus the top of every window on this screen: the engine only lists the window

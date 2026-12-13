@@ -24,7 +24,12 @@ public final class BallPhysics {
      * @param ceiling y of the ceiling the ball's top bounces off
      */
     public void step(Landing landing, int left, int right, int ceiling) {
-        double oldY = y;
+        step(landing, left, right, ceiling, java.util.List.of());
+    }
+
+    /** As above, and the ball also bounces off the sides and undersides of solid boxes {left, top, right, bottom}. */
+    public void step(Landing landing, int left, int right, int ceiling, java.util.List<int[]> boxes) {
+        double oldY = y, oldX = x;
         vy += gravity;
         vx -= vx * airDrag;
         x += vx;
@@ -32,6 +37,14 @@ public final class BallPhysics {
         if (x - radius < left) { x = left + radius; vx = Math.abs(vx) * restitution; }
         else if (x + radius > right) { x = right - radius; vx = -Math.abs(vx) * restitution; }
         if (y - 2 * radius < ceiling) { y = ceiling + 2 * radius; vy = Math.abs(vy) * restitution; }
+        for (int[] b : boxes) {
+            double bl = x - radius, br = x + radius, bt = y - 2 * radius, bb = y;
+            if (!(bl < b[2] && br > b[0] && bt < b[3] && bb > b[1])) continue;
+            if (oldY <= b[1] + 2) continue; // arrived from above: the floor rule lands it
+            if (oldY - 2 * radius >= b[3] - 1) { y = b[3] + 2 * radius; vy = Math.abs(vy) * restitution; }
+            else if (oldX + radius <= b[0] + 1) { x = b[0] - radius; vx = -Math.abs(vx) * restitution; }
+            else if (oldX - radius >= b[2] - 1) { x = b[2] + radius; vx = Math.abs(vx) * restitution; }
+        }
         grounded = false;
         if (vy >= 0) {
             int floor = landing.find((int) Math.round(x), (int) Math.floor(oldY) - 2, (int) Math.ceil(y));
