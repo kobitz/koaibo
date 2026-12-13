@@ -46,6 +46,21 @@ $retiredSource = Join-Path $work 'img\Control\conf\obsolete-fixture.md'
 [IO.File]::WriteAllText($retiredSource,'obsolete release fixture')
 $retiredHash = (Get-FileHash -LiteralPath $retiredSource).Hash
 Install-Version '1.0'
+if ('moves' -in (Get-Content -LiteralPath $allowlist)) {
+    $moveInputs = @('conf\moves.txt', 'conf\type-colors.txt', 'conf\types.txt', 'conf\roster.txt',
+        'conf\abilities.txt', 'conf\items.txt', 'conf\status.txt', 'conf\field.txt',
+        'status_sleep.png', 'fire3.png', 'substitute_doll.png')
+    $moveInputs += @(0..2 | ForEach-Object { "orb_base_$_.png" })
+    $moveInputs += @(0..5 | ForEach-Object { "ring_base_$_.png" })
+    foreach ($file in $moveInputs) {
+        Check-Hash "$app\img\moves\$file" (Get-FileHash -LiteralPath "$work\img\moves\$file").Hash
+    }
+}
+if ('orb-capsule' -in (Get-Content -LiteralPath $allowlist)) {
+    foreach ($file in 'orb.png','shime1.png','conf\actions.xml','conf\behaviors.xml') {
+        Check-Hash "$app\img\orb-capsule\$file" (Get-FileHash -LiteralPath "$work\img\orb-capsule\$file").Hash
+    }
+}
 Check-Hash "$app\conf\settings.properties" (Get-FileHash "$work\dist\bundle\settings.default.properties").Hash
 # A separate runnable tree, with its own runtime and unmodified shipped fixtures.
 $other = Join-Path $work 'second-runtime'
