@@ -1,0 +1,267 @@
+package com.group_finity.mascot.dice;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import com.group_finity.mascot.action.BallPhysics;
+
+/**
+ * A rigid polyhedron under gravity in 3D, seen side-on: x is right, y is down, z is toward the viewer. Its corners
+ * collide with the floor, walls, ceiling and window boxes, with restitution and friction, so it tumbles, topples off
+ * corners and edges, and comes to rest on a face by itself. Nothing here steers it toward a result.
+ * Units are pixels and ticks.
+ */
+public final class DieBody {
+    /** What the die can hit. Floors come from the environment's landing rule (visibility and all). */
+    public interface Arena {
+        int floor(int x, int lowY, int highY);
+        int left();
+        int right();
+        int ceiling();
+        /** Boxes {left, top, right, bottom} whose sides and undersides are solid. Their tops come from floor(). */
+        List<int[]> boxes();
+    }
+
+    private static final int SUBSTEPS = 8;
+    private static final double DT = 1.0 / SUBSTEPS;
+
+    public final Polyhedron solid;
+    public final double radius;            // circumradius in pixels
+    public final double[] p = new double[3];
+    public final double[] v = new double[3];
+    public final double[] w = new double[3];
+    public final double[] r = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    public double gravity = 2, restitution = 0.45, friction = 0.55;
+    public boolean asleep;
+    private int quiet;
+    private boolean touched;
+    private final double inertia;
+
+    public DieBody(Polyhedron solid, double radius, Random random) {
+        this.solid = solid;
+        this.radius = radius;
+        this.inertia = 0.4 * (0.75 * radius) * (0.75 * radius);
+        double[] q = {random.nextGaussian(), random.nextGaussian(), random.nextGaussian(), random.nextGaussian()};
+        double l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+        fromQuat(q[0] / l, q[1] / l, q[2] / l, q[3] / l);
+    }
+
+    /** A throw's tumble: spin about a random axis, scaled by how hard it was thrown. */
+    public void spinUp(double speed, Random random) {
+        double[] a = Polyhedron.norm(new double[] {random.nextGaussian(), random.nextGaussian(), random.nextGaussian()});
+        double mag = Math.min(0.8, speed / radius * 0.6);
+        for (int i = 0; i < 3; i++) w[i] = a[i] * mag;
+        asleep = false;
+    }
+
+    public void wake() { asleep = false; quiet = 0; }
+
+    /** True when the last step touched something. */
+    public boolean touched() { return touched; }
+
+    /** The face pointing most toward the viewer. */
+    public int faceTowardViewer() {
+        int best = 0;
+        double bz = -2;
+        for (int i = 0; i < solid.faces.length; i++) {
+            double z = r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2];
+            if (z > bz) { bz = z; best = i; }
+        }
+        return best;
+    }
+
+    /** The face pointing most nearly up, which is how a die is normally read. */
+    public int faceUp() {
+        int best = 0;
+        double by = 2;
+        for (int i = 0; i < solid.faces.length; i++) {
+            double y = r[3] * solid.normals[i][0] + r[4] * solid.normals[i][1] + r[5] * solid.normals[i][2];
+            if (y < by) { by = y; best = i; }
+        }
+        return best;
+    }
+
+    /** One tick. Returns true on the tick the die comes to rest. */
+    public boolean step(Arena arena) {
+        touched = false;
+        if (asleep) {
+            if (supported(arena)) return false;
+            wake();
+        }
+        int contactsTick = 0;
+        for (int s = 0; s < SUBSTEPS; s++) contactsTick += substep(arena);
+        touched = contactsTick > 0;
+        double speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        double spin = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) * radius;
+        if (contactsTick > 0 && speed < 0.35 && spin < 0.35 && cornersDown(arena) >= 3) quiet++; else quiet = 0;
+        if (quiet >= 10) {
+            asleep = true;
+            java.util.Arrays.fill(v, 0);
+            java.util.Arrays.fill(w, 0);
+            return true;
+        }
+        return false;
+    }
+
+    /** Corners resting on the ground. Three or more means a face is down; a die on an edge or corner is still toppling. */
+    private int cornersDown(Arena arena) {
+        int n = 0;
+        for (double[] c : corners()) {
+            int f = arena.floor((int) Math.round(c[0]), (int) Math.floor(c[1]) - 3, (int) Math.ceil(c[1]) + 3);
+            if (f != BallPhysics.NO_FLOOR && Math.abs(c[1] - f) < 1.5) n++;
+        }
+        return n;
+    }
+
+    private boolean supported(Arena arena) {
+        for (double[] c : corners()) {
+            int f = arena.floor((int) Math.round(c[0]), (int) Math.floor(c[1]) - 3, (int) Math.ceil(c[1]) + 3);
+            if (f != BallPhysics.NO_FLOOR && Math.abs(c[1] - f) < 3) return true;
+        }
+        return false;
+    }
+
+    private double[][] corners() {
+        double[][] out = new double[solid.verts.length][];
+        for (int i = 0; i < out.length; i++) {
+            double[] q = rel(solid.verts[i]);
+            out[i] = new double[] {p[0] + q[0], p[1] + q[1], p[2] + q[2]};
+        }
+        return out;
+    }
+
+    private double[] rel(double[] m) {
+        return new double[] {radius * (r[0] * m[0] + r[1] * m[1] + r[2] * m[2]),
+            radius * (r[3] * m[0] + r[4] * m[1] + r[5] * m[2]), radius * (r[6] * m[0] + r[7] * m[1] + r[8] * m[2])};
+    }
+
+    private int substep(Arena arena) {
+        double[][] before = corners();
+        v[1] += gravity * DT;
+        for (int i = 0; i < 3; i++) p[i] += v[i] * DT;
+        double wm = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        if (wm > 1e-9) {
+            double[] rot = rot(new double[] {w[0] / wm, w[1] / wm, w[2] / wm}, wm * DT);
+            System.arraycopy(mul(rot, r), 0, r, 0, 9);
+            orthonormalize();
+        }
+        // contacts: {nx, ny, nz, rx, ry, rz, depth}
+        List<double[]> contacts = new ArrayList<>();
+        double[][] now = corners();
+        int left = arena.left(), right = arena.right(), ceiling = arena.ceiling();
+        List<int[]> boxes = arena.boxes();
+        for (int i = 0; i < now.length; i++) {
+            double[] c = now[i], c0 = before[i];
+            double[] rr = {c[0] - p[0], c[1] - p[1], c[2] - p[2]};
+            int floor = arena.floor((int) Math.round(c[0]), (int) Math.floor(c0[1]) - 3, (int) Math.ceil(c[1]));
+            if (floor != BallPhysics.NO_FLOOR && c[1] >= floor) contacts.add(contact(0, -1, 0, rr, c[1] - floor));
+            if (c[0] < left) contacts.add(contact(1, 0, 0, rr, left - c[0]));
+            else if (c[0] > right) contacts.add(contact(-1, 0, 0, rr, c[0] - right));
+            if (c[1] < ceiling) contacts.add(contact(0, 1, 0, rr, ceiling - c[1]));
+            for (int[] b : boxes) {
+                if (c[0] <= b[0] || c[0] >= b[2] || c[1] <= b[1] || c[1] >= b[3]) continue;
+                if (c0[1] <= b[1] + 0.5) continue;                 // came in over the top: the floor rule handles it
+                if (c0[0] <= b[0]) contacts.add(contact(-1, 0, 0, rr, c[0] - b[0]));
+                else if (c0[0] >= b[2]) contacts.add(contact(1, 0, 0, rr, b[2] - c[0]));
+                else if (c0[1] >= b[3]) contacts.add(contact(0, 1, 0, rr, b[3] - c[1]));
+            }
+        }
+        if (contacts.isEmpty()) {
+            double drag = Math.pow(0.998, DT);
+            for (int i = 0; i < 3; i++) { v[i] *= drag; w[i] *= drag; }
+            return 0;
+        }
+        // push out along each plane by its deepest corner
+        double[][] push = new double[4][];
+        for (double[] c : contacts) {
+            int key = c[0] > 0 ? 0 : c[0] < 0 ? 1 : c[1] > 0 ? 2 : 3;
+            if (push[key] == null || push[key][3] < c[6]) push[key] = new double[] {c[0], c[1], c[2], c[6]};
+        }
+        for (double[] k : push) if (k != null) for (int i = 0; i < 3; i++) p[i] += k[i] * k[3];
+        double[] startNormal = new double[contacts.size()];
+        for (int i = 0; i < contacts.size(); i++) {
+            double[] c = contacts.get(i);
+            startNormal[i] = dot3(velocityAt(c), c);
+        }
+        for (int pass = 0; pass < 8; pass++) {
+            for (int i = 0; i < contacts.size(); i++) {
+                double[] c = contacts.get(i);
+                double[] n = {c[0], c[1], c[2]}, rr = {c[3], c[4], c[5]};
+                double[] vc = velocityAt(c);
+                double vn = dot3(vc, n);
+                double bounce = startNormal[i] < -1.2 ? -restitution * startNormal[i] : 0;
+                double[] rxn = cross3(rr, n);
+                double denom = 1 + dot3(rxn, rxn) / inertia;
+                double j = (bounce - vn) / denom;
+                if (j > 0) impulse(n, rr, j);
+                vc = velocityAt(c);
+                double vn2 = dot3(vc, n);
+                double[] vt = {vc[0] - vn2 * n[0], vc[1] - vn2 * n[1], vc[2] - vn2 * n[2]};
+                double vtl = Math.sqrt(dot3(vt, vt));
+                if (vtl > 1e-9) {
+                    double[] t = {vt[0] / vtl, vt[1] / vtl, vt[2] / vtl};
+                    double[] rxt = cross3(rr, t);
+                    double jt = vtl / (1 + dot3(rxt, rxt) / inertia);
+                    double limit = friction * Math.max(j, gravity * DT);
+                    jt = Math.min(jt, limit);
+                    impulse(new double[] {-t[0], -t[1], -t[2]}, rr, jt);
+                }
+            }
+        }
+        double lin = Math.pow(0.99, DT), ang = Math.pow(0.995, DT);
+        for (int i = 0; i < 3; i++) { v[i] *= lin; w[i] *= ang; }
+        return contacts.size();
+    }
+
+    private static double[] contact(double nx, double ny, double nz, double[] rr, double depth) {
+        return new double[] {nx, ny, nz, rr[0], rr[1], rr[2], depth};
+    }
+
+    private double[] velocityAt(double[] c) {
+        double[] rr = {c[3], c[4], c[5]};
+        double[] wr = cross3(w, rr);
+        return new double[] {v[0] + wr[0], v[1] + wr[1], v[2] + wr[2]};
+    }
+
+    private void impulse(double[] n, double[] rr, double j) {
+        for (int i = 0; i < 3; i++) v[i] += n[i] * j;
+        double[] torque = cross3(rr, n);
+        for (int i = 0; i < 3; i++) w[i] += torque[i] * j / inertia;
+    }
+
+    // --- small 3D helpers ---
+
+    static double dot3(double[] a, double[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    static double[] cross3(double[] a, double[] b) { return Polyhedron.cross(a, b); }
+
+    static double[] rot(double[] a, double th) {
+        double c = Math.cos(th), s = Math.sin(th), t = 1 - c, x = a[0], y = a[1], z = a[2];
+        return new double[] {t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+            t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+            t * x * z - s * y, t * y * z + s * x, t * z * z + c};
+    }
+
+    static double[] mul(double[] a, double[] b) {
+        double[] o = new double[9];
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+            o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+        return o;
+    }
+
+    private void orthonormalize() {
+        double[] a = Polyhedron.norm(new double[] {r[0], r[1], r[2]});
+        double[] b = {r[3], r[4], r[5]};
+        b = Polyhedron.norm(Polyhedron.sub(b, Polyhedron.scale(a, Polyhedron.dot(a, b))));
+        double[] c = Polyhedron.cross(a, b);
+        System.arraycopy(a, 0, r, 0, 3);
+        System.arraycopy(b, 0, r, 3, 3);
+        System.arraycopy(c, 0, r, 6, 3);
+    }
+
+    private void fromQuat(double w, double x, double y, double z) {
+        r[0] = 1 - 2 * (y * y + z * z); r[1] = 2 * (x * y - z * w); r[2] = 2 * (x * z + y * w);
+        r[3] = 2 * (x * y + z * w); r[4] = 1 - 2 * (x * x + z * z); r[5] = 2 * (y * z - x * w);
+        r[6] = 2 * (x * z - y * w); r[7] = 2 * (y * z + x * w); r[8] = 1 - 2 * (x * x + y * y);
+    }
+}

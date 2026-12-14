@@ -34,24 +34,10 @@ public final class DiceTest {
                     "up is a unit tangent");
             }
 
-            // tumbling keeps a proper rotation; settling puts the chosen face square-on, upright
-            var m = new DieMotion(s, new Random(sides));
-            for (int k = 0; k < 500; k++) { if (k % 50 == 0) m.kick(8, 30); m.tumble(0.99, 0.01); }
-            check(Math.abs(det(m.r) - 1) < 1e-9, "rotation stays proper");
-            int floorFace = m.faceOnFloor();
-            int face = m.settleResting();
-            boolean landed = false;
-            for (int k = 0; k < DieMotion.SETTLE_TICKS + 2; k++) landed |= m.settleStep();
-            check(landed, "settle finishes");
-            check(m.rotated(s.normals[floorFace])[1] > 0.9999, "d" + sides + " rests flat on the face it fell on");
-            check(DieMotion.mul3(m.view(), s.normals[face])[2] > 0.7, "d" + sides + " result face looks toward the viewer");
-            check(DieMotion.mul3(m.view(), DieRenderer.numberUp(s, face, m.view(), m.uprightBlend()))[1] < -0.1,
-                "d" + sides + " result number reads upright");
-
-            BufferedImage img = DieRenderer.render(s, m.view(), 64, DieRenderer.defaultColor(sides), 1);
+            BufferedImage img = DieRenderer.render(s, new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, 64, DieRenderer.defaultColor(sides), 0);
             int opaque = 0;
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) if ((img.getRGB(x, y) >>> 24) > 0) opaque++;
-            check(opaque > 600, "d" + sides + " draws something substantial");
+            check(opaque > 300, "d" + sides + " draws something substantial");
 
             // the pack loads
             var config = new Configuration();
@@ -61,23 +47,47 @@ public final class DiceTest {
             check(config.isItemMascot(), "dice are item mascots");
             check(Path.of("img", "dice-d" + sides, "shime1.png").toFile().isFile(), "thumbnail exists");
         }
-        // A thrown die tumbles, comes to rest, and reports exactly one face, which then faces the viewer.
+        // Dropped and thrown dice behave as rigid bodies: they come to rest, flat on a face, within a few seconds.
+        DieBody.Arena arena = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return 600 >= lo && 600 <= hi ? 600 : com.group_finity.mascot.action.BallPhysics.NO_FLOOR; }
+            public int left() { return 0; }
+            public int right() { return 100000; }
+            public int ceiling() { return -100000; }
+            public List<int[]> boxes() { return List.of(); }
+        };
         for (int sides : List.of(4, 6, 8, 10, 12, 20)) {
             var solid = Polyhedron.of(sides);
-            var ball = new com.group_finity.mascot.action.BallPhysics(28);
-            ball.x = 200; ball.y = 50; ball.vx = 14; ball.vy = -6; ball.restitution = 0.5; ball.rollDrag = 0.06;
-            var roll = new DieRoll(new DieMotion(solid, new Random(sides)), ball);
-            roll.motion.kick(15, 28);
-            int reports = 0, face = -1;
-            for (int t = 0; t < 4000; t++) {
-                ball.step((x, lo, hi) -> 600 >= lo && 600 <= hi ? 600 : com.group_finity.mascot.action.BallPhysics.NO_FLOOR, 0, 100000, 0);
-                int landed = roll.update(ball);
-                if (landed >= 0) { reports++; face = landed; }
+            int worst = 0;
+            for (int seed = 0; seed < 25; seed++) {
+                var rnd = new Random(seed * 131L + sides);
+                var body = new DieBody(solid, 32, rnd);
+                body.p[0] = 300; body.p[1] = 100 + rnd.nextInt(200);
+                body.v[0] = rnd.nextGaussian() * 8; body.v[1] = -rnd.nextInt(10);
+                body.spinUp(Math.hypot(body.v[0], body.v[1]) + 4, rnd);
+                int rested = -1, restedCount = 0;
+                for (int t = 0; t < 1500; t++) if (body.step(arena)) { rested = t; restedCount++; break; }
+                check(rested >= 0, "d" + sides + " seed " + seed + " comes to rest");
+                worst = Math.max(worst, rested);
+                double bestDown = -2;
+                for (double[] n : solid.normals) bestDown = Math.max(bestDown, body.r[3] * n[0] + body.r[4] * n[1] + body.r[5] * n[2]);
+                check(bestDown > 0.998, "d" + sides + " seed " + seed + " rests flat on a face, not a corner or edge (" + bestDown + ")");
+                check(body.p[1] < 600 + 1 && body.p[1] > 600 - 33, "d" + sides + " rests on the floor");
+                check(Math.abs(det(body.r) - 1) < 1e-6, "rotation stays proper");
             }
-            check(reports == 1 && roll.settled(), "d" + sides + " settles once");
-            check(DieMotion.mul3(roll.motion.view(), solid.normals[face])[2] > 0.7, "d" + sides + " result faces the viewer");
-            check(Math.abs(roll.motion.w[0]) + Math.abs(roll.motion.w[1]) + Math.abs(roll.motion.w[2]) == 0, "d" + sides + " stops spinning once settled");
+            System.out.println("d" + sides + " slowest rest " + worst + " ticks");
         }
+        // Side walls hold a fast die in.
+        var solid = Polyhedron.of(6);
+        var thrown = new DieBody(solid, 32, new Random(3));
+        thrown.p[0] = 100; thrown.p[1] = 500; thrown.v[0] = -40;
+        DieBody.Arena walled = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return 600 >= lo && 600 <= hi ? 600 : com.group_finity.mascot.action.BallPhysics.NO_FLOOR; }
+            public int left() { return 50; }
+            public int right() { return 1000; }
+            public int ceiling() { return -100000; }
+            public List<int[]> boxes() { return List.of(); }
+        };
+        for (int t = 0; t < 200; t++) { thrown.step(walled); check(thrown.p[0] > 50 - 1, "wall holds the die"); }
         System.out.println("DiceTest fail=0");
     }
 

@@ -4,17 +4,17 @@
 <Mascot ItemMascot="true" xmlns="http://www.group-finity.com/Mascot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.group-finity.com/Mascot Mascot.xsd">
 	<ActionList>
 		<Action Name="Rolling" Type="Embedded" Class="com.group_finity.mascot.action.RollingDie" Sides="20">
-			<Animation><Pose Image="/shime1.png" ImageAnchor="32,61" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/shime1.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Fall" Type="Embedded" Class="com.group_finity.mascot.action.RollingDie" Sides="20">
-			<Animation><Pose Image="/shime1.png" ImageAnchor="32,61" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/shime1.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 		<Action Name="Thrown" Type="Embedded" Class="com.group_finity.mascot.action.RollingDie" Sides="20"
 			InitialVX="${mascot.environment.cursor.dx}" InitialVY="${mascot.environment.cursor.dy}">
-			<Animation><Pose Image="/shime1.png" ImageAnchor="32,61" Velocity="0,0" Duration="1"/></Animation>
+			<Animation><Pose Image="/shime1.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
-		<Action Name="Dragged" Type="Embedded" Class="com.group_finity.mascot.action.Dragged" OffsetY="30">
-			<Animation><Pose Image="/shime1.png" ImageAnchor="32,61" Velocity="0,0" Duration="1"/></Animation>
+		<Action Name="Dragged" Type="Embedded" Class="com.group_finity.mascot.action.Dragged" OffsetY="0">
+			<Animation><Pose Image="/shime1.png" ImageAnchor="32,32" Velocity="0,0" Duration="1"/></Animation>
 		</Action>
 	</ActionList>
 </Mascot>

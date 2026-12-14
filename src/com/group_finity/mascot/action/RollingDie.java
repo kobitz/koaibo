@@ -8,8 +8,7 @@ import java.util.Random;
 
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
-import com.group_finity.mascot.dice.DieMotion;
-import com.group_finity.mascot.dice.DieRoll;
+import com.group_finity.mascot.dice.DieBody;
 import com.group_finity.mascot.dice.DieRenderer;
 import com.group_finity.mascot.dice.Polyhedron;
 import com.group_finity.mascot.exception.LostGroundException;
@@ -18,23 +17,20 @@ import com.group_finity.mascot.image.MascotImage;
 import com.group_finity.mascot.script.VariableMap;
 
 /**
- * A polyhedral die that falls, bounces and tumbles with real 3D faces, then turns the face it came to rest on toward
- * the viewer and says the result. Never ends by itself.
+ * A polyhedral die simulated as a rigid body: it falls, bounces, tumbles and topples until it rests on a face of its
+ * own accord, then says the face that came up. Never ends by itself.
  * Parameters: Sides (4, 6, 8, 10, 12, 20), Color (#rrggbb), Size (pixels at scale 1, default 64), InitialVX/VY,
  * Gravity, Bounce, RollDrag.
  */
 public class RollingDie extends ActionBase {
-    private static final double FILL = 0.9;   // physics radius as a share of the drawn circumradius
-
-    private BallPhysics ball;
-    private DieMotion motion;
+    private DieBody body;
     private Polyhedron solid;
     private Color color;
     private int baseSize;
     private MascotImage frame;
-    private boolean announced;
-    private DieRoll roll;
     private final Random random = new Random();
+    private final List<int[]> boxes = new java.util.ArrayList<>();
+    private DieBody.Arena arena;
 
     public RollingDie(java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context) {
         super(schema, animations, context);
@@ -53,18 +49,16 @@ public class RollingDie extends ActionBase {
         baseSize = Math.max(16, (int) Math.round(eval("Size", Number.class, 64).doubleValue() * Mascot.getGlobalScaling()));
         // The engine scales every frame by the mascot's own scale at draw time, so frames stay at base size.
         double scale = Math.max(0.05, mascot.getCurrentScale());
-        ball = new BallPhysics((int) Math.max(1, Math.round(FILL * baseSize * scale / 2)));
-        ball.x = mascot.getAnchor().x;
-        ball.y = mascot.getAnchor().y;
-        ball.vx = eval("InitialVX", Number.class, 0).doubleValue();
-        ball.vy = eval("InitialVY", Number.class, 0).doubleValue();
-        ball.gravity = eval("Gravity", Number.class, 2).doubleValue();
-        ball.restitution = eval("Bounce", Number.class, 0.5).doubleValue();
-        ball.rollDrag = eval("RollDrag", Number.class, 0.12).doubleValue();
-        motion = new DieMotion(solid, random);
-        double speed = Math.hypot(ball.vx, ball.vy);
-        if (speed > 1) motion.kick(speed, ball.radius);
-        roll = new DieRoll(motion, ball);
+        body = new DieBody(solid, baseSize * scale / 2, random);
+        body.p[0] = mascot.getAnchor().x;
+        body.p[1] = mascot.getAnchor().y;      // the anchor is the die's centre
+        body.v[0] = eval("InitialVX", Number.class, 0).doubleValue();
+        body.v[1] = eval("InitialVY", Number.class, 0).doubleValue();
+        body.gravity = eval("Gravity", Number.class, 2).doubleValue();
+        body.restitution = eval("Bounce", Number.class, 0.45).doubleValue();
+        body.friction = eval("Friction", Number.class, 0.55).doubleValue();
+        double speed = Math.hypot(body.v[0], body.v[1]);
+        if (speed > 1) body.spinUp(speed, random);
         mascot.recordStat(com.group_finity.mascot.assistant.MascotStats.FELL, 1);
     }
 
@@ -84,26 +78,26 @@ public class RollingDie extends ActionBase {
                 top = Math.min(top, screen.getTop());
             }
         }
-        ball.step(env::landingY, left, right, top, env.getWindowContactAreas());
-        advanceSpin();
-        getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
+        boxes.clear();
+        for (var area : env.getWindowContactAreas())
+            if (area.isVisible()) boxes.add(new int[] {area.getLeft(), area.getTop(), area.getRight(), area.getBottom()});
+        final int l = left, r = right, t = top;
+        arena = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return env.landingY(x, lo, hi); }
+            public int left() { return l; }
+            public int right() { return r; }
+            public int ceiling() { return t; }
+            public List<int[]> boxes() { return boxes; }
+        };
+        boolean wasAsleep = body.asleep;
+        boolean landed = body.step(arena);
+        getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
-        draw();
-    }
-
-    private void advanceSpin() {
-        int landed = roll.update(ball);
-        if (landed >= 0) {
-            frame = null;
-            announce(solid.numbers[landed]);
-        } else if (!roll.settled()) {
-            announced = false;
-        }
+        if (!wasAsleep || !body.asleep) draw();
+        if (landed) announce(solid.numbers[body.faceTowardViewer()]);
     }
 
     private void announce(int value) {
-        if (announced) return;
-        announced = true;
         String text = Integer.toString(value);
         if (solid.sides == 20 && value == 20) text = "Natural 20!";
         else if (solid.sides == 20 && value == 1) text = "Natural 1...";
@@ -111,11 +105,8 @@ public class RollingDie extends ActionBase {
     }
 
     private void draw() {
-        if (frame == null || !roll.settled()) {
-            var image = DieRenderer.render(solid, roll.motion.view(), baseSize, color, roll.motion.uprightBlend());
-            int r = baseSize / 2;
-            frame = new MascotImage(image, new Point(r, r + (int) Math.round(FILL * baseSize / 2)));
-        }
+        var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
+        frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
         getMascot().setProjectileImage(frame, new Rectangle(0, 0, baseSize, baseSize));
     }
 }
