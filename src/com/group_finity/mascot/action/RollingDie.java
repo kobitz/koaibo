@@ -8,10 +8,12 @@ import java.util.Random;
 
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
+import com.group_finity.mascot.behavior.UserBehavior;
 import com.group_finity.mascot.dice.DieBody;
 import com.group_finity.mascot.dice.DieRenderer;
 import com.group_finity.mascot.dice.Polyhedron;
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.exception.LostGroundException;
 import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.image.MascotImage;
@@ -26,10 +28,14 @@ import com.group_finity.mascot.script.VariableMap;
 public class RollingDie extends ActionBase {
     private DieBody body;
     private Polyhedron solid;
-    private Color color;
-    private int baseSize;
+    private record Settings(int sides, Color color, int size, double gravity, double bounce, double friction) { }
+    private record Launch(Settings settings, double vx, double vy) { }
+
+    private Settings settings;
+    private Launch launch;
     private MascotImage frame;
     private Rectangle frameBounds;
+    private boolean placing;
     private final Random random = new Random();
 
     public RollingDie(java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context) {
@@ -39,28 +45,46 @@ public class RollingDie extends ActionBase {
     @Override
     public void init(final Mascot mascot) throws VariableException {
         super.init(mascot);
-        int sides = eval("Sides", Number.class, 6).intValue();
-        if (!Polyhedron.supports(sides)) throw new VariableException("RollingDie: no d" + sides);
-        solid = Polyhedron.of(sides);
-        String hex = eval("Color", String.class, "");
-        color = DieRenderer.defaultColor(sides);
-        try { if (hex.matches("#?[0-9A-Fa-f]{6}")) color = Color.decode(hex.startsWith("#") ? hex : "#" + hex); }
-        catch (NumberFormatException ignored) { }
-        baseSize = Math.max(16, (int) Math.round(eval("Size", Number.class, 64).doubleValue() * Mascot.getGlobalScaling()));
-        frameBounds = new Rectangle(0, 0, baseSize, baseSize);
+        settings = launch == null ? readSettings() : launch.settings();
+        solid = Polyhedron.of(settings.sides());
+        int size = settings.size();
+        frameBounds = new Rectangle(0, 0, size, size);
         // The engine scales every frame by the mascot's own scale at draw time, so frames stay at base size.
         double scale = Math.max(0.05, mascot.getCurrentScale());
-        body = new DieBody(solid, baseSize * scale / 2, random);
+        body = new DieBody(solid, size * scale / 2, random);
         body.p[0] = mascot.getAnchor().x;
-        body.p[1] = mascot.getAnchor().y;      // the anchor is the die's centre
-        body.v[0] = eval("InitialVX", Number.class, 0).doubleValue();
-        body.v[1] = eval("InitialVY", Number.class, 0).doubleValue();
-        body.gravity = eval("Gravity", Number.class, 2).doubleValue();
-        body.restitution = eval("Bounce", Number.class, 0.45).doubleValue();
-        body.friction = eval("Friction", Number.class, 0.55).doubleValue();
+        body.p[1] = mascot.getAnchor().y;
+        body.v[0] = launch == null ? eval("InitialVX", Number.class, 0).doubleValue() : launch.vx();
+        body.v[1] = launch == null ? eval("InitialVY", Number.class, 0).doubleValue() : launch.vy();
+        body.gravity = settings.gravity();
+        body.restitution = settings.bounce();
+        body.friction = settings.friction();
         double speed = Math.hypot(body.v[0], body.v[1]);
+        placing = mascot.getUserData("MouseThrow") == Boolean.TRUE && speed <= 3;
         if (speed > 1) body.spinUp(speed, random);
         mascot.recordStat(com.group_finity.mascot.assistant.MascotStats.FELL, 1);
+    }
+
+    private Settings readSettings() throws VariableException {
+        int sides = eval("Sides", Number.class, 6).intValue();
+        if (!Polyhedron.supports(sides)) throw new VariableException("RollingDie: no d" + sides);
+        String hex = eval("Color", String.class, "");
+        Color color = DieRenderer.defaultColor(sides);
+        try { if (hex.matches("#?[0-9A-Fa-f]{6}")) color = Color.decode(hex.startsWith("#") ? hex : "#" + hex); }
+        catch (NumberFormatException ignored) { }
+        int size = Math.max(16, (int) Math.round(eval("Size", Number.class, 64).doubleValue() * Mascot.getGlobalScaling()));
+        return new Settings(sides, color, size, eval("Gravity", Number.class, 2).doubleValue(),
+            eval("Bounce", Number.class, 0.45).doubleValue(), eval("Friction", Number.class, 0.55).doubleValue());
+    }
+
+    /** Screen-space diameter used to give menu dice separate launch positions. */
+    public double diameter() {
+        return body.radius * 2;
+    }
+
+    /** Copy the source die's evaluated properties, independent of XML expressions or cursor motion. */
+    public void prepareReroll(RollingDie source, double vx, double vy) {
+        launch = new Launch(source.settings, vx, vy);
     }
 
     @Override
@@ -89,19 +113,36 @@ public class RollingDie extends ActionBase {
             public List<Area> windows() { return windows; }
         };
         boolean wasAsleep = body.asleep;
-        boolean landed = body.step(arena);
+        boolean landed = (placing && tryStack(arena)) || body.step(arena);
+        if (body.touched() || landed) placing = false;
         getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
         // The XML pose sets a fallback sprite each tick. Keep applying the last rendered frame while asleep.
         if (!wasAsleep || !body.asleep) {
-            var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
-            frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
+            int size = settings.size();
+            var image = DieRenderer.render(solid, body.r, size, settings.color(), 0);
+            frame = new MascotImage(image, new Point(size / 2, size / 2));
         }
         getMascot().setProjectileImage(frame, frameBounds);
+        if (wasAsleep && !body.asleep) getMascot().clearDiceRollResult();
         if (landed) announce(solid.numbers[DieRenderer.largestVisibleFace(solid, body.r)]);
     }
 
+    private boolean tryStack(DieBody.Arena arena) {
+        var mascot = getMascot();
+        var manager = mascot.getManager();
+        if (manager == null) return false;
+        for (Mascot other : manager.getMascotList()) {
+            if (other == mascot || !(other.getBehavior() instanceof UserBehavior behavior)
+                || !(behavior.getAction() instanceof RollingDie support) || !support.body.asleep) continue;
+            Rectangle bounds = CollisionRegistry.get(other.getId());
+            if (bounds != null && body.tryStackOn(arena, support.body, bounds)) return true;
+        }
+        return false;
+    }
+
     private void announce(int value) {
+        if (getMascot().recordDiceRollResult(value)) return;
         String text = Integer.toString(value);
         if (solid.sides == 20 && value == 20) text = "Natural 20!";
         else if (solid.sides == 20 && value == 1) text = "Natural 1...";

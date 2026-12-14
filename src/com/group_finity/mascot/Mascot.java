@@ -564,6 +564,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // always deletes the right key regardless of the current runtime id.
     private String pinnedKey = null;
     private String persistentInstanceId = com.group_finity.mascot.config.SavedMascotData.newId();
+    private volatile DiceRollGroup diceRoll;
+    private volatile boolean diceRollCopy;
 
     /**
      * Increases with each tick of the timer.
@@ -807,6 +809,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
         if( SwingUtilities.isLeftMouseButton( event ) )
         {
+            keepOnlyThisDie();
+            if (isDisposed()) return;
             closeInputPanel();
             clickPressPoint = event.getLocationOnScreen();
             // Snapshot the foreground window NOW — before any Swing window
@@ -909,6 +913,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         // A previous popup that never reported closing must not block this one.
                         if( activePopup != null && !activePopup.isVisible( ) )
                             activePopup = null;
+                        keepOnlyThisDie();
+                        if (isDisposed()) return;
                         closeInputPanel();
                         new MascotPopupMenu( Mascot.this ).show( event.getX( ), event.getY( ) );
                     }
@@ -2173,6 +2179,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         javax.swing.SwingUtilities.invokeLater( ( ) ->
         {
+            if (isDisposed()) return;
             if( assistantBubble == null )
             {
                 assistantBubble = new com.group_finity.mascot.assistant.AssistantBubble( this::handleReply, getImageSet() );
@@ -2779,6 +2786,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        DiceRollGroup roll = diceRoll;
+        if (roll != null) roll.keep(roll.original());
         if (capsule != null) capsule.interruptTransfer();
         clearSubstitute();
         log.log( Level.INFO, "destroy mascot ({0})", this );
@@ -2818,7 +2827,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         // Only write if scale differs meaningfully from 1.0 to keep the
         // properties file clean for mascots that were never scaled.
         // Temporary moves (including scaled bursts and substitutes) have no shared personal scale.
-        if( Math.abs( currentScale - 1.0 ) > 0.005 &&
+        if( !diceRollCopy && Math.abs( currentScale - 1.0 ) > 0.005 &&
             com.group_finity.mascot.config.SavedMascotData.usesPersonalScale(getImageSet(), ownerId) )
             Main.getInstance( ).getProperties( ).setProperty(
                 "Scale." + getImageSet( ), String.valueOf( currentScale ) );
@@ -3240,6 +3249,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             return;
         }
         if (isMoveFainted()) return;
+        if (behavior != this.behavior) keepOnlyThisDie();
         if( fainted && behavior != faintBehavior )
         {
             // The faint behavior finished or something took over: the mascot is already out.
@@ -3268,6 +3278,76 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
         this.behavior = behavior;
         this.behavior.init( this );
+    }
+
+    Mascot copyForDiceRoll() {
+        var saved = new com.group_finity.mascot.config.SavedMascotData.Entry(
+            com.group_finity.mascot.config.SavedMascotData.newId(), imageSet, java.util.Map.of(
+                "scale", Double.toString(currentScale), "floor", Boolean.toString(floorEnabled),
+                "manual", Boolean.toString(manualOnly), "tooltip", Boolean.toString(tooltipEnabled),
+                "assistant", "false"));
+        Mascot copy = new Mascot(imageSet, saved);
+        copy.diceRollCopy = true;
+        copy.setLookRight(isLookRight());
+        if (!lightingTintActive) {
+            copy.tintColor = tintColor;
+            copy.tintCurrentOpacity = tintCurrentOpacity;
+            copy.tintTargetOpacity = tintTargetOpacity;
+            copy.tintCurrentR = tintCurrentR;
+            copy.tintCurrentG = tintCurrentG;
+            copy.tintCurrentB = tintCurrentB;
+            copy.tintTargetR = tintTargetR;
+            copy.tintTargetG = tintTargetG;
+            copy.tintTargetB = tintTargetB;
+            copy.tintLerpFactor = tintLerpFactor;
+        }
+        return copy;
+    }
+
+    void attachDiceRoll(DiceRollGroup roll) {
+        diceRoll = roll;
+    }
+
+    void keepOnlyThisDie() {
+        DiceRollGroup roll = diceRoll;
+        if (roll != null) roll.keep(this);
+    }
+
+    boolean isDiceRollCopy() { return diceRollCopy; }
+
+    int diceSettingsId() {
+        DiceRollGroup roll = diceRoll;
+        return roll == null ? id : roll.original().id;
+    }
+
+    void keepDiceIdentity(Mascot original) {
+        if (original != this) {
+            persistentInstanceId = original.persistentInstanceId;
+            pinnedKey = original.pinnedKey;
+            pinnedLocation = original.pinnedLocation;
+            original.pinnedKey = null;
+            original.pinnedLocation = false;
+            original.diceRollCopy = true;
+            var props = Main.getInstance().getProperties();
+            for (String key : new String[] {"Breeding", "Transients", "Transformation", "Throwing", "Sounds",
+                "Multiscreen", "ScreenLoop", "AmbientLighting"}) {
+                Object value = props.remove(key + ".mascot" + original.id);
+                if (value != null) props.put(key + ".mascot" + id, value);
+            }
+        }
+        diceRollCopy = false;
+    }
+
+    public boolean recordDiceRollResult(int face) {
+        DiceRollGroup roll = diceRoll;
+        if (roll == null) return diceRollCopy || isDisposed();
+        roll.record(this, face);
+        return true;
+    }
+
+    public void clearDiceRollResult() {
+        DiceRollGroup roll = diceRoll;
+        if (roll != null) roll.record(this, 0);
     }
 
     public int getCount( )

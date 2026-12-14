@@ -23,6 +23,7 @@ public final class CollisionRegistry
     public static final long HANDLE_BASE = -1000L;
 
     private static final Map<Integer, Rectangle> RECTS = new ConcurrentHashMap<>( );
+    private static final Map<Integer, Object> NON_COLLIDING_GROUPS = new ConcurrentHashMap<>();
     private static final Map<BufferedImage, Rectangle> BOUNDS_CACHE =
         Collections.synchronizedMap( new WeakHashMap<BufferedImage, Rectangle>( ) );
     private static final Rectangle NONE = new Rectangle( 0, 0, 0, 0 );
@@ -34,6 +35,21 @@ public final class CollisionRegistry
     }
 
     public static void remove( final int mascotId ) { RECTS.remove( mascotId ); }
+
+    /** Members with the same temporary group token can still collide with all other mascots. */
+    public static void joinNonCollidingGroup(int mascotId, Object group) {
+        NON_COLLIDING_GROUPS.put(mascotId, group);
+    }
+
+    public static void leaveNonCollidingGroup(int mascotId, Object group) {
+        NON_COLLIDING_GROUPS.remove(mascotId, group);
+    }
+
+    public static boolean canCollide(int receiver, int other) {
+        if (receiver == other) return false;
+        Object group = NON_COLLIDING_GROUPS.get(receiver);
+        return group == null || group != NON_COLLIDING_GROUPS.get(other);
+    }
 
     /** Live view of id → rectangle. Values are immutable by convention; do not modify. */
     public static Map<Integer, Rectangle> all( ) { return RECTS; }

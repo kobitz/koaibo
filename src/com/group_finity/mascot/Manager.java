@@ -122,6 +122,10 @@ public class Manager {
 	private volatile java.util.Map<String,List<Mascot>> affordanceIndex =
 		java.util.Collections.emptyMap();
 
+	private record DiceRollRequest(Mascot mascot, int count) { }
+	private final java.util.concurrent.ConcurrentLinkedQueue<DiceRollRequest> diceRolls =
+		new java.util.concurrent.ConcurrentLinkedQueue<>();
+
 	private final Set<Mascot> added   = new LinkedHashSet<Mascot>();
 	private final Set<Mascot> removed = new LinkedHashSet<Mascot>();
 
@@ -228,6 +232,10 @@ public class Manager {
 		}
 	}
 
+	void requestDiceRoll(Mascot mascot, int count) {
+		diceRolls.add(new DiceRollRequest(mascot, count));
+	}
+
 	private void tick( )
 	{
 		// ── Tick watchdog ────────────────────────────────────────────────────
@@ -243,6 +251,11 @@ public class Manager {
 		// cost actually is (window lookup vs behavior/script vs render) at high counts.
 		long slowestEnvNs = 0, slowestTickNs = 0, slowestApplyNs = 0;
 		int mascotCount = 0;
+
+		// Start all dice before the population snapshot so each gets the same first tick.
+		for (DiceRollRequest request; (request = diceRolls.poll()) != null; ) {
+			DiceRollGroup.start(this, request.mascot(), request.count());
+		}
 
 		final List<Mascot> tickList;
 		synchronized (this.getMascots()) {
@@ -319,6 +332,7 @@ public class Manager {
 		// deadlocked ABBA and the whole program froze (watchdog dump, Nov 2026).
 		{
 			for (final Mascot mascot : tickList) {
+				if (mascot.isDisposed()) continue;
 				if (mascot.isMoveFainted()) {
 					mascot.tick(localLighting);
 					mascot.apply();

@@ -1,7 +1,9 @@
 package com.group_finity.mascot.dice;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -27,6 +29,7 @@ public final class DieBody {
 
     private static final int SUBSTEPS = 8;
     private static final double DT = 1.0 / SUBSTEPS;
+    private static final double MAX_STACK_FALL_SPEED = 16;
 
     public final Polyhedron solid;
     public final double radius;            // circumradius in pixels
@@ -38,6 +41,7 @@ public final class DieBody {
     public boolean asleep;
     private int quiet;
     private boolean touched;
+    private DieBody stackSupport;
     private final double inertia;
     private final Point edgeProbe = new Point();
 
@@ -58,7 +62,11 @@ public final class DieBody {
         asleep = false;
     }
 
-    public void wake() { asleep = false; quiet = 0; }
+    public void wake() {
+        asleep = false;
+        quiet = 0;
+        stackSupport = null;
+    }
 
     /** True when the last step touched something. */
     public boolean touched() { return touched; }
@@ -78,7 +86,7 @@ public final class DieBody {
     public boolean step(Arena arena) {
         touched = false;
         if (asleep) {
-            if (supported(arena)) return false;
+            if (hasStableSupport(arena)) return false;
             wake();
         }
         int contactsTick = 0;
@@ -86,30 +94,92 @@ public final class DieBody {
         touched = contactsTick > 0;
         double speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         double spin = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]) * radius;
-        if (contactsTick > 0 && speed < 0.35 && spin < 0.35 && cornersDown(arena) >= 3) quiet++; else quiet = 0;
-        if (quiet >= 10) {
-            asleep = true;
-            java.util.Arrays.fill(v, 0);
-            java.util.Arrays.fill(w, 0);
-            return true;
-        }
-        return false;
+        if (contactsTick > 0 && speed < 0.35 && spin < 0.35 && hasStableSupport(arena)) quiet++; else quiet = 0;
+        if (quiet < 10) return false;
+        sleep();
+        return true;
     }
 
-    /** Corners resting on the ground. Three or more means a face is down; a die on an edge or corner is still toppling. */
-    private int cornersDown(Arena arena) {
-        int n = 0;
-        for (double[] c : corners()) {
-            int f = arena.floor((int) Math.round(c[0]), (int) Math.floor(c[1]) - 3, (int) Math.ceil(c[1]) + 3);
-            if (f != BallPhysics.NO_FLOOR && Math.abs(c[1] - f) < 1.5) n++;
+    /** Seat a gentle, centered drop on the highest part of a settled die. */
+    public boolean tryStackOn(Arena arena, DieBody support, Rectangle bounds) {
+        int x = support.crownX();
+        double tolerance = Math.min(bounds.width * 0.25, radius * 0.4);
+        double bottom = p[1] + bottomOffset(r);
+        if (!support.asleep || Math.abs(p[0] - x) > tolerance || v[1] < 0 || v[1] > MAX_STACK_FALL_SPEED
+            || bottom > bounds.y + 3 || bottom + Math.max(3, v[1] + gravity) < bounds.y
+            || arena.floor(x, (int) Math.floor(bottom) - 3, bounds.y) != bounds.y) return false;
+
+        double[] flat = flatRotation();
+        double bottomOffset = bottomOffset(flat);
+        for (double[] vertex : solid.verts) {
+            double offsetX = radius * dot3(flat, vertex);
+            double offsetY = radius * (flat[3] * vertex[0] + flat[4] * vertex[1] + flat[5] * vertex[2]);
+            double pointX = x + offsetX, pointY = bounds.y + offsetY - bottomOffset;
+            if (pointX < arena.left() || pointX > arena.right() || pointY < arena.ceiling()) return false;
         }
-        return n;
+
+        // A deliberate placement balances over the crown even when the lower die comes to a point.
+        stackSupport = support;
+        p[0] = x;
+        p[1] = bounds.y - bottomOffset;
+        System.arraycopy(flat, 0, r, 0, r.length);
+        sleep();
+        touched = true;
+        return true;
     }
 
-    private boolean supported(Arena arena) {
-        for (double[] c : corners()) {
-            int f = arena.floor((int) Math.round(c[0]), (int) Math.floor(c[1]) - 3, (int) Math.ceil(c[1]) + 3);
-            if (f != BallPhysics.NO_FLOOR && Math.abs(c[1] - f) < 3) return true;
+    private double[] flatRotation() {
+        double[] down = solid.normals[0];
+        double best = -2;
+        for (double[] normal : solid.normals) {
+            double y = r[3] * normal[0] + r[4] * normal[1] + r[5] * normal[2];
+            if (y > best) { best = y; down = normal; }
+        }
+        double[] n = rel(down);
+        double tilt = Math.hypot(n[0], n[2]);
+        if (tilt < 1e-9) return r;
+        return mul(rot(new double[] {-n[2] / tilt, 0, n[0] / tilt}, Math.atan2(tilt, n[1])), r);
+    }
+
+    private int crownX() {
+        double[][] corners = corners();
+        double top = Double.POSITIVE_INFINITY;
+        for (double[] c : corners) top = Math.min(top, c[1]);
+        double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
+        for (double[] c : corners) {
+            if (c[1] - top >= 1.5) continue;
+            left = Math.min(left, c[0]);
+            right = Math.max(right, c[0]);
+        }
+        return (int) Math.round((left + right) / 2);
+    }
+
+    private double bottomOffset(double[] rotation) {
+        double bottom = Double.NEGATIVE_INFINITY;
+        for (double[] vertex : solid.verts) {
+            bottom = Math.max(bottom, rotation[3] * vertex[0] + rotation[4] * vertex[1] + rotation[5] * vertex[2]);
+        }
+        return radius * bottom;
+    }
+
+    private void sleep() {
+        asleep = true;
+        Arrays.fill(v, 0);
+        Arrays.fill(w, 0);
+    }
+
+    /** Free rolls rest on a supported face. A seated stack balances on the lower die's crown. */
+    private boolean hasStableSupport(Arena arena) {
+        double bottom = p[1] + bottomOffset(r);
+        int y = arena.floor((int) Math.round(p[0]), (int) Math.floor(bottom) - 2, (int) Math.ceil(bottom) + 2);
+        if (y == BallPhysics.NO_FLOOR || Math.abs(bottom - y) >= 1.5) return false;
+        if (stackSupport != null) return stackSupport.asleep;
+        int feet = 0;
+        for (double[] vertex : solid.verts) {
+            double cornerY = p[1] + radius * (r[3] * vertex[0] + r[4] * vertex[1] + r[5] * vertex[2]);
+            if (Math.abs(cornerY - y) >= 1.5) continue;
+            int x = (int) Math.round(p[0] + radius * dot3(r, vertex));
+            if (arena.floor(x, y, y) == y && ++feet == 3) return true;
         }
         return false;
     }

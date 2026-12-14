@@ -3,6 +3,7 @@ package com.group_finity.mascot.dice;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -13,6 +14,7 @@ import com.group_finity.mascot.action.BallPhysics;
 import com.group_finity.mascot.config.Configuration;
 import com.group_finity.mascot.config.Entry;
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.environment.WindowSurface;
 
 public final class DiceTest {
@@ -106,7 +108,77 @@ public final class DiceTest {
         };
         for (int t = 0; t < 200; t++) { thrown.step(walled); check(thrown.p[0] > 50 - 1, "wall holds the die"); }
         checkWindowContacts();
+        checkStacking();
         System.out.println("DiceTest fail=0");
+    }
+
+    private static void checkStacking() {
+        var supports = new ArrayList<Rectangle>();
+        DieBody.Arena stack = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) {
+                int floor = lo <= 600 && 600 <= hi ? 600 : BallPhysics.NO_FLOOR;
+                for (Rectangle bounds : supports) {
+                    if (bounds.x <= x && x < bounds.x + bounds.width && lo <= bounds.y && bounds.y <= hi) {
+                        floor = Math.min(floor, bounds.y);
+                    }
+                }
+                return floor;
+            }
+            public int left() { return 0; }
+            public int right() { return 1000; }
+            public int ceiling() { return 0; }
+        };
+        var lower = new DieBody(Polyhedron.of(20), 32, new Random(30));
+        lower.p[0] = 500;
+        lower.p[1] = 530;
+        for (int t = 0; !lower.asleep && t < 1500; t++) lower.step(stack);
+        check(lower.asleep, "bottom die settles");
+        var bodies = new ArrayList<DieBody>();
+        bodies.add(lower);
+        for (int sides : List.of(6, 4, 8, 12)) {
+            Rectangle bounds = collisionBounds(lower);
+            supports.add(bounds);
+            var upper = new DieBody(Polyhedron.of(sides), 32, new Random(sides));
+            upper.p[0] = lower.p[0] + 3;
+            upper.p[1] = bounds.y - 52;
+            boolean seated = false;
+            for (int t = 0; t < 100 && !upper.asleep; t++) {
+                seated = upper.tryStackOn(stack, lower, bounds);
+                if (!seated) upper.step(stack);
+            }
+            check(seated && upper.asleep && Math.abs(upper.p[0] - lower.p[0]) < 8, "centered d" + sides + " seats on the stack");
+            bodies.add(upper);
+            lower = upper;
+        }
+        for (int t = 0; t < 60; t++) {
+            for (DieBody body : bodies) {
+                check(!body.step(stack) && body.asleep, "five-die stack holds without repeating roll results");
+            }
+        }
+        // A corner of the top die still overlaps this strip, but its center has lost support.
+        Rectangle last = supports.remove(supports.size() - 1);
+        int shiftedX = (int) Math.round(lower.p[0]) + 3;
+        supports.add(new Rectangle(shiftedX, last.y, last.width, last.height));
+        double oldY = lower.p[1];
+        var unassisted = new DieBody(lower.solid, lower.radius, new Random(123));
+        System.arraycopy(lower.p, 0, unassisted.p, 0, lower.p.length);
+        System.arraycopy(lower.r, 0, unassisted.r, 0, lower.r.length);
+        unassisted.asleep = true;
+        unassisted.step(stack);
+        lower.step(stack);
+        check(!lower.asleep && !unassisted.asleep, "a die wakes when support recedes to one side");
+        var missed = new DieBody(Polyhedron.of(6), 32, new Random(42));
+        missed.p[0] = lower.p[0] + 30;
+        missed.p[1] = oldY;
+        check(!missed.tryStackOn(stack, bodies.get(bodies.size() - 2), last), "off-center drop does not snap to stack");
+    }
+
+    private static Rectangle collisionBounds(DieBody body) {
+        int size = (int) (body.radius * 2);
+        var image = DieRenderer.render(body.solid, body.r, size, DieRenderer.defaultColor(body.solid.sides), 0);
+        Rectangle bounds = CollisionRegistry.opaqueBounds(image, CollisionRegistry.ALPHA_MIN);
+        bounds.translate((int) Math.round(body.p[0]) - size / 2, (int) Math.round(body.p[1]) - size / 2);
+        return bounds;
     }
 
     private static void checkWindowContacts() {

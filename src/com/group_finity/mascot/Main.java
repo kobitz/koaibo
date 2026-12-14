@@ -1571,7 +1571,7 @@ public class Main
         var selected = requested == null ? imageSets : java.util.List.of(requested);
         records.values().removeIf(data -> !data.belongsTo(selected));
         for (Mascot mascot : population) {
-            if (mascot.getOwnerId() >= 0 || "moves".equals(mascot.getImageSet())) continue;
+            if (mascot.getOwnerId() >= 0 || mascot.isDiceRollCopy() || "moves".equals(mascot.getImageSet())) continue;
             var data = mascot.savedData();
             if (requested != null && !data.belongsTo(selected)) continue;
             live.put(data.id(), mascot);
@@ -1705,7 +1705,7 @@ public class Main
             for (Mascot mascot : getManager().persistenceSnapshot()) {
                 String set = mascot.getImageSet();
                 loaded.add(set);
-                if (mascot.getOwnerId() >= 0 || mascot.isSubstituteDoll()) continue;
+                if (mascot.getOwnerId() >= 0 || mascot.isSubstituteDoll() || mascot.isDiceRollCopy()) continue;
                 if (mascot.retainsCapsuleData() || !mascot.isFainted() || mascot.isMoveFainted())
                     live.add(mascot.savedData());
             }
@@ -1849,7 +1849,7 @@ public class Main
      */
     public boolean getMascotBooleanSetting( final String key, final Mascot mascot )
     {
-        String v = properties.getProperty( key + ".mascot" + mascot.getId( ) );
+        String v = properties.getProperty( key + ".mascot" + mascot.diceSettingsId() );
         if( v == null ) v = properties.getProperty( key + ".imageset." + mascot.getImageSet( ) );
         if( v == null ) v = properties.getProperty( key, "true" );
         return Boolean.parseBoolean( v );
@@ -1858,7 +1858,7 @@ public class Main
     /** Ambient Lighting (off by default): per-mascot > per-image-set > global, like the other universal toggles. */
     public boolean getAmbientLightingFor( final Mascot mascot )
     {
-        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.getId( ) );
+        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.diceSettingsId() );
         if( v == null ) v = properties.getProperty( "AmbientLighting.imageset." + mascot.getImageSet( ) );
         if( v == null ) v = properties.getProperty( "AmbientLighting", "false" );
         return Boolean.parseBoolean( v );
@@ -1869,7 +1869,7 @@ public class Main
      *  mascot's own tint. */
     public boolean isAmbientLightingForced( final Mascot mascot )
     {
-        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.getId( ) );
+        String v = properties.getProperty( "AmbientLighting.mascot" + mascot.diceSettingsId() );
         if( v == null ) v = properties.getProperty( "AmbientLighting.imageset." + mascot.getImageSet( ) );
         return Boolean.parseBoolean( v );
     }

@@ -653,6 +653,21 @@ final class MascotPopupMenu
         saveDataMenu.addItemListener(e->Main.getInstance().setSaveDataEnabled(m.getImageSet(),saveDataMenu.isSelected()));
         toolsMenu.add(saveDataMenu);
         appearanceMenu.add(personalFilterSubmenu);
+        if (DiceRollGroup.canRoll(m)) {
+            JMenu dice = new JMenu(Main.getInstance().getLanguageString("DiceRollMenu", "Dice"));
+            for (int count = 1; count <= DiceRollGroup.MAX_DICE; count++) {
+                int rolls = count;
+                String label = count == 1 ? Main.getInstance().getLanguageString("DiceRollOne", "Roll")
+                    : Main.getInstance().getLanguageString("DiceRollMany", "Roll {0}").replace("{0}", Integer.toString(count));
+                JMenuItem choice = new JMenuItem(label);
+                choice.addActionListener(e -> {
+                    var manager = m.getManager();
+                    if (manager != null) manager.requestDiceRoll(m, rolls);
+                });
+                dice.add(choice);
+            }
+            popup.add(dice);
+        }
         if (ManualMoves.hasMenu(m))
         {
             JMenu moves = new JMenu("Moves");
