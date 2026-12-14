@@ -60,13 +60,18 @@ public final class DieBody {
     /** True when the last step touched something. */
     public boolean touched() { return touched; }
 
-    /** The face pointing most toward the viewer. */
+    /**
+     * The result: the face with the most area showing to the viewer (all faces are equal, so the one pointing most
+     * toward us). Faces within a hair of each other take the higher one, as a die is read from the top.
+     */
     public int faceTowardViewer() {
         int best = 0;
-        double bz = -2;
+        double bz = -2, by = 0;
         for (int i = 0; i < solid.faces.length; i++) {
-            double z = r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2];
-            if (z > bz) { bz = z; best = i; }
+            double[] n = solid.normals[i], c = solid.centers[i];
+            double z = r[6] * n[0] + r[7] * n[1] + r[8] * n[2];
+            double y = r[3] * c[0] + r[4] * c[1] + r[5] * c[2];   // smaller is higher on screen
+            if (z > bz + 0.02 || (Math.abs(z - bz) <= 0.02 && y < by)) { bz = Math.max(z, bz); by = y; best = i; }
         }
         return best;
     }

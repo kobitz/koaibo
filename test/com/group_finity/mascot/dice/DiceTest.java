@@ -71,6 +71,10 @@ public final class DiceTest {
                 double bestDown = -2;
                 for (double[] n : solid.normals) bestDown = Math.max(bestDown, body.r[3] * n[0] + body.r[4] * n[1] + body.r[5] * n[2]);
                 check(bestDown > 0.998, "d" + sides + " seed " + seed + " rests flat on a face, not a corner or edge (" + bestDown + ")");
+                double maxZ = -2, resZ = body.r[6] * solid.normals[body.faceTowardViewer()][0] + body.r[7] * solid.normals[body.faceTowardViewer()][1]
+                    + body.r[8] * solid.normals[body.faceTowardViewer()][2];
+                for (double[] n : solid.normals) maxZ = Math.max(maxZ, body.r[6] * n[0] + body.r[7] * n[1] + body.r[8] * n[2]);
+                check(resZ >= maxZ - 0.0201, "d" + sides + " result is the most visible face");
                 check(body.p[1] < 600 + 1 && body.p[1] > 600 - 33, "d" + sides + " rests on the floor");
                 check(Math.abs(det(body.r) - 1) < 1e-6, "rotation stays proper");
             }

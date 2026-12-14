@@ -28,6 +28,7 @@ public class RollingDie extends ActionBase {
     private Color color;
     private int baseSize;
     private MascotImage frame;
+    private boolean dirty = true;
     private final Random random = new Random();
     private final List<int[]> boxes = new java.util.ArrayList<>();
     private DieBody.Arena arena;
@@ -89,11 +90,11 @@ public class RollingDie extends ActionBase {
             public int ceiling() { return t; }
             public List<int[]> boxes() { return boxes; }
         };
-        boolean wasAsleep = body.asleep;
         boolean landed = body.step(arena);
+        if (landed) dirty = true;
         getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
-        if (!wasAsleep || !body.asleep) draw();
+        draw();
         if (landed) announce(solid.numbers[body.faceTowardViewer()]);
     }
 
@@ -105,8 +106,12 @@ public class RollingDie extends ActionBase {
     }
 
     private void draw() {
-        var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
-        frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
+        // The pose in actions.xml puts its own image on the mascot every tick, so ours goes back on every tick too.
+        if (frame == null || !body.asleep || dirty) {
+            var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
+            frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
+            dirty = false;
+        }
         getMascot().setProjectileImage(frame, new Rectangle(0, 0, baseSize, baseSize));
     }
 }
