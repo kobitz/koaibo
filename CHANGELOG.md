@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.3 prerelease (Dec 2026)
 
+- **Dice.** Six new item mascots, `dice-d4`, `d6`, `d8`, `d10`, `d12` and `d20`, drawn as real 3D solids with numbers on every face. Throw one and it tumbles, bounces off floors, walls and windows, and settles with the face it landed on turned square to you and upright. It says the result (a d20 calls out natural 20s and 1s). Opposite faces sum to the die's top number. One `RollingDie` action runs them all (`Sides`, `Color`, `Size`, `Gravity`, `Bounce`, `RollDrag`), and the capsule can store them.
+
 - **Quick Battle.** Short-click a mascot for HP, status, stat stages, and a two-column move menu. Assistant Mode adds the command field below the moves.
 - **Orb Capsule storage popup.** Short-click the capsule to see captured mascots and release one directly from the list.
 - **Individual movesets.** Copies of the same mascot can equip and save different moves without changing the image set's defaults.

@@ -6,3 +6,9 @@
 koaibo
 moves
 orb-capsule
+dice-d4
+dice-d6
+dice-d8
+dice-d10
+dice-d12
+dice-d20

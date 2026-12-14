@@ -1,0 +1,96 @@
+package com.group_finity.mascot.dice;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
+
+/** Flat-shaded orthographic drawing of a die in a given orientation, numbers laid on its faces. */
+public final class DieRenderer {
+    private static final double[] LIGHT = Polyhedron.norm(new double[] {-0.35, -0.55, 0.75});
+
+    private DieRenderer() { }
+
+    public static Color defaultColor(int sides) {
+        return switch (sides) {
+            case 4 -> new Color(0x4C9F70);
+            case 6 -> new Color(0xC8503C);
+            case 8 -> new Color(0x4A78B8);
+            case 10 -> new Color(0x8A5AB0);
+            case 12 -> new Color(0xD08A32);
+            default -> new Color(0x2F9AA0);
+        };
+    }
+
+    /** Square image of the given size; the die's circumscribed sphere fills it. */
+    public static BufferedImage render(Polyhedron solid, double[] r, int size, Color base) {
+        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        double scale = size / 2.0 - 1.5, c = size / 2.0;
+        Font font = new Font(Font.SANS_SERIF, Font.BOLD, 100);
+        Integer[] order = new Integer[solid.faces.length];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        double[] depth = new double[order.length];
+        for (int i = 0; i < order.length; i++) depth[i] = project(r, solid.centers[i])[2];
+        java.util.Arrays.sort(order, (a, b) -> Double.compare(depth[a], depth[b]));
+        for (int f : order) {
+            double[] n = project(r, solid.normals[f]);
+            if (n[2] < 0.02) continue;
+            Path2D.Double poly = new Path2D.Double();
+            for (int k = 0; k < solid.faces[f].length; k++) {
+                double[] p = project(r, solid.verts[solid.faces[f][k]]);
+                double px = c + p[0] * scale, py = c + p[1] * scale;
+                if (k == 0) poly.moveTo(px, py); else poly.lineTo(px, py);
+            }
+            poly.closePath();
+            double lit = 0.5 + 0.5 * Math.max(0, Polyhedron.dot(n, LIGHT));
+            g.setColor(shade(base, lit));
+            g.fill(poly);
+            g.setColor(shade(base, 0.35));
+            g.setStroke(new java.awt.BasicStroke(Math.max(1f, size / 48f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+            g.draw(poly);
+            drawNumber(g, solid, f, r, c, scale, font, shade(base, lit), n[2]);
+        }
+        g.dispose();
+        return out;
+    }
+
+    private static void drawNumber(Graphics2D g, Polyhedron solid, int f, double[] r, double c, double scale, Font font,
+                                   Color face, double facing) {
+        double[] u = Polyhedron.cross(solid.normals[f], solid.ups[f]);
+        double[] pu = project(r, u), pv = project(r, solid.ups[f]), pc = project(r, solid.centers[f]);
+        double cx = c + pc[0] * scale, cy = c + pc[1] * scale;
+        String text = Integer.toString(solid.numbers[f]);
+        if (solid.numbers[f] == 6 || solid.numbers[f] == 9) text += ".";
+        double unit = solid.inradius[f] * (solid.sides == 10 ? 1.25 : 0.95) / 100.0;   // model units per font unit
+        double fontScale = unit * scale;
+        AffineTransform at = new AffineTransform(pu[0] * fontScale, pu[1] * fontScale, -pv[0] * fontScale, -pv[1] * fontScale, cx, cy);
+        var old = g.getTransform();
+        g.transform(at);
+        g.setFont(font);
+        var fm = g.getFontMetrics();
+        float tx = -fm.stringWidth(text) / 2f;
+        float ty = (fm.getAscent() - fm.getDescent()) / 2f;
+        double luminance = (0.299 * face.getRed() + 0.587 * face.getGreen() + 0.114 * face.getBlue()) / 255;
+        g.setColor(luminance > 0.62 ? new Color(30, 30, 38, 235) : new Color(250, 250, 252, 240));
+        g.drawString(text, tx, ty);
+        g.setTransform(old);
+    }
+
+    private static double[] project(double[] r, double[] p) {
+        return new double[] {r[0] * p[0] + r[1] * p[1] + r[2] * p[2], r[3] * p[0] + r[4] * p[1] + r[5] * p[2],
+            r[6] * p[0] + r[7] * p[1] + r[8] * p[2]};
+    }
+
+    private static Color shade(Color base, double k) {
+        int rr = (int) Math.min(255, base.getRed() * k * 1.25), gg = (int) Math.min(255, base.getGreen() * k * 1.25),
+            bb = (int) Math.min(255, base.getBlue() * k * 1.25);
+        return new Color(rr, gg, bb);
+    }
+}
