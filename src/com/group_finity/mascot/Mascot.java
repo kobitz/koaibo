@@ -159,6 +159,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private final java.util.concurrent.atomic.AtomicReference<TransformRequest> requestedTransform =
         new java.util.concurrent.atomic.AtomicReference<>();
     private volatile String transformOrigin;
+    private volatile String battleImageSet;
     private long transformReturnAfter;
     private com.group_finity.mascot.image.FaceControl.Defaults faceDefaults=com.group_finity.mascot.image.FaceControl.DEFAULTS;
     // Null follows the pack's authored default. This is per mascot, not per set.
@@ -634,12 +635,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         id = lastId.incrementAndGet( );
         this.imageSet = imageSet;
+        battleImageSet = Main.getInstance().battleSetFor(imageSet);
         var initialConfig = Main.getInstance().getConfiguration(imageSet);
         capsule = Capsule.supported(initialConfig)
             ? new Capsule(this, saved == null ? null : saved.get(com.group_finity.mascot.config.SavedMascotData.CAPSULE_CONTENTS)) : null;
         itemMascot = capsule != null || initialConfig != null && initialConfig.isItemMascot();
         releasedFromCapsule = saved != null && saved.flag(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, false);
-        health = new MascotHealth(configuredHitPoints(imageSet), null);
+        health = new MascotHealth(configuredHitPoints(battleImageSet), null);
         if(saved!=null) {
             persistentInstanceId=saved.id();
             if (!isItemMascot()) battleStatus.restore(saved.get("status"),System.nanoTime());
@@ -2318,13 +2320,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return ownerId;
     }
 
+    private com.group_finity.mascot.config.Configuration battleConfiguration()
+    {
+        return Main.getInstance().getConfiguration(battleImageSet);
+    }
+
     /** Attack, defense and type: the owner's for a spawned move, else the current image set's pack, else neutral. */
     BattleMath.Stats battleStats()
     {
         if (isItemMascot()) return BattleMath.Stats.DEFAULT;
         final var inherited = ownerStats;
         if (inherited != null) return inherited;
-        final var config = Main.getInstance().getConfiguration(getImageSet());
+        final var config = battleConfiguration();
         if (config == null) return BattleMath.Stats.DEFAULT;
         var stats = config.getBattleStats();
         var build = build();
@@ -2342,7 +2349,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Maximum HP from the pack's base plus the build's HP points. */
     private int maximumHitPoints()
     {
-        var config = getConfiguration();
+        var config = battleConfiguration();
         return config == null ? BattleMath.DEFAULT_HP : Math.max(1, config.getBaseHitPoints() + build().points().get(0));
     }
 
@@ -3870,21 +3877,21 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         var chosen = battleBuild;
         if (chosen != null) return chosen;
-        var profile = BattleProfile.forSet(imageSet);
-        if (defaultBuild == null || defaultProfile != profile || !java.util.Objects.equals(defaultSet, imageSet))
+        var profile = BattleProfile.forSet(battleImageSet);
+        if (defaultBuild == null || defaultProfile != profile || !java.util.Objects.equals(defaultSet, battleImageSet))
         {
-            var listed = BattleData.roster().find(imageSet);
+            var listed = BattleData.roster().find(battleImageSet);
             String ability = profile.get("Ability");
             String item = profile.get("HeldItem");
             if (item == null) item = listed == null ? "" : listed.item();
             var held = BattleData.items().find(item);
             var starting = profile.list("Moves");
             if ((starting == null || starting.isEmpty()) && listed != null && !listed.build().isEmpty()) starting = listed.build();
-            var config = getConfiguration();
+            var config = battleConfiguration();
             defaultBuild = new BattleBuild(ability == null ? "" : ability, held == null ? "" : held.name(), starting,
                 config == null ? java.util.Collections.nCopies(6, 0) : config.getTrainingDefaults());
             defaultProfile = profile;
-            defaultSet = imageSet;
+            defaultSet = battleImageSet;
         }
         return defaultBuild;
     }
@@ -3894,9 +3901,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Writes this image set's battle profile, listing its game data, when it has none yet. */
     void ensureBattleProfile()
     {
-        String set = imageSet;
+        String set = battleImageSet;
         if (isItemMascot() || set.equals("moves") || ownerId >= 0 || !PROFILED.add(set)) return;
-        var config = getConfiguration();
+        var config = battleConfiguration();
         if (config == null || !java.nio.file.Files.isDirectory(java.nio.file.Path.of("img", set))
             || java.nio.file.Files.exists(BattleProfile.path(set))) return;
         BattleProfile.write(set, battleProfileTemplate(config));
@@ -3907,9 +3914,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var stats = config.getBattleStats();
         var abilities = config.getBattleAbilities();
         var moves = availableMoves();
-        var listed = BattleData.roster().find(imageSet);
+        var listed = BattleData.roster().find(battleImageSet);
         var text = new StringBuilder();
-        text.append("# Battle profile of ").append(imageSet).append(": its species data and default build.\n")
+        text.append("# Battle profile of ").append(battleImageSet).append(": its species data and default build.\n")
             .append("# A line starting with # is off and shows the value in use when this file was written.\n")
             .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Use Respawn in the Mascot Library to apply edits.\n")
             .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem and the stat points. Move slots are saved with each instance.\n")
@@ -3944,10 +3951,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     void saveBattleProfile()
     {
         var build = battleBuild;
-        var config = getConfiguration();
+        var config = battleConfiguration();
         if (isItemMascot() || build == null || config == null || ownerId >= 0
-            || !com.group_finity.mascot.config.SavedMascotData.enabled(Main.getInstance().getProperties(), imageSet)) return;
-        var file = BattleProfile.path(imageSet);
+            || !com.group_finity.mascot.config.SavedMascotData.enabled(Main.getInstance().getProperties(), battleImageSet)) return;
+        var file = BattleProfile.path(battleImageSet);
         String text;
         try
         {
@@ -3964,7 +3971,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         changes.put("HeldItem", build.item());
         String[] stats = { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" };
         for (int i = 0; i < stats.length; i++) changes.put(stats[i] + "Change", Integer.toString(build.points().get(i)));
-        BattleProfile.write(imageSet, BattleProfile.update(text, changes));
+        BattleProfile.write(battleImageSet, BattleProfile.update(text, changes));
     }
     private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
 
@@ -3975,6 +3982,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var pack = getConfiguration();
         if (pack == null) return java.util.List.of();
         var personal = pack.getPersonalMoves();
+        var battlePack = battleConfiguration();
         var names = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         personal.forEach((move, behavior) -> {
             if (pack.hasBehavior(behavior)) names.add(move);
@@ -3982,7 +3990,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (shared != null)
             for (String move : shared.getBehaviorNames())
                 if (!MOVE_HELPERS.contains(move) && !move.contains("#")) names.add(move);
-        return names.stream().filter(pack::canLearnMove).toList();
+        return names.stream().filter((battlePack == null ? pack : battlePack)::canLearnMove).toList();
     }
 
     java.util.List<String> moveSlots()
@@ -4002,7 +4010,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     java.util.List<String> battleAbilities()
     {
         if (isItemMascot()) return java.util.List.of();
-        var config = getConfiguration();
+        var config = battleConfiguration();
         return config == null ? java.util.List.of() : config.getBattleAbilities();
     }
 
@@ -4522,14 +4530,17 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     public void setImageSet( final String set )
     {
         final boolean changed=!java.util.Objects.equals(imageSet,set);
+        final String previousBattleSet = battleImageSet;
         imageSet = set;
+        battleImageSet = Main.getInstance().battleSetFor(set);
         var formConfig = getConfiguration();
         itemMascot = capsule != null || formConfig != null && formConfig.isItemMascot();
         if (changed && itemMascot) battleStatus.clear();
         if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );
         if(changed) {
-            if (!isItemMascot() && health.setMaximum(configuredHitPoints(set))) {
+            if (!isItemMascot() && !java.util.Objects.equals(previousBattleSet, battleImageSet)
+                && health.setMaximum(configuredHitPoints(battleImageSet))) {
                 dispose();
                 return;
             }

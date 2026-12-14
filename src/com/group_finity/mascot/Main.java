@@ -2316,6 +2316,26 @@ public class Main
         return null;
     }
 
+    /** A dot-prefixed form with one reciprocal parent uses that parent's battle data. */
+    static String battleSetFor(String form, java.util.Map<String, java.util.List<String>> links)
+    {
+        if (!form.startsWith(".")) return form;
+        String parent = null;
+        for (String candidate : links.getOrDefault(form, java.util.List.of()))
+        {
+            if (candidate.startsWith(".") || !links.getOrDefault(candidate, java.util.List.of()).contains(form))
+                continue;
+            if (parent != null && !parent.equals(candidate)) return form;
+            parent = candidate;
+        }
+        return parent == null ? form : parent;
+    }
+
+    String battleSetFor(String form)
+    {
+        return battleSetFor(form, transformImageSets);
+    }
+
     public Configuration getConfiguration( String imageSet )
     {
         return configurations.get( imageSet );
