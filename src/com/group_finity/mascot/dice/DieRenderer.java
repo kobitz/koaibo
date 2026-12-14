@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 
 /** Flat-shaded orthographic drawing of a die in a given orientation, numbers laid on its faces. */
 public final class DieRenderer {
+    private static final double MIN_VISIBLE_NORMAL_Z = 0.02;
     private static final double[] LIGHT = Polyhedron.norm(new double[] {-0.35, -0.55, 0.75});
 
     private DieRenderer() { }
@@ -41,7 +42,7 @@ public final class DieRenderer {
         java.util.Arrays.sort(order, (a, b) -> Double.compare(depth[a], depth[b]));
         for (int f : order) {
             double[] n = project(r, solid.normals[f]);
-            if (n[2] < 0.02) continue;
+            if (n[2] < MIN_VISIBLE_NORMAL_Z) continue;
             Path2D.Double poly = new Path2D.Double();
             for (int k = 0; k < solid.faces[f].length; k++) {
                 double[] p = project(r, solid.verts[solid.faces[f][k]]);
@@ -59,6 +60,33 @@ public final class DieRenderer {
         }
         g.dispose();
         return out;
+    }
+
+    /** Find the face that takes up the most screen area in this orthographic view. */
+    public static int largestVisibleFace(Polyhedron solid, double[] r) {
+        int best = -1;
+        double bestArea = 0;
+        double bestY = Double.POSITIVE_INFINITY;
+        for (int f = 0; f < solid.faces.length; f++) {
+            if (project(r, solid.normals[f])[2] < MIN_VISIBLE_NORMAL_Z) continue;
+            int[] loop = solid.faces[f];
+            double[] previous = project(r, solid.verts[loop[loop.length - 1]]);
+            double twiceArea = 0;
+            for (int vertex : loop) {
+                double[] current = project(r, solid.verts[vertex]);
+                twiceArea += previous[0] * current[1] - previous[1] * current[0];
+                previous = current;
+            }
+            double area = Math.abs(twiceArea) / 2;
+            double y = project(r, solid.centers[f])[1];
+            // Prefer the higher face when the two projected areas are equal.
+            if (area > bestArea + 1e-9 || (Math.abs(area - bestArea) <= 1e-9 && y < bestY)) {
+                best = f;
+                bestArea = area;
+                bestY = y;
+            }
+        }
+        return best;
     }
 
     /**

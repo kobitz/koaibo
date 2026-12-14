@@ -1,14 +1,19 @@
 package com.group_finity.mascot.dice;
 
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import com.group_finity.mascot.action.BallPhysics;
 import com.group_finity.mascot.config.Configuration;
 import com.group_finity.mascot.config.Entry;
+import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.WindowSurface;
 
 public final class DiceTest {
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
@@ -53,11 +58,11 @@ public final class DiceTest {
             public int left() { return 0; }
             public int right() { return 100000; }
             public int ceiling() { return -100000; }
-            public List<int[]> boxes() { return List.of(); }
         };
         for (int sides : List.of(4, 6, 8, 10, 12, 20)) {
             var solid = Polyhedron.of(sides);
             int worst = 0;
+            var results = new HashSet<Integer>();
             for (int seed = 0; seed < 25; seed++) {
                 var rnd = new Random(seed * 131L + sides);
                 var body = new DieBody(solid, 32, rnd);
@@ -73,7 +78,20 @@ public final class DiceTest {
                 check(bestDown > 0.998, "d" + sides + " seed " + seed + " rests flat on a face, not a corner or edge (" + bestDown + ")");
                 check(body.p[1] < 600 + 1 && body.p[1] > 600 - 33, "d" + sides + " rests on the floor");
                 check(Math.abs(det(body.r) - 1) < 1e-6, "rotation stays proper");
+                int result = DieRenderer.largestVisibleFace(solid, body.r);
+                results.add(solid.numbers[result]);
+                double area = visibleArea(solid, body.r, result);
+                check(area > 0, "d" + sides + " result faces the viewer");
+                for (int f = 0; f < sides; f++) {
+                    check(area + 1e-9 >= visibleArea(solid, body.r, f), "d" + sides + " result is the largest visible face");
+                }
+                double[] restingPose = body.r.clone();
+                for (int t = 0; t < 3; t++) {
+                    check(!body.step(arena) && body.asleep && java.util.Arrays.equals(restingPose, body.r),
+                        "d" + sides + " holds its resting orientation without another result");
+                }
             }
+            check(results.size() > 1, "d" + sides + " reports different faces across rolls");
             System.out.println("d" + sides + " slowest rest " + worst + " ticks");
         }
         // Side walls hold a fast die in.
@@ -85,10 +103,86 @@ public final class DiceTest {
             public int left() { return 50; }
             public int right() { return 1000; }
             public int ceiling() { return -100000; }
-            public List<int[]> boxes() { return List.of(); }
         };
         for (int t = 0; t < 200; t++) { thrown.step(walled); check(thrown.p[0] > 50 - 1, "wall holds the die"); }
+        checkWindowContacts();
         System.out.println("DiceTest fail=0");
+    }
+
+    private static void checkWindowContacts() {
+        var strip = surface(new Rectangle(100, 40, 3, 200));
+        var wideRight = surface(new Rectangle(100, 40, 100, 200));
+        var wideLeft = surface(new Rectangle(3, 40, 100, 200));
+        var thinHit = strike(List.of(strip), 76, 130, 80, 0);
+        var wideHit = strike(List.of(wideRight), 76, 130, 80, 0);
+        check(thinHit.touched() && thinHit.v[0] < -15, "fast die bounces off a narrow video wall");
+        check(Math.abs(thinHit.v[0] - wideHit.v[0]) < 1e-9, "narrow and wide walls give the same bounce");
+
+        var inside = strike(List.of(strip), 127, 130, -80, 0);
+        var wideInside = strike(List.of(wideLeft), 127, 130, -80, 0);
+        check(inside.touched() && inside.v[0] > 15, "video wall bounces from inside the player");
+        check(Math.abs(inside.v[0] - wideInside.v[0]) < 1e-9, "inside bounce matches a wide wall");
+
+        var secondStrip = surface(new Rectangle(104, 40, 3, 200));
+        var two = strike(List.of(secondStrip, strip), 76, 130, 80, 0);
+        check(Math.abs(two.v[0] - thinHit.v[0]) < 1e-9, "only the first visible wall crossed by a corner responds");
+
+        var covered = surface(new Rectangle(100, 40, 100, 200), new Rectangle(85, 100, 55, 70));
+        var nearCoveredSide = strike(List.of(covered), 76, 130, 80, 0);
+        check(!nearCoveredSide.touched() && nearCoveredSide.v[0] > 75, "covered wall cannot bounce the die");
+        var nearExposedSide = strike(List.of(covered), 76, 200, 80, 0);
+        check(nearExposedSide.touched() && nearExposedSide.v[0] < -15, "exposed part of the same wall still bounces");
+
+        var underside = new Rectangle(100, 100, 150, 50);
+        var coveredBottom = surface(underside, new Rectangle(135, 130, 90, 55));
+        var belowCovered = strike(List.of(coveredBottom), 180, 176, 0, -80);
+        check(!belowCovered.touched() && belowCovered.v[1] < -75, "covered underside cannot bounce the die");
+        var belowExposed = strike(List.of(surface(underside)), 180, 176, 0, -80);
+        check(belowExposed.touched() && belowExposed.v[1] > 15, "an exposed underside still bounces");
+
+        var ceiling = surface(new Rectangle(100, 147, 150, 3));
+        var belowThinCeiling = strike(List.of(ceiling), 180, 176, 0, -80);
+        check(Math.abs(belowThinCeiling.v[1] - belowExposed.v[1]) < 1e-9, "narrow ledge underside bounces like a full window");
+    }
+
+    private static WindowSurface surface(Rectangle bounds, Rectangle... covers) {
+        var surface = new WindowSurface();
+        surface.update(bounds, List.of(covers), covers.length);
+        return surface;
+    }
+
+    private static DieBody strike(List<Area> windows, double x, double y, double vx, double vy) {
+        var body = new DieBody(Polyhedron.of(6), 32, new Random(3));
+        System.arraycopy(new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, 0, body.r, 0, body.r.length);
+        body.p[0] = x;
+        body.p[1] = y;
+        body.v[0] = vx;
+        body.v[1] = vy;
+        body.step(new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return BallPhysics.NO_FLOOR; }
+            public int left() { return -1000; }
+            public int right() { return 1000; }
+            public int ceiling() { return -1000; }
+            public List<Area> windows() { return windows; }
+        });
+        return body;
+    }
+
+    // Project the model-space area of each triangle in the face along the camera axis.
+    private static double visibleArea(Polyhedron solid, double[] r, int f) {
+        double[] viewAxis = {r[6], r[7], r[8]};
+        double facing = Polyhedron.dot(solid.normals[f], viewAxis);
+        if (facing < 0.02) return 0;
+        int[] loop = solid.faces[f];
+        double[] origin = solid.verts[loop[0]];
+        double area = 0;
+        for (int i = 1; i < loop.length - 1; i++) {
+            double[] a = Polyhedron.sub(solid.verts[loop[i]], origin);
+            double[] b = Polyhedron.sub(solid.verts[loop[i + 1]], origin);
+            double[] cross = Polyhedron.cross(a, b);
+            area += Math.sqrt(Polyhedron.dot(cross, cross)) / 2;
+        }
+        return area * facing;
     }
 
     static double det(double[] m) {

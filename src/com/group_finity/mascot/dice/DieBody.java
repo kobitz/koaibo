@@ -1,10 +1,12 @@
 package com.group_finity.mascot.dice;
 
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 import com.group_finity.mascot.action.BallPhysics;
+import com.group_finity.mascot.environment.Area;
 
 /**
  * A rigid polyhedron under gravity in 3D, seen side-on: x is right, y is down, z is toward the viewer. Its corners
@@ -19,8 +21,8 @@ public final class DieBody {
         int left();
         int right();
         int ceiling();
-        /** Boxes {left, top, right, bottom} whose sides and undersides are solid. Their tops come from floor(). */
-        List<int[]> boxes();
+        /** Window sides and undersides are solid where exposed. Their tops come from floor(). */
+        default List<Area> windows() { return List.of(); }
     }
 
     private static final int SUBSTEPS = 8;
@@ -37,6 +39,7 @@ public final class DieBody {
     private int quiet;
     private boolean touched;
     private final double inertia;
+    private final Point edgeProbe = new Point();
 
     public DieBody(Polyhedron solid, double radius, Random random) {
         this.solid = solid;
@@ -59,17 +62,6 @@ public final class DieBody {
 
     /** True when the last step touched something. */
     public boolean touched() { return touched; }
-
-    /** The face pointing most toward the viewer. */
-    public int faceTowardViewer() {
-        int best = 0;
-        double bz = -2;
-        for (int i = 0; i < solid.faces.length; i++) {
-            double z = r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2];
-            if (z > bz) { bz = z; best = i; }
-        }
-        return best;
-    }
 
     /** The face pointing most nearly up, which is how a die is normally read. */
     public int faceUp() {
@@ -150,7 +142,7 @@ public final class DieBody {
         List<double[]> contacts = new ArrayList<>();
         double[][] now = corners();
         int left = arena.left(), right = arena.right(), ceiling = arena.ceiling();
-        List<int[]> boxes = arena.boxes();
+        List<Area> windows = arena.windows();
         for (int i = 0; i < now.length; i++) {
             double[] c = now[i], c0 = before[i];
             double[] rr = {c[0] - p[0], c[1] - p[1], c[2] - p[2]};
@@ -159,13 +151,7 @@ public final class DieBody {
             if (c[0] < left) contacts.add(contact(1, 0, 0, rr, left - c[0]));
             else if (c[0] > right) contacts.add(contact(-1, 0, 0, rr, c[0] - right));
             if (c[1] < ceiling) contacts.add(contact(0, 1, 0, rr, ceiling - c[1]));
-            for (int[] b : boxes) {
-                if (c[0] <= b[0] || c[0] >= b[2] || c[1] <= b[1] || c[1] >= b[3]) continue;
-                if (c0[1] <= b[1] + 0.5) continue;                 // came in over the top: the floor rule handles it
-                if (c0[0] <= b[0]) contacts.add(contact(-1, 0, 0, rr, c[0] - b[0]));
-                else if (c0[0] >= b[2]) contacts.add(contact(1, 0, 0, rr, b[2] - c[0]));
-                else if (c0[1] >= b[3]) contacts.add(contact(0, 1, 0, rr, b[3] - c[1]));
-            }
+            if (!windows.isEmpty()) addWindowContact(windows, c0, c, rr, contacts);
         }
         if (contacts.isEmpty()) {
             double drag = Math.pow(0.998, DT);
@@ -212,6 +198,48 @@ public final class DieBody {
         double lin = Math.pow(0.99, DT), ang = Math.pow(0.995, DT);
         for (int i = 0; i < 3; i++) { v[i] *= lin; w[i] *= ang; }
         return contacts.size();
+    }
+
+    private void addWindowContact(List<Area> windows, double[] before, double[] after, double[] arm, List<double[]> contacts) {
+        double oldX = before[0], oldY = before[1];
+        double dx = after[0] - oldX, dy = after[1] - oldY;
+        double direction = dx > 0 ? 1 : -1;
+        double first = Double.POSITIVE_INFINITY;
+        double nx = 0, ny = 0, depth = 0;
+        for (int i = 0; i < windows.size(); i++) {
+            Area area = windows.get(i);
+            // A corner can cross a thin wall completely within one substep. Test the exposed edge it crossed first.
+            var wall = dx > 0 ? area.getLeftBorder() : area.getRightBorder();
+            double gap = (wall.getX() - oldX) * direction;
+            if (gap >= 0 && gap < dx * direction) {
+                double time = gap / (dx * direction);
+                if (time < first) {
+                    edgeProbe.setLocation(wall.getX(), Math.round(oldY + dy * time));
+                    if (wall.isOn(edgeProbe)) {
+                        first = time;
+                        nx = -direction;
+                        ny = 0;
+                        depth = dx * direction - gap;
+                    }
+                }
+            }
+
+            var bottom = area.getBottomBorder();
+            double rise = oldY - bottom.getY();
+            if (rise >= 0 && rise < -dy) {
+                double time = rise / -dy;
+                if (time < first) {
+                    edgeProbe.setLocation(Math.round(oldX + dx * time), bottom.getY());
+                    if (bottom.isOn(edgeProbe)) {
+                        first = time;
+                        nx = 0;
+                        ny = 1;
+                        depth = -dy - rise;
+                    }
+                }
+            }
+        }
+        if (first < Double.POSITIVE_INFINITY) contacts.add(contact(nx, ny, 0, arm, depth));
     }
 
     private static double[] contact(double nx, double ny, double nz, double[] rr, double depth) {

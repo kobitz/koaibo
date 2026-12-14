@@ -11,6 +11,7 @@ import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.dice.DieBody;
 import com.group_finity.mascot.dice.DieRenderer;
 import com.group_finity.mascot.dice.Polyhedron;
+import com.group_finity.mascot.environment.Area;
 import com.group_finity.mascot.exception.LostGroundException;
 import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.image.MascotImage;
@@ -28,9 +29,8 @@ public class RollingDie extends ActionBase {
     private Color color;
     private int baseSize;
     private MascotImage frame;
+    private Rectangle frameBounds;
     private final Random random = new Random();
-    private final List<int[]> boxes = new java.util.ArrayList<>();
-    private DieBody.Arena arena;
 
     public RollingDie(java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context) {
         super(schema, animations, context);
@@ -47,6 +47,7 @@ public class RollingDie extends ActionBase {
         try { if (hex.matches("#?[0-9A-Fa-f]{6}")) color = Color.decode(hex.startsWith("#") ? hex : "#" + hex); }
         catch (NumberFormatException ignored) { }
         baseSize = Math.max(16, (int) Math.round(eval("Size", Number.class, 64).doubleValue() * Mascot.getGlobalScaling()));
+        frameBounds = new Rectangle(0, 0, baseSize, baseSize);
         // The engine scales every frame by the mascot's own scale at draw time, so frames stay at base size.
         double scale = Math.max(0.05, mascot.getCurrentScale());
         body = new DieBody(solid, baseSize * scale / 2, random);
@@ -78,23 +79,26 @@ public class RollingDie extends ActionBase {
                 top = Math.min(top, screen.getTop());
             }
         }
-        boxes.clear();
-        for (var area : env.getWindowContactAreas())
-            if (area.isVisible()) boxes.add(new int[] {area.getLeft(), area.getTop(), area.getRight(), area.getBottom()});
+        List<Area> windows = env.getWindowContactAreas();
         final int l = left, r = right, t = top;
-        arena = new DieBody.Arena() {
+        DieBody.Arena arena = new DieBody.Arena() {
             public int floor(int x, int lo, int hi) { return env.landingY(x, lo, hi); }
             public int left() { return l; }
             public int right() { return r; }
             public int ceiling() { return t; }
-            public List<int[]> boxes() { return boxes; }
+            public List<Area> windows() { return windows; }
         };
         boolean wasAsleep = body.asleep;
         boolean landed = body.step(arena);
         getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
-        if (!wasAsleep || !body.asleep) draw();
-        if (landed) announce(solid.numbers[body.faceTowardViewer()]);
+        // The XML pose sets a fallback sprite each tick. Keep applying the last rendered frame while asleep.
+        if (!wasAsleep || !body.asleep) {
+            var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
+            frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
+        }
+        getMascot().setProjectileImage(frame, frameBounds);
+        if (landed) announce(solid.numbers[DieRenderer.largestVisibleFace(solid, body.r)]);
     }
 
     private void announce(int value) {
@@ -104,9 +108,4 @@ public class RollingDie extends ActionBase {
         getMascot().say(text);
     }
 
-    private void draw() {
-        var image = DieRenderer.render(solid, body.r, baseSize, color, 0);
-        frame = new MascotImage(image, new Point(baseSize / 2, baseSize / 2));
-        getMascot().setProjectileImage(frame, new Rectangle(0, 0, baseSize, baseSize));
-    }
 }

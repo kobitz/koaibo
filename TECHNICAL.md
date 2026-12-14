@@ -175,6 +175,8 @@ A 6 GB VRAM / 16 GB RAM laptop is the reference hardware; the engine is tuned to
 
 ### Regression tests
 
+For routine local changes, use targeted checks for the affected code or assets. Run the full suite before pushing and during release verification.
+
 From Stable, set JAVA_HOME to the intended JDK and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run-tests.ps1`. Ant rebuilds target/koaibo.jar. The runner compiles every Java test source, launches every *Test class, and checks discovery against test/expected-suites.txt. Add new permanent suites to that list. Use -ListTests on run-tests.ps1 to check suite discovery without building. A missing main, missing expected suite, compilation failure, empty discovery or failing suite fails the command.
 
 Each suite gets its own working copy of conf/ and img/, temporary directory, home directory and JVM. Fixtures come from the working tree, including new nonignored assets before staging. The runner excludes personal credentials and memory files. Use synthetic data inside a suite for stateful tests. A headless pass still requires separate visual checks for movement, expressions, scaling and native windows.

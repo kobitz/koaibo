@@ -27,6 +27,8 @@ Keep desktop input responsive and scaling interpolation smooth. Preserve forced 
 
 ## Build and regression checks
 
+For routine local changes, run checks targeted to the affected code or assets. Run the full regression suite before a requested push and as part of release verification.
+
 Use the canonical [build, test and release procedure](TECHNICAL.md#building). Report implementation changes, automated results, runtime checks actually performed and visual checks awaiting user confirmation separately. Never silently skip tests or remove functionality to make a build pass.
 
 ## Git and release
