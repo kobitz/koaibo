@@ -87,6 +87,10 @@ public final class MoveCatalog
                     int range = Integer.parseInt(options.get("range"));
                     if (range < 0 || range > 4000) throw new IllegalArgumentException("range must be 0 (unlimited) to 4000");
                 }
+                String impact = options.get("impact");
+                if (impact != null && (!List.of("slash", "twister").contains(impact)
+                        || !List.of("contact", "orb", "area").contains(style)))
+                    throw new IllegalArgumentException("impact must be slash or twister on a contact, orb or area move");
                 if (options.containsKey("priority")) Integer.parseInt(options.get("priority"));
                 for (String key : List.of("tail", "stream", "reverse", "tailsprite"))
                     if (options.containsKey(key) && !(style.equals("orb") || (style.equals("area") && key.equals("tail"))))
@@ -232,6 +236,14 @@ public final class MoveCatalog
     public static String actionsXml(List<Spec> specs, Map<String, String> colors)
     {
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<ActionList>\n");
+        for (String impact : List.of("slash", "twister")) {
+            if (specs.stream().anyMatch(s -> impact.equals(s.options().get("impact")) && !s.style().equals("area"))) {
+                xml.append("<Action Name=\"").append(impactName(impact))
+                    .append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\">\n<Animation>");
+                appendImpact(xml, impact);
+                xml.append("</Animation></Action>\n");
+            }
+        }
         for (Spec s : specs)
         {
             String effects = s.options().getOrDefault("effect", "");
@@ -299,6 +311,8 @@ public final class MoveCatalog
                 ? " MoveRender=\"true\" MoveSprites=\"" + String.join(",", sprites) + "\" MoveTailSprites=\"" + String.join(",", tailSprites)
                     + "\" MoveTail=\"" + tail + "\" MoveHold=\"" + hold + "\"" : "";
             xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.MoveProjectile\"");
+            String impact = s.options().get("impact");
+            if (impact != null && !area) xml.append(" MoveImpact=\"").append(impactName(impact)).append("\"");
             if (returns) xml.append(" MoveReturn=\"true\"");
             if ("sky".equalsIgnoreCase(s.options().get("from"))) xml.append(" MoveFromSky=\"true\"");
             if ("self".equalsIgnoreCase(s.options().get("center"))) xml.append(" MoveCenterSelf=\"true\"");
@@ -327,12 +341,23 @@ public final class MoveCatalog
                 xml.append("<Action Name=\"").append(burstName(s.name())).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\"")
                     .append(" ForceEffect=\"Damage\" ForceTarget=\"Area\" ForceRange=\"").append(RING_RADIUS).append("\" ForceTick=\"1\" ForceConsume=\"false\"")
                     .append(power).append(effectAttr).append(">\n<Animation>");
-                for (int frame = 0; frame < 6; frame++)
+                if (impact != null) appendImpact(xml, impact);
+                else for (int frame = 0; frame < 6; frame++)
                     xml.append("<Pose Image=\"/").append(ring).append('_').append(frame).append(".png\" ImageAnchor=\"128,128\" Velocity=\"0,0\" Duration=\"3\"/>");
                 xml.append("</Animation></Action>\n");
             }
         }
         return xml.append("</ActionList>\n</Mascot>\n").toString();
+    }
+
+    private static String impactName(String impact) { return "#impact-" + impact; }
+
+    private static void appendImpact(StringBuilder xml, String impact)
+    {
+        var sprites = spritesFor("impact_" + impact);
+        if (sprites.isEmpty()) sprites = List.of("beam_host");
+        int[] frames = java.util.stream.IntStream.range(0, sprites.size()).toArray();
+        appendPoses(xml, sprites, frames, impact.equals("twister") ? 2 : 1);
     }
 
     private static void appendPoses(StringBuilder xml, List<String> sprites, int[] frames, int hold)
@@ -373,6 +398,9 @@ public final class MoveCatalog
     public static String behaviorsXml(List<Spec> specs)
     {
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<Mascot xmlns=\"" + NS + "\">\n<BehaviorList>\n");
+        for (String impact : List.of("slash", "twister"))
+            if (specs.stream().anyMatch(s -> impact.equals(s.options().get("impact")) && !s.style().equals("area")))
+                xml.append("<Behavior Name=\"").append(impactName(impact)).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");
         for (Spec s : specs)
         {
             xml.append("<Behavior Name=\"").append(s.name()).append("\" Frequency=\"0\" Hidden=\"true\"/>\n");

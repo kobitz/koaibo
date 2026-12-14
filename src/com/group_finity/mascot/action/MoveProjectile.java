@@ -22,7 +22,7 @@ public final class MoveProjectile extends SelfDestruct {
     private Point turn;
     private boolean returns;
     private boolean area, follow;
-    private String burst = "";
+    private String burst = "", impact = "";
     private double burstScale = 1;
     private boolean burstSpawned;
     // Own rendering (MoveRender): the head sprite with an optional tail of smaller copies composited behind it.
@@ -43,6 +43,7 @@ public final class MoveProjectile extends SelfDestruct {
         area = "Area".equalsIgnoreCase(eval("ForceTarget", String.class, ""));
         follow = Boolean.TRUE.equals(eval("ForceFollow", Boolean.class, false));
         burst = eval("MoveBurst", String.class, "");
+        impact = eval("MoveImpact", String.class, "");
         burstScale = eval("ForceRange", Number.class, 120).doubleValue() / 120.0;
         burstSpawned = false;
         returns = Boolean.TRUE.equals(eval("MoveReturn", Boolean.class, false));
@@ -68,6 +69,14 @@ public final class MoveProjectile extends SelfDestruct {
             double length = start.distance(target);
             if (length > .5) { dirX = (target.x - start.x) / length; dirY = (target.y - start.y) / length; }
         }
+    }
+
+    public void showImpact(Mascot target) {
+        if (impact.isEmpty()) return;
+        Rectangle bounds = target.getInteractionBounds();
+        if (bounds == null) return;
+        getMascot().spawnMoveBurst(impact, new Point((int) bounds.getCenterX(), (int) bounds.getCenterY()), 1,
+            getMascot().getAnchor().x > bounds.getCenterX());
     }
 
     public boolean isReturning() { return turn != null; }

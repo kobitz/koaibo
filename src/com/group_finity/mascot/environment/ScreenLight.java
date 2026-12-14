@@ -35,6 +35,8 @@ public final class ScreenLight
         volatile boolean gpuReady;
         volatile long retryGpuAt;
         long gpuStartedAt;
+        Rectangle physicalBounds;
+        long retryCpuAt;
         Thread gpuWorker;
 
         void startGpu(long now)
@@ -180,13 +182,13 @@ public final class ScreenLight
     private static void loop()
     {
         Map<GraphicsDevice, Robot> robots = new IdentityHashMap<>();
-        try
+        try (WindowsGdiLight gdi = Platform.isWindows() ? new WindowsGdiLight(GRID_X, GRID_Y) : null)
         {
             while (!Thread.currentThread().isInterrupted() && System.currentTimeMillis() - lastAskMs < IDLE_MS)
             {
                 long start = System.nanoTime();
                 boolean failed = false;
-                try { scan(robots); }
+                try { scan(robots, gdi); }
                 catch (Exception | LinkageError e)
                 {
                     robots.clear();
@@ -212,7 +214,7 @@ public final class ScreenLight
         return now - requestedAt < REQUEST_MS;
     }
 
-    private static void scan(Map<GraphicsDevice, Robot> robots) throws Exception
+    private static void scan(Map<GraphicsDevice, Robot> robots, WindowsGdiLight gdi) throws Exception
     {
         GraphicsDevice[] devices = GraphicsEnvironment.isHeadless() ? new GraphicsDevice[0]
             : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
@@ -248,6 +250,25 @@ public final class ScreenLight
                 monitor.startGpu(now);
                 if (monitor.gpuReady || (now - monitor.gpuStartedAt < 120 && monitor.gpuWorker.isAlive()))
                     continue;
+            }
+            if (gdi != null)
+            {
+                if (now < monitor.retryCpuAt) continue;
+                try
+                {
+                    if (monitor.physicalBounds == null)
+                        monitor.physicalBounds = WindowsGdiLight.physicalBounds(
+                            monitor.bounds, monitor.scaleX, monitor.scaleY);
+                    publish(monitor, gdi.capture(monitor.physicalBounds), false);
+                }
+                catch (RuntimeException | LinkageError e)
+                {
+                    gdi.close();
+                    monitor.physicalBounds = null;
+                    monitor.retryCpuAt = now + 1000;
+                    log.fine("[ScreenLight] Windows color sampling unavailable: " + e);
+                }
+                continue;
             }
             Robot robot = robots.get(monitor.device);
             if (robot == null)

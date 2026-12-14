@@ -119,6 +119,14 @@ public final class MoveCatalogTest
         assert byName.get("Rock Slide").options().get("from").equals("sky");
         assert byName.get("Draining Kiss").options().get("reverse").equals("yes");
         assert byName.get("Thunder Punch").options().get("sprite").equals("hit_fist");
+        var slash = List.of(byName.get("Slash"));
+        var slashXml = MoveCatalog.actionsXml(slash, shippedColors);
+        assert slashXml.contains("MoveImpact=\"#impact-slash\"") && slashXml.contains("/impact_slash_7.png");
+        assert MoveCatalog.behaviorsXml(slash).contains("Name=\"#impact-slash\"");
+        var twisterXml = MoveCatalog.actionsXml(List.of(byName.get("Twister")), shippedColors);
+        assert twisterXml.contains("Name=\"Twister#burst\"") && twisterXml.contains("/impact_twister_11.png");
+        assert twisterXml.contains("ForceTarget=\"Area\"") && !twisterXml.contains("/ring_dragon_0.png");
+        assert MoveCatalog.parse("Bad | Fire | Special | 40 | 100 | beam | impact=slash").isEmpty();
         assert byName.get("Bonemerang").options().get("sprite").equals("shot_bone");
         assert MoveCatalog.actionsXml(List.of(byName.get("Bonemerang")), shippedColors).contains("MoveReturn=\"true\"");
         assert MoveCatalog.actionsXml(List.of(byName.get("Earthquake")), shippedColors).contains("MoveCenterSelf=\"true\"");

@@ -73,6 +73,7 @@ public interface User32 extends StdCallLibrary{
 
 	Pointer GetDC(Pointer hWnd);
 	int ReleaseDC(Pointer hWnd, Pointer hDC);
+	Pointer SetThreadDpiAwarenessContext(Pointer context);
 
 	int ULW_ALPHA = 2;
 

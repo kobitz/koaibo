@@ -4212,6 +4212,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Spawns the second stage of an area move (its visible, damaging ring) owned by this move's caster. */
     public void spawnMoveBurst(String behavior, Point at, double scale)
     {
+        spawnMoveBurst(behavior, at, scale, false);
+    }
+
+    public void spawnMoveBurst(String behavior, Point at, double scale, boolean lookRight)
+    {
         var moves = Main.getInstance().getConfiguration("moves");
         Mascot caster = battleOwner();
         if (moves == null || getManager() == null || (ownerId >= 0 && caster == this)) return;
@@ -4221,6 +4226,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             ring.setUserData("MoveTarget", new Point(at));
             ring.setAnchor(new Point(at));
             ring.setCurrentScale(scale);
+            ring.setLookRight(lookRight);
             ring.setBehavior(moves.buildBehavior(behavior));
             getManager().add(ring);
         } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException | RuntimeException failure) {

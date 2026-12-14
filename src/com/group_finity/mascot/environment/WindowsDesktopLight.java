@@ -93,7 +93,7 @@ final class WindowsDesktopLight implements AutoCloseable
                     {
                         check(call(output, OUTPUT_GET_DESC, outputDesc));
                         // DXGI reports physical pixels and AWT reports scaled user space. Outputs
-                        // that cannot be paired with this monitor continue to use Robot.
+                        // that cannot be paired with this monitor use the CPU color sampler.
                         Rectangle physical = new Rectangle(outputDesc.getInt(OUTPUT_RECT),
                             outputDesc.getInt(OUTPUT_RECT + 4),
                             outputDesc.getInt(OUTPUT_RECT + 8) - outputDesc.getInt(OUTPUT_RECT),

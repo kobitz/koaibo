@@ -18,6 +18,11 @@ public interface Gdi32 extends StdCallLibrary {
 	Pointer SelectObject(Pointer HDC, Pointer HGDIOBJ);
 
 	int DeleteDC(Pointer hdc);
+	int SetStretchBltMode(Pointer hdc, int mode);
+	int SetBrushOrgEx(Pointer hdc, int x, int y, Pointer previous);
+	int StretchBlt(Pointer dest, int x, int y, int width, int height,
+			Pointer src, int srcX, int srcY, int srcWidth, int srcHeight, int rasterOp);
+	int GdiFlush();
 
 	int DIB_RGB_COLORS = 0;
 
