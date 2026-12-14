@@ -60,7 +60,7 @@ public class RollingDie extends ActionBase {
         ball.vy = eval("InitialVY", Number.class, 0).doubleValue();
         ball.gravity = eval("Gravity", Number.class, 2).doubleValue();
         ball.restitution = eval("Bounce", Number.class, 0.5).doubleValue();
-        ball.rollDrag = eval("RollDrag", Number.class, 0.06).doubleValue();
+        ball.rollDrag = eval("RollDrag", Number.class, 0.12).doubleValue();
         motion = new DieMotion(solid, random);
         double speed = Math.hypot(ball.vx, ball.vy);
         if (speed > 1) motion.kick(speed, ball.radius);
@@ -112,7 +112,7 @@ public class RollingDie extends ActionBase {
 
     private void draw() {
         if (frame == null || !roll.settled()) {
-            var image = DieRenderer.render(solid, roll.motion.r, baseSize, color);
+            var image = DieRenderer.render(solid, roll.motion.view(), baseSize, color, roll.motion.uprightBlend());
             int r = baseSize / 2;
             frame = new MascotImage(image, new Point(r, r + (int) Math.round(FILL * baseSize / 2)));
         }

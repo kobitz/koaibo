@@ -26,7 +26,7 @@ public final class DieRenderer {
     }
 
     /** Square image of the given size; the die's circumscribed sphere fills it. */
-    public static BufferedImage render(Polyhedron solid, double[] r, int size, Color base) {
+    public static BufferedImage render(Polyhedron solid, double[] r, int size, Color base, double upright) {
         BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -55,16 +55,35 @@ public final class DieRenderer {
             g.setColor(shade(base, 0.35));
             g.setStroke(new java.awt.BasicStroke(Math.max(1f, size / 48f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
             g.draw(poly);
-            drawNumber(g, solid, f, r, c, scale, font, shade(base, lit), n[2]);
+            drawNumber(g, solid, f, r, c, scale, font, shade(base, lit), upright);
         }
         g.dispose();
         return out;
     }
 
+    /**
+     * The direction the number's top points, in model space. At rest (upright = 1) it is turned within its face so the
+     * number reads upright on screen; while tumbling (0) it keeps its printed orientation.
+     */
+    public static double[] numberUp(Polyhedron solid, int f, double[] view, double upright) {
+        double[] printed = solid.ups[f];
+        if (upright <= 0) return printed;
+        double[] n = solid.normals[f];
+        // screen "up" (0,-1,0) expressed in model space: the transpose of the view rotation applied to it
+        double[] screenUp = {-view[3], -view[4], -view[5]};
+        double[] tangent = Polyhedron.sub(screenUp, Polyhedron.scale(n, Polyhedron.dot(n, screenUp)));
+        if (Math.sqrt(Polyhedron.dot(tangent, tangent)) < 0.05) return printed;
+        tangent = Polyhedron.norm(tangent);
+        if (upright >= 1) return tangent;
+        double[] mixed = Polyhedron.add(Polyhedron.scale(printed, 1 - upright), Polyhedron.scale(tangent, upright));
+        return Math.sqrt(Polyhedron.dot(mixed, mixed)) < 0.05 ? tangent : Polyhedron.norm(mixed);
+    }
+
     private static void drawNumber(Graphics2D g, Polyhedron solid, int f, double[] r, double c, double scale, Font font,
-                                   Color face, double facing) {
-        double[] u = Polyhedron.cross(solid.normals[f], solid.ups[f]);
-        double[] pu = project(r, u), pv = project(r, solid.ups[f]), pc = project(r, solid.centers[f]);
+                                   Color face, double upright) {
+        double[] up = numberUp(solid, f, r, upright);
+        double[] u = Polyhedron.cross(solid.normals[f], up);
+        double[] pu = project(r, u), pv = project(r, up), pc = project(r, solid.centers[f]);
         double cx = c + pc[0] * scale, cy = c + pc[1] * scale;
         String text = Integer.toString(solid.numbers[f]);
         if (solid.numbers[f] == 6 || solid.numbers[f] == 9) text += ".";

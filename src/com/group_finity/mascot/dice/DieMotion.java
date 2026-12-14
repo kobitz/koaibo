@@ -40,6 +40,9 @@ public final class DieMotion {
 
     public boolean settling() { return settleTick >= 0; }
 
+    /** 0 while tumbling, rising to 1 as the die comes to rest: how far the numbers have turned upright. */
+    public double uprightBlend() { return settleTick < 0 ? 0 : Math.min(1, settleTick / (double) SETTLE_TICKS); }
+
     public void cancelSettle() { settleTick = -1; }
 
     /** Free tumbling for one tick; damping is per tick. A roll along the floor adds spin about the view axis. */
@@ -53,26 +56,47 @@ public final class DieMotion {
 
     public double spinSpeed() { return Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); }
 
-    /** The face whose normal points most toward the viewer. */
-    public int faceTowardViewer() {
+    /** Camera pitch: we look slightly down on the die so its top face shows. */
+    public static final double PITCH = Math.toRadians(-20);
+
+    /** The orientation as the camera sees it (what the renderer draws). */
+    public double[] view() { return mul(rot(new double[] {1, 0, 0}, PITCH), r); }
+
+    /** The face that ended up on the floor, from the current orientation. */
+    public int faceOnFloor() {
         int best = 0;
-        double bz = -2;
+        double by = -2;
         for (int i = 0; i < solid.faces.length; i++) {
-            double z = rotated(solid.normals[i])[2];
-            if (z > bz) { bz = z; best = i; }
+            double y = rotated(solid.normals[i])[1];   // +y is down
+            if (y > by) { by = y; best = i; }
         }
         return best;
     }
 
-    /** Begins turning the given face to face the viewer, upright. */
-    public void settleOn(int face) {
-        double[] n = solid.normals[face], v = solid.ups[face];
-        double[] u = Polyhedron.cross(n, v);
-        // T = S * M^T with M = [u v n] (model) and S = [x -y z] (screen)
-        double[] m = {u[0], v[0], n[0], u[1], v[1], n[1], u[2], v[2], n[2]};
-        double[] s = {1, 0, 0, 0, -1, 0, 0, 0, 1};
-        double[] target = mul(s, transpose(m));
-        double[] rel = mul(target, transpose(r));
+    /**
+     * Begins coming to rest on the face that is lowest now, the way a real die would, turned about the vertical so the
+     * best side face looks toward the viewer with its number as upright as it can be. Returns the face that reads as
+     * the result.
+     */
+    public int settleResting() {
+        int floor = faceOnFloor();
+        double[] down = {0, 1, 0};
+        double[] r1 = mul(between(rotated(solid.normals[floor]), down), r);
+        double[] pitch = rot(new double[] {1, 0, 0}, PITCH);
+        double[] best = null;
+        int bestFace = -1;
+        double bestScore = -1e9;
+        for (int f = 0; f < solid.faces.length; f++) {
+            if (f == floor) continue;
+            double[] n1 = mul3(r1, solid.normals[f]);
+            double hx = n1[0], hz = n1[2];
+            if (Math.hypot(hx, hz) < 0.3) continue;       // a face lying nearly flat cannot face the viewer
+            double[] r2 = mul(rot(new double[] {0, 1, 0}, -Math.atan2(hx, hz)), r1);
+            double[] nv = mul3(mul(pitch, r2), solid.normals[f]);
+            double score = nv[2];                          // faces the viewer
+            if (score > bestScore) { bestScore = score; best = r2; bestFace = f; }
+        }
+        double[] rel = mul(best, transpose(r));
         double[] q = toQuat(rel);
         if (q[0] < 0) for (int i = 0; i < 4; i++) q[i] = -q[i];
         double sin = Math.sqrt(q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
@@ -81,6 +105,24 @@ public final class DieMotion {
         from = r.clone();
         settleTick = 0;
         java.util.Arrays.fill(w, 0);
+        return bestFace;
+    }
+
+    /** Shortest rotation taking unit vector a to unit vector b. */
+    static double[] between(double[] a, double[] b) {
+        double[] ax = Polyhedron.cross(a, b);
+        double len = Math.sqrt(Polyhedron.dot(ax, ax)), d = Polyhedron.dot(a, b);
+        if (len < 1e-9) {
+            if (d > 0) return new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1};
+            double[] p = Polyhedron.norm(Polyhedron.cross(a, Math.abs(a[0]) < 0.9 ? new double[] {1, 0, 0} : new double[] {0, 1, 0}));
+            return rot(p, Math.PI);
+        }
+        return rot(Polyhedron.scale(ax, 1 / len), Math.atan2(len, d));
+    }
+
+    static double[] mul3(double[] m, double[] p) {
+        return new double[] {m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2],
+            m[6] * p[0] + m[7] * p[1] + m[8] * p[2]};
     }
 
     /** One step of the settle; returns true on the tick it lands. */

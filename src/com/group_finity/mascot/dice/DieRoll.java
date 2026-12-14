@@ -36,10 +36,11 @@ public final class DieRoll {
             return -1;
         }
         if (impact) motion.kick(speed, ball.radius);
-        motion.tumble(ball.grounded ? 0.96 : 0.995, ball.grounded ? ball.vx / ball.radius * 0.5 : 0);
-        if (ball.grounded && Math.abs(ball.vx) < 0.4 && motion.spinSpeed() < 0.03) {
-            face = motion.faceTowardViewer();
-            motion.settleOn(face);
+        // Tumbling belongs to the air. On the ground the spin dies at once and only a gentle roll follows the travel.
+        motion.tumble(ball.grounded ? 0.7 : 0.995, ball.grounded ? ball.vx / ball.radius * 0.2 : 0);
+        if (ball.grounded && Math.abs(ball.vx) < 1.2 && motion.spinSpeed() < 0.06) {
+            ball.vx = 0;
+            face = motion.settleResting();
         }
         return -1;
     }

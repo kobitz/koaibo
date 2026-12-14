@@ -38,18 +38,17 @@ public final class DiceTest {
             var m = new DieMotion(s, new Random(sides));
             for (int k = 0; k < 500; k++) { if (k % 50 == 0) m.kick(8, 30); m.tumble(0.99, 0.01); }
             check(Math.abs(det(m.r) - 1) < 1e-9, "rotation stays proper");
-            int face = m.faceTowardViewer();
-            m.settleOn(face);
+            int floorFace = m.faceOnFloor();
+            int face = m.settleResting();
             boolean landed = false;
             for (int k = 0; k < DieMotion.SETTLE_TICKS + 2; k++) landed |= m.settleStep();
             check(landed, "settle finishes");
-            double[] n = m.rotated(s.normals[face]), up = m.rotated(s.ups[face]);
-            check(n[2] > 0.9999, "face squarely toward the viewer");
-            check(up[1] < -0.9999, "number upright on screen");
-            // after settling, no other face points more toward the viewer
-            check(m.faceTowardViewer() == face, "settled face stays nearest the viewer");
+            check(m.rotated(s.normals[floorFace])[1] > 0.9999, "d" + sides + " rests flat on the face it fell on");
+            check(DieMotion.mul3(m.view(), s.normals[face])[2] > 0.7, "d" + sides + " result face looks toward the viewer");
+            check(DieMotion.mul3(m.view(), DieRenderer.numberUp(s, face, m.view(), m.uprightBlend()))[1] < -0.1,
+                "d" + sides + " result number reads upright");
 
-            BufferedImage img = DieRenderer.render(s, m.r, 64, DieRenderer.defaultColor(sides));
+            BufferedImage img = DieRenderer.render(s, m.view(), 64, DieRenderer.defaultColor(sides), 1);
             int opaque = 0;
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) if ((img.getRGB(x, y) >>> 24) > 0) opaque++;
             check(opaque > 600, "d" + sides + " draws something substantial");
@@ -76,7 +75,8 @@ public final class DiceTest {
                 if (landed >= 0) { reports++; face = landed; }
             }
             check(reports == 1 && roll.settled(), "d" + sides + " settles once");
-            check(roll.motion.rotated(solid.normals[face])[2] > 0.9999, "d" + sides + " result faces the viewer");
+            check(DieMotion.mul3(roll.motion.view(), solid.normals[face])[2] > 0.7, "d" + sides + " result faces the viewer");
+            check(Math.abs(roll.motion.w[0]) + Math.abs(roll.motion.w[1]) + Math.abs(roll.motion.w[2]) == 0, "d" + sides + " stops spinning once settled");
         }
         System.out.println("DiceTest fail=0");
     }
