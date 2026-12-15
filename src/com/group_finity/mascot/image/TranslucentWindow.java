@@ -17,18 +17,21 @@ public interface TranslucentWindow
     public void updateImage( );
 
     /**
-     * Update image and reposition the window atomically.
-     * Implementations that support atomic update (e.g. Windows UpdateLayeredWindow)
-     * should override this to set both position and image in a single native call,
-     * eliminating the one-frame glitch when ImageAnchor changes between poses.
-     * The default falls back to setBounds + updateImage for platforms that don't support it.
+     * Present a bitmap with its screen bounds. Windows submits both in one
+     * native update. The default uses the component's normal repaint path.
      */
+    default void updateImage( NativeImage image, Rectangle bounds )
+    {
+        setImage( image );
+        updateImage( bounds );
+    }
+
     default void updateImage( Rectangle bounds )
     {
         asComponent( ).setBounds( bounds );
         updateImage( );
     }
-    
+
     /** Raise this window above other windows. */
     default void bringToFront( )
     {

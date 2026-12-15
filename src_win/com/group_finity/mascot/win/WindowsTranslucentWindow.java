@@ -3,6 +3,7 @@ package com.group_finity.mascot.win;
 import java.awt.Graphics;
 import java.awt.Component;
 import java.awt.Rectangle;
+import java.lang.ref.Reference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -14,7 +15,6 @@ import com.group_finity.mascot.image.TranslucentWindow;
 import com.group_finity.mascot.win.jna.BLENDFUNCTION;
 import com.group_finity.mascot.win.jna.Gdi32;
 import com.group_finity.mascot.win.jna.POINT;
-import com.group_finity.mascot.win.jna.RECT;
 import com.group_finity.mascot.win.jna.SIZE;
 import com.group_finity.mascot.win.jna.User32;
 import com.sun.jna.Native;
@@ -22,7 +22,7 @@ import com.sun.jna.Pointer;
 
 /**
  * The image window with alpha.
- * {@link #setImage(WindowsNativeImage)} set in {@link WindowsNativeImage} can be displayed on the desktop.
+ * Displays a Windows bitmap as a layered window on the desktop.
  * 
  * {@link #setAlpha(int)} may be specified when the concentration of view.
  *
@@ -43,7 +43,7 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 	 * @param imageHandle bitmap handle.
 	 * @param alpha concentrations shown. 0 = not at all, 255 = full display.
 	 */
-	private void paint(final Pointer imageHandle, final int alpha, final Rectangle targetBounds) {
+	private void present(final Pointer imageHandle, final int alpha, final Rectangle targetBounds) {
 
 		final Pointer hWnd = Native.getComponentPointer(this);
 
@@ -69,21 +69,10 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 			final POINT lt = new POINT();
 			final SIZE size = new SIZE();
 
-			if ( targetBounds != null ) {
-				// Atomic reposition + image update in one native call — eliminates one-frame glitch
-				lt.x = targetBounds.x;
-				lt.y = targetBounds.y;
-				size.cx = targetBounds.width;
-				size.cy = targetBounds.height;
-			} else {
-				// Repaint in place using current window rect
-				final RECT windowRect = new RECT();
-				User32.INSTANCE.GetWindowRect(hWnd, windowRect);
-				lt.x = windowRect.left;
-				lt.y = windowRect.top;
-				size.cx = windowRect.Width();
-				size.cy = windowRect.Height();
-			}
+			lt.x = targetBounds.x;
+			lt.y = targetBounds.y;
+			size.cx = targetBounds.width;
+			size.cy = targetBounds.height;
 
 			final POINT zero = new POINT();
 			User32.INSTANCE.UpdateLayeredWindow(
@@ -113,14 +102,8 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 	
 	@Override
 	public void paint(final Graphics g) {
-		if (getImage() != null) {
-			// JNI with drawing images using the a value.
-			paint(getImage().getHandle(), getAlpha(), null);
-		}
-	}
-
-	private WindowsNativeImage getImage() {
-		return this.image;
+		// Windows retains the layered surface. Swing repaints must not submit
+		// a bitmap using the window bounds from a different animation frame.
 	}
 
 	public void setImage(final NativeImage image) {
@@ -154,10 +137,7 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 		r -> { Thread t = new Thread( r, "mascot-paint" ); t.setDaemon( true ); return t; }
 	);
 
-	private static final class PaintRequest {
-		final Pointer handle; final int alpha; final Rectangle bounds;
-		PaintRequest( Pointer h, int a, Rectangle b ) { handle = h; alpha = a; bounds = b; }
-	}
+	private record PaintRequest(WindowsNativeImage image, int alpha, Rectangle bounds) {}
 
 	private final AtomicBoolean paintInFlight = new AtomicBoolean( false );
 	// Only the newest request matters — if the paint thread falls behind, older
@@ -165,11 +145,10 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 	// build a backlog. Mirrors the dirty-check idea already used in Mascot.apply().
 	private final AtomicReference<PaintRequest> pendingPaint = new AtomicReference<>();
 
-        @Override
-
-	public void updateImage( final java.awt.Rectangle bounds ) {
-		if (getImage() == null) return;
-		pendingPaint.set( new PaintRequest( getImage().getHandle(), getAlpha(), bounds ) );
+	@Override
+	public void updateImage(final NativeImage image, final Rectangle bounds) {
+		if ( image == null ) return;
+		pendingPaint.set( new PaintRequest( (WindowsNativeImage) image, getAlpha(), new Rectangle( bounds ) ) );
 		if ( paintInFlight.compareAndSet( false, true ) ) {
 			PAINT_POOL.submit( this::drainPaintQueue );
 		}
@@ -179,7 +158,12 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 		try {
 			PaintRequest req;
 			while ( ( req = pendingPaint.getAndSet( null ) ) != null ) {
-				paint( req.handle, req.alpha, req.bounds );
+				try {
+					present( req.image().getHandle(), req.alpha(), req.bounds() );
+				} finally {
+					// Keep the bitmap alive until GDI has finished with its handle.
+					Reference.reachabilityFence( req.image() );
+				}
 			}
 		} finally {
 			paintInFlight.set( false );
@@ -191,7 +175,13 @@ class WindowsTranslucentWindow extends JWindow implements TranslucentWindow {
 		}
 	}
 
+	@Override
+	public void updateImage(final Rectangle bounds) {
+		updateImage( image, bounds );
+	}
+
+	@Override
 	public void updateImage() {
-		repaint();
+		updateImage( getBounds() );
 	}
 }

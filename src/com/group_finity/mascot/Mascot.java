@@ -229,6 +229,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private double currentScale = 1.0;
     private boolean exactScale;
     private MascotImage lastScaledImage = null;
+    private MascotImage lastScaledSource = null;
+    private int lastScaledAnchorX;
+    private int lastScaledAnchorY;
     private double lastDisplayScale = 0.0;
     // SHARED across every mascot instance, not per-clone — a scaled bitmap for a given
     // source frame is identical no matter which mascot is displaying it, so clones of
@@ -258,12 +261,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // visible frame the first chance to enter the shared scale worker queue.
     private static final int SCALE_WARM_FRAME_LIMIT = 24;
     private static final int SCALE_BUILDS_PER_TICK = 1;
-    // Source image dimensions (base image at globalScaling).
-    // Used by renderCX/renderCY to compute anchor pixel offsets from actual displayed image size
-    // instead of raw currentScale, avoiding a mismatch when the cache is stale.
-    private int lastBaseImageHeight = -1;
-    private int lastBaseImageWidth  = -1;
-
     // Render dirty-check: the image + bounds last composited to the layered window.
     // apply() skips the UpdateLayeredWindow/setBounds when nothing changed, so a mascot
     // standing still doesn't re-composite its window 25x/sec (the per-tick render is the
@@ -1755,8 +1752,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 final TintRequest r = req;
                 if (r.color == null) {
                     if (isMoveFainted() && !isDisposed()) {
-                        getWindow().setImage(graySprite(r.src));
-                        getWindow().updateImage(r.bounds);
+                        getWindow().updateImage( graySprite(r.src), r.bounds );
                     }
                     continue;
                 }
@@ -1765,8 +1761,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 com.group_finity.mascot.image.NativeImage composited = tintCache.computeIfAbsent(
                     new TintKey( r.src, r.color, r.opacity ),
                     k -> buildTintComposite( r.src, r.color, r.opacity ) );
-                getWindow().setImage( composited );
-                getWindow().updateImage( r.bounds );
+                getWindow().updateImage( composited, r.bounds );
             }
         }
         finally
@@ -1843,7 +1838,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (getImage() != null)
             {
                 MascotImage displayImage = getImage();
-                java.awt.Rectangle bounds = getBounds();
+                Rectangle bounds;
 
                 // A short-lived burst or substitute cannot show an unscaled placeholder
                 // while waiting for the asynchronous size cache.
@@ -1854,12 +1849,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     final com.group_finity.mascot.image.ScalableNativeImage scalable =
                         scalables.computeIfAbsent( frame, img -> new com.group_finity.mascot.image.ScalableNativeImage( img, imageSet ) );
                     displayImage = scalable.getExact( currentScale );
-                    lastScaledImage = displayImage;
-                    lastBaseImageWidth = frame.getSize().width;
-                    lastBaseImageHeight = frame.getSize().height;
-                    final int w = displayImage.getSize().width;
-                    final int h = displayImage.getSize().height;
-                    bounds = new java.awt.Rectangle( getAnchor().x - renderCX( w ), getAnchor().y - renderCY( ), w, h );
+                    bounds = rememberScaledFrame( frame, displayImage );
                     pendingScaleBuild = null;
                     myScaledFrames.clear();
                     lastDisplayScale = 0.0;
@@ -1910,21 +1900,18 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                     if( scaled != null )
                     {
-                        lastScaledImage = scaled;
-                        lastBaseImageHeight = scalable.getSource( ).getSize( ).height;
-                        lastBaseImageWidth  = scalable.getSource( ).getSize( ).width;
                         displayImage = scaled;
-                        int w  = displayImage.getSize().width;
-                        int h  = displayImage.getSize().height;
-                        bounds = new java.awt.Rectangle( getAnchor().x - renderCX( w ), getAnchor().y - renderCY( ), w, h );
+                        bounds = rememberScaledFrame( scalable.getSource(), scaled );
                     }
                     else if( lastScaledImage != null )
                     {
-                        // Still building new scale — hold last good frame, no flicker
+                        // Keep the previous bitmap registered to its own pose while scaling catches up.
                         displayImage = lastScaledImage;
-                        int w  = displayImage.getSize().width;
-                        int h  = displayImage.getSize().height;
-                        bounds = new java.awt.Rectangle( getAnchor().x - renderCX( w ), getAnchor().y - renderCY( ), w, h );
+                        bounds = scaledFrameBounds();
+                    }
+                    else
+                    {
+                        bounds = getBounds();
                     }
                 }
                 else
@@ -1935,20 +1922,20 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     // own tracking state resets.
                     pendingScaleBuild = null;
                     myScaledFrames.clear();
-                    lastScaledImage = null;
-                    lastBaseImageHeight = -1;
-                    lastBaseImageWidth  = -1;
+                    lastScaledImage = lastScaledSource = null;
+                    bounds = getBounds();
                     lastDisplayScale = 0.0;
                 }
 
+                final MascotImage displaySource = lastScaledSource == null ? getImage() : lastScaledSource;
                 // Eye variants are prepared once for each frame/expression/color
                 // bucket and shared across clones. Apply AFTER scaling to preserve
                 // existing anchor positions and support dynamic resize.
-                if( transformOrigin != null || DynamicFace.supports( getImageSet(), getImage() ) )
+                if( transformOrigin != null || DynamicFace.supports( getImageSet(), displaySource ) )
                 {
                     final var faceDefinition = transformOrigin != null
                         ? com.group_finity.mascot.image.FaceDefinition.forSet(transformOrigin)
-                        : com.group_finity.mascot.image.FaceDefinition.forImage(getImage().getSourcePath());
+                        : com.group_finity.mascot.image.FaceDefinition.forImage(displaySource.getSourcePath());
                     final var colors=faceDefinition==null ? com.group_finity.mascot.image.FaceColorProfile.DEFAULT : faceDefinition.colorProfile();
                     int colorStep = 0;
                     final var actionFace=getXmlFaceOverrides();
@@ -1994,9 +1981,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastRenderedFaceColor=explicitColor!=null ? explicitColor : colors.colorAt(colorStep);
                     final String expression=com.group_finity.mascot.image.FaceControl.expression(faceDefaults,faceReactionExpression,actionFace);
                     displayImage = transformOrigin == null
-                        ? DynamicFace.variant(displayImage, getImage(), expression, colorStep,
-                            DynamicFace.orientationHint(getImage()), explicitColor)
-                        : DynamicFace.disguise(displayImage, getImage(), transformOrigin, expression, lastRenderedFaceColor);
+                        ? DynamicFace.variant(displayImage, displaySource, expression, colorStep,
+                            DynamicFace.orientationHint(displaySource), explicitColor)
+                        : DynamicFace.disguise(displayImage, displaySource, transformOrigin, expression, lastRenderedFaceColor);
                     lastDebugFaceExpression=expression;
                     lastDebugFaceTrigger=com.group_finity.mascot.image.FaceControl.expressionTrigger(
                         faceReactionExpression,faceReactionEngine==null ? null : faceReactionEngine.activeTrigger(),actionFace);
@@ -2063,15 +2050,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         else
                         {
                             lastQueuedTintSource = null;
-                            getWindow( ).setImage( displayImage.getImage( ) );
-                            getWindow().updateImage(bounds);
+                            getWindow( ).updateImage( displayImage.getImage( ), bounds );
                         }
                     }
                     else
                     {
                         lastQueuedTintSource = null;
-                        getWindow( ).setImage( displayImage.getImage( ) );
-                        getWindow().updateImage(bounds);
+                        getWindow( ).updateImage( displayImage.getImage( ), bounds );
                     }
 
                     // Remember what we composited. A tinted frame is never cached (it animates
@@ -2080,12 +2065,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastTintRgb       = tintRgbNow;
                     lastTintOpacity   = tintOpNow;
                     lastAppliedBounds = bounds;
-                    // Use the source dimensions of the bitmap that was actually drawn,
-                    // not the next animation pose or a hardcoded 128px sprite.
-                    final int beamBaseW = lastScaledImage != null && lastBaseImageWidth > 0
-                        ? lastBaseImageWidth : getImage().getSize().width;
-                    final int beamBaseH = lastScaledImage != null && lastBaseImageHeight > 0
-                        ? lastBaseImageHeight : getImage().getSize().height;
+                    final int beamBaseW = displaySource.getSize().width;
+                    final int beamBaseH = displaySource.getSize().height;
                     beamAnchorX=getAnchor().x;
                     beamAnchorY=getAnchor().y;
                     beamScaleX=bounds.width*getGlobalScaling()/Math.max(1,beamBaseW);
@@ -3001,6 +2982,22 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
     }
 
+    private Rectangle rememberScaledFrame( final MascotImage source, final MascotImage scaled )
+    {
+        lastScaledImage = scaled;
+        lastScaledSource = source;
+        lastScaledAnchorX = renderCX( scaled.getSize().width );
+        lastScaledAnchorY = renderCY();
+        return scaledFrameBounds();
+    }
+
+    private Rectangle scaledFrameBounds()
+    {
+        final java.awt.Dimension size = lastScaledImage.getSize();
+        return new Rectangle( anchor.x - lastScaledAnchorX, anchor.y - lastScaledAnchorY,
+            size.width, size.height );
+    }
+
     /** Compute the screen-pixel cx for the current image and facing direction.
      *  When a scaled image is active, derives cx from the actual displayed image width to
      *  avoid a mismatch with the stale-cache scale. */
@@ -3008,8 +3005,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         if (projectileHitBox != null) return getImage().getCenter().x;
         int base;
-        if( lastScaledImage != null && lastBaseImageWidth > 0 )
-            base = (int) Math.round( (double) renderAnchorX * getGlobalScaling( ) * imageWidth / lastBaseImageWidth );
+        if( lastScaledSource != null && lastScaledSource.getSize().width > 0 )
+            base = (int) Math.round( (double) renderAnchorX * getGlobalScaling( ) * imageWidth / lastScaledSource.getSize().width );
         else
             base = (int) Math.round( renderAnchorX * getGlobalScaling( ) * currentScale );
         return isLookRight( ) ? ( imageWidth - base ) : base;
@@ -3021,10 +3018,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private int renderCY( )
     {
         if (projectileHitBox != null) return getImage().getCenter().y;
-        if( lastScaledImage != null && lastBaseImageHeight > 0 )
+        if( lastScaledSource != null && lastScaledSource.getSize().height > 0 )
         {
             int h = lastScaledImage.getSize( ).height;
-            return (int) Math.round( (double) renderAnchorY * getGlobalScaling( ) * h / lastBaseImageHeight );
+            return (int) Math.round( (double) renderAnchorY * getGlobalScaling( ) * h / lastScaledSource.getSize().height );
         }
         return (int) Math.round( renderAnchorY * getGlobalScaling( ) * currentScale );
     }
@@ -3518,8 +3515,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if( lastScaledImage != null )
             {
                 final var size = lastScaledImage.getSize();
-                x = anchor.x - renderCX(size.width) + size.width / 2;
-                y = anchor.y - renderCY() + size.height / 2;
+                x = anchor.x - lastScaledAnchorX + size.width / 2;
+                y = anchor.y - lastScaledAnchorY + size.height / 2;
             }
             else
             {
@@ -4565,9 +4562,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if( exactScale != next )
         {
             // Never reuse a bitmap from the old rendering mode after a transform.
-            lastScaledImage = null;
-            lastBaseImageWidth = -1;
-            lastBaseImageHeight = -1;
+            lastScaledImage = lastScaledSource = null;
             lastDisplayScale = 0.0;
             pendingScaleBuild = null;
             myScaledFrames.clear( );
