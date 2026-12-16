@@ -226,7 +226,7 @@ public final class AgentTools
         if( !enabled() )
         {
             if( !intent.isEmpty() )
-                reporter.say( AgentPolicy.isHalted() ? "My agent tools are paused." : "My agent tools are off. Turn on Agent Tools in the tray menu under Allowed Behaviours (or set AgentEnabled=true in settings.properties)." );
+                reporter.say( AgentPolicy.isHalted() ? "My agent tools are paused." : "My agent tools are off. Turn on Agent Tools in the tray menu under Desktop & Tools (or set AgentEnabled=true in settings.properties)." );
             return;
         }
         final List<String[]> todo = !intent.isEmpty() ? intent : modelSafe( parse( raw ) );

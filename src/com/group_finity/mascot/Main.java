@@ -503,6 +503,45 @@ public class Main
         return false;
     }
 
+    /** A tray button that opens one group of menu items below itself; a null item is a separator. */
+    private static JButton trayGroupButton( final JPanel panel, final String label, final JMenuItem... items )
+    {
+        final JButton button = new JButton( label );
+        button.addMouseListener( new java.awt.event.MouseAdapter( )
+        {
+            @Override public void mouseReleased( final MouseEvent e ) { button.setEnabled( true ); }
+        } );
+        final JPopupMenu menu = new JPopupMenu( );
+        for( final JMenuItem item : items )
+        {
+            if( item == null ) { menu.addSeparator( ); continue; }
+            item.addActionListener( e -> button.setEnabled( true ) );
+            menu.add( item );
+        }
+        menu.addPopupMenuListener( new PopupMenuListener( )
+        {
+            @Override public void popupMenuWillBecomeVisible( final PopupMenuEvent e ) { }
+            @Override public void popupMenuCanceled( final PopupMenuEvent e ) { }
+            @Override public void popupMenuWillBecomeInvisible( final PopupMenuEvent e )
+            {
+                // Disabled while the pointer is still on it, so the click that closed the menu does not reopen it.
+                final java.awt.Point mouse = panel.getMousePosition( );
+                button.setEnabled( mouse == null || !button.getBounds( ).contains( mouse ) );
+            }
+        } );
+        button.addActionListener( e ->
+        {
+            MenuStyle.popup( menu );
+            // Room for the longest label beside its switch; the natural width clips it.
+            menu.setPreferredSize( null );
+            final Dimension natural = menu.getPreferredSize( );
+            menu.setPreferredSize( new Dimension( natural.width + 28, natural.height ) );
+            menu.show( button, 0, button.getHeight( ) );
+            button.requestFocusInWindow( );
+        } );
+        return button;
+    }
+
     /**
      * Create a tray icon.
      *
@@ -620,8 +659,160 @@ public class Main
                             }
                         } );
                         
-                        JButton btnRestoreWindows = new JButton( languageBundle.getString( "RestoreWindows" ) );
-                        btnRestoreWindows.addActionListener( new ActionListener( )
+                        // "Disable Breeding" menu item
+                        final JCheckBoxMenuItem breedingMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingCloning" ), Boolean.parseBoolean( properties.getProperty( "Breeding", "true" ) ) );
+                        breedingMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                breedingMenu.setState( toggleBooleanSetting( "Breeding", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+                        
+                        // "Disable Breeding Transient" menu item
+                        final JCheckBoxMenuItem transientMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingTransient" ), Boolean.parseBoolean( properties.getProperty( "Transients", "true" ) ) );
+                        transientMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                transientMenu.setState( toggleBooleanSetting( "Transients", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+                        
+                        // "Disable Transformations" menu item
+                        final JCheckBoxMenuItem transformationMenu = new JCheckBoxMenuItem( languageBundle.getString( "Transformation" ), Boolean.parseBoolean( properties.getProperty( "Transformation", "true" ) ) );
+                        transformationMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                transformationMenu.setState( toggleBooleanSetting( "Transformation", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Throwing Windows" menu item
+                        final JCheckBoxMenuItem throwingMenu = new JCheckBoxMenuItem( languageBundle.getString( "ThrowingWindows" ), Boolean.parseBoolean( properties.getProperty( "Throwing", "true" ) ) );
+                        throwingMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                throwingMenu.setState( toggleBooleanSetting( "Throwing", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Mute Sounds" menu item
+                        final JCheckBoxMenuItem soundsMenu = new JCheckBoxMenuItem( languageBundle.getString( "SoundEffects" ), Boolean.parseBoolean( properties.getProperty( "Sounds", "true" ) ) );
+                        soundsMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                boolean result = toggleBooleanSetting( "Sounds", true );
+                                soundsMenu.setState( result );
+                                Sounds.setMuted( !result );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Multiscreen" menu item
+                        final JCheckBoxMenuItem multiscreenMenu = new JCheckBoxMenuItem( languageBundle.getString( "Multiscreen" ), Boolean.parseBoolean( properties.getProperty( "Multiscreen", "true" ) ) );
+                        multiscreenMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                multiscreenMenu.setState( toggleBooleanSetting( "Multiscreen", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Screen Loop" menu item
+                        final JCheckBoxMenuItem screenLoopMenu = new JCheckBoxMenuItem( languageBundle.getString( "ScreenLoop" ), Boolean.parseBoolean( properties.getProperty( "ScreenLoop", "false" ) ) );
+                        screenLoopMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                screenLoopMenu.setState( toggleBooleanSetting( "ScreenLoop", false ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Floor Collision" menu item
+                        final JCheckBoxMenuItem floorCollisionMenu = new JCheckBoxMenuItem( "Floor Collision", Boolean.parseBoolean( properties.getProperty( "FloorCollision", "true" ) ) );
+                        floorCollisionMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                floorCollisionMenu.setState( toggleBooleanSetting( "FloorCollision", true ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Mascot Collision" menu item
+                        final JCheckBoxMenuItem collisionMenu = new JCheckBoxMenuItem( getLanguageString( "MascotCollision", "Mascot Collision" ), Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) );
+                        collisionMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                collisionMenu.setState( toggleBooleanSetting( "Collision", false ) );
+                                // "Toggle for all": drop per-image-set overrides so every mascot follows this
+                                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "Collision.imageset." ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Agent Tools" menu item (off by default; takes effect immediately)
+                        final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Agent Tools" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
+                        agentMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                final boolean on = toggleBooleanSetting( "AgentEnabled", false );
+                                agentMenu.setState( on );
+                                if( on ) com.group_finity.mascot.assistant.AgentPolicy.resume( );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Ambient Lighting": mascots are lit by the colour of the screen they stand on (off by default)
+                        final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( getLanguageString( "AmbientLighting", "Ambient Lighting" ), Boolean.parseBoolean( properties.getProperty( "AmbientLighting", "false" ) ) );
+                        lightingMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                lightingMenu.setState( toggleBooleanSetting( "AmbientLighting", false ) );
+                                // "Toggle for all": drop per-image-set overrides so every mascot follows this
+                                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "AmbientLighting.imageset." ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // "Weather (online)" menu item (off by default: it is the one feature that contacts outside services)
+                        final JCheckBoxMenuItem weatherMenu = new JCheckBoxMenuItem( getLanguageString( "WeatherOnline", "Weather (online)" ), Boolean.parseBoolean( properties.getProperty( "WeatherEnabled", "false" ) ) );
+                        weatherMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                weatherMenu.setState( toggleBooleanSetting( "WeatherEnabled", false ) );
+                                updateConfigFile( );
+                            }
+                        } );
+
+                        // Same groups as the mascot's right-click menu; these switches apply to every mascot.
+                        final JCheckBoxMenuItem onTopMenu = new JCheckBoxMenuItem( getLanguageString( "AlwaysOnTop", "Always On Top" ), Boolean.parseBoolean( properties.getProperty( "AlwaysOnTop", "true" ) ) );
+                        onTopMenu.addItemListener( new ItemListener( )
+                        {
+                            public void itemStateChanged( final ItemEvent e )
+                            {
+                                onTopMenu.setState( toggleBooleanSetting( "AlwaysOnTop", true ) );
+                                for( final Mascot mascot : getManager( ).getMascotList( ) )
+                                    mascot.applyAlwaysOnTop( );
+                                updateConfigFile( );
+                            }
+                        } );
+                        final JMenuItem restoreMenu = new JMenuItem( languageBundle.getString( "RestoreWindows" ) );
+                        restoreMenu.addActionListener( new ActionListener( )
                         {
                             public void actionPerformed( final ActionEvent event )
                             {
@@ -629,241 +820,15 @@ public class Main
                                 form.dispose( );
                             }
                         } );
-                        
-                        final JButton btnAllowedBehaviours = new JButton( languageBundle.getString( "AllowedBehaviours" ) );
-                        btnAllowedBehaviours.addMouseListener( new MouseListener( )
-                        {
-                            @Override
-                            public void mouseClicked( MouseEvent e )
-                            {
-                            }
 
-                            @Override
-                            public void mousePressed( MouseEvent e )
-                            {
-                            }
+                        final JButton btnMovement = trayGroupButton( panel, "Movement & Interaction",
+                                breedingMenu, transientMenu, transformationMenu, throwingMenu, multiscreenMenu,
+                                screenLoopMenu, floorCollisionMenu, collisionMenu );
+                        final JButton btnAppearance = trayGroupButton( panel, "Global Appearance",
+                                lightingMenu, onTopMenu );
+                        final JButton btnTools = trayGroupButton( panel, "Desktop & Tools",
+                                restoreMenu, null, soundsMenu, agentMenu, weatherMenu );
 
-                            @Override
-                            public void mouseReleased( MouseEvent e )
-                            {
-                                btnAllowedBehaviours.setEnabled( true );
-                            }
-
-                            @Override
-                            public void mouseEntered( MouseEvent e )
-                            {
-                            }
-
-                            @Override
-                            public void mouseExited( MouseEvent e )
-                            {
-                            }
-                        } );
-                        btnAllowedBehaviours.addActionListener( new ActionListener( )
-                        {
-                            @Override
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                // "Disable Breeding" menu item
-                                final JCheckBoxMenuItem breedingMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingCloning" ), Boolean.parseBoolean( properties.getProperty( "Breeding", "true" ) ) );
-                                breedingMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        breedingMenu.setState( toggleBooleanSetting( "Breeding", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-                                
-                                // "Disable Breeding Transient" menu item
-                                final JCheckBoxMenuItem transientMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingTransient" ), Boolean.parseBoolean( properties.getProperty( "Transients", "true" ) ) );
-                                transientMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        transientMenu.setState( toggleBooleanSetting( "Transients", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-                                
-                                // "Disable Transformations" menu item
-                                final JCheckBoxMenuItem transformationMenu = new JCheckBoxMenuItem( languageBundle.getString( "Transformation" ), Boolean.parseBoolean( properties.getProperty( "Transformation", "true" ) ) );
-                                transformationMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        transformationMenu.setState( toggleBooleanSetting( "Transformation", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Throwing Windows" menu item
-                                final JCheckBoxMenuItem throwingMenu = new JCheckBoxMenuItem( languageBundle.getString( "ThrowingWindows" ), Boolean.parseBoolean( properties.getProperty( "Throwing", "true" ) ) );
-                                throwingMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        throwingMenu.setState( toggleBooleanSetting( "Throwing", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Mute Sounds" menu item
-                                final JCheckBoxMenuItem soundsMenu = new JCheckBoxMenuItem( languageBundle.getString( "SoundEffects" ), Boolean.parseBoolean( properties.getProperty( "Sounds", "true" ) ) );
-                                soundsMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        boolean result = toggleBooleanSetting( "Sounds", true );
-                                        soundsMenu.setState( result );
-                                        Sounds.setMuted( !result );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Multiscreen" menu item
-                                final JCheckBoxMenuItem multiscreenMenu = new JCheckBoxMenuItem( languageBundle.getString( "Multiscreen" ), Boolean.parseBoolean( properties.getProperty( "Multiscreen", "true" ) ) );
-                                multiscreenMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        multiscreenMenu.setState( toggleBooleanSetting( "Multiscreen", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Screen Loop" menu item
-                                final JCheckBoxMenuItem screenLoopMenu = new JCheckBoxMenuItem( languageBundle.getString( "ScreenLoop" ), Boolean.parseBoolean( properties.getProperty( "ScreenLoop", "false" ) ) );
-                                screenLoopMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        screenLoopMenu.setState( toggleBooleanSetting( "ScreenLoop", false ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Floor Collision" menu item
-                                final JCheckBoxMenuItem floorCollisionMenu = new JCheckBoxMenuItem( "Floor Collision", Boolean.parseBoolean( properties.getProperty( "FloorCollision", "true" ) ) );
-                                floorCollisionMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        floorCollisionMenu.setState( toggleBooleanSetting( "FloorCollision", true ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Mascot Collision" menu item
-                                final JCheckBoxMenuItem collisionMenu = new JCheckBoxMenuItem( getLanguageString( "MascotCollision", "Mascot Collision" ), Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) );
-                                collisionMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        collisionMenu.setState( toggleBooleanSetting( "Collision", false ) );
-                                        // "Toggle for all": drop per-image-set overrides so every mascot follows this
-                                        properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "Collision.imageset." ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Agent Tools" menu item (off by default; takes effect immediately)
-                                final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Agent Tools" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
-                                agentMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        final boolean on = toggleBooleanSetting( "AgentEnabled", false );
-                                        agentMenu.setState( on );
-                                        if( on ) com.group_finity.mascot.assistant.AgentPolicy.resume( );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Ambient Lighting": mascots are lit by the colour of the screen they stand on (off by default)
-                                final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( getLanguageString( "AmbientLighting", "Ambient Lighting" ), Boolean.parseBoolean( properties.getProperty( "AmbientLighting", "false" ) ) );
-                                lightingMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        lightingMenu.setState( toggleBooleanSetting( "AmbientLighting", false ) );
-                                        // "Toggle for all": drop per-image-set overrides so every mascot follows this
-                                        properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "AmbientLighting.imageset." ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                // "Weather (online)" menu item (off by default: it is the one feature that contacts outside services)
-                                final JCheckBoxMenuItem weatherMenu = new JCheckBoxMenuItem( getLanguageString( "WeatherOnline", "Weather (online)" ), Boolean.parseBoolean( properties.getProperty( "WeatherEnabled", "false" ) ) );
-                                weatherMenu.addItemListener( new ItemListener( )
-                                {
-                                    public void itemStateChanged( final ItemEvent e )
-                                    {
-                                        weatherMenu.setState( toggleBooleanSetting( "WeatherEnabled", false ) );
-                                        updateConfigFile( );
-                                        btnAllowedBehaviours.setEnabled( true );
-                                    }
-                                } );
-
-                                JPopupMenu behaviourPopup = new JPopupMenu( );
-                                behaviourPopup.add( breedingMenu );
-                                behaviourPopup.add( transientMenu );
-                                behaviourPopup.add( transformationMenu );
-                                behaviourPopup.add( throwingMenu );
-                                behaviourPopup.add( soundsMenu );
-                                behaviourPopup.add( multiscreenMenu );
-                                behaviourPopup.add( screenLoopMenu );
-                                behaviourPopup.add( floorCollisionMenu );
-                                behaviourPopup.add( collisionMenu );
-                                behaviourPopup.addSeparator( );
-                                behaviourPopup.add( lightingMenu );
-                                behaviourPopup.add( agentMenu );
-                                behaviourPopup.add( weatherMenu );
-                                behaviourPopup.addPopupMenuListener( new PopupMenuListener( )
-                                {
-                                    @Override
-                                    public void popupMenuWillBecomeVisible( PopupMenuEvent e )
-                                    {
-                                    }
-
-                                    @Override
-                                    public void popupMenuWillBecomeInvisible( PopupMenuEvent e )
-                                    {
-                                        if( panel.getMousePosition( ) != null )
-                                        {
-                                            btnAllowedBehaviours.setEnabled( !( panel.getMousePosition( ).x > btnAllowedBehaviours.getX( ) && 
-                                                panel.getMousePosition( ).x < btnAllowedBehaviours.getX( ) + btnAllowedBehaviours.getWidth( ) &&
-                                                panel.getMousePosition( ).y > btnAllowedBehaviours.getY( ) && 
-                                                panel.getMousePosition( ).y < btnAllowedBehaviours.getY( ) + btnAllowedBehaviours.getHeight( ) ) );
-                                        }
-                                        else
-                                        {
-                                            btnAllowedBehaviours.setEnabled( true );
-                                        }
-                                    }
-
-                                    @Override
-                                    public void popupMenuCanceled( PopupMenuEvent e )
-                                    {
-                                    }
-                                } );
-                                MenuStyle.popup( behaviourPopup );
-                                behaviourPopup.show( btnAllowedBehaviours, 0, btnAllowedBehaviours.getHeight( ) );
-                                btnAllowedBehaviours.requestFocusInWindow( );
-                            }
-                        } );
-                        
                         final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
                         btnLibrary.addActionListener( new ActionListener( )
                         {
@@ -1248,8 +1213,8 @@ public class Main
                         } );
 
                         for( final JButton button : new JButton[]{ btnCallShimeji,
-                                btnReduceToOne, btnRestoreWindows,
-                                btnAllowedBehaviours, btnLibrary,
+                                btnReduceToOne,
+                                btnMovement, btnAppearance, btnTools, btnLibrary,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
                             SettingsLook.styleButton( button, false );
 
@@ -1265,22 +1230,23 @@ public class Main
                         gridBag.gridy++;
                         panel.add( btnCallShimeji, gridBag );
                         gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
-                        gridBag.gridy++;
-                        panel.add( btnReduceToOne, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnRestoreWindows, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnAllowedBehaviours, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnLibrary, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnSettings, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnLanguage, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnPauseAll, gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnDismissAll, gridBag );
+                        // null marks a divider between groups
+                        for( final JButton button : new JButton[]{ null, btnMovement, btnAppearance, btnTools,
+                                null, btnLibrary, btnSettings, btnLanguage,
+                                null, btnPauseAll,
+                                null, btnReduceToOne, btnDismissAll } )
+                        {
+                            gridBag.gridy++;
+                            if( button != null )
+                                panel.add( button, gridBag );
+                            else
+                            {
+                                final javax.swing.JSeparator divider = new javax.swing.JSeparator( );
+                                divider.setForeground( SettingsLook.OUTLINE );
+                                divider.setBackground( SettingsLook.RAIL );
+                                panel.add( divider, gridBag );
+                            }
+                        }
 
                         form.setIconImage( icon.getImage( ) );
                         form.setTitle( icon.getToolTip( ) );
@@ -1291,8 +1257,9 @@ public class Main
                         java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
                         int width = metrics.stringWidth( btnCallShimeji.getText( ) );
                         width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnRestoreWindows.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnAllowedBehaviours.getText( ) ), width );
+                        width = Math.max( metrics.stringWidth( btnMovement.getText( ) ), width );
+                        width = Math.max( metrics.stringWidth( btnAppearance.getText( ) ), width );
+                        width = Math.max( metrics.stringWidth( btnTools.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnLibrary.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnSettings.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
