@@ -32,32 +32,27 @@ public class ImagePairLoader
         final BufferedImage leftSource = readSprite( path );
         final BufferedImage leftImage = scale( premultiply( leftSource, opacity ), scaling, filter );
         final int leftLightRgb = opacity > 0 ? averageLightRgb( leftSource ) : -1;
-        final BufferedImage rightImage;
-        final int rightLightRgb;
+        final MascotImage left = new MascotImage( leftImage, new Point( 0, 0 ), leftLightRgb );
+        left.setSource( path, false );
+
+        // Center is no longer stored in MascotImage; rendering uses Mascot.renderAnchorX/Y instead.
+        // Retain the on-disk source so ScalableNativeImage can re-rasterize from full resolution
+        // when a mascot is dynamically (currentScale) resized. With no dedicated right-facing art the
+        // right image is the left mirrored, made lazily (see ImagePair) and flagged to flip when re-rasterized.
+        final ImagePair ip;
         if( rightPath == null )
         {
-            rightImage = flip( leftImage );
-            rightLightRgb = leftLightRgb;
+            ip = ImagePair.mirrored( left );
         }
         else
         {
             final BufferedImage rightSource = readSprite( rightPath );
-            rightImage = scale( premultiply( rightSource, opacity ), scaling, filter );
-            rightLightRgb = opacity > 0 ? averageLightRgb( rightSource ) : -1;
+            final BufferedImage rightImage = scale( premultiply( rightSource, opacity ), scaling, filter );
+            final int rightLightRgb = opacity > 0 ? averageLightRgb( rightSource ) : -1;
+            final MascotImage right = new MascotImage( rightImage, new Point( 0, 0 ), rightLightRgb );
+            right.setSource( rightPath, false );
+            ip = new ImagePair( left, right );
         }
-
-        // Center is no longer stored in MascotImage; rendering uses Mascot.renderAnchorX/Y instead.
-        final MascotImage left  = new MascotImage( leftImage,  new Point( 0, 0 ), leftLightRgb );
-        final MascotImage right = new MascotImage( rightImage, new Point( 0, 0 ), rightLightRgb );
-
-        // Retain the on-disk source so ScalableNativeImage can re-rasterize from full resolution
-        // when a mascot is dynamically (currentScale) resized — avoids the quality loss of scaling
-        // this already-(globalScaling)-scaled bitmap a second time. The right image is the left
-        // mirrored when no dedicated rightPath exists, so flag it to flip during re-rasterization.
-        left.setSource( path, false );
-        right.setSource( rightPath == null ? path : rightPath, rightPath == null );
-
-        ImagePair ip = new ImagePair( left, right );
         ImagePairs.load( key, ip );
     }
 
@@ -100,6 +95,27 @@ public class ImagePairLoader
 
     static BufferedImage flip(final BufferedImage src)
     {
+        final int type = src.getType( );
+        if( ( type == BufferedImage.TYPE_INT_ARGB || type == BufferedImage.TYPE_INT_ARGB_PRE )
+            && src.getRaster( ).getDataBuffer( ) instanceof java.awt.image.DataBufferInt
+            && src.getRaster( ).getSampleModel( ) instanceof java.awt.image.SinglePixelPackedSampleModel )
+        {
+            // Same-format int bitmaps: reverse each row of the pixel array directly, far cheaper than setRGB per pixel.
+            final int w = src.getWidth( ), h = src.getHeight( );
+            final BufferedImage out = new BufferedImage( w, h, type );
+            final int[] from = ( (java.awt.image.DataBufferInt) src.getRaster( ).getDataBuffer( ) ).getData( );
+            final int[] to = ( (java.awt.image.DataBufferInt) out.getRaster( ).getDataBuffer( ) ).getData( );
+            final int stride = ( (java.awt.image.SinglePixelPackedSampleModel) src.getRaster( ).getSampleModel( ) ).getScanlineStride( );
+            if( stride == w && from.length == w * h )
+            {
+                for( int y = 0; y < h; y++ )
+                {
+                    final int row = y * w;
+                    for( int x = 0; x < w; x++ ) to[ row + w - 1 - x ] = from[ row + x ];
+                }
+                return out;
+            }
+        }
         final BufferedImage copy = new BufferedImage( src.getWidth( ), src.getHeight( ),
                                                       src.getType( ) == BufferedImage.TYPE_CUSTOM ? BufferedImage.TYPE_INT_ARGB : src.getType( ) );
 

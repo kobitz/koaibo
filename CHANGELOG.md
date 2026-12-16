@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.3 prerelease (Dec 2026)
 
+- **Lower memory: mirrored sprites on demand.** A pack with no separate right-facing art used to keep every frame twice, once facing left and once mirrored, each with its own heap and native bitmap. The mirrored copy is now built the first time a mascot shows that frame facing right and released once nothing is showing it, which roughly halves the image memory of such packs (about 80 MB with a couple dozen mascots loaded). Mirroring is also faster.
+
 - **Dice mascots.** Windows Setup includes d4, d6, d8, d10, d12 and d20. Enable them in the Mascot Library, then drag and release to roll. They tumble and bounce off exposed desktop and tracked video edges. Each die keeps its landing pose and announces the number on its largest visible face. A single d20 also calls out natural 20s and 1s.
 - **Roll up to ten dice.** Right-click a die and choose **Dice** → **Roll**, **Roll 2**, through **Roll 10**. Extra dice match the original. One total appears when they have all settled. Click, pick up, or right-click any die in the batch to keep that die and clear the others. Batch dice pass through each other until the total appears, then normal collisions resume.
 - **Stacking.** Enable **Mascot Collision** for the dice you want to stack. Release a die gently over the center of a settled die and it will seat on top. Off-center drops still tumble, and stacked dice fall if you take away their support.
