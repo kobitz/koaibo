@@ -66,5 +66,9 @@ public abstract class NativeFactory
 
     public abstract NativeImage newNativeImage( BufferedImage src );
 
+    public NativeImage newStraightAlphaImage(BufferedImage src) {
+        return newNativeImage(src);
+    }
+
     public abstract TranslucentWindow newTransparentWindow( );
 }

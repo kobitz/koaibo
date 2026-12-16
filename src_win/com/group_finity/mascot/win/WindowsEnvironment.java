@@ -680,10 +680,10 @@ public class WindowsEnvironment extends Environment
         for (var collision : com.group_finity.mascot.environment.CollisionRegistry.all().entrySet())
         {
             if (!com.group_finity.mascot.environment.CollisionRegistry.canCollide(ownerId, collision.getKey())
-                || !collision.getValue().intersects(mascotScreen)) continue;
+                || !collision.getValue().bounds().intersects(mascotScreen)) continue;
             Pointer hwnd = Pointer.createConstant(com.group_finity.mascot.environment.CollisionRegistry.handleValueFor(collision.getKey()));
             WindowSurface area = surfaces.computeIfAbsent(hwnd, unused -> new WindowSurface());
-            area.update(collision.getValue(), List.of(), 0);
+            area.updateMascot(collision.getValue());
             allIEAreas.add(area);
         }
         surfaces.values().removeIf(area -> !area.isVisible());

@@ -101,13 +101,27 @@ class WindowsNativeImage implements NativeImage {
 	private final Pointer nativeHandle;
 
 	public WindowsNativeImage(final BufferedImage image) {
+		this(image, false);
+	}
 
-	    this.managedImage = image;
-            this.nativeHandle = createNative(image.getWidth(), image.getHeight());
-            
-            int[] rbgValues = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
-            
-            flushNative(this.getNativeHandle(), rbgValues);
+	WindowsNativeImage(BufferedImage image, boolean straightAlpha) {
+		this.managedImage = image;
+		this.nativeHandle = createNative(image.getWidth(), image.getHeight());
+		int[] pixels = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+		if (straightAlpha) premultiply(pixels);
+		flushNative(nativeHandle, pixels);
+	}
+
+	// UpdateLayeredWindow expects premultiplied channels even though getRGB returns straight ARGB.
+	static void premultiply(int[] pixels) {
+		for (int i = 0; i < pixels.length; i++) {
+			int p = pixels[i], a = p >>> 24;
+			if (a == 255) continue;
+			int r = ((p >>> 16 & 255) * a + 127) / 255;
+			int g = ((p >>> 8 & 255) * a + 127) / 255;
+			int b = ((p & 255) * a + 127) / 255;
+			pixels[i] = a << 24 | r << 16 | g << 8 | b;
+		}
 	}
 
 	/**

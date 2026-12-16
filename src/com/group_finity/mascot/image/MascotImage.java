@@ -18,6 +18,7 @@ public class MascotImage {
 	private final Dimension size;
 	private final BufferedImage bufferedImage;
 	private final int lightRgb;
+	private final boolean straightAlpha;
 
 	// Original source PNG for this frame, retained so dynamic (currentScale) resizing can
 	// re-rasterize from the full-resolution source instead of resampling this already-scaled
@@ -32,6 +33,7 @@ public class MascotImage {
 		this.size = size;
 		this.bufferedImage = null;
 		this.lightRgb = -1;
+		this.straightAlpha = false;
 	}
 
 	public MascotImage(final BufferedImage image, final Point center) {
@@ -39,12 +41,24 @@ public class MascotImage {
 	}
 
 	MascotImage(final BufferedImage image, final Point center, final int lightRgb) {
+		this(image, center, lightRgb, false);
+	}
+
+	public static MascotImage fromStraightAlpha(BufferedImage image, Point center) {
+		return new MascotImage(image, center, -1, true);
+	}
+
+	MascotImage(BufferedImage image, Point center, int lightRgb, boolean straightAlpha) {
 		this.lightRgb = lightRgb;
-		this.image = NativeFactory.getInstance().newNativeImage(image);
+		this.straightAlpha = straightAlpha;
+		this.image = straightAlpha ? NativeFactory.getInstance().newStraightAlphaImage(image)
+			: NativeFactory.getInstance().newNativeImage(image);
 		this.center = center;
 		this.size = new Dimension(image.getWidth(), image.getHeight());
 		this.bufferedImage = image;
 	}
+
+	public boolean usesStraightAlpha() { return straightAlpha; }
 
 	public NativeImage getImage() {
 		return this.image;

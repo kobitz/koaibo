@@ -22,19 +22,39 @@ public final class CollisionRegistry
     /** Pseudo window-handle values at or below this encode a mascot id (see {@link #idFromHandleValue}). */
     public static final long HANDLE_BASE = -1000L;
 
-    private static final Map<Integer, Rectangle> RECTS = new ConcurrentHashMap<>( );
+    public record Surface(Rectangle bounds, SpriteOutline outline) { }
+
+    private static final Map<Integer, Surface> SURFACES = new ConcurrentHashMap<>( );
     private static final Map<Integer, Object> NON_COLLIDING_GROUPS = new ConcurrentHashMap<>();
     private static final Map<BufferedImage, Rectangle> BOUNDS_CACHE =
         Collections.synchronizedMap( new WeakHashMap<BufferedImage, Rectangle>( ) );
+    private static final Map<BufferedImage, SpriteOutline> OUTLINE_CACHE =
+        Collections.synchronizedMap(new WeakHashMap<>());
     private static final Rectangle NONE = new Rectangle( 0, 0, 0, 0 );
 
     public static void publish( final int mascotId, final Rectangle r )
     {
-        if( r == null || r.width <= 0 || r.height <= 0 ) RECTS.remove( mascotId );
-        else RECTS.put( mascotId, new Rectangle( r ) );
+        publish(mascotId, r, null);
     }
 
-    public static void remove( final int mascotId ) { RECTS.remove( mascotId ); }
+    public static void publish(int mascotId, Rectangle bounds, SpriteOutline outline)
+    {
+        if (bounds == null || bounds.isEmpty()) SURFACES.remove(mascotId);
+        else SURFACES.put(mascotId, new Surface(new Rectangle(bounds), outline));
+    }
+
+    /** Keep the same painted silhouette while a drag translates the sprite. */
+    public static void move(int mascotId, int dx, int dy)
+    {
+        if (dx == 0 && dy == 0) return;
+        SURFACES.computeIfPresent(mascotId, (id, surface) -> {
+            Rectangle bounds = new Rectangle(surface.bounds());
+            bounds.translate(dx, dy);
+            return new Surface(bounds, surface.outline());
+        });
+    }
+
+    public static void remove( final int mascotId ) { SURFACES.remove( mascotId ); }
 
     /** Members with the same temporary group token can still collide with all other mascots. */
     public static void joinNonCollidingGroup(int mascotId, Object group) {
@@ -51,10 +71,20 @@ public final class CollisionRegistry
         return group == null || group != NON_COLLIDING_GROUPS.get(other);
     }
 
-    /** Live view of id → rectangle. Values are immutable by convention; do not modify. */
-    public static Map<Integer, Rectangle> all( ) { return RECTS; }
+    /** Live view. Published bounds are immutable by convention. */
+    public static Map<Integer, Surface> all() { return SURFACES; }
 
-    public static Rectangle get( final int mascotId ) { return RECTS.get( mascotId ); }
+    public static Surface surface(int mascotId) { return SURFACES.get(mascotId); }
+
+    public static Rectangle get(final int mascotId) {
+        Surface surface = SURFACES.get(mascotId);
+        return surface == null ? null : surface.bounds();
+    }
+
+    public static SpriteOutline cachedOutline(BufferedImage image, Rectangle opaque)
+    {
+        return OUTLINE_CACHE.computeIfAbsent(image, sprite -> new SpriteOutline(sprite, opaque));
+    }
 
     public static long handleValueFor( final int mascotId ) { return HANDLE_BASE - mascotId; }
 

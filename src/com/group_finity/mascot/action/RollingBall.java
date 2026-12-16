@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.exception.LostGroundException;
@@ -22,6 +23,10 @@ public class RollingBall extends ActionBase {
     private BallPhysics ball;
     private final Map<Long, MascotImage> cache = new HashMap<>();
     private BufferedImage source;
+    private double heldAngle;
+    private Point blockedDirection;
+    private Rectangle frameBounds;
+    private MascotImage frame;
 
     public RollingBall(java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context) {
         super(schema, animations, context);
@@ -38,10 +43,19 @@ public class RollingBall extends ActionBase {
         }
         double scale = Math.max(0.05, mascot.getCurrentScale() * com.group_finity.mascot.Mascot.getGlobalScaling());
         ball = new BallPhysics((int) Math.max(1, Math.round(source.getWidth() * scale / 2)));
+        ball.angle = heldAngle;
+        heldAngle = 0;
+        int diameter = ball.radius * 2;
+        frameBounds = new Rectangle(0, 0, diameter, diameter);
         ball.x = mascot.getAnchor().x;
         ball.y = mascot.getAnchor().y;
         ball.vx = eval("InitialVX", Number.class, 0).doubleValue();
         ball.vy = eval("InitialVY", Number.class, 0).doubleValue();
+        if (blockedDirection != null) {
+            ball.vx = ItemDragCollision.releaseVelocity(ball.vx, blockedDirection.x);
+            ball.vy = ItemDragCollision.releaseVelocity(ball.vy, blockedDirection.y);
+            blockedDirection = null;
+        }
         ball.gravity = eval("Gravity", Number.class, 2).doubleValue();
         ball.restitution = eval("Bounce", Number.class, 0.6).doubleValue();
         ball.rollDrag = eval("RollDrag", Number.class, 0.02).doubleValue();
@@ -92,21 +106,55 @@ public class RollingBall extends ActionBase {
     }
 
     private void draw() {
-        int step = Math.floorMod((int) Math.round(ball.angle / (2 * Math.PI) * ANGLE_STEPS), ANGLE_STEPS);
+        frame = frameAt(ball.angle);
+        applyFrame();
+    }
+
+    private MascotImage frameAt(double angle) {
+        int step = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * ANGLE_STEPS), ANGLE_STEPS);
         long key = ((long) ball.radius << 8) | step;
-        MascotImage frame = cache.computeIfAbsent(key, k -> render(step));
-        getMascot().setProjectileImage(frame, new Rectangle(0, 0, frame.getBufferedImage().getWidth(), frame.getBufferedImage().getHeight()));
+        return cache.computeIfAbsent(key, k -> render(step));
+    }
+
+    void applyFrame() {
+        if (frame != null) getMascot().setProjectileImage(frame, frameBounds);
+    }
+
+    void resumeDrag(RollingBall previous, Point blockedDirection) {
+        if (previous.ball != null) heldAngle = previous.ball.angle;
+        this.blockedDirection = blockedDirection;
+    }
+
+    void turnWhileDragged(double turn, Predicate<MascotImage> fits) {
+        if (ball == null || Math.abs(turn) < 0.2) return;
+        double angle = ball.angle + turn / ball.radius;
+        MascotImage next = frameAt(angle);
+        if (!fits.test(next)) return;
+        ball.angle = angle;
+        frame = next;
+        applyFrame();
+    }
+
+    void pushedByDrag(Point move, Point clearance) {
+        if (ball == null) return;
+        ball.x += move.x;
+        ball.y += move.y;
+        ball.vx = ItemDragCollision.pushVelocity(ball.vx, move.x, clearance.x);
+        ball.vy = ItemDragCollision.pushVelocity(ball.vy, move.y, clearance.y);
+        ball.grounded = false;
+        ball.endCaptureFlight();
+        getMascot().setAnchorXY((int) Math.round(ball.x), (int) Math.round(ball.y));
     }
 
     private MascotImage render(int step) {
         int d = ball.radius * 2;
         BufferedImage out = new BufferedImage(d, d, BufferedImage.TYPE_INT_ARGB);
         var g = out.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
         g.rotate(step * 2 * Math.PI / ANGLE_STEPS, ball.radius, ball.radius);
         g.drawImage(source, 0, 0, d, d, null);
         g.dispose();
-        return new MascotImage(out, new Point(ball.radius, d));
+        return MascotImage.fromStraightAlpha(out, new Point(ball.radius, d));
     }
 }

@@ -11,11 +11,13 @@ import java.util.Random;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import com.group_finity.mascot.action.BallPhysics;
+import com.group_finity.mascot.action.ItemDragCollision;
 import com.group_finity.mascot.config.Configuration;
 import com.group_finity.mascot.config.Entry;
 import com.group_finity.mascot.environment.Area;
 import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.environment.WindowSurface;
+import com.group_finity.mascot.environment.SpriteOutline;
 
 public final class DiceTest {
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
@@ -109,7 +111,80 @@ public final class DiceTest {
         for (int t = 0; t < 200; t++) { thrown.step(walled); check(thrown.p[0] > 50 - 1, "wall holds the die"); }
         checkWindowContacts();
         checkStacking();
+        checkPackedSideContacts();
+        checkAngledSideContact();
+        var held = new DieBody(Polyhedron.of(6), 32, new Random(5));
+        double[] original = held.r.clone();
+        double[] turned = held.dragRotation(20, 0);
+        check(Math.abs(turned[8] - original[8]) > 1e-3 && Math.abs(det(turned) - 1) < 1e-9,
+            "circular drag tumbles the die in depth");
+        System.arraycopy(turned, 0, held.r, 0, turned.length);
+        double[] reversed = held.dragRotation(-20, 0);
+        for (int i = 0; i < original.length; i++) {
+            check(Math.abs(reversed[i] - original[i]) < 1e-9, "curving the opposite way reverses the tumble");
+        }
         System.out.println("DiceTest fail=0");
+    }
+
+    private static void checkAngledSideContact() {
+        var die = new DieBody(Polyhedron.of(6), 32, new Random(5));
+        die.setSpriteSize(64);
+        double[] tilted = DieBody.rot(new double[] {0, 0, 1}, Math.PI / 4);
+        System.arraycopy(tilted, 0, die.r, 0, die.r.length);
+        var image = DieRenderer.render(die.solid, die.r, 64, DieRenderer.defaultColor(6), 0);
+        Rectangle opaque = CollisionRegistry.cachedOpaqueBounds(image);
+        SpriteOutline outline = CollisionRegistry.cachedOutline(image, opaque);
+        Rectangle neighbor = new Rectangle(opaque);
+        neighbor.translate(310 - 32, 114 - 32);
+        var surface = new WindowSurface();
+        surface.updateMascot(new CollisionRegistry.Surface(neighbor, outline));
+        die.p[0] = 200;
+        die.p[1] = 100;
+        die.v[0] = 48;
+        die.gravity = 0;
+        var arena = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return BallPhysics.NO_FLOOR; }
+            public int left() { return 0; }
+            public int right() { return 1000; }
+            public int ceiling() { return 0; }
+            public List<Area> windows() { return List.of(surface); }
+        };
+        for (int t = 0; t < 8; t++) die.step(arena);
+        Rectangle near = collisionBounds(die);
+        int gap = SpriteOutline.gap(near, outline, neighbor, outline, true);
+        check(near.intersects(neighbor) && gap >= 0 && gap <= 3 && die.v[0] == 0,
+            "angled dice reach their visible sides without crossing, gap " + gap);
+    }
+
+    private static void checkPackedSideContacts() {
+        var left = new WindowSurface();
+        var right = new WindowSurface();
+        left.updateMascot(new Rectangle(244, 563, 37, 37));
+        right.updateMascot(new Rectangle(319, 563, 37, 37));
+        var die = new DieBody(Polyhedron.of(6), 32, new Random(5));
+        die.setSpriteSize(64);
+        System.arraycopy(new double[] {1, 0, 0, 0, 1, 0, 0, 0, 1}, 0, die.r, 0, die.r.length);
+        die.p[0] = 296;
+        double settledY = 600 - 32 / Math.sqrt(3);
+        die.p[1] = settledY;
+        var arena = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) {
+                return lo <= 600 && hi >= 600 ? 600 : BallPhysics.NO_FLOOR;
+            }
+            public int left() { return 0; }
+            public int right() { return 1000; }
+            public int ceiling() { return 0; }
+            public List<Area> windows() { return List.of(left, right); }
+        };
+        for (int tick = 0; tick < 80; tick++) {
+            die.wake();
+            die.v[0] = tick % 2 == 0 ? 18 : -18;
+            die.step(arena);
+            Rectangle actual = collisionBounds(die);
+            check(!actual.intersects(left.toRectangle()) && !actual.intersects(right.toRectangle()),
+                "packed die stays between its neighbors at tick " + tick + ": " + actual + " center " + die.p[0]);
+            check(die.p[1] >= settledY - 2, "repeated side pressure does not lift a grounded die");
+        }
     }
 
     private static void checkStacking() {
@@ -155,6 +230,38 @@ public final class DiceTest {
                 check(!body.step(stack) && body.asleep, "five-die stack holds without repeating roll results");
             }
         }
+        Rectangle bottomBounds = collisionBounds(bodies.get(0));
+        for (int count : List.of(2, bodies.size())) {
+            Rectangle compound = new Rectangle(bottomBounds);
+            for (int i = 1; i < count; i++) {
+                check(bodies.get(i).seatedOn(bodies.get(i - 1)), "seated die keeps its physical support");
+                compound.add(collisionBounds(bodies.get(i)));
+            }
+            Rectangle desktop = new Rectangle(0, 0, 1000, 600);
+            var lift = ItemDragCollision.push(List.of(new ItemDragCollision.Item(compound, desktop, true)), 40, -60);
+            check(lift.get(0).x == 40 && lift.get(0).y == -60, "a seated stack can lift and slide as a unit");
+            var poses = bodies.subList(1, count).stream().map(body -> body.r.clone()).toList();
+            for (int i = 0; i < count; i++) {
+                bodies.get(i).p[0] += lift.get(0).x;
+                bodies.get(i).p[1] += lift.get(0).y;
+                if (i < count - 1) supports.get(i).translate(lift.get(0).x, lift.get(0).y);
+            }
+            for (int i = 1; i < count; i++) {
+                DieBody rider = bodies.get(i);
+                check(!rider.step(stack) && rider.seatedOn(bodies.get(i - 1))
+                    && java.util.Arrays.equals(poses.get(i - 1), rider.r), "a lifted rider stays seated without tumbling");
+            }
+            for (int i = 0; i < count; i++) {
+                bodies.get(i).p[0] -= lift.get(0).x;
+                bodies.get(i).p[1] -= lift.get(0).y;
+                if (i < count - 1) supports.get(i).translate(-lift.get(0).x, -lift.get(0).y);
+            }
+        }
+        DieBody base = bodies.get(0), firstUpper = bodies.get(1);
+        base.endStackSupport();
+        firstUpper.step(stack);
+        check(!firstUpper.asleep, "the old support detaches when the held die returns to free physics");
+
         // A corner of the top die still overlaps this strip, but its center has lost support.
         Rectangle last = supports.remove(supports.size() - 1);
         int shiftedX = (int) Math.round(lower.p[0]) + 3;

@@ -232,13 +232,19 @@ public class MascotEnvironment
     /** First exposed floor in the same upward snap range used by Fall. */
     public int landingY(int x, int lowY, int highY)
     {
+        return landingY(x, lowY, highY, Double.NEGATIVE_INFINITY);
+    }
+
+    /** A mascot beside a die can block horizontal motion without becoming a floor for its upper corners. */
+    public int landingY(int x, int lowY, int highY, double dieCenterY)
+    {
         int best = Integer.MAX_VALUE;
         var areas = getWindowContactAreas();
         for (int i = 0; i < areas.size(); i++)
         {
             Area area = areas.get(i);
             int top = area.getTop();
-            if (top < lowY || top > highY || top >= best) continue;
+            if (top < lowY || top > highY || top >= best || area.isMascotSurface() && top <= dieCenterY) continue;
             floorProbe.setLocation(x, top);
             if (area.getTopBorder().isOn(floorProbe) && onWorkArea(area)) best = top;
         }

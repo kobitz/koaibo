@@ -2,14 +2,17 @@ package com.group_finity.mascot;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.group_finity.mascot.config.Configuration;
+import com.group_finity.mascot.action.RollingDie;
 import com.group_finity.mascot.environment.ScreenLight;
 import com.group_finity.mascot.exception.BehaviorInstantiationException;
 import com.group_finity.mascot.exception.CantBeAliveException;
@@ -93,6 +96,10 @@ public class Manager {
 	private final LocalLighting localLighting = new LocalLighting();
 	private final ForcedInteractions forcedInteractions = new ForcedInteractions();
 	private final List<Mascot> carriedMascots = new ArrayList<>();
+	private final Set<Mascot> pushedMascots = new LinkedHashSet<>();
+	private final ConcurrentLinkedQueue<RollingDie> pendingDieLifts = new ConcurrentLinkedQueue<>();
+	private final Set<Mascot> risingDice = new LinkedHashSet<>();
+
 
 	public ForcedInteractions getForcedInteractions() {
 		return forcedInteractions;
@@ -331,7 +338,7 @@ public class Manager {
 		// the tick holding the list lock while entering UserBehavior.next() the two threads
 		// deadlocked ABBA and the whole program froze (watchdog dump, Nov 2026).
 		{
-			for (final Mascot mascot : tickList) {
+			for (final Mascot mascot : dieLiftOrder(tickList)) {
 				if (mascot.isDisposed()) continue;
 				if (mascot.isMoveFainted()) {
 					mascot.tick(localLighting);
@@ -478,6 +485,7 @@ public class Manager {
 
 					tickPhaseNs = System.nanoTime() - pt0;   // mascot.tick() + hotkey hold logic
 					final long pa0 = System.nanoTime();
+					pushedMascots.remove(mascot);
 					mascot.apply();
 					applyPhaseNs = System.nanoTime() - pa0;
 				} catch (final Throwable t) {
@@ -505,6 +513,7 @@ public class Manager {
 			try {
 				mascot.getEnvironment().tick();
 				mascot.tick(localLighting);
+				pushedMascots.remove(mascot);
 				mascot.apply();
 			} catch (RuntimeException e) {
 				log.log(java.util.logging.Level.WARNING, "Held mascot tick failed", e);
@@ -512,6 +521,15 @@ public class Manager {
 			}
 		}
 		carriedMascots.clear();
+		for (Mascot mascot : pushedMascots) {
+			if (mascot.isDisposed()) continue;
+			try {
+				mascot.apply();
+			} catch (RuntimeException e) {
+				log.log(Level.WARNING, "Pushed mascot repaint failed", e);
+			}
+		}
+		pushedMascots.clear();
 		forcedInteractions.apply(tickList);
 
 		// ── Tick watchdog report ─────────────────────────────────────────────
@@ -605,6 +623,34 @@ public class Manager {
 			this.getRemoved().add(mascot);
 		}
 		mascot.setManager(null);
+	}
+
+	/** Refresh a mascot moved by a drag after its turn in the tick. */
+	public void repaintPushedMascot(Mascot mascot) {
+		pushedMascots.add(mascot);
+	}
+
+	public void queueDieLift(RollingDie die) {
+		pendingDieLifts.add(die);
+	}
+
+	private List<Mascot> dieLiftOrder(List<Mascot> tickList) {
+		for (RollingDie lift; (lift = pendingDieLifts.poll()) != null; ) {
+			risingDice.addAll(lift.transferLift(tickList));
+		}
+		if (risingDice.isEmpty()) return tickList;
+		risingDice.removeIf(mascot -> mascot.getManager() != this || !mascot.isAnimating()
+			|| !RollingDie.risingAfterLift(mascot));
+		if (risingDice.isEmpty()) return tickList;
+
+		// Publish the leading dice first during ascent, so a follower sees the moving underside
+		// at its new location instead of rebounding off the position from the previous tick.
+		var ordered = new ArrayList<>(risingDice);
+		ordered.sort(Comparator.comparingInt(mascot -> mascot.getAnchor().y));
+		for (Mascot mascot : tickList) {
+			if (!risingDice.contains(mascot)) ordered.add(mascot);
+		}
+		return ordered;
 	}
 
 	/**

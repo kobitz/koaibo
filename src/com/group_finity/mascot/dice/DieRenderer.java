@@ -56,7 +56,10 @@ public final class DieRenderer {
             g.setColor(shade(base, 0.35));
             g.setStroke(new java.awt.BasicStroke(Math.max(1f, size / 48f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
             g.draw(poly);
+            var clip = g.getClip();
+            g.clip(poly);
             drawNumber(g, solid, f, r, c, scale, font, shade(base, lit), upright);
+            g.setClip(clip);
         }
         g.dispose();
         return out;

@@ -9,13 +9,37 @@ public final class WindowSurface extends Area
 {
     private List<Rectangle> occluders = List.of();
     private int count;
+    private boolean mascotSurface;
+    private SpriteOutline outline;
 
     public void update(Rectangle bounds, List<Rectangle> occluders, int count)
     {
         set(bounds);
         this.occluders = occluders;
         this.count = count;
+        mascotSurface = false;
+        outline = null;
         setVisible(true);
+    }
+
+    public void updateMascot(Rectangle bounds)
+    {
+        updateMascot(new CollisionRegistry.Surface(bounds, null));
+    }
+
+    public void updateMascot(CollisionRegistry.Surface surface)
+    {
+        update(surface.bounds(), List.of(), 0);
+        mascotSurface = true;
+        outline = surface.outline();
+    }
+
+    public SpriteOutline outline() { return outline; }
+
+    @Override
+    public boolean isMascotSurface()
+    {
+        return mascotSurface;
     }
 
     public static Area findContact(List<Area> surfaces, Point anchor, boolean lookRight)

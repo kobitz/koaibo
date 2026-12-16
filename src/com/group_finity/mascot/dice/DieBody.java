@@ -9,6 +9,7 @@ import java.util.Random;
 
 import com.group_finity.mascot.action.BallPhysics;
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.WindowSurface;
 
 /**
  * A rigid polyhedron under gravity in 3D, seen side-on: x is right, y is down, z is toward the viewer. Its corners
@@ -42,12 +43,21 @@ public final class DieBody {
     private int quiet;
     private boolean touched;
     private DieBody stackSupport;
+    private volatile boolean retiredSupport;
     private final double inertia;
     private final Point edgeProbe = new Point();
+    private final double[] previousRotation = new double[9];
+    private final DieSideProfile sideProfile;
+    private double spriteRadius;
+    private double spriteCenter;
+    private double outline;
+    private record SideRange(double min, double max) { }
 
     public DieBody(Polyhedron solid, double radius, Random random) {
         this.solid = solid;
         this.radius = radius;
+        this.spriteRadius = radius;
+        this.sideProfile = new DieSideProfile(solid);
         this.inertia = 0.4 * (0.75 * radius) * (0.75 * radius);
         double[] q = {random.nextGaussian(), random.nextGaussian(), random.nextGaussian(), random.nextGaussian()};
         double l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
@@ -62,10 +72,38 @@ public final class DieBody {
         asleep = false;
     }
 
+    public void setSpriteSize(int size) {
+        setSpriteSize(size, 2 * radius / size);
+    }
+
+    public void setSpriteSize(int size, double scale) {
+        int pixels = Math.max(1, (int) Math.round(size * scale));
+        double ratio = (double) pixels / size;
+        spriteRadius = (size / 2.0 - 1.5) * ratio;
+        spriteCenter = pixels / 2.0 - size / 2;
+        outline = ratio * Math.max(1.0, size / 48.0) / 2;
+    }
+
     public void wake() {
         asleep = false;
         quiet = 0;
         stackSupport = null;
+    }
+
+    public void endStackSupport() {
+        retiredSupport = true;
+    }
+
+    public boolean seatedOn(DieBody support) {
+        return support != null && asleep && stackSupport == support && !support.retiredSupport;
+    }
+
+    /** Circular motion tilts into the view, while an off-center hit adds spin in the screen plane. */
+    public double[] dragRotation(double turn, double torque) {
+        double[] axis = {turn * 0.5, turn * 0.65, turn + torque};
+        double travel = Math.sqrt(dot3(axis, axis));
+        if (travel == 0) return r;
+        return mul(rot(Polyhedron.scale(axis, 1 / travel), Math.min(0.7, travel / radius)), r);
     }
 
     /** True when the last step touched something. */
@@ -105,7 +143,7 @@ public final class DieBody {
         int x = support.crownX();
         double tolerance = Math.min(bounds.width * 0.25, radius * 0.4);
         double bottom = p[1] + bottomOffset(r);
-        if (!support.asleep || Math.abs(p[0] - x) > tolerance || v[1] < 0 || v[1] > MAX_STACK_FALL_SPEED
+        if (support.retiredSupport || !support.asleep || Math.abs(p[0] - x) > tolerance || v[1] < 0 || v[1] > MAX_STACK_FALL_SPEED
             || bottom > bounds.y + 3 || bottom + Math.max(3, v[1] + gravity) < bounds.y
             || arena.floor(x, (int) Math.floor(bottom) - 3, bounds.y) != bounds.y) return false;
 
@@ -173,7 +211,7 @@ public final class DieBody {
         double bottom = p[1] + bottomOffset(r);
         int y = arena.floor((int) Math.round(p[0]), (int) Math.floor(bottom) - 2, (int) Math.ceil(bottom) + 2);
         if (y == BallPhysics.NO_FLOOR || Math.abs(bottom - y) >= 1.5) return false;
-        if (stackSupport != null) return stackSupport.asleep;
+        if (stackSupport != null) return stackSupport.asleep && !stackSupport.retiredSupport;
         int feet = 0;
         for (double[] vertex : solid.verts) {
             double cornerY = p[1] + radius * (r[3] * vertex[0] + r[4] * vertex[1] + r[5] * vertex[2]);
@@ -199,20 +237,24 @@ public final class DieBody {
     }
 
     private int substep(Arena arena) {
+        double oldX = p[0];
         double[][] before = corners();
+        List<Area> windows = arena.windows();
         v[1] += gravity * DT;
         for (int i = 0; i < 3; i++) p[i] += v[i] * DT;
         double wm = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
         if (wm > 1e-9) {
+            if (!windows.isEmpty()) System.arraycopy(r, 0, previousRotation, 0, r.length);
             double[] rot = rot(new double[] {w[0] / wm, w[1] / wm, w[2] / wm}, wm * DT);
             System.arraycopy(mul(rot, r), 0, r, 0, 9);
             orthonormalize();
         }
+        int left = arena.left(), right = arena.right(), ceiling = arena.ceiling();
+        // Remove blocked horizontal speed before solving floor friction, which would turn it into spin.
+        boolean sideContact = constrainMascotSides(windows, oldX, left, right, wm > 1e-9);
         // contacts: {nx, ny, nz, rx, ry, rz, depth}
         List<double[]> contacts = new ArrayList<>();
         double[][] now = corners();
-        int left = arena.left(), right = arena.right(), ceiling = arena.ceiling();
-        List<Area> windows = arena.windows();
         for (int i = 0; i < now.length; i++) {
             double[] c = now[i], c0 = before[i];
             double[] rr = {c[0] - p[0], c[1] - p[1], c[2] - p[2]};
@@ -226,7 +268,7 @@ public final class DieBody {
         if (contacts.isEmpty()) {
             double drag = Math.pow(0.998, DT);
             for (int i = 0; i < 3; i++) { v[i] *= drag; w[i] *= drag; }
-            return 0;
+            return sideContact ? 1 : 0;
         }
         // push out along each plane by its deepest corner
         double[][] push = new double[4][];
@@ -267,7 +309,76 @@ public final class DieBody {
         }
         double lin = Math.pow(0.99, DT), ang = Math.pow(0.995, DT);
         for (int i = 0; i < 3; i++) { v[i] *= lin; w[i] *= ang; }
+        constrainMascotSides(windows, oldX, left, right, wm > 1e-9);
         return contacts.size();
+    }
+
+    /** A side contact constrains the whole silhouette, including corners already across an edge.
+     *  Applying one horizontal constraint avoids corner-by-corner friction lifting packed dice. */
+    private boolean constrainMascotSides(List<Area> surfaces, double oldX, int left, int right, boolean rotated) {
+        SideRange range = sideRange(surfaces, oldX, left, right, r);
+        if (range == null) return false;
+        double minX = range.min(), maxX = range.max();
+        if (minX > maxX && rotated) {
+            SideRange prior = sideRange(surfaces, oldX, left, right, previousRotation);
+            if (prior != null && prior.max() - prior.min() > maxX - minX) {
+                System.arraycopy(previousRotation, 0, r, 0, r.length);
+                w[0] = w[1] = w[2] = 0;
+                minX = prior.min();
+                maxX = prior.max();
+            }
+        }
+        if (minX > maxX) {
+            p[0] = (minX + maxX) / 2;
+            v[0] = 0;
+            return true;
+        }
+        if (p[0] < minX) {
+            p[0] = minX;
+            v[0] = Math.max(0, v[0]);
+            return true;
+        }
+        if (p[0] > maxX) {
+            p[0] = maxX;
+            v[0] = Math.min(0, v[0]);
+            return true;
+        }
+        return false;
+    }
+
+    private SideRange sideRange(List<Area> surfaces, double oldX, int left, int right, double[] rotation) {
+        double reach = spriteRadius + outline + Math.abs(spriteCenter) + 1;
+        double start = Math.min(oldX, p[0]) - reach, end = Math.max(oldX, p[0]) + reach;
+        double min = Double.NEGATIVE_INFINITY, max = Double.POSITIVE_INFINITY;
+        int anchorY = (int) Math.round(p[1]);
+        for (Area area : surfaces) {
+            if (!isMascotSide(area) || area.getRight() < start || area.getLeft() > end) continue;
+            boolean onLeft = oldX >= ((double) area.getLeft() + area.getRight()) / 2;
+            if (area instanceof WindowSurface window && window.outline() != null) {
+                sideProfile.update(rotation, spriteRadius, outline, spriteCenter);
+                double limit = sideProfile.limit(window, anchorY, onLeft);
+                if (onLeft) min = Math.max(min, limit);
+                else max = Math.min(max, limit);
+            } else if (onLeft) {
+                min = Math.max(min, Math.ceil(area.getRight() - horizontalOffset(rotation, false)));
+            } else {
+                max = Math.min(max, Math.floor(area.getLeft() - horizontalOffset(rotation, true)));
+            }
+        }
+        if (!Double.isFinite(min) && !Double.isFinite(max)) return null;
+        return new SideRange(Math.max(min, Math.ceil(left - horizontalOffset(rotation, false))),
+            Math.min(max, Math.floor(right - horizontalOffset(rotation, true))));
+    }
+
+    private boolean isMascotSide(Area area) {
+        return area.isVisible() && area.isMascotSurface() && area.getTop() <= p[1] && p[1] < area.getBottom();
+    }
+
+    private double horizontalOffset(double[] rotation, boolean right) {
+        double direction = right ? 1 : -1;
+        double extent = Double.NEGATIVE_INFINITY;
+        for (double[] vertex : solid.verts) extent = Math.max(extent, direction * dot3(rotation, vertex));
+        return spriteCenter + direction * (extent * spriteRadius + outline);
     }
 
     private void addWindowContact(List<Area> windows, double[] before, double[] after, double[] arm, List<double[]> contacts) {
@@ -278,6 +389,7 @@ public final class DieBody {
         double nx = 0, ny = 0, depth = 0;
         for (int i = 0; i < windows.size(); i++) {
             Area area = windows.get(i);
+            if (isMascotSide(area)) continue;
             // A corner can cross a thin wall completely within one substep. Test the exposed edge it crossed first.
             var wall = dx > 0 ? area.getLeftBorder() : area.getRightBorder();
             double gap = (wall.getX() - oldX) * direction;

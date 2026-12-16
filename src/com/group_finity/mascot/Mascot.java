@@ -61,7 +61,9 @@ import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.sound.sampled.Clip;
 
+import com.group_finity.mascot.action.Dragged;
 import com.group_finity.mascot.behavior.Behavior;
+import com.group_finity.mascot.behavior.UserBehavior;
 import com.group_finity.mascot.environment.Area;
 import com.group_finity.mascot.environment.MascotEnvironment;
 import com.group_finity.mascot.exception.CantBeAliveException;
@@ -384,7 +386,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * bicubic at small scales.
      */
     private static com.group_finity.mascot.image.NativeImage buildTintComposite(
-        final java.awt.image.BufferedImage src, final java.awt.Color color, final float opacity )
+        final java.awt.image.BufferedImage src, final java.awt.Color color, final float opacity, boolean straightAlpha )
     {
         final int w = src.getWidth( );
         final int h = src.getHeight( );
@@ -398,9 +400,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             final int a = p >>> 24;
             if( a == 0 ) { px[ i ] = 0; continue; }
             final float af = a / 255f;
-            final int r = Math.min( a, Math.round( ( ( p >> 16 ) & 255 ) * keep + tr * af ) );
-            final int g = Math.min( a, Math.round( ( ( p >> 8 ) & 255 ) * keep + tg * af ) );
-            final int b = Math.min( a, Math.round( ( p & 255 ) * keep + tb * af ) );
+            final float weight = straightAlpha ? keep * af : keep;
+            final int r = Math.min( a, Math.round( ( ( p >> 16 ) & 255 ) * weight + tr * af ) );
+            final int g = Math.min( a, Math.round( ( ( p >> 8 ) & 255 ) * weight + tg * af ) );
+            final int b = Math.min( a, Math.round( ( p & 255 ) * weight + tb * af ) );
             px[ i ] = ( a << 24 ) | ( r << 16 ) | ( g << 8 ) | b;
         }
         // Non-premultiplied ARGB holder so getRGB() returns these values unchanged.
@@ -418,8 +421,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final java.awt.Color color;
         final float opacity;
         final java.awt.Rectangle bounds;
-        TintRequest( java.awt.image.BufferedImage s, java.awt.Color c, float o, java.awt.Rectangle b ) {
-            src = s; color = c; opacity = o; bounds = b;
+        final boolean straightAlpha;
+        TintRequest( java.awt.image.BufferedImage s, java.awt.Color c, float o, java.awt.Rectangle b, boolean straightAlpha ) {
+            src = s; color = c; opacity = o; bounds = b; this.straightAlpha = straightAlpha;
         }
     }
 
@@ -1760,7 +1764,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 if( tintCache.size() > TINT_CACHE_CAP ) tintCache.clear();
                 com.group_finity.mascot.image.NativeImage composited = tintCache.computeIfAbsent(
                     new TintKey( r.src, r.color, r.opacity ),
-                    k -> buildTintComposite( r.src, r.color, r.opacity ) );
+                    k -> buildTintComposite( r.src, r.color, r.opacity, r.straightAlpha ) );
                 getWindow().updateImage( composited, r.bounds );
             }
         }
@@ -1776,9 +1780,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         }
     }
 
-    private void queueTint(java.awt.image.BufferedImage source, Rectangle bounds)
+    private void queueTint(MascotImage frame, Rectangle bounds)
     {
-        pendingTintRequest.set(new TintRequest(source, tintColor, tintCurrentOpacity, bounds));
+        var source = frame.getBufferedImage();
+        pendingTintRequest.set(new TintRequest(source, tintColor, tintCurrentOpacity, bounds, frame.usesStraightAlpha()));
         lastQueuedTintSource = source;
         lastQueuedTintBucket = TintBucket.of(tintColor.getRGB(), tintCurrentOpacity);
         if (tintRenderInFlight.compareAndSet(false, true)) TINT_POOL.submit(this::drainTintQueue);
@@ -1810,7 +1815,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (tintCurrentOpacity > .001f
             && (tintColor.getRGB() != lastTintRgb || tintCurrentOpacity != lastTintOpacity))
         {
-            if (!showsCurrentTintComposite(source)) queueTint(source, bounds);
+            if (!showsCurrentTintComposite(source)) queueTint(lastAppliedImage, bounds);
             lastTintRgb = tintColor.getRGB();
             lastTintOpacity = tintCurrentOpacity;
         }
@@ -1823,7 +1828,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 var frame = lastAppliedImage == null ? getImage() : lastAppliedImage;
                 if (frame != null && frame.getBufferedImage() != null) {
                     Rectangle bounds = lastAppliedBounds == null ? getBounds() : lastAppliedBounds;
-                    pendingTintRequest.set(new TintRequest(frame.getBufferedImage(), null, 0, bounds));
+                    pendingTintRequest.set(new TintRequest(frame.getBufferedImage(), null, 0, bounds, false));
                     moveFaintPainted = true;
                     if (tintRenderInFlight.compareAndSet(false, true)) TINT_POOL.submit(this::drainTintQueue);
                 }
@@ -2045,7 +2050,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                             // mutated on the tick thread and would race if read later on
                             // the worker.
                             if( !( showsCurrentTintComposite( src ) && bounds.equals( lastAppliedBounds ) ) )
-                                queueTint(src, bounds);
+                                queueTint(displayImage, bounds);
                         }
                         else
                         {
@@ -3280,6 +3285,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             menuMoveAim = null;
             menuMoveTargetMascot = null;
         }
+        if (behavior != this.behavior
+            && this.behavior instanceof UserBehavior previous
+            && behavior instanceof UserBehavior next)
+        {
+            if (next.getAction() instanceof Dragged drag) drag.holdRollingItem(previous.getAction(), this);
+            if (previous.getAction() instanceof Dragged drag) drag.releaseRollingItem(next.getAction());
+        }
         this.behavior = behavior;
         this.behavior.init( this );
     }
@@ -3678,7 +3690,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             }
             catch( RuntimeException | LinkageError ignored ) { }
         }
-        com.group_finity.mascot.environment.CollisionRegistry.publish( id, rect );
+        var outline = isItemMascot()
+            ? com.group_finity.mascot.environment.CollisionRegistry.cachedOutline(img.getBufferedImage(), ob) : null;
+        com.group_finity.mascot.environment.CollisionRegistry.publish(id, rect, outline);
     }
 
     /** Global AlwaysOnTop && per-image-set AlwaysOnTop (same rule applyAlwaysOnTop uses). */

@@ -1,11 +1,83 @@
 package com.group_finity.mascot.action;
 
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.environment.WindowSurface;
 
 public final class BallPhysicsTest {
+    private static void checkStackLaunch() {
+        Rectangle desktop = new Rectangle(0, 0, 400, 240);
+        var base = new ItemDragCollision.Item(new Rectangle(120, 180, 32, 32), null, false);
+        var rider = new ItemDragCollision.Item(new Rectangle(120, 148, 32, 32), desktop, true);
+        var column = List.of(base, rider);
+        var down = ItemDragCollision.push(column, 0, 18);
+        check(down.get(0).y == 18 && down.get(1).y == 0, "a descending support leaves the upper die behind");
+        var up = ItemDragCollision.push(column, 0, -18);
+        check(up.get(0).y == -18 && up.get(1).y == -18, "an ascending support pushes the upper die");
+        var sideways = ItemDragCollision.push(column, 24, 0);
+        check(sideways.get(0).x == 24 && sideways.get(1).x == 0, "a sharp lateral drag can slide out below the upper die");
+        var roundedRider = new ItemDragCollision.Item(new Rectangle(120, 149, 32, 32), desktop, true);
+        var rounded = ItemDragCollision.push(List.of(base, roundedRider), 24, 0);
+        check(rounded.get(0).x == 24 && rounded.get(1).x == 0, "a shared raster row does not turn support into a side hit");
+
+        for (int size : List.of(2, 3, 5)) {
+            double[] incoming = new double[size];
+            incoming[0] = -24;
+            double[] outgoing = RollingDie.liftSpeeds(incoming);
+            check(outgoing[0] < 0, "the bottom die keeps rising after the throw");
+            for (int i = 1; i < size; i++) {
+                check(outgoing[i] < outgoing[i - 1], "the dice separate upward in order");
+            }
+            check(Math.abs(java.util.Arrays.stream(outgoing).sum() + 24) < 1e-9,
+                "the impulse shares the throw's vertical momentum");
+            check(java.util.Arrays.stream(outgoing).map(speed -> speed * speed).sum() < 24 * 24,
+                "the contact dissipates energy");
+        }
+    }
+
+    private static void checkAngledContact() {
+        var sprite = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 20; y++) {
+            for (int x = y / 2; x < y / 2 + 8; x++) sprite.setRGB(x, y, 0xffffffff);
+        }
+        Rectangle opaque = CollisionRegistry.cachedOpaqueBounds(sprite);
+        var outline = CollisionRegistry.cachedOutline(sprite, opaque);
+        var desktop = new Rectangle(0, 0, 400, 200);
+        var items = List.of(new ItemDragCollision.Item(new Rectangle(30, 100, 17, 20), null, false, outline),
+            new ItemDragCollision.Item(new Rectangle(47, 100, 17, 20), desktop, true, outline),
+            new ItemDragCollision.Item(new Rectangle(64, 100, 17, 20), desktop, true, outline));
+        var touch = ItemDragCollision.push(items, 9, 0);
+        check(touch.get(0).x == 9 && touch.get(1).x == 0, "angled sprites meet at the painted edges");
+        var push = ItemDragCollision.push(items, 20, 0);
+        check(push.get(0).x == 20 && push.get(1).x == 11 && push.get(2).x == 2,
+            "outline contacts transfer motion through an angled chain");
+        check(ItemDragCollision.clearance(items, push, 1).x == 0, "a touching angled die has no additional launch room");
+    }
+
+    private static void checkPushChain() {
+        Rectangle floor = new Rectangle(0, 0, 300, 200);
+        var held = new ItemDragCollision.Item(new Rectangle(10, 100, 40, 40), null, false);
+        var middle = new ItemDragCollision.Item(new Rectangle(70, 100, 40, 40), floor, true);
+        var front = new ItemDragCollision.Item(new Rectangle(106, 100, 40, 40), floor, true);
+        var chain = java.util.List.of(held, middle, front);
+        var motion = ItemDragCollision.push(chain, 43, 0);
+        check(motion.get(0).x == 43 && motion.get(1).x == 23 && motion.get(2).x == 27,
+            "a three-item push clears an existing overlap between the middle and front");
+        int clearance = ItemDragCollision.clearance(chain, motion, 1).x;
+        check(clearance == 0 && ItemDragCollision.pushVelocity(14, 23, clearance) == 0,
+            "the middle item cannot be launched into the front item");
+        check(ItemDragCollision.clearance(chain, motion, 2).x > 0, "the front item has room to roll away");
+
+        var packed = ItemDragCollision.push(chain, 500, 0);
+        check(held.bounds().x + held.bounds().width + packed.get(0).x == middle.bounds().x + packed.get(1).x
+            && middle.bounds().x + middle.bounds().width + packed.get(1).x == front.bounds().x + packed.get(2).x
+            && front.bounds().x + front.bounds().width + packed.get(2).x == 300,
+            "a hard push packs all three against the wall without crossing or clipping");
+    }
+
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     public static void main(String[] args) {
@@ -32,6 +104,34 @@ public final class BallPhysicsTest {
         for (int i = 0; i < 2000; i++) b.step(floor, 0, 100000, 0);
         check(b.x > x0 + 50 && b.vx == 0, "rolls then stops");
         check(Math.abs(b.angle - (b.x - x0) / 10) < 0.01 * Math.abs(b.angle) + 1e-6 || b.angle > 1, "spins with travel");
+
+        var capsuleBounds = new Rectangle(50, 70, 64, 64);
+        var dieBounds = new Rectangle(160, 80, 40, 40);
+        var heldItem = new ItemDragCollision.Item(capsuleBounds, null, false);
+        var desktop = new Rectangle(0, 0, 400, 300);
+        var drag = ItemDragCollision.push(java.util.List.of(heldItem,
+            new ItemDragCollision.Item(dieBounds, desktop, true)), 160, 0);
+        check(drag.get(0).x == 160 && drag.get(1).x == 114, "a held capsule pushes the other item through the rest of its travel");
+        var nearWall = ItemDragCollision.push(java.util.List.of(heldItem,
+            new ItemDragCollision.Item(dieBounds, new Rectangle(0, 0, 230, 300), true)), 160, 0);
+        check(nearWall.get(0).x == 76 && nearWall.get(1).x == 30, "contact stops at the wall");
+        double circular = ItemDragCollision.gestureTurn(12, 0, 0, 12);
+        check(ItemDragCollision.gestureTurn(12, 0, 12, 0) == 0
+            && ItemDragCollision.gestureTurn(2, 0, 0, 2) == 0
+            && circular > 0 && ItemDragCollision.gestureTurn(12, 0, 0, -12) == -circular,
+            "only a quick curved drag spins the item");
+        check(ItemDragCollision.contactTorque(new Rectangle(0, 0, 40, 40),
+            new Rectangle(40, 15, 40, 40), 20, 0) > 0, "a quick off-center hit adds spin");
+        var capsule = new BallPhysics(32);
+        capsule.rollDistance(circular);
+        check(capsule.angle == circular / 32, "capsule rotation follows the drag gesture");
+        check(ItemDragCollision.pushVelocity(0, -18, 20) < 0, "a pushed item carries momentum away from the drag");
+        checkPushChain();
+        checkAngledContact();
+        checkStackLaunch();
+        check(ItemDragCollision.releaseVelocity(9, 1) == 0
+            && ItemDragCollision.releaseVelocity(-9, 1) == -9
+            && ItemDragCollision.releaseVelocity(9, 0) == 9, "release clips only velocity into a blocking item");
 
         // Walls and ceiling reflect.
         b = new BallPhysics(10);

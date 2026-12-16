@@ -55,6 +55,11 @@ public class Area {
 		return this.visible;
 	}
 
+	/** Mascot collision surfaces translate independently of the desktop's windows. */
+	public boolean isMascotSurface() {
+		return false;
+	}
+
 	public void setVisible(final boolean visible) {
 		this.visible = visible;
 	}

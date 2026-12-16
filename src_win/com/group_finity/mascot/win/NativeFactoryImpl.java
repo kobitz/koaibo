@@ -27,6 +27,12 @@ public class NativeFactoryImpl extends NativeFactory
     }
 
     @Override
+    public NativeImage newStraightAlphaImage(BufferedImage src)
+    {
+        return new WindowsNativeImage(src, true);
+    }
+
+    @Override
     public TranslucentWindow newTransparentWindow( )
     {
         return new WindowsTranslucentWindow( );

@@ -140,7 +140,11 @@ public final class BallPhysics {
             }
         }
         if (Double.isFinite(firstImpact)) captureFlight = false;
-        angle += vx / radius;
+        rollDistance(vx);
+    }
+
+    void rollDistance(double distance) {
+        angle += distance / radius;
     }
 
     private static double contactTime(double distance, double displacement) {
