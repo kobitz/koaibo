@@ -1,5 +1,6 @@
 package com.group_finity.mascot;
 
+import java.awt.Component;
 import com.group_finity.mascot.environment.ScreenLight;
 import java.awt.AWTException;
 import java.awt.Point;
@@ -63,6 +64,9 @@ import javax.swing.KeyStroke;
 import javax.swing.MenuSelectionManager;
 import javax.swing.UIManager;
 
+import javax.swing.JMenu;
+import java.awt.Window;
+import javax.swing.SwingUtilities;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.event.PopupMenuEvent;
@@ -503,6 +507,79 @@ public class Main
         return false;
     }
 
+    /** Respawns every mascot so a change to image scaling or filtering takes effect. */
+    private void reloadAllImages( )
+    {
+        // need to reload the shimeji as the images have rescaled
+        boolean isExit = getManager( ).isExitOnLastRemoved( );
+        getManager( ).setExitOnLastRemoved( false );
+        checkpointSavedInstances();
+        preservingSavedInstances=true;
+        getManager( ).disposeAll( );
+
+        // Wipe all loaded data
+        ImagePairs.clear( );
+        configurations.clear( );
+        transformImageSets.clear();
+
+        // The global Scaling value is cached statically in two places
+        // (Mascot.cachedGlobalScaling for render-anchor math, and
+        // ActionBase.scalingConstant for the XML "scaling" constant).
+        // Images get reloaded at the new scale above, but without these
+        // invalidations the anchor/velocity math keeps using the OLD
+        // scale — sprites clip through the floor and teleport on turn
+        // until restart. Refresh both so the new Scaling takes effect live.
+        Mascot.invalidateGlobalScaling( );
+        com.group_finity.mascot.action.ActionBase.invalidateScalingConstant( );
+
+        // Load settings
+        for( String imageSet : imageSets )
+        {
+            loadConfiguration( imageSet );
+        }
+
+        restoreSavedInstances();
+        preservingSavedInstances=false;
+        Main.this.getManager( ).setExitOnLastRemoved( isExit );
+    }
+
+    /** The default filter for every pack; a mascot's Personal Filter still overrides it. */
+    private JMenu trayFilterMenu( final Window tray )
+    {
+        final String saved = properties.getProperty( "Filter", "false" );
+        final String current = saved.equalsIgnoreCase( "true" ) || saved.equalsIgnoreCase( "hqx" ) ? "hqx"
+                : saved.equalsIgnoreCase( "bicubic" ) ? "bicubic" : "false";
+        final double scaling = Double.parseDouble( properties.getProperty( "Scaling", "1.0" ) );
+        final JMenu menu = new JMenu( "Image Filter" );
+        for( final String[] choice : new String[][]{ { "false", "PersonalFilterNearest" },
+                { "bicubic", "PersonalFilterBicubic" }, { "hqx", "PersonalFilterHqx" } } )
+        {
+            final JCheckBoxMenuItem item = new JCheckBoxMenuItem(
+                    languageBundle.getString( choice[1] ), current.equals( choice[0] ) );
+            // hqx only has upscalers for these sizes, the same ones Settings allows.
+            if( choice[0].equals( "hqx" ) )
+                item.setEnabled( scaling == 2 || scaling == 3 || scaling == 4 || scaling == 6 || scaling == 8 );
+            item.addActionListener( e ->
+            {
+                if( choice[0].equals( current ) ) { item.setSelected( true ); return; }
+                properties.setProperty( "Filter", choice[0] );
+                updateConfigFile( );
+                tray.dispose( );
+                SwingUtilities.invokeLater( this::reloadAllImages );
+            } );
+            menu.add( item );
+        }
+        return menu;
+    }
+
+    /** Room for the longest label beside its switch; the natural width clips it. */
+    private static void widenForSwitches( final JPopupMenu menu )
+    {
+        menu.setPreferredSize( null );
+        final Dimension natural = menu.getPreferredSize( );
+        menu.setPreferredSize( new Dimension( natural.width + 28, natural.height ) );
+    }
+
     /** A tray button that opens one group of menu items below itself; a null item is a separator. */
     private static JButton trayGroupButton( final JPanel panel, final String label, final JMenuItem... items )
     {
@@ -532,10 +609,9 @@ public class Main
         button.addActionListener( e ->
         {
             MenuStyle.popup( menu );
-            // Room for the longest label beside its switch; the natural width clips it.
-            menu.setPreferredSize( null );
-            final Dimension natural = menu.getPreferredSize( );
-            menu.setPreferredSize( new Dimension( natural.width + 28, natural.height ) );
+            widenForSwitches( menu );
+            for( final Component child : menu.getComponents( ) )
+                if( child instanceof JMenu nested ) widenForSwitches( nested.getPopupMenu( ) );
             menu.show( button, 0, button.getHeight( ) );
             button.requestFocusInWindow( );
         } );
@@ -762,8 +838,8 @@ public class Main
                             }
                         } );
 
-                        // "Agent Tools" menu item (off by default; takes effect immediately)
-                        final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Agent Tools" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
+                        // "Assistant Actions" menu item (off by default; takes effect immediately)
+                        final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Assistant Actions" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
                         agentMenu.addItemListener( new ItemListener( )
                         {
                             public void itemStateChanged( final ItemEvent e )
@@ -799,7 +875,7 @@ public class Main
                             }
                         } );
 
-                        // Same groups as the mascot's right-click menu; these switches apply to every mascot.
+                        // These switches apply to every mascot.
                         final JCheckBoxMenuItem onTopMenu = new JCheckBoxMenuItem( getLanguageString( "AlwaysOnTop", "Always On Top" ), Boolean.parseBoolean( properties.getProperty( "AlwaysOnTop", "true" ) ) );
                         onTopMenu.addItemListener( new ItemListener( )
                         {
@@ -821,13 +897,13 @@ public class Main
                             }
                         } );
 
-                        final JButton btnMovement = trayGroupButton( panel, "Movement & Interaction",
-                                breedingMenu, transientMenu, transformationMenu, throwingMenu, multiscreenMenu,
-                                screenLoopMenu, floorCollisionMenu, collisionMenu );
-                        final JButton btnAppearance = trayGroupButton( panel, "Global Appearance",
-                                lightingMenu, onTopMenu );
-                        final JButton btnTools = trayGroupButton( panel, "Desktop & Tools",
-                                restoreMenu, null, soundsMenu, agentMenu, weatherMenu );
+                        final JButton btnAppearance = trayGroupButton( panel, "Appearance & Sound",
+                                lightingMenu, onTopMenu, soundsMenu, null, trayFilterMenu( form ) );
+                        final JButton btnWindows = trayGroupButton( panel, "Windows & Interactions",
+                                throwingMenu, restoreMenu, null,
+                                breedingMenu, transientMenu, transformationMenu, null,
+                                multiscreenMenu, screenLoopMenu, floorCollisionMenu, collisionMenu, null,
+                                agentMenu, weatherMenu );
 
                         final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
                         btnLibrary.addActionListener( new ActionListener( )
@@ -1214,7 +1290,7 @@ public class Main
 
                         for( final JButton button : new JButton[]{ btnCallShimeji,
                                 btnReduceToOne,
-                                btnMovement, btnAppearance, btnTools, btnLibrary,
+                                btnAppearance, btnWindows, btnLibrary,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
                             SettingsLook.styleButton( button, false );
 
@@ -1231,7 +1307,7 @@ public class Main
                         panel.add( btnCallShimeji, gridBag );
                         gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
                         // null marks a divider between groups
-                        for( final JButton button : new JButton[]{ null, btnMovement, btnAppearance, btnTools,
+                        for( final JButton button : new JButton[]{ null, btnAppearance, btnWindows,
                                 null, btnLibrary, btnSettings, btnLanguage,
                                 null, btnPauseAll,
                                 null, btnReduceToOne, btnDismissAll } )
@@ -1257,9 +1333,8 @@ public class Main
                         java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
                         int width = metrics.stringWidth( btnCallShimeji.getText( ) );
                         width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnMovement.getText( ) ), width );
+                        width = Math.max( metrics.stringWidth( btnWindows.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnAppearance.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnTools.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnLibrary.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnSettings.getText( ) ), width );
                         width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
@@ -1974,37 +2049,7 @@ public class Main
                 }
                 if( dialog.getEnvironmentReloadRequired( ) || dialog.getImageReloadRequired( ) )
                 {
-                    // need to reload the shimeji as the images have rescaled
-                    boolean isExit = getManager( ).isExitOnLastRemoved( );
-                    getManager( ).setExitOnLastRemoved( false );
-                    checkpointSavedInstances();
-                    preservingSavedInstances=true;
-                    getManager( ).disposeAll( );
-
-                    // Wipe all loaded data
-                    ImagePairs.clear( );
-                    configurations.clear( );
-                    transformImageSets.clear();
-
-                    // The global Scaling value is cached statically in two places
-                    // (Mascot.cachedGlobalScaling for render-anchor math, and
-                    // ActionBase.scalingConstant for the XML "scaling" constant).
-                    // Images get reloaded at the new scale above, but without these
-                    // invalidations the anchor/velocity math keeps using the OLD
-                    // scale — sprites clip through the floor and teleport on turn
-                    // until restart. Refresh both so the new Scaling takes effect live.
-                    Mascot.invalidateGlobalScaling( );
-                    com.group_finity.mascot.action.ActionBase.invalidateScalingConstant( );
-
-                    // Load settings
-                    for( String imageSet : imageSets )
-                    {
-                        loadConfiguration( imageSet );
-                    }
-
-                    restoreSavedInstances();
-                    preservingSavedInstances=false;
-                    Main.this.getManager( ).setExitOnLastRemoved( isExit );
+                    reloadAllImages( );
                 }
                 else
                 {
