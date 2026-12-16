@@ -82,12 +82,12 @@ public final class DiceTest {
                 check(bestDown > 0.998, "d" + sides + " seed " + seed + " rests flat on a face, not a corner or edge (" + bestDown + ")");
                 check(body.p[1] < 600 + 1 && body.p[1] > 600 - 33, "d" + sides + " rests on the floor");
                 check(Math.abs(det(body.r) - 1) < 1e-6, "rotation stays proper");
-                int result = DieRenderer.largestVisibleFace(solid, body.r);
+                int result = DieRenderer.rolledFace(solid, body.r);
                 results.add(solid.numbers[result]);
                 double area = visibleArea(solid, body.r, result);
                 check(area > 0, "d" + sides + " result faces the viewer");
                 for (int f = 0; f < sides; f++) {
-                    check(area + 1e-9 >= visibleArea(solid, body.r, f), "d" + sides + " result is the largest visible face");
+                    check(area + 1e-9 >= 0.8 * visibleArea(solid, body.r, f), "d" + sides + " result is as big as any face, or close");
                 }
                 double[] restingPose = body.r.clone();
                 for (int t = 0; t < 3; t++) {
@@ -98,6 +98,12 @@ public final class DiceTest {
             check(results.size() > 1, "d" + sides + " reports different faces across rolls");
             System.out.println("d" + sides + " slowest rest " + worst + " ticks");
         }
+        // Two resting poses where the upper face is the smaller of two close ones.
+        checkRolled(12, 9, new double[] {0.5382112991903474, 0.3326328760288734, 0.7743926440821856,
+            0.5257311121191337, -0.8506508083520401, 0, 0.6587377286703848, 0.4071223059902039, -0.632705328562516});
+        checkRolled(8, 5, new double[] {0.8164654912398098, -0.4144033380470703, 0.4020621531927395,
+            -0.5773502691896258, -0.5773502691896258, 0.5773502691896258,
+            -0.007125186397766799, -0.7035172635281329, -0.7106424499258998});
         // Side walls hold a fast die in.
         var solid = Polyhedron.of(6);
         var thrown = new DieBody(solid, 32, new Random(3));
@@ -124,6 +130,12 @@ public final class DiceTest {
             check(Math.abs(reversed[i] - original[i]) < 1e-9, "curving the opposite way reverses the tumble");
         }
         System.out.println("DiceTest fail=0");
+    }
+
+    private static void checkRolled(int sides, int expected, double[] pose) {
+        var solid = Polyhedron.of(sides);
+        int rolled = solid.numbers[DieRenderer.rolledFace(solid, pose)];
+        check(rolled == expected, "d" + sides + " reports the upper " + expected + ", not " + rolled);
     }
 
     private static void checkAngledSideContact() {

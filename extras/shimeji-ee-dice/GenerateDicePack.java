@@ -229,7 +229,7 @@ public final class GenerateDicePack {
             for (int step = 0; step < 72; step++) {
                 Rotation rotation = Rotation.axis(0, 1, 0, step * Math.PI / 36).times(flat);
                 double[] matrix = rotation.matrix();
-                int face = DieRenderer.largestVisibleFace(solid, matrix);
+                int face = DieRenderer.rolledFace(solid, matrix);
                 int value = solid.numbers[face];
                 double[] n = solid.normals[face];
                 double facing = matrix[6] * n[0] + matrix[7] * n[1] + matrix[8] * n[2];

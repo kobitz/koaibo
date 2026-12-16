@@ -11,6 +11,9 @@ import java.awt.image.BufferedImage;
 /** Flat-shaded orthographic drawing of a die in a given orientation, numbers laid on its faces. */
 public final class DieRenderer {
     private static final double MIN_VISIBLE_NORMAL_Z = 0.02;
+    private static final double CLOSE_AREA = 0.8;
+    /** Face centres this close in height (die radius = 1) count as level. */
+    private static final double LEVEL_HEIGHT = 0.1;
     private static final double[] LIGHT = Polyhedron.norm(new double[] {-0.35, -0.55, 0.75});
 
     private DieRenderer() { }
@@ -65,11 +68,13 @@ public final class DieRenderer {
         return out;
     }
 
-    /** Find the face that takes up the most screen area in this orthographic view. */
-    public static int largestVisibleFace(Polyhedron solid, double[] r) {
-        int best = -1;
-        double bestArea = 0;
-        double bestY = Double.POSITIVE_INFINITY;
+    /**
+     * The face a resting die reports. Faces at least {@value #CLOSE_AREA} of the largest one's screen area look about
+     * as big, so the highest of those wins; faces at about the same height are settled by size.
+     */
+    public static int rolledFace(Polyhedron solid, double[] r) {
+        double[] area = new double[solid.faces.length], y = new double[solid.faces.length];
+        double largest = 0;
         for (int f = 0; f < solid.faces.length; f++) {
             if (project(r, solid.normals[f])[2] < MIN_VISIBLE_NORMAL_Z) continue;
             int[] loop = solid.faces[f];
@@ -80,14 +85,19 @@ public final class DieRenderer {
                 twiceArea += previous[0] * current[1] - previous[1] * current[0];
                 previous = current;
             }
-            double area = Math.abs(twiceArea) / 2;
-            double y = project(r, solid.centers[f])[1];
-            // Prefer the higher face when the two projected areas are equal.
-            if (area > bestArea + 1e-9 || (Math.abs(area - bestArea) <= 1e-9 && y < bestY)) {
-                best = f;
-                bestArea = area;
-                bestY = y;
-            }
+            area[f] = Math.abs(twiceArea) / 2;
+            y[f] = project(r, solid.centers[f])[1];
+            largest = Math.max(largest, area[f]);
+        }
+        double highest = Double.POSITIVE_INFINITY;   // screen y grows downward
+        for (int f = 0; f < area.length; f++) {
+            if (area[f] >= largest * CLOSE_AREA) highest = Math.min(highest, y[f]);
+        }
+        int best = -1;
+        for (int f = 0; f < area.length; f++) {
+            if (area[f] < largest * CLOSE_AREA || y[f] > highest + LEVEL_HEIGHT) continue;
+            if (best < 0 || area[f] > area[best] + 1e-9
+                || (Math.abs(area[f] - area[best]) <= 1e-9 && y[f] < y[best])) best = f;
         }
         return best;
     }

@@ -300,7 +300,7 @@ public class RollingDie extends ActionBase {
         if (!wasAsleep || !body.asleep) frame = renderFrame(body.r);
         applyFrame();
         if (wasAsleep && !body.asleep) getMascot().clearDiceRollResult();
-        if (landed) announce(solid.numbers[DieRenderer.largestVisibleFace(solid, body.r)]);
+        if (landed) announce(solid.numbers[DieRenderer.rolledFace(solid, body.r)]);
     }
 
     private boolean tryStack(DieBody.Arena arena) {
