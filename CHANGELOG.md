@@ -10,6 +10,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 - **Roll up to ten dice.** Right-click a die and choose **Dice** → **Roll**, **Roll 2**, through **Roll 10**. Extra dice match the original. One total appears when they have all settled. Click, pick up, or right-click any die in the batch to keep that die and clear the others. Batch dice pass through each other until the total appears, then normal collisions resume.
 - **Stacking.** Enable **Mascot Collision** for the dice you want to stack. Release a die gently over the center of a settled die and it will seat on top. Off-center drops still tumble, and stacked dice fall if you take away their support.
 
+- **Solid layered windows now cover what is behind them.** Surfaces hidden behind apps such as Claude's desktop app no longer catch mascots.
 - **Quick Battle.** Short-click a mascot for HP, status, stat stages, and a two-column move menu. Assistant Mode adds the command field below the moves.
 - **Orb Capsule storage popup.** Short-click the capsule to see captured mascots and release one directly from the list.
 - **Individual movesets.** Copies of the same mascot can equip and save different moves without changing the image set's defaults.

@@ -19,6 +19,8 @@ import com.group_finity.mascot.win.jna.Gdi32;
 import com.group_finity.mascot.win.jna.MONITORINFO;
 import com.group_finity.mascot.win.jna.RECT;
 import com.group_finity.mascot.win.jna.User32;
+import com.sun.jna.ptr.ByteByReference;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.NativeLong;
 import com.sun.jna.Pointer;
 import com.sun.jna.ptr.LongByReference;
@@ -229,6 +231,24 @@ public class WindowsEnvironment extends Environment
         return false;
     }
 
+    /** True when nothing behind this window shows through it. Some apps (Claude's desktop app among
+     *  them) set WS_EX_LAYERED on a solid window, so that style alone does not mean see-through. */
+    private static boolean coversBehind( final Pointer window, final int exStyle )
+    {
+        if( ( exStyle & User32.WS_EX_TRANSPARENT ) != 0 ) return false;
+        if( ( exStyle & User32.WS_EX_LAYERED ) == 0 ) return true;
+        final IntByReference key = new IntByReference( ), flags = new IntByReference( );
+        final ByteByReference alpha = new ByteByReference( );
+        return User32.INSTANCE.GetLayeredWindowAttributes( window, key, alpha, flags ) != 0
+            && isSolidLayer( flags.getValue( ), alpha.getValue( ) );
+    }
+
+    /** Uniform full opacity and no colour key, which would punch holes in the window. */
+    static boolean isSolidLayer( final int flags, final byte alpha )
+    {
+        return ( flags & User32.LWA_COLORKEY ) == 0 && ( flags & User32.LWA_ALPHA ) != 0 && ( alpha & 0xFF ) == 255;
+    }
+
     /** The shared EnumWindows scan. Runs only on the scanner thread (and once, synchronously,
      *  on first ensureScanner()), so its reusable native structs stay single-threaded. */
     private static void runScan( )
@@ -260,7 +280,7 @@ public class WindowsEnvironment extends Environment
                 boolean unavailable = result != 0x80070057 && (result != 0 || cloaked);
                 viability.add(computeViabilityReuse(ie, r, minimized, unavailable));
                 exStyles.add(ex);
-                occluders.add(!cloaked && !minimized && (ex & (User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT)) == 0 ? r : null);
+                occluders.add(!cloaked && !minimized && coversBehind(ie, ex) ? r : null);
                 return true;
             }, null );
         }

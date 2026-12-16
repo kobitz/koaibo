@@ -43,6 +43,13 @@ public interface User32 extends StdCallLibrary{
 	int WS_EX_LAYERED = 0x00080000;
 	int WS_EX_TRANSPARENT = 0x00000020;
 
+	int LWA_COLORKEY = 0x00000001;
+	int LWA_ALPHA = 0x00000002;
+
+	/** Fails (returns 0) for windows drawn per pixel with UpdateLayeredWindow. */
+	int GetLayeredWindowAttributes(Pointer hWnd, com.sun.jna.ptr.IntByReference key,
+		com.sun.jna.ptr.ByteByReference alpha, com.sun.jna.ptr.IntByReference flags);
+
 	int IsIconic(Pointer hWnd);
 	int IsZoomed(Pointer hWnd);
 
