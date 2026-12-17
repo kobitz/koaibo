@@ -38,6 +38,8 @@ final class BattleStatus
     private Major major = Major.NONE;
     private long nextTick, nextThaw, wakeAt, protectedUntil, confusedUntil, flinchedUntil;
     private final java.util.Set<String> boostedTypes = new java.util.HashSet<>();
+    private static final long STAGE_DURATION = 120 * SECOND;
+    private final long[] stageUntil = new long[MoveEffect.STATS.size()];
     private final int[] stages = new int[MoveEffect.STATS.size()];
 
     synchronized Major major() { return major; }
@@ -103,13 +105,15 @@ final class BattleStatus
     }
 
     /** What Baton Pass carries: stat stages and the time confusion has left. */
-    record Baton(int[] stages, long confusedFor) { boolean empty() { return confusedFor <= 0 && java.util.Arrays.stream(stages).allMatch(v -> v == 0); } }
+    record Baton(int[] stages, long[] stageUntil, long confusedFor) { boolean empty() { return confusedFor <= 0 && java.util.Arrays.stream(stages).allMatch(v -> v == 0); } }
 
     /** Removes stat stages and confusion from this mascot and returns them. */
     synchronized Baton takeBaton(long now)
     {
-        var baton = new Baton(stages.clone(), Math.max(0, confusedUntil - now));
+        expireStages(now);
+        var baton = new Baton(stages.clone(), stageUntil.clone(), Math.max(0, confusedUntil - now));
         java.util.Arrays.fill(stages, 0);
+        java.util.Arrays.fill(stageUntil, 0);
         confusedUntil = 0;
         return baton;
     }
@@ -117,19 +121,41 @@ final class BattleStatus
     /** Adds a passed baton: stages add (kept within -6..+6) and confusion lasts as long as the longer of the two. */
     synchronized void receiveBaton(Baton baton, long now)
     {
-        for (int i = 0; i < stages.length; i++) stages[i] = Math.max(-6, Math.min(6, stages[i] + baton.stages()[i]));
+        expireStages(now);
+        for (int i = 0; i < stages.length; i++)
+        {
+            if (baton.stages()[i] == 0 || now - baton.stageUntil()[i] >= 0) continue;
+            long until = stages[i] == 0 || stageUntil[i] - baton.stageUntil()[i] < 0
+                ? baton.stageUntil()[i] : stageUntil[i];
+            stages[i] = Math.max(-6, Math.min(6, stages[i] + baton.stages()[i]));
+            stageUntil[i] = stages[i] == 0 ? 0 : until;
+        }
         if (baton.confusedFor() > 0) confusedUntil = Math.max(confusedUntil, now + baton.confusedFor());
     }
 
     /** Moves a stage and returns the change that actually happened, 0 when it is already at the limit. */
-    synchronized int changeStage(String kind, int delta)
+    synchronized int changeStage(String kind, int delta, long now)
     {
+        expireStages(now);
         int index = MoveEffect.STATS.indexOf(kind);
         if (index < 0) return 0;
         int next = Math.max(-6, Math.min(6, stages[index] + delta));
         int change = next - stages[index];
         stages[index] = next;
+        if (change != 0) stageUntil[index] = next == 0 ? 0 : now + STAGE_DURATION;
         return change;
+    }
+
+    private void expireStages(long now)
+    {
+        for (int i = 0; i < stages.length; i++)
+        {
+            if (stages[i] != 0 && now - stageUntil[i] >= 0)
+            {
+                stages[i] = 0;
+                stageUntil[i] = 0;
+            }
+        }
     }
 
     static double stageMultiplier(int stage)
@@ -199,6 +225,7 @@ final class BattleStatus
     /** Percent of maximum HP lost to burn or poison since the last call, and the thaw check for freeze. */
     synchronized int tick(long now, DoubleSupplier random)
     {
+        expireStages(now);
         if (major == Major.NONE) return 0;
         if (major == Major.SLEEP)
         {
@@ -232,18 +259,22 @@ final class BattleStatus
         major = Major.NONE;
         confusedUntil = flinchedUntil = protectedUntil = 0;
         java.util.Arrays.fill(stages, 0);
+        java.util.Arrays.fill(stageUntil, 0);
         boostedTypes.clear();
     }
 
     /**
-     * The status and stat stages as text for a saved mascot: {@code MAJOR|sleepLeftNanos|confusionLeftNanos|stages|boostedTypes}.
+     * The status and stat stages as text for a saved mascot: {@code MAJOR|sleepLeftNanos|confusionLeftNanos|stages|boostedTypes|stageTimesLeftNanos}.
      * Times are what is left, not clock readings, so they survive a restart or a stay in a ball.
      */
     synchronized String export(long now)
     {
+        expireStages(now);
+        var times = new java.util.StringJoiner(",");
+        for (int i = 0; i < stages.length; i++) times.add(Long.toString(stages[i] == 0 ? 0 : stageUntil[i] - now));
         var stageText = new StringBuilder();
         for (int stage : stages) stageText.append(stageText.length() == 0 ? "" : ",").append(stage);
-        return major.name() + "|" + Math.max(0, wakeAt - now) + "|" + Math.max(0, confusedUntil - now) + "|" + stageText + "|" + String.join(",", boostedTypes);
+        return major.name() + "|" + Math.max(0, wakeAt - now) + "|" + Math.max(0, confusedUntil - now) + "|" + stageText + "|" + String.join(",", boostedTypes) + "|" + times;
     }
 
     /** Puts back what {@link #export} wrote; unreadable text leaves the status clear. */
@@ -266,6 +297,14 @@ final class BattleStatus
             confusedUntil = now + Long.parseLong(part[2]);
             String[] values = part[3].isEmpty() ? new String[0] : part[3].split(",");
             for (int i = 0; i < Math.min(values.length, stages.length); i++) stages[i] = Math.max(-6, Math.min(6, Integer.parseInt(values[i].strip())));
+            String[] times = part.length > 5 ? part[5].split(",") : new String[0];
+            for (int i = 0; i < stages.length; i++)
+            {
+                if (stages[i] == 0) continue;
+                long remaining = i < times.length ? Long.parseLong(times[i]) : STAGE_DURATION;
+                stageUntil[i] = now + Math.min(STAGE_DURATION, Math.max(0, remaining));
+            }
+            expireStages(now);
             if (part.length > 4) for (String type : part[4].split(",")) if (!type.isBlank()) boostedTypes.add(type.strip());
         }
         catch (IllegalArgumentException unreadable) { clear(); }
@@ -273,6 +312,7 @@ final class BattleStatus
 
     synchronized Snapshot snapshot(long now)
     {
+        expireStages(now);
         List<Integer> copy = new ArrayList<>();
         for (int stage : stages) copy.add(stage);
         return new Snapshot(major, confusedUntil > now, flinchedUntil > now, protectedUntil > now, List.copyOf(copy));

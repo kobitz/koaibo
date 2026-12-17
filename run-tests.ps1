@@ -20,7 +20,7 @@ if (!(Test-Path $javac)) { throw "Missing compiler: $javac" }
 & ant -f (Join-Path $repo 'build.xml') jar
 if ($LASTEXITCODE) { throw 'Ant build failed.' }
 
-$run = Join-Path $repo 'target\regression'
+$run = Join-Path $repo ('target\regression\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $run | Out-Null
 Push-Location $run
 try {

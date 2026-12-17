@@ -145,7 +145,9 @@ public class BattleFieldTest
         // Floor effects get a thin strip of window, not the whole monitor.
         var grassFx = BattleData.field().get("grassyterrain").effect();
         assert FieldPainter.stripHeight(grassFx, 1000) < 80 && FieldPainter.stripHeight(grassFx, 30) == 30;
-        assert FieldPainter.stripHeight(BattleData.field().get("mistyterrain").effect(), 1000) < 500;
+        var mistFx = BattleData.field().get("mistyterrain").effect();
+        assert mistFx.maxSize() == 570 && mistFx.alpha() == 36;
+        assert FieldPainter.stripHeight(mistFx, 1000) == 10 + FieldPainter.MIST_BAND + mistFx.maxSize() + 6;
         assert FieldPainter.stripHeight(BattleData.field().get("psychicterrain").effect(), 1000) == 1000;
         // Per-field frame rate and the "anything drawn" report that lets empty frames be skipped.
         assert FieldBook.parse("Fast | weather | color: #102030 | fps: 30").get("fast").fps() == 30;

@@ -80,10 +80,10 @@ Drizzle        | field-set: rain             | text: Brings rain when it appears
 Drought        | field-set: sun              | text: Brings sun when it appears and again after the sun fades.
 Sand Stream    | field-set: sandstorm        | text: Brings a sandstorm when it appears and again after it ends.
 Snow Warning   | field-set: snow             | text: Brings snow when it appears and again after it ends.
-Electric Surge | field-set: electricterrain  | text: Brings Electric Terrain when it appears and again after it ends.
-Grassy Surge   | field-set: grassyterrain    | text: Brings Grassy Terrain when it appears and again after it ends.
-Misty Surge    | field-set: mistyterrain     | text: Brings Misty Terrain when it appears and again after it ends.
-Psychic Surge  | field-set: psychicterrain   | text: Brings Psychic Terrain when it appears and again after it ends.
+Electric Surge | field-set: electricterrain  | text: Brings Electric Terrain for 30 seconds every 60 seconds.
+Grassy Surge   | field-set: grassyterrain    | text: Brings Grassy Terrain for 30 seconds every 60 seconds.
+Misty Surge    | field-set: mistyterrain     | text: Brings Misty Terrain for 30 seconds every 60 seconds.
+Psychic Surge  | field-set: psychicterrain   | text: Brings Psychic Terrain for 30 seconds every 60 seconds.
 # Using weather and terrain
 Swift Swim     | field-speed: rain 200%          | text: Moves twice as fast in rain.
 Chlorophyll    | field-speed: sun 200%           | text: Moves twice as fast in sun.

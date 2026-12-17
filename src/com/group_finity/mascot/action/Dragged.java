@@ -201,7 +201,7 @@ public class Dragged extends ActionBase
             }
             // Static friction can carry a very steady sideways drag. Vertical motion is always
             // handled by contact: the lower die can push upward, but cannot pull a rider down.
-            if (heldDie != null && heldDie.canCarrySideways(previousDX, requestedX, requestedY))
+            if (!mascot.usesItemZGravity() && heldDie != null && heldDie.canCarrySideways(previousDX, requestedX, requestedY))
                 gatherStack(contacts, stack, bounds);
             Rectangle movingBounds = new Rectangle(bounds);
             for (Contact rider : stack) movingBounds.add(rider.bounds());

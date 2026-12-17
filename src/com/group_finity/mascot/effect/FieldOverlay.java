@@ -27,6 +27,8 @@ public final class FieldOverlay
     public static final int LINE = 2;
     private static Timer timer;
     private static final Map<String, Surface> surfaces = new HashMap<>();
+    private static final Map<Integer, java.awt.geom.Point2D.Double> SMOOTH_CENTRES = new HashMap<>();
+    private static long centresAt;
     private static int tick;
     private static boolean hadTerrain;
 
@@ -133,20 +135,31 @@ public final class FieldOverlay
     }
 
     /** Mascot centres, in screen coordinates. */
-    private static List<Point> mascotCentres()
+    private static List<Point> mascotCentres(long now)
     {
         List<Point> out = new ArrayList<>();
+        var present = new java.util.HashSet<Integer>();
+        double blend = centresAt == 0 ? 1 : 1 - Math.exp(-(now - centresAt) / 140_000_000.0);
+        centresAt = now;
         try
         {
             var main = com.group_finity.mascot.Main.getInstance();
             if (main == null) return out;
             for (var mascot : main.getManager().getMascotList())
             {
+                if (mascot.isDisposed()) continue;
                 Rectangle b = mascot.getBounds();
-                out.add(new Point(b.x + b.width / 2, b.y + b.height / 2));
+                double x = b.getCenterX(), y = b.getCenterY();
+                int id = mascot.getId();
+                present.add(id);
+                var centre = SMOOTH_CENTRES.computeIfAbsent(id, key -> new java.awt.geom.Point2D.Double(x, y));
+                centre.x += (x - centre.x) * blend;
+                centre.y += (y - centre.y) * blend;
+                out.add(new Point((int) Math.round(centre.x), (int) Math.round(centre.y)));
             }
         }
         catch (RuntimeException ignored) { }
+        SMOOTH_CENTRES.keySet().retainAll(present);
         return out;
     }
 
@@ -185,6 +198,7 @@ public final class FieldOverlay
             {
                 if (hadTerrain) GpuTerrain.clear();
                 hadTerrain = false;
+                SMOOTH_CENTRES.clear();
                 if (!surfaces.isEmpty())
                 {
                     for (Surface s : surfaces.values()) s.window.dispose();
@@ -202,8 +216,10 @@ public final class FieldOverlay
             for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
                 if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
             // Mascot centres only matter to effects that gather around mascots.
-            List<Point> centres = terrain != null && terrain.field().effect() != null
-                && terrain.field().effect().anchor().equals("mascot") ? mascotCentres() : List.of();
+            boolean tracksMascots = terrain != null && terrain.field().effect() != null
+                && terrain.field().effect().anchor().equals("mascot");
+            if (!tracksMascots) SMOOTH_CENTRES.clear();
+            List<Point> centres = tracksMascots ? mascotCentres(now) : List.of();
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();

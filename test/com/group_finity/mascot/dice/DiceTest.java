@@ -23,6 +23,31 @@ public final class DiceTest {
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
 
     public static void main(String[] args) throws Exception {
+        var screen = new DieBody.Arena() {
+            public int floor(int x, int lo, int hi) { return Integer.MAX_VALUE; }
+            public int left() { return 0; }
+            public int right() { return 2000; }
+            public int ceiling() { return 0; }
+        };
+        for (int sides : new int[] {4, 6, 8, 10, 12, 20}) {
+            var solid = Polyhedron.of(sides);
+            var die = new DieBody(solid, 32, new java.util.Random(sides));
+            die.p[0] = 500;
+            die.p[1] = 330;
+            die.setScreenGravity(true, true);
+            check(!die.screenGrounded(), "screen die starts airborne");
+            die.v[0] = 12;
+            die.spinUp(12, new java.util.Random(sides));
+            for (int tick = 0; tick < 1600 && !die.asleep; tick++) die.step(screen);
+            check(die.asleep && die.screenGrounded(), "d" + sides + " settles on the screen");
+            check(die.p[0] > 500 && Math.abs(die.p[1] - 330) < 100, "die rolls across the screen");
+            int face = die.screenFaceUp();
+            double z = solid.normals[face][0] * die.r[6] + solid.normals[face][1] * die.r[7] + solid.normals[face][2] * die.r[8];
+            for (double[] normal : solid.normals)
+                check(z >= normal[0] * die.r[6] + normal[1] * die.r[7] + normal[2] * die.r[8],
+                    "screen roll reports the highest facing face");
+        }
+
         for (int sides : List.of(4, 6, 8, 10, 12, 20)) {
             var s = Polyhedron.of(sides);
             check(s.faces.length == sides, "d" + sides + " has " + sides + " faces");

@@ -84,6 +84,16 @@ public final class BallPhysicsTest {
         final int floorY = 500;
         BallPhysics.Landing floor = (x, lo, hi) -> floorY >= lo && floorY <= hi ? floorY : BallPhysics.NO_FLOOR;
 
+        var screenBall = new BallPhysics(15);
+        screenBall.x = 100;
+        screenBall.y = 130;
+        screenBall.vx = 5;
+        screenBall.setScreenGravity(true);
+        check(!screenBall.grounded, "screen ball starts airborne");
+        for (int i = 0; i < 600; i++) screenBall.step((x, low, high) -> BallPhysics.NO_FLOOR, 0, 1000, 0);
+        check(screenBall.grounded && screenBall.y == 130 && screenBall.x > 100,
+            "screen ball comes to rest on the plane without dropping toward the bottom edge");
+
         // Dropped ball bounces lower each time and finally rests on the floor.
         BallPhysics b = new BallPhysics(16);
         b.x = 400; b.y = 100;

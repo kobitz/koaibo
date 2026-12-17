@@ -25,6 +25,7 @@ public final class CollisionRegistry
     public record Surface(Rectangle bounds, SpriteOutline outline) { }
 
     private static final Map<Integer, Surface> SURFACES = new ConcurrentHashMap<>( );
+    private static final java.util.Set<Integer> AIRBORNE = ConcurrentHashMap.newKeySet();
     private static final Map<Integer, Object> NON_COLLIDING_GROUPS = new ConcurrentHashMap<>();
     private static final Map<BufferedImage, Rectangle> BOUNDS_CACHE =
         Collections.synchronizedMap( new WeakHashMap<BufferedImage, Rectangle>( ) );
@@ -65,8 +66,13 @@ public final class CollisionRegistry
         NON_COLLIDING_GROUPS.remove(mascotId, group);
     }
 
+    public static void setAirborne(int mascotId, boolean airborne) {
+        if (airborne) AIRBORNE.add(mascotId);
+        else AIRBORNE.remove(mascotId);
+    }
+
     public static boolean canCollide(int receiver, int other) {
-        if (receiver == other) return false;
+        if (receiver == other || AIRBORNE.contains(receiver) != AIRBORNE.contains(other)) return false;
         Object group = NON_COLLIDING_GROUPS.get(receiver);
         return group == null || group != NON_COLLIDING_GROUPS.get(other);
     }

@@ -86,9 +86,12 @@ public class RollingDie extends ActionBase {
         body.friction = settings.friction();
         double speed = Math.hypot(body.v[0], body.v[1]);
         boolean mouseThrow = mascot.getUserData("MouseThrow") == Boolean.TRUE;
-        placing = mouseThrow && speed <= 3;
+        boolean screenGravity = mascot.usesItemZGravity();
+        body.setScreenGravity(screenGravity, screenGravity);
+        CollisionRegistry.setAirborne(mascot.getId(), screenGravity);
+        placing = !screenGravity && mouseThrow && speed <= 3;
         if (reuse && speed > 0.35) body.wake();
-        liftPending = source != null && mouseThrow && body.v[1] < -1 && mascot.getManager() != null;
+        liftPending = !screenGravity && source != null && mouseThrow && body.v[1] < -1 && mascot.getManager() != null;
         if (liftPending) mascot.getManager().queueDieLift(this);
         else if (speed > 1) body.spinUp(speed, random);
         mascot.recordStat(com.group_finity.mascot.assistant.MascotStats.FELL, 1);
@@ -282,6 +285,9 @@ public class RollingDie extends ActionBase {
                 top = Math.min(top, screen.getTop());
             }
         }
+        boolean screenGravity = getMascot().usesItemZGravity();
+        body.setScreenGravity(screenGravity, false);
+        CollisionRegistry.setAirborne(getMascot().getId(), screenGravity && !body.screenGrounded());
         List<Area> windows = env.getWindowContactAreas();
         final int l = left, r = right, t = top;
         DieBody.Arena arena = new DieBody.Arena() {
@@ -292,7 +298,8 @@ public class RollingDie extends ActionBase {
             public List<Area> windows() { return windows; }
         };
         boolean wasAsleep = body.asleep;
-        boolean landed = (placing && tryStack(arena)) || body.step(arena);
+        boolean landed = (!screenGravity && placing && tryStack(arena)) || body.step(arena);
+        CollisionRegistry.setAirborne(getMascot().getId(), screenGravity && !body.screenGrounded());
         if (body.touched() || landed) placing = false;
         getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
@@ -300,7 +307,7 @@ public class RollingDie extends ActionBase {
         if (!wasAsleep || !body.asleep) frame = renderFrame(body.r);
         applyFrame();
         if (wasAsleep && !body.asleep) getMascot().clearDiceRollResult();
-        if (landed) announce(solid.numbers[DieRenderer.rolledFace(solid, body.r)]);
+        if (landed) announce(solid.numbers[screenGravity ? body.screenFaceUp() : DieRenderer.rolledFace(solid, body.r)]);
     }
 
     private boolean tryStack(DieBody.Arena arena) {

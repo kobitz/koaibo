@@ -229,8 +229,9 @@ public final class FieldPainter
                         double angle = unit(roll, 65) * Math.PI * 2;
                         double distance = fx.minRange() + (fx.maxRange() - fx.minRange()) * unit(roll, 66);
                         Point anchor = anchors.get(group);
-                        x = anchor.x + Math.cos(angle) * distance;
-                        y = anchor.y + Math.sin(angle) * distance * 0.8 - 10;
+                        double arrival = Math.min(1, u / 0.25);
+                        x = anchor.x + Math.cos(angle) * distance * arrival;
+                        y = anchor.y + (Math.sin(angle) * distance * 0.8 - 10) * arrival;
                     }
                 }
                 if (fade <= 0.01) continue;

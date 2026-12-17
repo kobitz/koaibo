@@ -25,8 +25,8 @@ public final class BattleStatusTest
         // A saved mascot (ball, restart) keeps its status, remaining sleep and confusion, stat stages and type boosts.
         var saved = new BattleStatus();
         assert saved.inflict("sleep", List.of("Normal", ""), 0) && saved.inflict("confusion", List.of("Normal", ""), 0);
-        saved.changeStage("atk", 2);
-        saved.changeStage("spdef", -1);
+        saved.changeStage("atk", 2, 0);
+        saved.changeStage("spdef", -1, 0);
         saved.boostType("Fire");
         String text = saved.export(S / 10);
         var back = new BattleStatus();
@@ -42,15 +42,19 @@ public final class BattleStatusTest
         assert MoveEffect.valid("pass") && MoveEffect.parse("pass").get(0).describe().contains("stat changes and confusion");
         var giver = new BattleStatus();
         var taker = new BattleStatus();
-        giver.changeStage("atk", 2);
-        giver.changeStage("speed", 1);
+        giver.changeStage("atk", 2, 0);
+        giver.changeStage("speed", 1, 0);
         giver.inflict("confusion", List.of(), 0);
-        taker.changeStage("atk", 5);
+        taker.changeStage("atk", 5, 0);
         var baton = giver.takeBaton(S);
         assert giver.stage("atk") == 0 && giver.stage("speed") == 0 && !giver.confused(S);
         taker.receiveBaton(baton, S);
         assert taker.stage("atk") == 6 && taker.stage("speed") == 1 && taker.confused(S);
         assert giver.takeBaton(S).empty();
+        var expired = taker.snapshot(120 * S);
+        assert expired.stages().stream().allMatch(stage -> stage == 0);
+        back.tick(220 * S, () -> 0);
+        assert back.stage("atk") == 0 && back.stage("spdef") == 0;
 
         // Major status: one at a time, type immunity.
         var status = new BattleStatus();
@@ -71,12 +75,12 @@ public final class BattleStatusTest
 
         // Stages: +2 doubles, -2 halves, capped at 6.
         var stages = new BattleStatus();
-        assert stages.changeStage("atk", 2) == 2 && stages.apply(base).attack() == 200;
-        assert stages.changeStage("def", -2) == -2 && stages.apply(base).defense() == 40;
-        assert stages.changeStage("atk", 9) == 4 && stages.stage("atk") == 6 && stages.changeStage("atk", 1) == 0;
+        assert stages.changeStage("atk", 2, 0) == 2 && stages.apply(base).attack() == 200;
+        assert stages.changeStage("def", -2, 0) == -2 && stages.apply(base).defense() == 40;
+        assert stages.changeStage("atk", 9, 0) == 4 && stages.stage("atk") == 6 && stages.changeStage("atk", 1, 0) == 0;
         assert stages.apply(base).attack() == 400;
         assert BattleStatus.stageMultiplier(-6) == .25 && Math.abs(BattleStatus.accuracyMultiplier(-1) - 0.75) < 1e-9;
-        stages.changeStage("accuracy", -3);
+        stages.changeStage("accuracy", -3, 0);
         assert Math.abs(stages.accuracyMultiplier() - 0.5) < 1e-9;
         assert !stages.snapshot(0).empty();
         stages.clear();
@@ -114,14 +118,14 @@ public final class BattleStatusTest
         // Speed: stage 2 doubles, 4 triples, 6 quadruples, -2 halves; paralysis halves again.
         var speed = new BattleStatus();
         assert speed.speedMultiplier() == 1;
-        speed.changeStage("speed", 2);
+        speed.changeStage("speed", 2, 0);
         assert speed.speedMultiplier() == 2;
-        speed.changeStage("speed", 2);
+        speed.changeStage("speed", 2, 0);
         assert speed.speedMultiplier() == 3;
-        speed.changeStage("speed", 9);
+        speed.changeStage("speed", 9, 0);
         assert speed.speedMultiplier() == 4;
         speed.clear();
-        speed.changeStage("speed", -2);
+        speed.changeStage("speed", -2, 0);
         assert speed.speedMultiplier() == .5;
         speed.inflict("paralysis", List.of("Normal", ""), 0);
         assert speed.speedMultiplier() == .25;

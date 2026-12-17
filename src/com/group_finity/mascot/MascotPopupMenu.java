@@ -514,6 +514,14 @@ final class MascotPopupMenu
         movementMenu.add(screenLoopMenu);
         movementMenu.add(floorMenu);
         movementMenu.add(collisionMenu);
+        if (m.isItemMascot()) {
+            var gravityMenu = new JCheckBoxMenuItem("Item Z Gravity", m.usesItemZGravity());
+            gravityMenu.addActionListener(e -> {
+                props.setProperty(Mascot.itemZGravityKey(m.getImageSet()), Boolean.toString(gravityMenu.isSelected()));
+                Main.getInstance().updateConfigFile();
+            });
+            movementMenu.add(gravityMenu);
+        }
         movementMenu.add(manualOnlyMenu);
         appearanceMenu.add(lightingMenu);
         appearanceMenu.add(emitLightMenu);

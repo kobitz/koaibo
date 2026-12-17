@@ -624,7 +624,20 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public Capsule getCapsule() { return capsule; }
 
+    public static final String ITEM_Z_GRAVITY = "ItemZGravity";
+
     public boolean isItemMascot() { return itemMascot; }
+
+    static String itemZGravityKey(String imageSet) {
+        return ITEM_Z_GRAVITY + ".imageset." + imageSet;
+    }
+
+    public boolean usesItemZGravity() {
+        if (!isItemMascot()) return false;
+        var properties = Main.getInstance().getProperties();
+        String override = properties.getProperty(itemZGravityKey(getImageSet()));
+        return Boolean.parseBoolean(override == null ? properties.getProperty(ITEM_Z_GRAVITY) : override);
+    }
 
     boolean supportsBattleMoves() { return !isItemMascot(); }
 
@@ -2482,7 +2495,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             String own = battleStats().ability();
             int delta = effect.delta() * book.stageScale(own);
             if (delta < 0 && !effect.self() && book.dropImmune(own, effect.kind())) return;
-            int moved = battleStatus.changeStage(effect.kind(), delta);
+            int moved = battleStatus.changeStage(effect.kind(), delta, now);
             if (moved < 0 && !effect.self())
                 for (MoveEffect reaction : book.onDrop(own)) if (!reaction.isStat() || reaction.delta() > 0) receiveEffect(reaction, 0);
         }
@@ -2906,6 +2919,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         for( String key : new String[]{ "Breeding", "Transients", "Transformation", "Throwing", "Sounds", "Multiscreen", "ScreenLoop" } )
             Main.getInstance( ).getProperties( ).remove( key + ".mascot" + id );
         com.group_finity.mascot.environment.CollisionRegistry.remove( id );
+        com.group_finity.mascot.environment.CollisionRegistry.setAirborne(id, false);
         getWindow( ).dispose( );
         affordances.clear( );
         if( getManager( ) != null )
@@ -4593,6 +4607,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         battleImageSet = Main.getInstance().battleSetFor(set);
         var formConfig = getConfiguration();
         itemMascot = capsule != null || formConfig != null && formConfig.isItemMascot();
+        if (!itemMascot) com.group_finity.mascot.environment.CollisionRegistry.setAirborne(id, false);
         if (changed && itemMascot) battleStatus.clear();
         if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );

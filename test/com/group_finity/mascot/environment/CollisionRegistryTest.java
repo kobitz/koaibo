@@ -41,6 +41,13 @@ public class CollisionRegistryTest
         }
         check( "-1 sentinel not a collision handle", CollisionRegistry.idFromHandleValue( -1L ) == -1 );
         check( "real handle not collision", CollisionRegistry.idFromHandleValue( 0x1A2B3CL ) == -1 );
+        CollisionRegistry.setAirborne(7, true);
+        check("airborne and grounded ignore each other", !CollisionRegistry.canCollide(7, 8) && !CollisionRegistry.canCollide(8, 7));
+        CollisionRegistry.setAirborne(8, true);
+        check("airborne items collide with one another", CollisionRegistry.canCollide(7, 8));
+        CollisionRegistry.setAirborne(7, false);
+        CollisionRegistry.setAirborne(8, false);
+        check("grounded items collide with one another", CollisionRegistry.canCollide(7, 8));
         // registry
         CollisionRegistry.publish( 7, new Rectangle( 1, 2, 3, 4 ) );
         check( "publish/get", new Rectangle( 1, 2, 3, 4 ).equals( CollisionRegistry.get( 7 ) ) );

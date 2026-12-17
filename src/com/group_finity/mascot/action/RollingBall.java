@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import com.group_finity.mascot.animation.Animation;
+import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.exception.LostGroundException;
 import com.group_finity.mascot.exception.VariableException;
 import com.group_finity.mascot.image.MascotImage;
@@ -61,6 +62,8 @@ public class RollingBall extends ActionBase {
         ball.rollDrag = eval("RollDrag", Number.class, 0.02).doubleValue();
         ball.idleRollSpeed = Math.max(0, eval("IdleRollSpeed", Number.class, 0).doubleValue()) * scale;
         ball.idleRollDelay = Math.max(1, eval("IdleRollDelay", Number.class, 60).intValue());
+        ball.setScreenGravity(mascot.usesItemZGravity());
+        CollisionRegistry.setAirborne(mascot.getId(), mascot.usesItemZGravity());
         ball.armCapture(mascot.getCapsule() != null && mascot.getUserData("MouseThrow") == Boolean.TRUE);
         if (mascot.getCapsule() != null) mascot.getCapsule().interruptTransfer();
         mascot.recordStat(com.group_finity.mascot.assistant.MascotStats.FELL, 1);
@@ -71,6 +74,9 @@ public class RollingBall extends ActionBase {
 
     @Override
     protected void tick() throws LostGroundException, VariableException {
+        boolean screenGravity = getMascot().usesItemZGravity();
+        ball.setScreenGravity(screenGravity);
+        CollisionRegistry.setAirborne(getMascot().getId(), screenGravity && !ball.grounded);
         var env = getEnvironment();
         var work = env.getWorkArea();
         var capsule = getMascot().getCapsule();
@@ -90,6 +96,7 @@ public class RollingBall extends ActionBase {
             }
         }
         ball.step(env::landingY, left, right, top, env.getWindowContactAreas());
+        CollisionRegistry.setAirborne(getMascot().getId(), screenGravity && !ball.grounded);
         if (capsule != null && ball.captureThisStep) {
             double hit = capsule.catchAlong(ball.flightX, ball.flightY, ball.flightDX, ball.flightDY,
                 ball.radius, ball.firstImpact);

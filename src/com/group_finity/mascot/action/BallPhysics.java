@@ -16,6 +16,8 @@ public final class BallPhysics {
 
     public double x, y, vx, vy, angle;
     public boolean grounded;
+    private boolean screenGravity;
+    private double height, heightVelocity;
     public final int radius;
     private final Point probe = new Point();
     double flightX, flightY, flightDX, flightDY, firstImpact;
@@ -49,7 +51,7 @@ public final class BallPhysics {
     }
 
     private void startIdleRoll() {
-        if (idleRollSpeed <= 0 || !grounded || vx != 0) {
+        if (idleRollSpeed <= 0 || !grounded || vx != 0 || screenGravity && vy != 0) {
             idleTicks = 0;
             return;
         }
@@ -59,12 +61,22 @@ public final class BallPhysics {
         idleTicks = 0;
     }
 
+    void setScreenGravity(boolean enabled) {
+        if (screenGravity == enabled) return;
+        screenGravity = enabled;
+        height = enabled ? radius : 0;
+        heightVelocity = 0;
+        grounded = false;
+    }
+
     /** As above, with exposed sides and undersides of interactive windows. */
     public void step(Landing landing, int left, int right, int ceiling, List<Area> windows) {
+        boolean wasGrounded = grounded;
         startIdleRoll();
         captureThisStep = captureFlight;
+        if (screenGravity) y = Math.max(y, ceiling + 2 * radius);
         double oldY = y, oldX = x;
-        vy += gravity;
+        if (!screenGravity) vy += gravity;
         vx -= vx * airDrag;
         flightX = oldX;
         flightY = oldY - radius;
@@ -131,7 +143,7 @@ public final class BallPhysics {
             if (floor != NO_FLOOR) {
                 firstImpact = Math.min(firstImpact, contactTime(floor - oldY, flightDY));
                 y = floor;
-                if (vy > rest) vy = -vy * restitution;
+                if (screenGravity || vy > rest) vy = -vy * restitution;
                 else { vy = 0; grounded = true; }
                 if (grounded) {
                     vx -= vx * rollDrag;
@@ -139,8 +151,27 @@ public final class BallPhysics {
                 }
             }
         }
+        if (screenGravity) {
+            if (!wasGrounded) {
+                heightVelocity -= gravity;
+                height += heightVelocity;
+            }
+            if (height <= 0) {
+                double impact = heightVelocity == 0 ? 0 : 1 - height / heightVelocity;
+                firstImpact = Math.min(firstImpact, Math.max(0, impact));
+                height = 0;
+                heightVelocity = -heightVelocity > rest ? -heightVelocity * restitution : 0;
+                grounded = heightVelocity == 0;
+                if (grounded) {
+                    vx *= 1 - rollDrag;
+                    vy *= 1 - rollDrag;
+                    if (Math.abs(vx) < 0.05) vx = 0;
+                    if (Math.abs(vy) < 0.05) vy = 0;
+                }
+            }
+        }
         if (Double.isFinite(firstImpact)) captureFlight = false;
-        rollDistance(vx);
+        rollDistance(screenGravity ? Math.copySign(Math.hypot(vx, vy), vx == 0 ? vy : vx) : vx);
     }
 
     void rollDistance(double distance) {

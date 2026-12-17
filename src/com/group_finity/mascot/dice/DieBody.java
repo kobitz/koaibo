@@ -42,6 +42,7 @@ public final class DieBody {
     public boolean asleep;
     private int quiet;
     private boolean touched;
+    private boolean screenGravity;
     private DieBody stackSupport;
     private volatile boolean retiredSupport;
     private final double inertia;
@@ -106,6 +107,23 @@ public final class DieBody {
         return mul(rot(Polyhedron.scale(axis, 1 / travel), Math.min(0.7, travel / radius)), r);
     }
 
+    public void setScreenGravity(boolean enabled, boolean launch) {
+        if (screenGravity == enabled && !launch) return;
+        screenGravity = enabled;
+        p[2] = enabled ? radius : 0;
+        v[2] = 0;
+        wake();
+    }
+
+    public boolean screenGrounded() {
+        if (!screenGravity) return false;
+        for (double[] vertex : solid.verts) {
+            if (p[2] + radius * (r[6] * vertex[0] + r[7] * vertex[1] + r[8] * vertex[2]) <= 0.75)
+                return v[2] <= 0.35;
+        }
+        return false;
+    }
+
     /** True when the last step touched something. */
     public boolean touched() { return touched; }
 
@@ -118,6 +136,20 @@ public final class DieBody {
             if (y < by) { by = y; best = i; }
         }
         return best;
+    }
+
+    /** Face pointing away from the screen plane, toward the viewer. */
+    public int screenFaceUp() {
+        int face = 0;
+        double highest = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < solid.normals.length; i++) {
+            double height = r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2];
+            if (height > highest) {
+                highest = height;
+                face = i;
+            }
+        }
+        return face;
     }
 
     /** One tick. Returns true on the tick the die comes to rest. */
@@ -140,6 +172,7 @@ public final class DieBody {
 
     /** Seat a gentle, centered drop on the highest part of a settled die. */
     public boolean tryStackOn(Arena arena, DieBody support, Rectangle bounds) {
+        if (screenGravity || support.screenGravity) return false;
         int x = support.crownX();
         double tolerance = Math.min(bounds.width * 0.25, radius * 0.4);
         double bottom = p[1] + bottomOffset(r);
@@ -208,6 +241,14 @@ public final class DieBody {
 
     /** Free rolls rest on a supported face. A seated stack balances on the lower die's crown. */
     private boolean hasStableSupport(Arena arena) {
+        if (screenGravity) {
+            int feet = 0;
+            for (double[] vertex : solid.verts) {
+                if (p[2] + radius * (r[6] * vertex[0] + r[7] * vertex[1] + r[8] * vertex[2]) < 1.5
+                    && ++feet == 3) return true;
+            }
+            return false;
+        }
         double bottom = p[1] + bottomOffset(r);
         int y = arena.floor((int) Math.round(p[0]), (int) Math.floor(bottom) - 2, (int) Math.ceil(bottom) + 2);
         if (y == BallPhysics.NO_FLOOR || Math.abs(bottom - y) >= 1.5) return false;
@@ -240,7 +281,7 @@ public final class DieBody {
         double oldX = p[0];
         double[][] before = corners();
         List<Area> windows = arena.windows();
-        v[1] += gravity * DT;
+        v[screenGravity ? 2 : 1] += (screenGravity ? -gravity : gravity) * DT;
         for (int i = 0; i < 3; i++) p[i] += v[i] * DT;
         double wm = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
         if (wm > 1e-9) {
@@ -260,6 +301,7 @@ public final class DieBody {
             double[] rr = {c[0] - p[0], c[1] - p[1], c[2] - p[2]};
             int floor = arena.floor((int) Math.round(c[0]), (int) Math.floor(c0[1]) - 3, (int) Math.ceil(c[1]));
             if (floor != BallPhysics.NO_FLOOR && c[1] >= floor) contacts.add(contact(0, -1, 0, rr, c[1] - floor));
+            if (screenGravity && c[2] <= 0) contacts.add(contact(0, 0, 1, rr, -c[2]));
             if (c[0] < left) contacts.add(contact(1, 0, 0, rr, left - c[0]));
             else if (c[0] > right) contacts.add(contact(-1, 0, 0, rr, c[0] - right));
             if (c[1] < ceiling) contacts.add(contact(0, 1, 0, rr, ceiling - c[1]));
@@ -271,9 +313,9 @@ public final class DieBody {
             return sideContact ? 1 : 0;
         }
         // push out along each plane by its deepest corner
-        double[][] push = new double[4][];
+        double[][] push = new double[5][];
         for (double[] c : contacts) {
-            int key = c[0] > 0 ? 0 : c[0] < 0 ? 1 : c[1] > 0 ? 2 : 3;
+            int key = c[0] > 0 ? 0 : c[0] < 0 ? 1 : c[1] > 0 ? 2 : c[1] < 0 ? 3 : 4;
             if (push[key] == null || push[key][3] < c[6]) push[key] = new double[] {c[0], c[1], c[2], c[6]};
         }
         for (double[] k : push) if (k != null) for (int i = 0; i < 3; i++) p[i] += k[i] * k[3];

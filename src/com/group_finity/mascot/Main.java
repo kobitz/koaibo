@@ -827,6 +827,13 @@ public class Main
                             }
                         } );
 
+                        final JCheckBoxMenuItem itemZGravityMenu = new JCheckBoxMenuItem("Item Z Gravity",
+                            Boolean.parseBoolean(properties.getProperty(Mascot.ITEM_Z_GRAVITY, "false")));
+                        itemZGravityMenu.addItemListener(e -> {
+                            properties.setProperty(Mascot.ITEM_Z_GRAVITY, Boolean.toString(itemZGravityMenu.isSelected()));
+                            updateConfigFile();
+                        });
+
                         // "Mascot Collision" menu item
                         final JCheckBoxMenuItem collisionMenu = new JCheckBoxMenuItem( getLanguageString( "MascotCollision", "Mascot Collision" ), Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) );
                         collisionMenu.addItemListener( new ItemListener( )
@@ -904,7 +911,7 @@ public class Main
                         final JButton btnWindows = trayGroupButton( panel, "Windows & Interactions",
                                 throwingMenu, restoreMenu, null,
                                 breedingMenu, transientMenu, transformationMenu, null,
-                                multiscreenMenu, screenLoopMenu, floorCollisionMenu, collisionMenu, null,
+                                multiscreenMenu, screenLoopMenu, floorCollisionMenu, collisionMenu, itemZGravityMenu, null,
                                 agentMenu, weatherMenu );
 
                         final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
