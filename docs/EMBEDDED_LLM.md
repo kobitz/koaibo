@@ -10,6 +10,8 @@ For another model, enter the path to a compatible instruct GGUF. Screen analysis
 
 The runtime shares one chat model across mascots. The projector loads on the first image request. GPU layers -1 uses available GPU offload, 0 selects CPU-only inference. CPU threads and context size can be adjusted in settings. GPU support uses Vulkan and requires a compatible installed graphics driver. Model memory is separate from the Java heap. Larger context sizes consume more memory.
 
+**Prioritize desktop responsiveness** is enabled by default (`EmbeddedDesktopPacing=true`). The thinking animation stays visible while a direct request waits up to five seconds for CPU and GPU headroom. Background requests wait under load and can expire. Smaller inference batches and short pauses give other work time to run. Loading large tensors and encoding an image can still cause GPU contention.
+
 Existing installations retain their provider settings. Select Built-in llama.cpp to migrate. Ollama and OpenAI-compatible providers remain optional. Model files are user data and are excluded from the release payload.
 
 ## Native build

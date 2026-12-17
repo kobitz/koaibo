@@ -16,7 +16,7 @@ import java.util.Map;
 public final class EmbeddedLlm {
     public interface Bridge extends Library {
         void koa_init(byte[] directory);
-        Pointer koa_open(byte[] path, byte[] projector, int layers, int threads, int context);
+        Pointer koa_open(byte[] path, byte[] projector, int layers, int threads, int context, int desktopPacing);
         void koa_close(Pointer model);
         int koa_vision(Pointer model, byte[] projector);
         Pointer koa_embed_open(byte[] path, int threads);
@@ -102,17 +102,24 @@ public final class EmbeddedLlm {
         }
     }
 
-    public static synchronized String generate(String path, String projector, int layers, int threads,
+    public static String generate(String path, String projector, int layers, int threads,
             int context, String system, String user, String imageBase64, int maxTokens) throws IOException {
+        return generate(path, projector, layers, threads, context, system, user, imageBase64, maxTokens,
+                AiSettings.embeddedDesktopPacing());
+    }
+
+    public static synchronized String generate(String path, String projector, int layers, int threads,
+            int context, String system, String user, String imageBase64, int maxTokens,
+            boolean desktopPacing) throws IOException {
         if (path == null || path.isBlank() || !Files.isRegularFile(Path.of(path)))
             throw new IOException("Embedded GGUF model is missing. Select or download it in AI Settings.");
         if (imageBase64 != null && (projector == null || projector.isBlank() || !Files.isRegularFile(Path.of(projector))))
             throw new IOException("Screen analysis requires a matching GGUF vision projector in AI Settings.");
         Bridge api = bridge();
-        String key = path + "\n" + layers + "\n" + threads + "\n" + context;
+        String key = path + "\n" + layers + "\n" + threads + "\n" + context + "\n" + desktopPacing;
         if (!key.equals(loadedKey)) {
             close();
-            model = api.koa_open(utf8(Path.of(path).toAbsolutePath().toString()), utf8(""), layers, threads, context);
+            model = api.koa_open(utf8(Path.of(path).toAbsolutePath().toString()), utf8(""), layers, threads, context, desktopPacing ? 1 : 0);
             if (model == null) throw new IOException("Could not load the GGUF model or projector. Check their compatibility and available memory.");
             loadedKey = key;
         }

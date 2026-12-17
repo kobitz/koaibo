@@ -8,6 +8,8 @@
 #include <stdint.h>
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #define EXPORT __declspec(dllexport)
 #else
 #define EXPORT __attribute__((visibility("default")))
@@ -21,7 +23,29 @@ typedef struct {
     int context;
     int threads;
     int layers;
+    int batch_size;
+    bool desktop_pacing;
 } koa_model;
+
+static void yield_to_desktop(struct llama_context *ctx) {
+    llama_synchronize(ctx);
+#ifdef _WIN32
+    Sleep(2);
+#endif
+}
+
+#ifdef _WIN32
+static bool pace_model_load(float progress, void *data) {
+    (void)progress;
+    ULONGLONG *last_yield = (ULONGLONG *)data;
+    ULONGLONG now = GetTickCount64();
+    if (now - *last_yield >= 16) {
+        Sleep(2);
+        *last_yield = GetTickCount64();
+    }
+    return true;
+}
+#endif
 
 static void koa_log(enum ggml_log_level level, const char *text, void *data) {
     (void)data;
@@ -43,16 +67,29 @@ EXPORT void koa_close(koa_model *m) {
     free(m);
 }
 
-EXPORT koa_model *koa_open(const char *path, const char *projector, int layers, int threads, int context) {
+EXPORT koa_model *koa_open(const char *path, const char *projector, int layers, int threads,
+                           int context, int desktop_pacing) {
     koa_model *m = (koa_model *)calloc(1, sizeof(*m));
     if (!m) return NULL;
     struct llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = layers;
+    m->desktop_pacing = desktop_pacing != 0;
+#ifdef _WIN32
+    ULONGLONG last_yield = GetTickCount64();
+    if (m->desktop_pacing) {
+        mp.progress_callback = pace_model_load;
+        mp.progress_callback_user_data = &last_yield;
+    }
+#endif
     m->model = llama_model_load_from_file(path, mp);
     if (!m->model) { koa_close(m); return NULL; }
     m->vocab = llama_model_get_vocab(m->model);
     struct llama_context_params cp = llama_context_default_params();
     cp.n_ctx = context;
+    int batch_limit = m->desktop_pacing ? 64 : 512;
+    m->batch_size = context < batch_limit ? context : batch_limit;
+    // Non-causal vision models may require all image tokens in one microbatch.
+    // Pace text submissions without lowering the context's vision batch capacity.
     cp.n_batch = context < 512 ? context : 512;
     cp.n_ubatch = cp.n_batch;
     cp.offload_kqv = layers != 0;
@@ -132,8 +169,18 @@ EXPORT int koa_generate(koa_model *m, const char *system, const char *user,
         mtmd_input_text text = {prompt, strlen(prompt), true, true};
         const mtmd_bitmap *bits[] = {b.bitmap};
         if (b.bitmap && mtmd_tokenize(m->vision, chunks, &text, bits, 1) == 0 &&
-            mtmd_helper_get_n_tokens(chunks) + max_tokens < (size_t)m->context)
-            ok = mtmd_helper_eval_chunks(m->vision, m->ctx, chunks, 0, 0, 512, true, &n_past) == 0;
+            mtmd_helper_get_n_tokens(chunks) + max_tokens < (size_t)m->context) {
+            size_t count = mtmd_input_chunks_size(chunks);
+            ok = count > 0;
+            for (size_t i = 0; i < count && ok; i++) {
+                const mtmd_input_chunk *chunk = mtmd_input_chunks_get(chunks, i);
+                int batch = mtmd_input_chunk_get_type(chunk) == MTMD_INPUT_CHUNK_TYPE_TEXT
+                    ? m->batch_size : (int)llama_n_batch(m->ctx);
+                ok = mtmd_helper_eval_chunk_single(m->vision, m->ctx, chunk, n_past, 0,
+                         batch, i + 1 == count, &n_past) == 0;
+                if (ok && m->desktop_pacing && i + 1 < count) yield_to_desktop(m->ctx);
+            }
+        }
         mtmd_input_chunks_free(chunks);
         if (b.bitmap) mtmd_bitmap_free(b.bitmap);
     } else {
@@ -143,9 +190,14 @@ EXPORT int koa_generate(koa_model *m, const char *system, const char *user,
             int n = llama_tokenize(m->vocab, prompt, len, tokens, len + 16, true, true);
             if (n > 0 && n + max_tokens < m->context) {
                 ok = 1;
-                for (int i = 0; i < n; i += 512) {
-                    int count = n - i < 512 ? n - i : 512;
-                    if (llama_decode(m->ctx, llama_batch_get_one(tokens + i, count)) != 0) { ok = 0; break; }
+                for (int i = 0; i < n; i += m->batch_size) {
+                    int remaining = n - i;
+                    int count = remaining < m->batch_size ? remaining : m->batch_size;
+                    if (llama_decode(m->ctx, llama_batch_get_one(tokens + i, count)) != 0) {
+                        ok = 0;
+                        break;
+                    }
+                    if (m->desktop_pacing && i + count < n) yield_to_desktop(m->ctx);
                 }
                 n_past = n;
             }
@@ -177,6 +229,7 @@ EXPORT int koa_generate(koa_model *m, const char *system, const char *user,
             llama_sampler_free(sampler); return -4;
         }
         n_past++;
+        if (m->desktop_pacing && (i + 1) % 8 == 0) yield_to_desktop(m->ctx);
     }
     llama_sampler_free(sampler);
     return used;

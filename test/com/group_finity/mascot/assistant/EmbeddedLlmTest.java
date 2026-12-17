@@ -23,6 +23,10 @@ public final class EmbeddedLlmTest {
             EmbeddedLlm.embed("", 1, "hello");
             throw new AssertionError("Missing embedding model should fail");
         } catch (IOException expected) { }
+        check(OllamaClient.busy(75, 0, 75, 75), "busy CPU defers embedded requests");
+        check(OllamaClient.busy(10, 79, 75, 75), "busy GPU defers embedded requests");
+        check(!OllamaClient.busy(30, -1, 75, 75), "unknown GPU load does not defer");
+        check(!OllamaClient.busy(51, 100, 60, 100), "disabled legacy GPU gate");
         checkStartupRequests();
         System.out.println("EmbeddedLlmTest: passed");
     }

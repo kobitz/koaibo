@@ -69,6 +69,10 @@ public final class AiSettings
     }
 
     public static boolean isEmbedded( ) { return PROVIDER_EMBEDDED.equals( provider( ) ); }
+    public static boolean embeddedDesktopPacing( )
+    {
+        return Boolean.parseBoolean( property( "EmbeddedDesktopPacing", "true" ).trim( ) );
+    }
     public static String embeddedModel( ) { return property( "EmbeddedModelPath", DEFAULT_EMBEDDED_MODEL ).trim( ); }
     public static String embeddedProjector( ) { return property( "EmbeddedProjectorPath", DEFAULT_EMBEDDED_PROJECTOR ).trim( ); }
     public static int embeddedNumber( String name, int fallback, int min, int max )

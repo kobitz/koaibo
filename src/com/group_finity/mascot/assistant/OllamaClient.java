@@ -210,6 +210,7 @@ public class OllamaClient
         // Start the queue worker immediately.
         queueWorker = new Thread( this::runQueueWorker, "ollama-queue-worker" );
         queueWorker.setDaemon( true );
+        if( desktopPacing() ) queueWorker.setPriority( Thread.NORM_PRIORITY - 1 );
         queueWorker.start();
     }
 
@@ -246,6 +247,8 @@ public class OllamaClient
                 // local CPU/GPU load — a cloud model does not heat this machine.
                 if( req.deferrable && !remote && !awaitCpuHeadroom( req ) )
                     continue;   // dropped (system stayed busy) — onError already fired
+                if( !req.deferrable && desktopPacing() )
+                    awaitDesktopHeadroom();
 
                 lastDispatchMs = System.currentTimeMillis();
                 lastGlobalDispatchMs = lastDispatchMs;
@@ -285,12 +288,37 @@ public class OllamaClient
      * default OllamaGpuGate=100 makes the GPU half inert (CPU-only gating). An unknown
      * sensor reading (-1) counts as "not hot" — never gate on a value we can't measure.
      */
+    private boolean desktopPacing()
+    {
+        return AiSettings.PROVIDER_EMBEDDED.equals( provider ) && AiSettings.embeddedDesktopPacing();
+    }
+
+    static boolean busy( final double cpu, final double gpu, final double cpuLimit, final double gpuLimit )
+    {
+        return (cpuLimit < 100 && cpu >= cpuLimit) || (gpuLimit < 100 && gpu >= gpuLimit);
+    }
+
+    /**
+     * The chat bubble already shows that the user is waiting. Give a busy desktop
+     * up to five seconds to settle before running the interactive reply with pacing.
+     */
+    private void awaitDesktopHeadroom() throws InterruptedException
+    {
+        final long start = System.nanoTime();
+        final long maxWait = java.util.concurrent.TimeUnit.SECONDS.toNanos( 5 );
+        final var monitor = com.group_finity.mascot.environment.CpuTempMonitor.getInstance();
+        while( System.nanoTime() - start < maxWait
+                && busy( monitor.getCpuLoad(), monitor.getGpuLoad(), 75, 75 ) )
+            Thread.sleep( 250L );
+    }
+
     private boolean awaitCpuHeadroom( final Request req )
     {
         final long   start    = System.currentTimeMillis();
         final long   maxDefer = thermalMaxDeferMs();
         final double loadGate = loadGate();
-        final double gpuGate  = gpuGate();
+        final boolean paced = desktopPacing();
+        final double gpuGate = paced ? Math.min( 75, gpuGate() ) : gpuGate();
         boolean logged = false;
         while( true )
         {
@@ -298,9 +326,7 @@ public class OllamaClient
                 com.group_finity.mascot.environment.CpuTempMonitor.getInstance();
             final double cpu = m.getCpuLoad();
             final double gpu = m.getGpuLoad();
-            final boolean cpuHot = loadGate < 100 && cpu >= 0 && cpu >= loadGate;
-            final boolean gpuHot = gpuGate  < 100 && gpu >= 0 && gpu >= gpuGate;
-            if( !cpuHot && !gpuHot )
+            if( !busy( cpu, gpu, loadGate, gpuGate ) )
                 return true;
 
             // Never let a held reaction delay a direct user-initiated reply: if any
@@ -328,7 +354,7 @@ public class OllamaClient
                          new Object[]{ (int) cpu, (int) loadGate } );
                 logged = true;
             }
-            try { Thread.sleep( THERMAL_POLL_MS ); }
+            try { Thread.sleep( paced ? 250L : THERMAL_POLL_MS ); }
             catch( final InterruptedException e )
             {
                 Thread.currentThread().interrupt();

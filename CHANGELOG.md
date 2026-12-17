@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.3 (Dec 2026)
 
+- **Desktop responsiveness during local inference.** With desktop pacing enabled, direct requests can wait briefly for CPU and GPU headroom while the existing thinking dots animate. Smaller text batches and cooperative pauses give desktop rendering more room. Background requests yield under load, and pacing can be turned off in settings.
+
 - **Built-in local AI on Windows x64.** Koaibo runs Gemma 4 E2B IT QAT through llama.cpp, with Vulkan GPU acceleration and CPU support. Use Chat Bubbles settings to download the default model and its matching vision projector or select your own compatible GGUF. Optional Ollama and OpenAI-compatible providers are still available.
 - **Local model controls.** Choose GPU layers, CPU threads, and context size. Fresh installs use a 4096-token context. A separate compatible embedding model can power semantic drive search.
 - **Assistant startup and replies.** Embedded background requests wait for the desktop to settle after launch. Direct prompts stay available during startup. Gemma's internal thought text stays out of mascot bubbles.

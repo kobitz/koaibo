@@ -100,6 +100,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private int embeddedGpuLayers = -1;
     private int embeddedThreads = 4;
     private int embeddedContext = 8192;
+    private boolean embeddedDesktopPacing = true;
     private String aiBaseUrl      = "";
     private String aiApiKey       = "";
     private String aiTextModel    = "";
@@ -272,6 +273,7 @@ public class SettingsWindow extends javax.swing.JFrame
         embeddedGpuLayers = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedGpuLayers", -1, -1, 999 );
         embeddedThreads = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedThreads", 4, 1, 64 );
         embeddedContext = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedContext", 8192, 1024, 32768 );
+        embeddedDesktopPacing = Boolean.parseBoolean( properties.getProperty( "EmbeddedDesktopPacing", "true" ).trim() );
         aiBaseUrl      = properties.getProperty( "AiBaseUrl",     "" );
         aiApiKey       = com.group_finity.mascot.assistant.AiSettings.storedApiKey( );
         aiTextModel    = properties.getProperty( "AiTextModel",   "" );
@@ -590,6 +592,11 @@ public class SettingsWindow extends javax.swing.JFrame
         embeddedPanel.add( threadsField );
         embeddedPanel.add( new javax.swing.JLabel( "Context tokens" ) );
         embeddedPanel.add( contextField );
+        final javax.swing.JCheckBox desktopPacingField = new javax.swing.JCheckBox(
+            "Prioritize desktop responsiveness", embeddedDesktopPacing );
+        desktopPacingField.setToolTipText( "Wait briefly when the desktop is busy and run inference in smaller batches." );
+        desktopPacingField.addActionListener( e -> embeddedDesktopPacing = desktopPacingField.isSelected() );
+        embeddedPanel.add( desktopPacingField );
         onDocumentChange( embeddedModelField, v -> embeddedModelPath = v.trim( ) );
         onDocumentChange( embeddedProjectorField, v -> embeddedProjectorPath = v.trim( ) );
         gpuLayersField.addChangeListener( e -> embeddedGpuLayers = (Integer)gpuLayersField.getValue( ) );
@@ -3411,6 +3418,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "EmbeddedGpuLayers", "" + embeddedGpuLayers );
                 properties.setProperty( "EmbeddedThreads", "" + embeddedThreads );
                 properties.setProperty( "EmbeddedContext", "" + embeddedContext );
+                properties.setProperty( "EmbeddedDesktopPacing", Boolean.toString( embeddedDesktopPacing ) );
                 properties.setProperty( "AiBaseUrl",    aiBaseUrl );
                 // The key is deliberately NOT written to settings.properties (tracked in
                 // git). AiSettings.storeApiKey writes conf/api.properties, which is ignored.
