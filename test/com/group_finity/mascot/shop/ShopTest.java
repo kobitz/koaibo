@@ -98,6 +98,14 @@ public final class ShopTest
         eq( "root layout", List.of( "Rooty" ), MascotPackage.installZip( zip( root, "b.zip", "conf/actions.xml", A, "s.png", "x" ), img, "Rooty" ) );
         eq( "img layout multi", List.of( "P1", "P2" ), MascotPackage.installZip( zip( root, "c.zip", "img/P1/conf/actions.xml", A, "img/P2/conf/actions.xml", A ), img, "z" ) );
 
+        // Shimeji-ee layout: sound/ beside img/
+        MascotPackage.installZip( zip( root, "snd.zip", "img/Snd/conf/actions.xml", A, "sound/a.wav", "x", "sound/Snd/b.wav", "x" ), img, "z" );
+        eq( "shared sound installed", true, Files.isRegularFile( img.resolve( "Snd/sound/a.wav" ) ) );
+        eq( "per-mascot sound installed", true, Files.isRegularFile( img.resolve( "Snd/sound/b.wav" ) ) );
+        eq( "classic pack without conf", List.of( "Plain" ), MascotPackage.installZip(
+            zip( root, "plain.zip", "img/Plain/shime1.png", "x", "Sound/c.wav", "x" ), img, "z" ) );
+        eq( "classic pack sound", true, Files.isRegularFile( img.resolve( "Plain/sound/c.wav" ) ) );
+
         eq( "empty archive root marker", List.of( "RootMarker" ), MascotPackage.installZip( zip( root, "root-marker.zip", "/", "", "conf/actions.xml", A ), img, "RootMarker" ) );
         eq( "folder with archive root marker", List.of( "Marked" ), MascotPackage.installZip( zip( root, "folder-marker.zip", "/", "", "Marked/conf/actions.xml", A ), img, "ignored" ) );
         eq( "nonempty root marker refused", true, refusal( zip( root, "bad-marker.zip", "/", "x", "conf/actions.xml", A ), img ).contains( "unsafe" ) );

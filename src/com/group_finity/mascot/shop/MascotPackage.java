@@ -66,18 +66,22 @@ public final class MascotPackage
             extract( zip, tmp );
             final List<Path> roots = findMascotRoots( tmp );
             if( roots.isEmpty() )
-                throw new IOException( "This zip doesn't contain a mascot (no conf/actions.xml found)." );
+                throw new IOException( "This zip doesn't contain a mascot (no conf/actions.xml or img/<name>/shime1.png found)." );
 
             final List<String> names = new ArrayList<>();
             for( final Path r : roots )
             {
-                final String n = r.equals( tmp ) ? sanitizeName( fallbackName ) : sanitizeName( r.getFileName().toString() );
+                // Loose frames directly inside img/ have no folder name of their own.
+                final boolean unnamed = r.equals( tmp ) || r.getFileName().toString().equalsIgnoreCase( "img" );
+                final String n = sanitizeName( unnamed ? fallbackName : r.getFileName().toString() );
                 if( n == null ) throw new IOException( "The mascot folder has no usable name." );
                 if( names.contains( n ) ) throw new IOException( "The zip contains two mascots named " + n + "." );
                 if( Files.exists( imgDir.resolve( n ) ) )
                     throw new IOException( n + " is already installed. Remove its folder from img/ first (this keeps your memory.json safe until you decide)." );
                 names.add( n );
             }
+            for( int k = 0; k < roots.size(); k++ )
+                gatherSounds( tmp, roots.get( k ), names.get( k ), names );
             for( int k = 0; k < roots.size(); k++ )
                 moveInto( roots.get( k ), imgDir.resolve( names.get( k ) ), tmp );
             return names;
@@ -86,6 +90,62 @@ public final class MascotPackage
         {
             deleteTree( tmp );
         }
+    }
+
+    /**
+     * Shimeji-ee zips keep sounds in a {@code sound/} folder beside {@code img/}. Copy them into the
+     * mascot's own {@code sound/} folder, which the loader searches, so packs can't clobber each other.
+     * Accepts {@code sound/x.wav} (shared) and {@code sound/<mascot>/x.wav}. The mascot's own files win.
+     */
+    private static void gatherSounds( final Path tmp, final Path root, final String name, final List<String> all )
+        throws IOException
+    {
+        if( root.equals( tmp ) ) return;   // everything, sound/ included, already moves with it
+        final Set<Path> holders = new java.util.LinkedHashSet<>();
+        final Path parent = root.getParent();
+        if( root.getFileName().toString().equalsIgnoreCase( "img" ) ) holders.add( parent );
+        else if( parent.getFileName() != null && parent.getFileName().toString().equalsIgnoreCase( "img" ) )
+            holders.add( parent.getParent() );
+        holders.add( tmp );
+
+        for( final Path holder : holders )
+        {
+            final Path sounds = child( holder, "sound" );
+            if( sounds == null || sounds.startsWith( root ) ) continue;
+            final Path own = child( sounds, name );
+            if( own != null ) copySounds( own, root.resolve( "sound" ), Collections.emptyList() );
+            copySounds( sounds, root.resolve( "sound" ), all );
+        }
+    }
+
+    private static void copySounds( final Path from, final Path to, final List<String> skipDirs ) throws IOException
+    {
+        final List<Path> files;
+        try( java.util.stream.Stream<Path> s = Files.walk( from ) )
+        {
+            files = s.filter( Files::isRegularFile ).collect( java.util.stream.Collectors.toList() );
+        }
+        for( final Path f : files )
+        {
+            final Path rel = from.relativize( f );
+            if( rel.getNameCount() > 1 && skipDirs.stream().anyMatch( rel.getName( 0 ).toString()::equalsIgnoreCase ) )
+                continue;
+            final Path dest = to.resolve( rel );
+            if( Files.exists( dest ) ) continue;
+            Files.createDirectories( dest.getParent() );
+            Files.copy( f, dest );
+        }
+    }
+
+    /** The sub-directory with this name, ignoring case, or null. */
+    private static Path child( final Path dir, final String name ) throws IOException
+    {
+        try( DirectoryStream<Path> ds = Files.newDirectoryStream( dir ) )
+        {
+            for( final Path p : ds )
+                if( Files.isDirectory( p ) && p.getFileName().toString().equalsIgnoreCase( name ) ) return p;
+        }
+        return null;
     }
 
     private static void moveInto( final Path src, final Path dest, final Path tmp ) throws IOException
@@ -167,7 +227,10 @@ public final class MascotPackage
         }
     }
 
-    /** Outermost directories that contain conf/actions.xml (the extraction root counts). */
+    /**
+     * Outermost directories that contain conf/actions.xml (the extraction root counts). With none,
+     * classic packs that rely on the shared conf/: img/&lt;name&gt;/shime1.png.
+     */
     static List<Path> findMascotRoots( final Path tmp ) throws IOException
     {
         final List<Path> found = new ArrayList<>();
@@ -176,6 +239,16 @@ public final class MascotPackage
             s.filter( Files::isDirectory )
              .filter( d -> Files.isRegularFile( d.resolve( "conf" ).resolve( "actions.xml" ) ) )
              .forEach( found::add );
+        }
+        if( found.isEmpty() )
+        {
+            try( java.util.stream.Stream<Path> s = Files.walk( tmp ) )
+            {
+                s.filter( d -> Files.isRegularFile( d.resolve( "shime1.png" ) ) )
+                 .filter( d -> !d.equals( tmp ) && ( d.getFileName().toString().equalsIgnoreCase( "img" )
+                     || d.getParent().getFileName().toString().equalsIgnoreCase( "img" ) ) )
+                 .forEach( found::add );
+            }
         }
         Collections.sort( found );
         final List<Path> outer = new ArrayList<>();

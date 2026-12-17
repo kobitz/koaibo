@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Next
+
+- **Imported zips keep their sounds.** A `sound/` folder beside `img/` is now installed with the mascot, and classic `img/<name>/` packs without their own `conf/` import too.
+- **Head pats beat short clicks.** A quick tap on a hotspot runs it instead of opening the battle panel.
+- **Speech text stops at walls.** It stays inside the work area (not under a side taskbar) and on the mascot's side of a window it is holding.
+
 ## v2.1.3 (Dec 2026)
 
 - **Desktop responsiveness during local inference.** With desktop pacing enabled, direct requests can wait briefly for CPU and GPU headroom while the existing thinking dots animate. Smaller text batches and cooperative pauses give desktop rendering more room. Background requests yield under load, and pacing can be turned off in settings.

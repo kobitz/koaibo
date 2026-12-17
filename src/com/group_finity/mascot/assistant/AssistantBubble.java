@@ -244,6 +244,7 @@ public class AssistantBubble
     // MIN_VALUE = never set -> fall back to centering on the sprite bounds.
     private int     refX            = Integer.MIN_VALUE;
     private boolean refFacingRight  = true;
+    private volatile Rectangle walls = null;   // area the text must stay inside, from setWalls()
     private float   smoothRefH      = -1f;     // slow-moving sprite height used to scale the offset
     private int     lastTailX       = Integer.MIN_VALUE; // x the tail points at (anchor, else center)
     private float   offsetFrac      = 0.5f;    // BubbleOffset setting: fraction of sprite height, in front of anchor
@@ -1164,6 +1165,22 @@ public class AssistantBubble
         refFacingRight = facingRight;
     }
 
+    /** Work area / window side the bubble must not cross; null = the whole monitor. */
+    public void setWalls( final Rectangle area )
+    {
+        walls = area;
+    }
+
+    /** The monitor cut down to the walls, unless that would leave no room for a w x h bubble. */
+    static Rectangle insideWalls( final Rectangle screen, final Rectangle walls, final int w, final int h )
+    {
+        if( walls == null ) return screen;
+        final Rectangle r = screen.intersection( walls );
+        final boolean fitsX = r.width >= w, fitsY = r.height >= h;
+        return new Rectangle( fitsX ? r.x : screen.x, fitsY ? r.y : screen.y,
+            fitsX ? r.width : screen.width, fitsY ? r.height : screen.height );
+    }
+
     public void reposition( final Rectangle mascotBounds )
     {
         if( disposed || retired || parked || !window.isVisible() ) return;
@@ -1874,7 +1891,7 @@ public class AssistantBubble
     private void positionWindow( final Rectangle mascotBounds, final int w, final int h )
     {
         if( disposed || retired ) return;
-        final Rectangle screen  = getScreenBounds( mascotBounds );
+        final Rectangle screen  = insideWalls( getScreenBounds( mascotBounds ), walls, w, h );
         final int mascotCX      = mascotBounds.x + mascotBounds.width / 2;
         final int mascotCY      = mascotBounds.y + mascotBounds.height / 2;
         lastMascotCX            = mascotCX;

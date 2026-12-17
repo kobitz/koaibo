@@ -844,6 +844,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 dragDelayTimer = null;
             }
 
+            // A hotspot wins over the short click: act on the press, so a quick tap still pets
+            // the mascot instead of opening the panel.
+            if( isOnHotspot( event.getPoint( ) ) )
+            {
+                clickPressPoint = null;
+                forwardMousePressed( event );
+                return;
+            }
+
             pendingPressEvent = event;
             dragDelayTimer = new javax.swing.Timer( CLICK_MAX_MS, e ->
             {
@@ -866,6 +875,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** Actually forward a mousePressed event to the current behavior. */
     private void forwardMousePressed( final MouseEvent event )
     {
+        // Diagnostic for "stuck, can't be dragged" reports: the click arrived but nothing can act on it.
+        if( SwingUtilities.isLeftMouseButton( event ) && ( !isAnimating( ) || getBehavior( ) == null ) )
+            log.warning( "[Drag] press on a frozen mascot (" + this + "): paused=" + paused + " animating=" + animating
+                + " menuOpen=" + ( activePopup != null && activePopup.isVisible( ) ) + " behavior=" + getBehavior( ) );
         if( !isPaused( ) && getBehavior( ) != null )
         {
             try
@@ -972,6 +985,30 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 }
             }
         }
+    }
+
+    /**
+     * Where speech text may go: the work area (so it stops at a side taskbar), cut off at the side of
+     * a window the mascot is holding onto, on whichever side of that wall the mascot's body is.
+     */
+    private Rectangle bubbleWalls( final Rectangle body )
+    {
+        final Rectangle walls = environment.getWorkArea( ).toRectangle( );
+        final var window = environment.getActiveIE( );
+        final boolean onLeft = window.getLeftBorder( ).isOn( anchor );
+        if( onLeft || window.getRightBorder( ).isOn( anchor ) )
+        {
+            final int wall = onLeft ? window.getLeft( ) : window.getRight( );
+            if( body.x + body.width / 2 < wall )
+                walls.width = Math.max( 0, Math.min( walls.width, wall - walls.x ) );
+            else
+            {
+                final int left = Math.max( walls.x, wall );
+                walls.width = Math.max( 0, walls.x + walls.width - left );
+                walls.x = left;
+            }
+        }
+        return walls;
     }
 
     private boolean moveDraggedSubstitute(MouseEvent event)
@@ -1564,6 +1601,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     else
                     {
                         b.setMascotRef( getAnchor( ).x, isLookRight( ) );
+                        b.setWalls( bubbleWalls( ab ) );
                         b.reposition( ab );
                     }
                 }
@@ -2870,18 +2908,19 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         
     private void refreshCursor( Point position )
     {
-        boolean useHand = false;
+        refreshCursor( Boolean.valueOf( isOnHotspot( position ) ) );
+    }
+
+    /** True if the window-relative point is on a hotspot whose behavior is enabled. */
+    private boolean isOnHotspot( final Point position )
+    {
         for( final Hotspot hotspot : hotspots )
         {
-            if( hotspot.contains( this, position ) && 
+            if( hotspot.contains( this, position ) &&
                 Main.getInstance( ).getConfiguration( imageSet ).isBehaviorEnabled( hotspot.getBehaviour( ), this ) )
-            {
-                useHand = true;
-                break;
-            }
+                return true;
         }
-
-        refreshCursor( useHand );
+        return false;
     }
     
     private void refreshCursor( Boolean useHand )
