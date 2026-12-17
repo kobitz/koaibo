@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.3 (Dec 2026)
 
+- **Complete popup labels.** Menu rows reserve enough room for full captions alongside switches and submenu arrows.
+
 - **Optional local AI download.** Windows Setup can download the official Gemma 4 E2B IT QAT model and vision projector with checksum verification. The task starts unchecked and keeps existing model files. Chat & AI points users to model setup when files are missing.
 - **Clearer Chat & AI settings.** Provider-specific controls are grouped, and embedded model files and performance controls have separate sections.
 - **Gentle drops and taskbar clearance.** A gentle release can settle a mascot on a nearby exposed floor. Bubbles keep the monitor work area as their fallback when a nearby window leaves too little room.

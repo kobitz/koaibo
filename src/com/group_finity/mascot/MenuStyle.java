@@ -561,12 +561,28 @@ public final class MenuStyle
             item.setBorder( BorderFactory.createEmptyBorder() );
     }
 
+    private static final int LABEL_LEFT = 15;
+    private static final int LABEL_OVERHANG = 2;
+    private static final int CONTROL_RIGHT = 18;
+    private static final int SWITCH_LEFT_OFFSET = 15;
+
+    /** Reserve only the space this row actually paints to the right of its caption. */
+    private static int labelRightInset( final JMenuItem item )
+    {
+        if( item instanceof JCheckBoxMenuItem || item instanceof JRadioButtonMenuItem )
+            return CONTROL_RIGHT + SWITCH_LEFT_OFFSET + 10;
+        if( item instanceof JMenu )
+            return CONTROL_RIGHT + 3 + 10;
+        return 12;
+    }
+
     /** All text begins at the same inset; state and navigation live on the right. */
     private static Dimension rowSize( final JComponent component )
     {
         final JMenuItem item = (JMenuItem) component;
         final FontMetrics metrics = item.getFontMetrics( item.getFont() );
-        return new Dimension( Math.max( 148, metrics.stringWidth( item.getText() == null ? "" : item.getText() ) + 53 ),
+        final int textWidth = item.getText() == null ? 0 : metrics.stringWidth( item.getText() );
+        return new Dimension( Math.max( 148, LABEL_LEFT + textWidth + LABEL_OVERHANG + labelRightInset( item ) ),
                 Math.max( 29, metrics.getHeight() + 10 ) );
     }
 
@@ -598,12 +614,12 @@ public final class MenuStyle
             if( label != null )
             {
                 final java.awt.Shape originalClip = g.getClip();
-                g.clipRect( 15, 0, Math.max( 0, width - 58 ), height );
-                g.drawString( label, 15, baseline );
+                g.clipRect( LABEL_LEFT, 0, Math.max( 0, width - LABEL_LEFT - labelRightInset( item ) ), height );
+                g.drawString( label, LABEL_LEFT, baseline );
                 g.setClip( originalClip );
             }
 
-            final int right = width - 18;
+            final int right = width - CONTROL_RIGHT;
             if( item instanceof JMenu )
             {
                 g.setStroke( new BasicStroke( 1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND ) );
@@ -613,7 +629,7 @@ public final class MenuStyle
             else if( item instanceof JCheckBoxMenuItem || item instanceof JRadioButtonMenuItem )
             {
                 final boolean active = item.isSelected();
-                final int sx = right - 15, sy = ( height - 15 ) / 2;
+                final int sx = right - SWITCH_LEFT_OFFSET, sy = ( height - 15 ) / 2;
                 g.setColor( active ? SettingsLook.ACCENT : SettingsLook.OUTLINE );
                 g.fillRoundRect( sx, sy, 27, 15, 15, 15 );
                 g.setColor( active ? SettingsLook.RAIL : SettingsLook.MUTED );
