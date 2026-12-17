@@ -39,6 +39,9 @@ import java.util.Properties;
 public final class AiSettings
 {
     public static final String PROVIDER_OLLAMA = "ollama";
+    public static final String PROVIDER_EMBEDDED = "embedded";
+    public static final String DEFAULT_EMBEDDED_MODEL = "models/gemma-4-E2B_q4_0-it.gguf";
+    public static final String DEFAULT_EMBEDDED_PROJECTOR = "models/gemma-4-E2B-it-mmproj.gguf";
     public static final String PROVIDER_OPENAI = "openai";
 
     public static final String DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434";
@@ -58,10 +61,20 @@ public final class AiSettings
     public static String provider( )
     {
         final String raw = property( "AiProvider", PROVIDER_OLLAMA ).trim( ).toLowerCase( Locale.ROOT );
+        if( raw.equals( PROVIDER_EMBEDDED ) ) return PROVIDER_EMBEDDED;
         if( raw.equals( PROVIDER_OPENAI ) || raw.equals( "openai-compatible" )
                 || raw.equals( "openai_compatible" ) || raw.equals( "api" ) || raw.equals( "remote" ) )
             return PROVIDER_OPENAI;
         return PROVIDER_OLLAMA;
+    }
+
+    public static boolean isEmbedded( ) { return PROVIDER_EMBEDDED.equals( provider( ) ); }
+    public static String embeddedModel( ) { return property( "EmbeddedModelPath", DEFAULT_EMBEDDED_MODEL ).trim( ); }
+    public static String embeddedProjector( ) { return property( "EmbeddedProjectorPath", DEFAULT_EMBEDDED_PROJECTOR ).trim( ); }
+    public static int embeddedNumber( String name, int fallback, int min, int max )
+    {
+        try { return Math.max( min, Math.min( max, Integer.parseInt( property( name, "" + fallback ).trim( ) ) ) ); }
+        catch( NumberFormatException e ) { return fallback; }
     }
 
     public static boolean isRemote( )
@@ -162,6 +175,7 @@ public final class AiSettings
     {
         if( isRemote( ) )
             return firstNonBlank( property( "AiTextModel", "" ), DEFAULT_OPENAI_MODEL ).trim( );
+        if( isEmbedded( ) ) return embeddedModel( );
         return firstNonBlank( property( "OllamaModel", "" ), DEFAULT_OLLAMA_MODEL ).trim( );
     }
 
@@ -170,12 +184,14 @@ public final class AiSettings
     {
         if( isRemote( ) )
             return firstNonBlank( property( "AiVisionModel", "" ), textModel( ) ).trim( );
+        if( isEmbedded( ) ) return embeddedModel( );
         return firstNonBlank( property( "VisionModel", "" ), DEFAULT_OLLAMA_MODEL ).trim( );
     }
 
     /** Embedding model for semantic drive search, or "" when disabled. */
     public static String embeddingModel( )
     {
+        if( isEmbedded( ) ) return property( "EmbeddedEmbeddingPath", "" ).trim( );
         if( isRemote( ) )
             return firstNonBlank( property( "AiEmbeddingModel", "" ), DEFAULT_OPENAI_EMBEDDING ).trim( );
         return firstNonBlank( property( "DriveSemanticModel", "" ), "nomic-embed-text" ).trim( );

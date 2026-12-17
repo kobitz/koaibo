@@ -2,7 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## v2.1.3 prerelease (Dec 2026)
+## v2.1.3 (Dec 2026)
+
+- **Built-in local AI on Windows x64.** Koaibo runs Gemma 4 E2B IT QAT through llama.cpp, with Vulkan GPU acceleration and CPU support. Use Chat Bubbles settings to download the default model and its matching vision projector or select your own compatible GGUF. Optional Ollama and OpenAI-compatible providers are still available.
+- **Local model controls.** Choose GPU layers, CPU threads, and context size. Fresh installs use a 4096-token context. A separate compatible embedding model can power semantic drive search.
+- **Assistant startup and replies.** Embedded background requests wait for the desktop to settle after launch. Direct prompts stay available during startup. Gemma's internal thought text stays out of mascot bubbles.
+- **Upgrades preserve setup.** Existing provider choices and local customization carry forward. Switch to Built-in llama.cpp in settings to use the new engine.
 
 - **Lower memory: mirrored sprites on demand.** A pack with no separate right-facing art used to keep every frame twice, once facing left and once mirrored, each with its own heap and native bitmap. The mirrored copy is now built the first time a mascot shows that frame facing right and released once nothing is showing it, which roughly halves the image memory of such packs (about 80 MB with a couple dozen mascots loaded). Mirroring is also faster.
 

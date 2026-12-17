@@ -965,6 +965,7 @@ public class DriveIndexTool
     {
         if( !"true".equalsIgnoreCase( getProperty( "DriveSemanticEnabled", "true" ) ) ) return false;
         // File and folder names would go to the remote embeddings API: opt-in only.
+        if( AiSettings.isEmbedded( ) ) return !AiSettings.embeddingModel( ).isEmpty( );
         return !AiSettings.isRemote( ) || AiSettings.semanticRemoteAllowed( );
     }
 
@@ -1196,7 +1197,7 @@ public class DriveIndexTool
                         continue;
                     }
                     // Old file without a tag: it was made by local Ollama.
-                    if( AiSettings.isRemote( ) ) return;
+                    if( AiSettings.isRemote( ) || AiSettings.isEmbedded( ) ) return;
                 }
                 final int p1 = line.indexOf( '|' );
                 final int p2 = line.indexOf( '|', p1 + 1 );

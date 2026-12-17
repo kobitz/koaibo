@@ -198,7 +198,8 @@ public class OllamaClient
     public OllamaClient( final String provider, final String endpoint,
                          final String model, final String apiKey )
     {
-        this.provider = AiSettings.PROVIDER_OPENAI.equalsIgnoreCase( provider )
+        this.provider = AiSettings.PROVIDER_EMBEDDED.equalsIgnoreCase( provider )
+            ? AiSettings.PROVIDER_EMBEDDED : AiSettings.PROVIDER_OPENAI.equalsIgnoreCase( provider )
             ? AiSettings.PROVIDER_OPENAI : AiSettings.PROVIDER_OLLAMA;
         this.remote   = AiSettings.PROVIDER_OPENAI.equals( this.provider );
         if( remote && AiSettings.isInsecureRemote( ) )
@@ -260,7 +261,8 @@ public class OllamaClient
                 }
                 catch( IOException e )
                 {
-                    final String msg = buildFriendlyError( e );
+                    final String msg = AiSettings.PROVIDER_EMBEDDED.equals( provider )
+                        ? e.getMessage( ) : buildFriendlyError( e );
                     log.log( requestFailureLevel( remote, e ), "Ollama request failed: {0}", msg );
                     req.callback.onError( msg );
                 }
@@ -436,6 +438,13 @@ public class OllamaClient
             catch( final Exception ignored ) {}
             return;
         }
+        if( req.deferrable && AiSettings.PROVIDER_EMBEDDED.equals( provider )
+                && AssistantShared.embeddedBackgroundDeferred() )
+        {
+            try { req.callback.onError( "Background inference paused during startup." ); }
+            catch( final Exception ignored ) {}
+            return;
+        }
         if( !requestQueue.offer( req ) )
         {
             // Queue full — drop the oldest pending request and enqueue this one.
@@ -492,6 +501,14 @@ public class OllamaClient
                                  final int maxTokens ) throws IOException
     {
         final String effectiveModel = modelOverride != null ? modelOverride : model;
+        if( AiSettings.PROVIDER_EMBEDDED.equals( provider ) )
+        {
+            return EmbeddedLlm.generate( model, AiSettings.embeddedProjector( ),
+                AiSettings.embeddedNumber( "EmbeddedGpuLayers", -1, -1, 999 ),
+                AiSettings.embeddedNumber( "EmbeddedThreads", Math.max( 1, Runtime.getRuntime().availableProcessors() / 4 ), 1, 64 ),
+                AiSettings.embeddedNumber( "EmbeddedContext", 8192, 1024, 32768 ),
+                system, user, imageBase64, maxTokens );
+        }
         final String body;
         if( remote )
         {

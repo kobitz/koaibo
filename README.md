@@ -40,7 +40,7 @@ Walk, bounce, climb, sleep, roll, drag, throw, and clone your mascots. Mix chara
 
 1. Open the [latest release](https://github.com/kobitz/koaibo/releases/latest) and download `koaibo-Setup-<version>.exe`.
 2. Run the installer. No administrator rights are required for the standard installation. Internet access is needed for the initial runtime download, if required.
-3. Optionally select **Set up AI features** to install Ollama and the local models. You can also run the setup later from the Start menu.
+3. Open AI Settings and select **Download default Gemma 4 model and vision files** to enable built-in local inference. The download is approximately 4.34 GB.
 4. Launch **koaibo**. Right-click a mascot to change its behavior or enable Assistant Mode; use the system tray to open Settings or the Mascot Library.
 
 **Requirements:** Windows 10/11. The installer provides a Java runtime when needed; source and portable builds require Java 17+. A 6 GB VRAM / 16 GB RAM laptop is the reference hardware for local AI, not a minimum requirement. See [full requirements](TECHNICAL.md#requirements) for voice, vision, optional GPU telemetry, and cloud providers.
@@ -65,9 +65,11 @@ img/YourMascot/
 
 ## Privacy & local AI
 
-**Your data stays local by default.** With local mode configured, LLM inference runs through [Ollama](https://ollama.com) and speech recognition through [faster-whisper](https://github.com/SYSTRAN/faster-whisper). No subscription, account, or telemetry is required by koaibo. Once installed and set up, the core features work offline.
+**Your data stays local by default.** With local mode configured, LLM inference runs inside Koaibo through [llama.cpp](https://github.com/ggml-org/llama.cpp) and speech recognition through [faster-whisper](https://github.com/SYSTRAN/faster-whisper). No subscription, account, or telemetry is required by koaibo. Once installed and set up, the core features work offline.
 
 Network features are explicit exceptions: weather is disabled by default and contacts weather/location services when enabled and requested; the Mascot Library contacts the network when you browse Discover; optional cloud AI sends relevant chat, screen, transcript, and context data to the provider you choose. Agent tools are disabled by default. File moves require preview and confirmation and are journalled for undo.
+
+See [built-in model setup](docs/EMBEDDED_LLM.md) for model selection and performance settings.
 
 Read the [technical reference](TECHNICAL.md) for network behavior, safety rules, data handling, and [cloud API configuration](TECHNICAL.md#using-a-cloud--openai-compatible-api).
 

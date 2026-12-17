@@ -94,6 +94,12 @@ public class SettingsWindow extends javax.swing.JFrame
     private String ollamaModel    = "gemma4:e2b-it-qat";
     private String visionModel    = "gemma4:e2b-it-qat";
     private String aiProvider     = "ollama";
+    private String embeddedModelPath = "";
+    private String embeddedProjectorPath = "";
+    private String embeddedEmbeddingPath = "";
+    private int embeddedGpuLayers = -1;
+    private int embeddedThreads = 4;
+    private int embeddedContext = 8192;
     private String aiBaseUrl      = "";
     private String aiApiKey       = "";
     private String aiTextModel    = "";
@@ -260,6 +266,12 @@ public class SettingsWindow extends javax.swing.JFrame
         ollamaModel    = properties.getProperty( "OllamaModel",   "gemma4:e2b-it-qat" );
         visionModel    = properties.getProperty( "VisionModel",   "gemma4:e2b-it-qat" );
         aiProvider     = properties.getProperty( "AiProvider",    "ollama" );
+        embeddedModelPath = properties.getProperty( "EmbeddedModelPath", com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_MODEL );
+        embeddedProjectorPath = properties.getProperty( "EmbeddedProjectorPath", com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_PROJECTOR );
+        embeddedEmbeddingPath = properties.getProperty( "EmbeddedEmbeddingPath", "" );
+        embeddedGpuLayers = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedGpuLayers", -1, -1, 999 );
+        embeddedThreads = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedThreads", 4, 1, 64 );
+        embeddedContext = com.group_finity.mascot.assistant.AiSettings.embeddedNumber( "EmbeddedContext", 8192, 1024, 32768 );
         aiBaseUrl      = properties.getProperty( "AiBaseUrl",     "" );
         aiApiKey       = com.group_finity.mascot.assistant.AiSettings.storedApiKey( );
         aiTextModel    = properties.getProperty( "AiTextModel",   "" );
@@ -495,10 +507,10 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JLabel lblProvider = new javax.swing.JLabel("AI Provider:");
         lblProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         final javax.swing.JComboBox<String> cmbProvider = new javax.swing.JComboBox<>(
-            new String[]{ "Local Ollama", "OpenAI-compatible API" });
+            new String[]{ "Local Ollama", "OpenAI-compatible API", "Built-in llama.cpp" });
         cmbProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         cmbProvider.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
-        cmbProvider.setSelectedIndex( remoteInit ? 1 : 0 );
+        cmbProvider.setSelectedIndex( "embedded".equalsIgnoreCase( aiProvider ) ? 2 : remoteInit ? 1 : 0 );
 
         final javax.swing.JLabel lblBaseUrl = new javax.swing.JLabel("API Base URL:");
         lblBaseUrl.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -549,9 +561,49 @@ public class SettingsWindow extends javax.swing.JFrame
         txtEmbeddingModel.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         txtEmbeddingModel.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
 
+        final javax.swing.JPanel embeddedPanel = new javax.swing.JPanel();
+        embeddedPanel.setLayout( new javax.swing.BoxLayout( embeddedPanel, javax.swing.BoxLayout.Y_AXIS ) );
+        embeddedPanel.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        final javax.swing.JTextField embeddedModelField = new javax.swing.JTextField( embeddedModelPath );
+        final javax.swing.JTextField embeddedProjectorField = new javax.swing.JTextField( embeddedProjectorPath );
+        final javax.swing.JSpinner gpuLayersField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedGpuLayers, -1, 999, 1 ) );
+        final javax.swing.JSpinner threadsField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedThreads, 1, 64, 1 ) );
+        final javax.swing.JSpinner contextField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedContext, 1024, 32768, 1024 ) );
+        embeddedPanel.add( new javax.swing.JLabel( "GGUF model path" ) );
+        embeddedPanel.add( embeddedModelField );
+        embeddedPanel.add( new javax.swing.JLabel( "Matching vision projector path (optional for text)" ) );
+        embeddedPanel.add( embeddedProjectorField );
+        final javax.swing.JTextField embeddedEmbeddingField = new javax.swing.JTextField( embeddedEmbeddingPath );
+        embeddedPanel.add( new javax.swing.JLabel( "Optional embedding GGUF path (semantic drive search)" ) );
+        embeddedPanel.add( embeddedEmbeddingField );
+        onDocumentChange( embeddedEmbeddingField, v -> embeddedEmbeddingPath = v.trim( ) );
+        final javax.swing.JButton downloadEmbedded = new javax.swing.JButton( "Download default Gemma 4 model and vision files" );
+        downloadEmbedded.addActionListener( e -> com.group_finity.mascot.assistant.EmbeddedModelDownload.start(
+            this, () -> {
+                embeddedModelField.setText( com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_MODEL );
+                embeddedProjectorField.setText( com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_PROJECTOR );
+            } ) );
+        embeddedPanel.add( downloadEmbedded );
+        embeddedPanel.add( new javax.swing.JLabel( "GPU layers (-1 automatic/all, 0 CPU only)" ) );
+        embeddedPanel.add( gpuLayersField );
+        embeddedPanel.add( new javax.swing.JLabel( "CPU threads" ) );
+        embeddedPanel.add( threadsField );
+        embeddedPanel.add( new javax.swing.JLabel( "Context tokens" ) );
+        embeddedPanel.add( contextField );
+        onDocumentChange( embeddedModelField, v -> embeddedModelPath = v.trim( ) );
+        onDocumentChange( embeddedProjectorField, v -> embeddedProjectorPath = v.trim( ) );
+        gpuLayersField.addChangeListener( e -> embeddedGpuLayers = (Integer)gpuLayersField.getValue( ) );
+        threadsField.addChangeListener( e -> embeddedThreads = (Integer)threadsField.getValue( ) );
+        contextField.addChangeListener( e -> embeddedContext = (Integer)contextField.getValue( ) );
+
         // Toggle the remote-only controls.
         final Runnable updateProviderControls = () -> {
             final boolean remote = cmbProvider.getSelectedIndex( ) == 1;
+            final boolean embedded = cmbProvider.getSelectedIndex( ) == 2;
+            embeddedPanel.setVisible( embedded );
+            cmbModel.setEnabled( !embedded );
+            cmbVisionModel.setEnabled( !embedded );
+            btnRefreshModels.setVisible( !embedded );
             txtBaseUrl.setEnabled( remote );
             txtApiKey.setEnabled( remote );
             txtEmbeddingModel.setEnabled( remote );
@@ -560,7 +612,9 @@ public class SettingsWindow extends javax.swing.JFrame
         };
 
         // Fetch model IDs for the selected provider in the background.
-        final Runnable refreshModels = () -> new Thread( () -> {
+        final Runnable refreshModels = () -> {
+            if( "embedded".equals( aiProvider ) ) return;
+            new Thread( () -> {
             final boolean remote = "openai".equals( aiProvider );
             final java.util.List<String> models = fetchModelIds(
                 remote ? "openai" : "ollama",
@@ -588,11 +642,13 @@ public class SettingsWindow extends javax.swing.JFrame
                     cmbVisionModel.setSelectedIndex( 0 );
             });
         }, "ai-model-fetch" ).start( );
+        };
 
         cmbProvider.addActionListener( e -> {
             final boolean remote = cmbProvider.getSelectedIndex( ) == 1;
-            aiProvider = remote ? "openai" : "ollama";
+            aiProvider = cmbProvider.getSelectedIndex( ) == 2 ? "embedded" : remote ? "openai" : "ollama";
             updateProviderControls.run( );
+            if( "embedded".equals( aiProvider ) ) return;
             // Show the model names saved for the newly selected provider, then refresh.
             cmbModel.removeAllItems( );
             cmbModel.addItem( remote
@@ -612,6 +668,7 @@ public class SettingsWindow extends javax.swing.JFrame
         btnRefreshModels.addActionListener( e -> refreshModels.run( ) );
 
         cmbModel.addActionListener( e -> {
+            if( "embedded".equals( aiProvider ) ) return;
             final String sel = (String) cmbModel.getSelectedItem( );
             if( sel == null || sel.isEmpty( ) ) return;
             if( "openai".equals( aiProvider ) ) aiTextModel = sel;
@@ -619,6 +676,7 @@ public class SettingsWindow extends javax.swing.JFrame
         });
 
         cmbVisionModel.addActionListener( e -> {
+            if( "embedded".equals( aiProvider ) ) return;
             final String sel = (String) cmbVisionModel.getSelectedItem( );
             if( sel == null || sel.isEmpty( ) ) return;
             if( "openai".equals( aiProvider ) ) aiVisionModel = sel;
@@ -640,6 +698,7 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlChatBubbles.add(lblProvider);
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
         pnlChatBubbles.add(cmbProvider);
+        pnlChatBubbles.add( embeddedPanel );
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(10));
         pnlChatBubbles.add(lblBaseUrl);
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
@@ -3346,6 +3405,12 @@ public class SettingsWindow extends javax.swing.JFrame
                         aiProvider = "ollama";
                 }
                 properties.setProperty( "AiProvider",   aiProvider );
+                properties.setProperty( "EmbeddedModelPath", embeddedModelPath );
+                properties.setProperty( "EmbeddedProjectorPath", embeddedProjectorPath );
+                properties.setProperty( "EmbeddedEmbeddingPath", embeddedEmbeddingPath );
+                properties.setProperty( "EmbeddedGpuLayers", "" + embeddedGpuLayers );
+                properties.setProperty( "EmbeddedThreads", "" + embeddedThreads );
+                properties.setProperty( "EmbeddedContext", "" + embeddedContext );
                 properties.setProperty( "AiBaseUrl",    aiBaseUrl );
                 // The key is deliberately NOT written to settings.properties (tracked in
                 // git). AiSettings.storeApiKey writes conf/api.properties, which is ignored.
@@ -3376,6 +3441,10 @@ public class SettingsWindow extends javax.swing.JFrame
             // AI provider/credentials may have changed — drop cached clients so the
             // next request uses the new settings without requiring a restart.
             com.group_finity.mascot.assistant.AssistantShared.ollamaClient = null;
+            final Thread releaseEmbedded = new Thread(
+                com.group_finity.mascot.assistant.EmbeddedLlm::close, "embedded-llm-release" );
+            releaseEmbedded.setDaemon( true );
+            releaseEmbedded.start( );
             com.group_finity.mascot.assistant.SituationModel.resetConfig( );
             com.group_finity.mascot.assistant.AssistantShared.setAiEnabled( aiEnabled );
 

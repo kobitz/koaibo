@@ -48,6 +48,18 @@ public final class OllamaEmbeddings
     public static float[][] embed( final String model, final List<String> inputs )
     {
         if( inputs == null || inputs.isEmpty() ) return new float[0][];
+        if( AiSettings.isEmbedded() ) {
+            try {
+                float[][] vectors = new float[inputs.size()][];
+                int threads = AiSettings.embeddedNumber("EmbeddedThreads", 4, 1, 64);
+                for (int i = 0; i < inputs.size(); i++)
+                    vectors[i] = EmbeddedLlm.embed(model, threads, inputs.get(i));
+                return vectors;
+            } catch (Exception e) {
+                log.log(Level.WARNING, "[DriveSemantic] Embedded inference failed: {0}", e.getMessage());
+                return null;
+            }
+        }
         final boolean remote = AiSettings.isRemote( );
         final String body = remote ? buildOpenAiBody( model, inputs ) : buildBody( model, inputs );
         try

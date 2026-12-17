@@ -32,8 +32,8 @@ if (-not $Iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from http
 
 # Resolve every input before touching an existing bundle. Release-owned scripts
 # and native dependencies come from an explicitly prepared distribution stage.
-$required = @('Setup.bat','Admin.bat','Debug.bat','TempSensor.exe',
-    'whisper_prompt.txt','README.txt','LibreHardwareMonitorLib.dll','sensors.dll',
+$required = @('Admin.bat','Debug.bat','TempSensor.exe',
+    'whisper_prompt.txt','LibreHardwareMonitorLib.dll','sensors.dll',
     'libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll','JNativeHook.x86_64.dll')
 function Find-SupportFile([string]$RelativePath) {
     foreach ($directory in $InstallDir, $SupportDir) {
@@ -45,6 +45,11 @@ function Find-SupportFile([string]$RelativePath) {
 }
 
 $inputs = @(Join-Path $InstallDir 'koaibo.exe'; Join-Path $InstallDir 'koaibo.jar')
+foreach ($file in 'Setup.bat','README.txt') {
+    $path = Join-Path $here $file
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing installer input: $path" }
+    $inputs += $path
+}
 foreach ($f in $required) {
     $path = Find-SupportFile $f
     if (!$path) {

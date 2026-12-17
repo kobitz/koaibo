@@ -26,3 +26,6 @@ conf/api.properties
 
 # Workstation-specific development notes
 /LOCAL_ENVIRONMENT.md
+
+# Downloaded local model weights
+/models/

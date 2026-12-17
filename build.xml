@@ -29,6 +29,7 @@
 			<zipfileset dir="." includes="img/icon-large.png" />
 			<!-- GPU weather renderer, built from native/ by native/build.sh. -->
 			<zipfileset dir="native/bin" includes="*.dll" prefix="native" />
+            <zipfileset dir="native/bin/llm" includes="*.dll,manifest.txt,LICENSE-*.txt" prefix="native/llm" />
 			<!-- A dependency index describes Nashorn on its own and hides manifest Class-Path resources in the fat JAR. -->
 			<zipfileset src="lib/nashorn-core-15.4.jar" excludes="META-INF/INDEX.LIST" />
 			<zipgroupfileset dir="lib" includes="*.jar" excludes="nashorn-core-15.4.jar" />

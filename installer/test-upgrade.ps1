@@ -16,7 +16,7 @@ try {
     if ($_.Exception.Message -notlike 'Missing required release support file:*') { throw }
     if (Test-Path (Join-Path $work 'dist\bundle')) { throw 'Validation happened after bundle assembly.' }
 }
-foreach ($file in 'Setup.bat','Admin.bat','Debug.bat','TempSensor.exe','whisper_prompt.txt','README.txt',
+foreach ($file in 'Admin.bat','Debug.bat','TempSensor.exe','whisper_prompt.txt',
     'LibreHardwareMonitorLib.dll','sensors.dll','libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll','JNativeHook.x86_64.dll') {
     Copy-Item -LiteralPath (Join-Path $SupportDir $file) -Destination $stage
 }

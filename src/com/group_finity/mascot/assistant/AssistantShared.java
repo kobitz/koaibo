@@ -59,6 +59,34 @@ public final class AssistantShared
     }
 
     private static volatile Boolean aiOverride = null;
+    private static final long EMBEDDED_STARTUP_QUIET_NANOS =
+        java.util.concurrent.TimeUnit.SECONDS.toNanos( 15 );
+    private static volatile boolean starting;
+    private static volatile long startupCompletedNanos;
+
+    /** Suppress unsolicited embedded inference while saved mascots are restoring. */
+    public static void beginStartup()
+    {
+        starting = true;
+    }
+
+    public static void finishStartup()
+    {
+        startupCompletedNanos = System.nanoTime();
+        starting = false;
+    }
+
+    public static boolean embeddedBackgroundDeferred()
+    {
+        if( starting ) return true;
+        final long completed = startupCompletedNanos;
+        return completed != 0 && withinStartupQuietPeriod( System.nanoTime() - completed );
+    }
+
+    static boolean withinStartupQuietPeriod( final long elapsedNanos )
+    {
+        return elapsedNanos < EMBEDDED_STARTUP_QUIET_NANOS;
+    }
 
     /** Master AI switch ({@code AiEnabled} in settings.properties, default on). Off: no model calls, no mic or loopback capture, background services sleep. */
     public static boolean aiEnabled()
@@ -88,6 +116,9 @@ public final class AssistantShared
         {
             if( audioBuffer != null ) { final AudioTranscriptBuffer old = audioBuffer; audioBuffer = null; old.stop(); }
         }
+        final Thread releaseEmbedded = new Thread( EmbeddedLlm::close, "embedded-llm-release" );
+        releaseEmbedded.setDaemon( true );
+        releaseEmbedded.start( );
         VoiceCommandListener.getInstance().suspend();
         WhisperProcess.getInstance().stop();
     }

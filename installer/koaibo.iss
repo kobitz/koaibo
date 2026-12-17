@@ -95,14 +95,13 @@ Source: "{tmp}\next.sha256"; DestDir: "{app}"; DestName: "shipped.sha256"; Flags
 ; WorkingDir matters: the app resolves img/, conf/ and settings relative to its working directory.
 Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"
 Name: "{autoprograms}\{#DisplayName} (Administrator - hardware sensors)"; Filename: "{app}\Admin.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
-Name: "{autoprograms}\Set up AI features (Ollama, voice)"; Filename: "{app}\Setup.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
+Name: "{autoprograms}\Set up local voice recognition"; Filename: "{app}\Setup.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
 Name: "{autoprograms}\Uninstall {#DisplayName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userstartup}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: startupicon
 
 [Run]
 Filename: "{app}\koaibo.exe"; Description: "Launch koaibo"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Setup.bat"; Description: "Set up AI features now (downloads Ollama + a ~4 GB model; optional, needs internet)"; WorkingDir: "{app}"; Flags: shellexec postinstall skipifsilent unchecked skipifdoesntexist
 
 [UninstallDelete]
 ; The downloaded runtime is not in the file list, so remove it explicitly.

@@ -1601,11 +1601,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     spontaneousTickCounter = 0;
                     final long stamp = com.group_finity.mascot.assistant.SituationModel
                         .getInstance().salientStamp();
-                    if( stamp > lastReactedSalientStamp )
+                    final boolean fresh = stamp > lastReactedSalientStamp;
+                    if( fresh ) lastReactedSalientStamp = stamp;
+                    if( fresh && ( !com.group_finity.mascot.assistant.AssistantShared.embeddedBackgroundDeferred()
+                                    || !com.group_finity.mascot.assistant.AiSettings.isEmbedded() ) )
                     {
-                        // Consume this event so we attempt it at most once, even if the
-                        // cooldown blocks the actual comment (no pile-up after a burst).
-                        lastReactedSalientStamp = stamp;
                         if( ollamaClient == null ) ollamaClient = createOllamaClient();
                         // Title fetch can block on a busy foreground app — off the tick thread.
                         new Thread( () ->
