@@ -114,6 +114,8 @@ public class RollingDie extends ActionBase {
         return body.radius * 2;
     }
 
+    public boolean isMenuRoll() { return launch != null; }
+
     /** Copy the source die's evaluated properties, independent of XML expressions or cursor motion. */
     public void prepareReroll(RollingDie source, double vx, double vy) {
         launch = new Launch(source.settings, vx, vy);
@@ -258,7 +260,7 @@ public class RollingDie extends ActionBase {
 
     private MascotImage renderFrame(double[] rotation) {
         int size = settings.size();
-        var image = DieRenderer.render(solid, rotation, size, settings.color(), 0);
+        var image = DieRenderer.render(solid, rotation, size, settings.color(), 0, getMascot().usesItemZGravity());
         return MascotImage.fromStraightAlpha(image, new Point(size / 2, size / 2));
     }
 
@@ -307,7 +309,7 @@ public class RollingDie extends ActionBase {
         if (!wasAsleep || !body.asleep) frame = renderFrame(body.r);
         applyFrame();
         if (wasAsleep && !body.asleep) getMascot().clearDiceRollResult();
-        if (landed) announce(solid.numbers[screenGravity ? body.screenFaceUp() : DieRenderer.rolledFace(solid, body.r)]);
+        if (landed) announce(solid.numbers[screenGravity ? body.screenResultFace() : DieRenderer.rolledFace(solid, body.r)]);
     }
 
     private boolean tryStack(DieBody.Arena arena) {

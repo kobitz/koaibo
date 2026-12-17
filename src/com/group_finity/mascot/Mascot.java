@@ -3721,7 +3721,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             collisionOn = isCollisionEnabled( );
             collisionChecked = 15;
         }
-        if( !collisionOn || img == null || bounds == null )
+        boolean rollingCollision = behavior instanceof UserBehavior user
+            && user.getAction() instanceof com.group_finity.mascot.action.RollingDie die && die.isMenuRoll();
+        if( !(collisionOn || rollingCollision) || img == null || bounds == null )
         {
             com.group_finity.mascot.environment.CollisionRegistry.remove( id );
             return;

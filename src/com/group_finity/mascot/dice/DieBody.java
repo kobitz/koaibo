@@ -138,12 +138,13 @@ public final class DieBody {
         return best;
     }
 
-    /** Face pointing away from the screen plane, toward the viewer. */
-    public int screenFaceUp() {
+    /** Face supplying the screen roll's number. A tetrahedron reads the tip opposite its support face. */
+    public int screenResultFace() {
+        int direction = solid.sides == 4 ? -1 : 1;
         int face = 0;
         double highest = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < solid.normals.length; i++) {
-            double height = r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2];
+            double height = direction * (r[6] * solid.normals[i][0] + r[7] * solid.normals[i][1] + r[8] * solid.normals[i][2]);
             if (height > highest) {
                 highest = height;
                 face = i;

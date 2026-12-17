@@ -3,14 +3,15 @@ package com.group_finity.mascot;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.random.RandomGenerator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.group_finity.mascot.action.RollingDie;
 import com.group_finity.mascot.behavior.UserBehavior;
+import com.group_finity.mascot.environment.Area;
 import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.exception.BehaviorInstantiationException;
 import com.group_finity.mascot.exception.CantBeAliveException;
@@ -46,18 +47,33 @@ final class DiceRollGroup {
         Point origin = new Point(source.getAnchor());
         Rectangle work = source.getEnvironment().getWorkArea().toRectangle();
         if (work.isEmpty()) return;
-        List<Point> positions = launchPositions(origin, work, die.diameter(), count);
+        var random = ThreadLocalRandom.current();
+        var blockers = source.getEnvironment().getWindowContactAreas().stream()
+            .filter(Area::isVisible)
+            .map(Area::toRectangle)
+            .toList();
+        List<Point> positions = launchPositions(origin, work, die.diameter(), count, blockers, random);
+        if (positions.size() != count) {
+            source.say("There isn't enough room to roll " + count + " dice here.");
+            return;
+        }
         var members = new ArrayList<Mascot>(count);
         members.add(source);
         var behaviors = new ArrayList<UserBehavior>(count);
+        boolean screenGravity = source.usesItemZGravity();
         try {
-            var random = ThreadLocalRandom.current();
             for (int i = 0; i < count; i++) {
                 if (!(config.buildBehavior(previous.getName()) instanceof UserBehavior user)
                     || !(user.getAction() instanceof RollingDie launch)) {
                     throw new BehaviorInstantiationException("Expected the same rolling action for this die");
                 }
-                launch.prepareReroll(die, random.nextDouble(-3, 3), random.nextDouble(-12, -7));
+                Point position = positions.get(i);
+                double angle = position.equals(origin) ? random.nextDouble(2 * Math.PI)
+                    : Math.atan2(position.y - origin.y, position.x - origin.x) + random.nextDouble(-0.4, 0.4);
+                double speed = random.nextDouble(7, 12);
+                double vx = Math.cos(angle) * speed;
+                double vy = Math.sin(angle) * speed;
+                launch.prepareReroll(die, vx, screenGravity ? vy : vy * 0.6 - 7);
                 behaviors.add(user);
             }
             for (int i = 1; i < count; i++) {
@@ -99,10 +115,7 @@ final class DiceRollGroup {
     }
 
     private synchronized void publish(Manager manager) {
-        for (Mascot member : members) {
-            member.attachDiceRoll(this);
-            CollisionRegistry.joinNonCollidingGroup(member.getId(), this);
-        }
+        for (Mascot member : members) member.attachDiceRoll(this);
         for (int i = 1; i < members.size(); i++) manager.add(members.get(i));
     }
 
@@ -116,7 +129,6 @@ final class DiceRollGroup {
             total += value;
         }
         reported = true;
-        resumeCollisions();
         original().say(Integer.toString(total));
     }
 
@@ -124,7 +136,6 @@ final class DiceRollGroup {
         synchronized (this) {
             if (!active) return;
             active = false;
-            resumeCollisions();
             survivor.keepDiceIdentity(original());
             for (Mascot member : members) member.attachDiceRoll(null);
         }
@@ -133,32 +144,57 @@ final class DiceRollGroup {
         }
     }
 
-    private void resumeCollisions() {
-        for (Mascot member : members) CollisionRegistry.leaveNonCollidingGroup(member.getId(), this);
-    }
-
-    static List<Point> launchPositions(Point origin, Rectangle work, double diameter, int count) {
+    static List<Point> launchPositions(Point origin, Rectangle work, double diameter, int count,
+                                       List<Rectangle> blockers, RandomGenerator random) {
+        int radius = (int) Math.ceil(diameter / 2);
         int spacing = Math.max(16, (int) Math.ceil(diameter + 8));
-        int marginX = Math.min(work.width / 2, (int) Math.ceil(diameter / 2));
-        int marginY = Math.min(work.height / 2, (int) Math.ceil(diameter / 2));
-        int left = work.x + marginX, right = work.x + work.width - marginX;
-        int top = work.y + marginY, bottom = work.y + work.height - marginY;
-        int columns = Math.min(count, (right - left) / spacing + 1);
-        int rows = (count + columns - 1) / columns;
-        int dx = columns > 1 ? Math.min(spacing, (right - left) / (columns - 1)) : 0;
-        int dy = rows > 1 ? Math.min(spacing, (bottom - top) / (rows - 1)) : 0;
-        int lastY = clamp(origin.y - (int) Math.round(diameter), top + (rows - 1) * dy, bottom);
-        List<Point> points = new ArrayList<>(count);
-        for (int row = 0; row < rows; row++) {
-            int inRow = Math.min(columns, count - row * columns);
-            int span = (inRow - 1) * dx;
-            int firstX = clamp(origin.x - span / 2, left, right - span);
-            for (int col = 0; col < inRow; col++) {
-                points.add(new Point(firstX + col * dx, lastY - row * dy));
+        Rectangle usable = new Rectangle(work);
+        usable.grow(-radius, -radius);
+        if (usable.isEmpty()) return List.of();
+        Point center = new Point(clamp(origin.x, usable.x, usable.x + usable.width - 1),
+            clamp(origin.y, usable.y, usable.y + usable.height - 1));
+        List<LaunchBarrier> exclusion = new ArrayList<>();
+        for (Rectangle blocker : blockers) {
+            if (blocker.contains(origin)) {
+                usable = usable.intersection(new Rectangle(blocker.x + radius, blocker.y + radius,
+                    blocker.width - 2 * radius, blocker.height - 2 * radius));
+            } else {
+                Rectangle padded = new Rectangle(blocker);
+                padded.grow(radius, radius);
+                exclusion.add(new LaunchBarrier(blocker, padded));
             }
         }
-        points.sort(Comparator.comparingDouble(origin::distanceSq));
+
+        List<Point> points = new ArrayList<>(count);
+        addLaunchPosition(center, center, usable, exclusion, spacing, points);
+        // Sample concentric rings with an independent random phase and angle jitter for each candidate.
+        for (int ring = 1; ring <= count && points.size() < count; ring++) {
+            int samples = ring * 12;
+            double phase = random.nextDouble(2 * Math.PI);
+            for (int i = 0; i < samples && points.size() < count; i++) {
+                double angle = phase + (i + random.nextDouble()) * 2 * Math.PI / samples;
+                int x = center.x + (int) Math.round(Math.cos(angle) * spacing * ring);
+                int y = center.y + (int) Math.round(Math.sin(angle) * spacing * ring);
+                addLaunchPosition(new Point(x, y), center, usable, exclusion, spacing, points);
+            }
+        }
         return points;
+    }
+
+    private record LaunchBarrier(Rectangle bounds, Rectangle clearance) { }
+
+    private static void addLaunchPosition(Point candidate, Point origin, Rectangle usable, List<LaunchBarrier> blockers,
+                                          int spacing, List<Point> points) {
+        if (!usable.contains(candidate)) return;
+        for (LaunchBarrier blocker : blockers) {
+            if (blocker.clearance().contains(candidate)) return;
+            // A die already close to a wall may move away, but must not jump through it.
+            Rectangle barrier = blocker.clearance().contains(origin) ? blocker.bounds() : blocker.clearance();
+            if (barrier.intersectsLine(origin.x, origin.y, candidate.x, candidate.y)) return;
+        }
+        for (Point point : points)
+            if (candidate.distanceSq(point) < (double) spacing * spacing - 1) return;
+        points.add(candidate);
     }
 
     private static int clamp(int value, int min, int max) {

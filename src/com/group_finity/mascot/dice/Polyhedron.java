@@ -99,6 +99,15 @@ public final class Polyhedron {
         numbers = number(normals, sides);
     }
 
+    int tetrahedronTipNumber(int vertex) {
+        // Each tip takes the number of the face opposite it, where the die rests with that tip up.
+        for (int face = 0; face < faces.length; face++) {
+            int[] corners = faces[face];
+            if (corners[0] != vertex && corners[1] != vertex && corners[2] != vertex) return numbers[face];
+        }
+        throw new IllegalArgumentException("No opposite face for tetrahedron tip " + vertex);
+    }
+
     private static int[] number(double[][] normals, int sides) {
         int f = normals.length;
         int[] out = new int[f];

@@ -41,11 +41,28 @@ public final class DiceTest {
             for (int tick = 0; tick < 1600 && !die.asleep; tick++) die.step(screen);
             check(die.asleep && die.screenGrounded(), "d" + sides + " settles on the screen");
             check(die.p[0] > 500 && Math.abs(die.p[1] - 330) < 100, "die rolls across the screen");
-            int face = die.screenFaceUp();
-            double z = solid.normals[face][0] * die.r[6] + solid.normals[face][1] * die.r[7] + solid.normals[face][2] * die.r[8];
-            for (double[] normal : solid.normals)
-                check(z >= normal[0] * die.r[6] + normal[1] * die.r[7] + normal[2] * die.r[8],
-                    "screen roll reports the highest facing face");
+            int face = die.screenResultFace();
+            double[] viewDepth = {die.r[6], die.r[7], die.r[8]};
+            double z = Polyhedron.dot(viewDepth, solid.normals[face]);
+            if (sides == 4) {
+                check(z < -0.998, "screen d4 reads the number opposite its supporting face");
+                int tip = -1;
+                double tipHeight = -2;
+                var numbers = new HashSet<Integer>();
+                for (int vertex = 0; vertex < solid.verts.length; vertex++) {
+                    double height = Polyhedron.dot(viewDepth, solid.verts[vertex]);
+                    if (height > tipHeight) {
+                        tipHeight = height;
+                        tip = vertex;
+                    }
+                    numbers.add(solid.tetrahedronTipNumber(vertex));
+                }
+                check(numbers.equals(java.util.Set.of(1, 2, 3, 4)), "screen d4 has four distinct tip numbers");
+                check(solid.tetrahedronTipNumber(tip) == solid.numbers[face], "screen d4 reports its visible tip label");
+            } else {
+                for (double[] normal : solid.normals)
+                    check(z >= Polyhedron.dot(viewDepth, normal), "screen roll reports the highest facing face");
+            }
         }
 
         for (int sides : List.of(4, 6, 8, 10, 12, 20)) {

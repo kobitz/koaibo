@@ -31,6 +31,10 @@ public final class DieRenderer {
 
     /** Square image of the given size; the die's circumscribed sphere fills it. */
     public static BufferedImage render(Polyhedron solid, double[] r, int size, Color base, double upright) {
+        return render(solid, r, size, base, upright, false);
+    }
+
+    public static BufferedImage render(Polyhedron solid, double[] r, int size, Color base, double upright, boolean screenGravity) {
         BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -61,7 +65,18 @@ public final class DieRenderer {
             g.draw(poly);
             var clip = g.getClip();
             g.clip(poly);
-            drawNumber(g, solid, f, r, c, scale, font, shade(base, lit), upright);
+            Color faceColor = shade(base, lit);
+            if (screenGravity && solid.sides == 4) {
+                for (int vertex : solid.faces[f]) {
+                    double[] toTip = Polyhedron.sub(solid.verts[vertex], solid.centers[f]);
+                    double[] position = Polyhedron.add(solid.centers[f], Polyhedron.scale(toTip, 0.54));
+                    drawNumber(g, solid.normals[f], Polyhedron.norm(toTip), position, r, c, scale, font,
+                        faceColor, solid.tetrahedronTipNumber(vertex), solid.inradius[f] * 0.72);
+                }
+            } else {
+                drawNumber(g, solid.normals[f], numberUp(solid, f, r, upright), solid.centers[f], r, c, scale, font,
+                    faceColor, solid.numbers[f], solid.inradius[f] * (solid.sides == 10 ? 1.25 : 0.95));
+            }
             g.setClip(clip);
         }
         g.dispose();
@@ -120,16 +135,14 @@ public final class DieRenderer {
         return Math.sqrt(Polyhedron.dot(mixed, mixed)) < 0.05 ? tangent : Polyhedron.norm(mixed);
     }
 
-    private static void drawNumber(Graphics2D g, Polyhedron solid, int f, double[] r, double c, double scale, Font font,
-                                   Color face, double upright) {
-        double[] up = numberUp(solid, f, r, upright);
-        double[] u = Polyhedron.cross(solid.normals[f], up);
-        double[] pu = project(r, u), pv = project(r, up), pc = project(r, solid.centers[f]);
+    private static void drawNumber(Graphics2D g, double[] normal, double[] up, double[] center, double[] r,
+                                   double c, double scale, Font font, Color face, int number, double glyphSize) {
+        double[] u = Polyhedron.cross(normal, up);
+        double[] pu = project(r, u), pv = project(r, up), pc = project(r, center);
         double cx = c + pc[0] * scale, cy = c + pc[1] * scale;
-        String text = Integer.toString(solid.numbers[f]);
-        if (solid.numbers[f] == 6 || solid.numbers[f] == 9) text += ".";
-        double unit = solid.inradius[f] * (solid.sides == 10 ? 1.25 : 0.95) / 100.0;   // model units per font unit
-        double fontScale = unit * scale;
+        String text = Integer.toString(number);
+        if (number == 6 || number == 9) text += ".";
+        double fontScale = glyphSize * scale / 100.0;
         AffineTransform at = new AffineTransform(pu[0] * fontScale, pu[1] * fontScale, -pv[0] * fontScale, -pv[1] * fontScale, cx, cy);
         var old = g.getTransform();
         g.transform(at);
