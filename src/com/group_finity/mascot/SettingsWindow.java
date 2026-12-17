@@ -571,21 +571,36 @@ public class SettingsWindow extends javax.swing.JFrame
         final javax.swing.JSpinner gpuLayersField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedGpuLayers, -1, 999, 1 ) );
         final javax.swing.JSpinner threadsField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedThreads, 1, 64, 1 ) );
         final javax.swing.JSpinner contextField = new javax.swing.JSpinner( new javax.swing.SpinnerNumberModel( embeddedContext, 1024, 32768, 1024 ) );
+        embeddedPanel.setBorder( javax.swing.BorderFactory.createEmptyBorder( 4, 0, 0, 0 ) );
+        embeddedPanel.add( settingsSection( "Local model files" ) );
+        embeddedPanel.add( wrappingNote( "Download the recommended model and vision files, or choose GGUF files you already have." ) );
+        for( final javax.swing.JComponent field : new javax.swing.JComponent[]{
+                embeddedModelField, embeddedProjectorField, gpuLayersField, threadsField, contextField } )
+        {
+            field.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+            field.setMaximumSize( new Dimension( Integer.MAX_VALUE, 30 ) );
+        }
         embeddedPanel.add( new javax.swing.JLabel( "GGUF model path" ) );
         embeddedPanel.add( embeddedModelField );
         embeddedPanel.add( new javax.swing.JLabel( "Matching vision projector path (optional for text)" ) );
         embeddedPanel.add( embeddedProjectorField );
         final javax.swing.JTextField embeddedEmbeddingField = new javax.swing.JTextField( embeddedEmbeddingPath );
         embeddedPanel.add( new javax.swing.JLabel( "Optional embedding GGUF path (semantic drive search)" ) );
+        embeddedEmbeddingField.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        embeddedEmbeddingField.setMaximumSize( new Dimension( Integer.MAX_VALUE, 30 ) );
         embeddedPanel.add( embeddedEmbeddingField );
         onDocumentChange( embeddedEmbeddingField, v -> embeddedEmbeddingPath = v.trim( ) );
-        final javax.swing.JButton downloadEmbedded = new javax.swing.JButton( "Download default Gemma 4 model and vision files" );
+        final javax.swing.JButton downloadEmbedded = new javax.swing.JButton( "Download Gemma 4 E2B IT QAT (4.34 GB)" );
         downloadEmbedded.addActionListener( e -> com.group_finity.mascot.assistant.EmbeddedModelDownload.start(
             this, () -> {
                 embeddedModelField.setText( com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_MODEL );
                 embeddedProjectorField.setText( com.group_finity.mascot.assistant.AiSettings.DEFAULT_EMBEDDED_PROJECTOR );
             } ) );
+        downloadEmbedded.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        embeddedPanel.add( javax.swing.Box.createVerticalStrut( 8 ) );
         embeddedPanel.add( downloadEmbedded );
+        embeddedPanel.add( javax.swing.Box.createVerticalStrut( 16 ) );
+        embeddedPanel.add( settingsSection( "Performance" ) );
         embeddedPanel.add( new javax.swing.JLabel( "GPU layers (-1 automatic/all, 0 CPU only)" ) );
         embeddedPanel.add( gpuLayersField );
         embeddedPanel.add( new javax.swing.JLabel( "CPU threads" ) );
@@ -603,19 +618,37 @@ public class SettingsWindow extends javax.swing.JFrame
         threadsField.addChangeListener( e -> embeddedThreads = (Integer)threadsField.getValue( ) );
         contextField.addChangeListener( e -> embeddedContext = (Integer)contextField.getValue( ) );
 
-        // Toggle the remote-only controls.
+        final javax.swing.JPanel apiPanel = settingsColumn();
+        apiPanel.setBorder( javax.swing.BorderFactory.createEmptyBorder( 4, 0, 0, 0 ) );
+        apiPanel.add( settingsSection( "API connection" ) );
+        apiPanel.add( lblBaseUrl );
+        apiPanel.add( txtBaseUrl );
+        apiPanel.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        apiPanel.add( lblApiKey );
+        apiPanel.add( txtApiKey );
+        apiPanel.add( lblKeyHint );
+        apiPanel.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        apiPanel.add( lblEmbeddingModel );
+        apiPanel.add( txtEmbeddingModel );
+
+        final javax.swing.JPanel serverModels = settingsColumn();
+        serverModels.setBorder( javax.swing.BorderFactory.createEmptyBorder( 12, 0, 0, 0 ) );
+        serverModels.add( settingsSection( "Server models" ) );
+        serverModels.add( lblModel );
+        serverModels.add( cmbModel );
+        serverModels.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        serverModels.add( lblVisionModel );
+        serverModels.add( cmbVisionModel );
+        serverModels.add( javax.swing.Box.createVerticalStrut( 8 ) );
+        serverModels.add( btnRefreshModels );
+
+        // Only show the controls for the selected provider.
         final Runnable updateProviderControls = () -> {
             final boolean remote = cmbProvider.getSelectedIndex( ) == 1;
             final boolean embedded = cmbProvider.getSelectedIndex( ) == 2;
             embeddedPanel.setVisible( embedded );
-            cmbModel.setEnabled( !embedded );
-            cmbVisionModel.setEnabled( !embedded );
-            btnRefreshModels.setVisible( !embedded );
-            txtBaseUrl.setEnabled( remote );
-            txtApiKey.setEnabled( remote );
-            txtEmbeddingModel.setEnabled( remote );
-            lblKeyHint.setVisible( remote );
-            btnRefreshModels.setEnabled( true );
+            apiPanel.setVisible( remote );
+            serverModels.setVisible( !embedded );
         };
 
         // Fetch model IDs for the selected provider in the background.
@@ -705,32 +738,10 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlChatBubbles.add(lblProvider);
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
         pnlChatBubbles.add(cmbProvider);
+        pnlChatBubbles.add( javax.swing.Box.createVerticalStrut( 12 ) );
         pnlChatBubbles.add( embeddedPanel );
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(10));
-        pnlChatBubbles.add(lblBaseUrl);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(txtBaseUrl);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(10));
-        pnlChatBubbles.add(lblApiKey);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(txtApiKey);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(lblKeyHint);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(8));
-        pnlChatBubbles.add(btnRefreshModels);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(10));
-        pnlChatBubbles.add(lblModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(cmbModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
-        pnlChatBubbles.add(lblVisionModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(cmbVisionModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
-        pnlChatBubbles.add(lblEmbeddingModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(2));
-        pnlChatBubbles.add(txtEmbeddingModel);
-        pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
+        pnlChatBubbles.add( apiPanel );
+        pnlChatBubbles.add( serverModels );
 
         // Populate the dropdowns for the initially selected provider.
         refreshModels.run( );
@@ -814,7 +825,7 @@ public class SettingsWindow extends javax.swing.JFrame
         int section = 0;
         for( final java.awt.Component c : pnlChatBubbles.getComponents() )
         {
-            if( c == lblProvider ) section = 1;
+            if( c == chkAiEnabled ) section = 1;
             if( c == lblPoll ) section = 2;
             sections[section].add( c );
         }

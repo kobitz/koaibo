@@ -112,9 +112,9 @@ public final class EmbeddedLlm {
             int context, String system, String user, String imageBase64, int maxTokens,
             boolean desktopPacing) throws IOException {
         if (path == null || path.isBlank() || !Files.isRegularFile(Path.of(path)))
-            throw new IOException("Embedded GGUF model is missing. Select or download it in AI Settings.");
+            throw new IOException("Embedded GGUF model is missing. Open Settings > Chat & AI > Provider & Models and choose Download Gemma 4 E2B IT QAT, or select a GGUF.");
         if (imageBase64 != null && (projector == null || projector.isBlank() || !Files.isRegularFile(Path.of(projector))))
-            throw new IOException("Screen analysis requires a matching GGUF vision projector in AI Settings.");
+            throw new IOException("Screen analysis requires a vision projector. Open Settings > Chat & AI > Provider & Models to download the default Gemma model and projector or select a matching GGUF.");
         Bridge api = bridge();
         String key = path + "\n" + layers + "\n" + threads + "\n" + context + "\n" + desktopPacing;
         if (!key.equals(loadedKey)) {

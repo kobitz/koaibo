@@ -991,13 +991,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * Where speech text may go: the work area (so it stops at a side taskbar), cut off at the side of
      * a window the mascot is holding onto, on whichever side of that wall the mascot's body is.
      */
-    private Rectangle bubbleWalls( final Rectangle body )
+    private Rectangle bubbleWalls( final Rectangle body, final Rectangle workArea )
     {
-        final Rectangle walls = environment.getWorkArea( ).toRectangle( );
         final var window = environment.getActiveIE( );
         final boolean onLeft = window.getLeftBorder( ).isOn( anchor );
         if( onLeft || window.getRightBorder( ).isOn( anchor ) )
         {
+            final Rectangle walls = new Rectangle( workArea );
             final int wall = onLeft ? window.getLeft( ) : window.getRight( );
             if( body.x + body.width / 2 < wall )
                 walls.width = Math.max( 0, Math.min( walls.width, wall - walls.x ) );
@@ -1007,8 +1007,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 walls.width = Math.max( 0, walls.x + walls.width - left );
                 walls.x = left;
             }
+            return walls;
         }
-        return walls;
+        return workArea;
     }
 
     private boolean moveDraggedSubstitute(MouseEvent event)
@@ -1591,6 +1592,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             {
                 // Prune fully despawned bubbles; reposition the live ones — single pass.
                 java.util.List<com.group_finity.mascot.assistant.AssistantBubble> dead = null;
+                Rectangle bubbleWorkArea = null;
+                Rectangle bubbleWallArea = null;
                 for( final com.group_finity.mascot.assistant.AssistantBubble b : activeBubbles )
                 {
                     if( b.isFullyDespawned() )
@@ -1601,7 +1604,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     else
                     {
                         b.setMascotRef( getAnchor( ).x, isLookRight( ) );
-                        b.setWalls( bubbleWalls( ab ) );
+                        if( bubbleWorkArea == null )
+                        {
+                            bubbleWorkArea = environment.getWorkArea().toRectangle();
+                            bubbleWallArea = bubbleWalls( ab, bubbleWorkArea );
+                        }
+                        b.setPlacementBounds( bubbleWorkArea, bubbleWallArea );
                         b.reposition( ab );
                     }
                 }

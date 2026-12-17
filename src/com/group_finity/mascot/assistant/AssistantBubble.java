@@ -244,7 +244,8 @@ public class AssistantBubble
     // MIN_VALUE = never set -> fall back to centering on the sprite bounds.
     private int     refX            = Integer.MIN_VALUE;
     private boolean refFacingRight  = true;
-    private volatile Rectangle walls = null;   // area the text must stay inside, from setWalls()
+    private record PlacementBounds(Rectangle workArea, Rectangle walls) {}
+    private volatile PlacementBounds placementBounds;
     private float   smoothRefH      = -1f;     // slow-moving sprite height used to scale the offset
     private int     lastTailX       = Integer.MIN_VALUE; // x the tail points at (anchor, else center)
     private float   offsetFrac      = 0.5f;    // BubbleOffset setting: fraction of sprite height, in front of anchor
@@ -1166,9 +1167,18 @@ public class AssistantBubble
     }
 
     /** Work area / window side the bubble must not cross; null = the whole monitor. */
-    public void setWalls( final Rectangle area )
+    public void setPlacementBounds( final Rectangle workArea, final Rectangle walls )
     {
-        walls = area;
+        final PlacementBounds current = placementBounds;
+        if( current == null || !workArea.equals( current.workArea() ) || !walls.equals( current.walls() ) )
+            placementBounds = new PlacementBounds( workArea, walls );
+    }
+
+    private Rectangle getUsableScreen( final Rectangle mascotBounds, final int width, final int height )
+    {
+        final PlacementBounds placement = placementBounds;
+        final Rectangle screen = getScreenBounds( mascotBounds );
+        return placement == null ? screen : insideWalls( screen, placement.workArea(), width, height );
     }
 
     /** The monitor cut down to the walls, unless that would leave no room for a w x h bubble. */
@@ -1409,8 +1419,8 @@ public class AssistantBubble
 
     private void positionReplyDialog( final Rectangle mascotBounds )
     {
-        final Rectangle screen  = getScreenBounds( mascotBounds );
         final int       dlgH    = replyDialog.getHeight();
+        final Rectangle screen  = getUsableScreen( mascotBounds, bubbleWidth, dlgH );
         final int       bubbleY = window.getY();
         final int       bubbleH = window.getHeight();
 
@@ -1759,9 +1769,9 @@ public class AssistantBubble
         // Pre-compute bubbleAbove so tailExtra and text offset are correct
         if( mascotBounds != null )
         {
-            final Rectangle screen = getScreenBounds( mascotBounds );
             final int tentativeH = SHADOW_PAD * 2 + fm.getAscent() + fm.getDescent()
                                    + lineH * ( totalLines - 1 ) + 4 + 10;
+            final Rectangle screen = getUsableScreen( mascotBounds, bubbleWidth, tentativeH );
             bubbleAbove = ( mascotBounds.y - tentativeH - Y_GAP ) >= screen.y;
         }
         final int tailExtra = showBubbleBg ? 12 : 0; // room for tail + 2px clearance
@@ -1891,7 +1901,9 @@ public class AssistantBubble
     private void positionWindow( final Rectangle mascotBounds, final int w, final int h )
     {
         if( disposed || retired ) return;
-        final Rectangle screen  = insideWalls( getScreenBounds( mascotBounds ), walls, w, h );
+        final PlacementBounds placement = placementBounds;
+        final Rectangle workArea = getUsableScreen( mascotBounds, w, h );
+        final Rectangle screen = placement == null ? workArea : insideWalls( workArea, placement.walls(), w, h );
         final int mascotCX      = mascotBounds.x + mascotBounds.width / 2;
         final int mascotCY      = mascotBounds.y + mascotBounds.height / 2;
         lastMascotCX            = mascotCX;

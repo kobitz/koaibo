@@ -196,6 +196,7 @@ public class UserBehavior implements Behavior
                 {
                     getMascot( ).setDragging( false );
                     var mascot = getMascot();
+                    if (!mascot.isItemMascot()) seatGentleDrop(mascot, event.getLocationOnScreen());
                     mascot.setUserData("MouseThrow", Boolean.TRUE);
                     try {
                         mascot.setBehavior(configuration.buildBehavior(configuration.getSchema().getString(BEHAVIOURNAME_THROWN)));
@@ -209,6 +210,24 @@ public class UserBehavior implements Behavior
                 }
             }
         }
+    }
+
+    private static void seatGentleDrop(Mascot mascot, Point pointer)
+    {
+        var environment = mascot.getEnvironment();
+        var cursor = environment.getCursor();
+        // Preserve flicks. A gentle release can have its anchor below the surface
+        // even with the pointer above it, because the held pose has a grab offset.
+        if (Math.abs(cursor.getDx()) > 10 || Math.abs(cursor.getDy()) > 10) return;
+        Point anchor = mascot.getAnchor();
+        int reach = Math.max(8, (int)Math.round(32 * mascot.getCurrentScale()));
+        int landing = environment.landingY(anchor.x, anchor.y - reach, anchor.y);
+        var workArea = environment.getWorkArea();
+        int desktopFloor = workArea.getBottom();
+        if (landing == Integer.MAX_VALUE && anchor.y > desktopFloor
+                && workArea.toRectangle().contains(pointer))
+            landing = environment.landingY(anchor.x, desktopFloor, desktopFloor);
+        if (landing != Integer.MAX_VALUE) mascot.setAnchorXY(anchor.x, landing);
     }
 
     @Override

@@ -78,6 +78,7 @@ Type: files; Name: "{app}\Shimeji-ee.jar"
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
 Name: "startupicon"; Description: "Start koaibo when I sign in to Windows"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "localmodel"; Description: "Download the local AI model (4.34 GB)"; GroupDescription: "Optional local AI"; Flags: unchecked
 
 [Files]
 ; Everything except the default settings: reinstalling/upgrading must never clobber the user's settings.
@@ -263,11 +264,32 @@ begin
   end;
 end;
 
+procedure InstallLocalModel;
+var
+  appDir, java: String;
+  rc: Integer;
+begin
+  if not WizardIsTaskSelected('localmodel') then Exit;
+  appDir := ExpandConstant('{app}');
+  if FileExists(appDir + '\models\gemma-4-E2B_q4_0-it.gguf') and
+     FileExists(appDir + '\models\gemma-4-E2B-it-mmproj.gguf') then Exit;
+
+  WizardForm.StatusLabel.Caption := 'Downloading and verifying the local AI model...';
+  java := appDir + '\jre\bin\java.exe';
+  rc := -1;
+  if not FileExists(java) or not Exec(java,
+       '-cp koaibo.jar com.group_finity.mascot.assistant.EmbeddedModelDownload',
+       appDir, SW_SHOWNORMAL, ewWaitUntilTerminated, rc) or (rc <> 0) then
+    SuppressibleMsgBox('The local AI download did not finish. You can retry from Settings > Chat & AI > Provider & Models. Choose Built-in llama.cpp and Download Gemma 4 E2B IT QAT.',
+      mbInformation, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then begin
     RetireUnmodifiedFiles;
     InstallJre;
+    InstallLocalModel;
   end;
 end;
 

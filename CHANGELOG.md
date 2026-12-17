@@ -2,14 +2,16 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.1.3 (Dec 2026)
+
+- **Optional local AI download.** Windows Setup can download the official Gemma 4 E2B IT QAT model and vision projector with checksum verification. The task starts unchecked and keeps existing model files. Chat & AI points users to model setup when files are missing.
+- **Clearer Chat & AI settings.** Provider-specific controls are grouped, and embedded model files and performance controls have separate sections.
+- **Gentle drops and taskbar clearance.** A gentle release can settle a mascot on a nearby exposed floor. Bubbles keep the monitor work area as their fallback when a nearby window leaves too little room.
+- **Mascot menu label.** The menu says Keep Only This Mascot.
 
 - **Imported zips keep their sounds.** A `sound/` folder beside `img/` is now installed with the mascot, and classic `img/<name>/` packs without their own `conf/` import too.
 - **Head pats beat short clicks.** A quick tap on a hotspot runs it instead of opening the battle panel.
 - **Speech text stops at walls.** It stays inside the work area (not under a side taskbar) and on the mascot's side of a window it is holding.
-
-## v2.1.3 (Dec 2026)
-
 - **Desktop responsiveness during local inference.** With desktop pacing enabled, direct requests can wait briefly for CPU and GPU headroom while the existing thinking dots animate. Smaller text batches and cooperative pauses give desktop rendering more room. Background requests yield under load, and pacing can be turned off in settings.
 
 - **Built-in local AI on Windows x64.** Koaibo runs Gemma 4 E2B IT QAT through llama.cpp, with Vulkan GPU acceleration and CPU support. Use Chat Bubbles settings to download the default model and its matching vision projector or select your own compatible GGUF. Optional Ollama and OpenAI-compatible providers are still available.

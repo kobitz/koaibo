@@ -194,7 +194,7 @@ public final class AssistantInput
                     }
                     else
                     {
-                        m.assistantBubble().showError( "Ollama isn't running.", m.getBounds( ) );
+                        m.assistantBubble().showError( "The AI provider is unavailable. Open Settings > Chat & AI > Provider & Models to check your model.", m.getBounds( ) );
                     }
                 }
             });
@@ -283,7 +283,7 @@ public final class AssistantInput
                         public void onError( final String message )
                         {
                             SwingUtilities.invokeLater( ( ) ->
-                                m.assistantBubble().showError( message, m.getBounds( ) ) );
+                                { if( m.assistantBubble() != null ) m.assistantBubble().showError( message, m.getBounds( ) ); } );
                         }
                     });
                 }, "text-input-thread" ).start();
@@ -370,7 +370,7 @@ public final class AssistantInput
                 {
                     javax.swing.SwingUtilities.invokeLater( () ->
                     {
-                        if( m.assistantBubble() != null ) m.assistantBubble().dismiss();
+                        if( m.assistantBubble() != null ) m.assistantBubble().showError( error, m.getBounds() );
                     });
                 }
             });

@@ -1,8 +1,9 @@
 koaibo for Windows
 
 Launch koaibo from the Start menu. To use built-in local AI, open Settings,
-choose Chat Bubbles, and select Built-in llama.cpp. Download the default
-Gemma 4 E2B IT QAT model and the vision projector (about 4.34 GB), then save.
+choose Chat & AI > Provider & Models, and select Built-in llama.cpp. Use the
+optional 4.34 GB installer download or download Gemma 4 E2B IT QAT and its
+vision projector here, then save.
 A compatible GGUF and matching vision projector can also be selected manually.
 
 Built-in inference runs inside koaibo on Windows x64. The first model download

@@ -172,7 +172,7 @@ final class MascotPopupMenu
         } );
 
         // "Reduce to One!" menu item
-        final JMenuItem onlyOneMenu = new JMenuItem( Main.getInstance().getLanguageString("KeepOnlyThisMascot", "Keep Only This Mascot") );
+        final JMenuItem onlyOneMenu = new JMenuItem( Main.getInstance().getLanguageString("KeepThisMascotOnly", "Keep Only This Mascot") );
         onlyOneMenu.addActionListener( new ActionListener( )
         {
             public void actionPerformed( final ActionEvent event )

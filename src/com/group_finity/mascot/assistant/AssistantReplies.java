@@ -367,7 +367,7 @@ public final class AssistantReplies
                 {
                     javax.swing.SwingUtilities.invokeLater( () ->
                     {
-                        if( m.assistantBubble() != null ) m.assistantBubble().dismiss();
+                        if( m.assistantBubble() != null ) m.assistantBubble().showError( error, m.getBounds() );
                     });
                 }
             });

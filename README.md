@@ -40,7 +40,7 @@ Walk, bounce, climb, sleep, roll, drag, throw, and clone your mascots. Mix chara
 
 1. Open the [latest release](https://github.com/kobitz/koaibo/releases/latest) and download `koaibo-Setup-<version>.exe`.
 2. Run the installer. No administrator rights are required for the standard installation. Internet access is needed for the initial runtime download, if required.
-3. Open AI Settings and select **Download default Gemma 4 model and vision files** to enable built-in local inference. The download is approximately 4.34 GB.
+3. For built-in local AI, select **Download the local AI model (4.34 GB)** in the installer. You can also download Gemma 4 E2B IT QAT later in **Settings → Chat & AI → Provider & Models**.
 4. Launch **koaibo**. Right-click a mascot to change its behavior or enable Assistant Mode; use the system tray to open Settings or the Mascot Library.
 
 **Requirements:** Windows 10/11. The installer provides a Java runtime when needed; source and portable builds require Java 17+. A 6 GB VRAM / 16 GB RAM laptop is the reference hardware for local AI, not a minimum requirement. See [full requirements](TECHNICAL.md#requirements) for voice, vision, optional GPU telemetry, and cloud providers.
