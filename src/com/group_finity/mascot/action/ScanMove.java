@@ -52,6 +52,7 @@ public class ScanMove extends BorderedAction
     private WeakReference<Mascot> target;
     private BattleMath.Move hitMove;
     private boolean aimed;
+    private boolean hopAtImpact;
     private String pull;
     
     private boolean turning = false;
@@ -70,6 +71,7 @@ public class ScanMove extends BorderedAction
         hitMove = new BattleMath.Move(eval("ScanPower", Number.class, 0).intValue(),
             eval("ScanType", String.class, ""), eval("ScanAccuracy", Number.class, 100).intValue());
         pull = eval("ScanPull", String.class, "");
+        hopAtImpact = eval("ScanHop", Boolean.class, false);
         aimed = hitMove.power() > 0 && mascot.getMenuMoveTarget() != null;
         
         // cannot broadcast while scanning for an affordance
@@ -172,16 +174,20 @@ public class ScanMove extends BorderedAction
                 String reactionName = getTargetBehavior();
                 var next = Main.getInstance().getConfiguration(actor.getImageSet()).buildBehavior(getBehavior(), actor);
                 if (hitMove.power() > 0 && !pull.isBlank()) {
-                    ForcedInteractions.grapple(actor, prey, hitMove, pull);
+                    ForcedInteractions.grapple(actor, prey, hitMove, pull, hopAtImpact);
                 } else if (hitMove.power() > 0 && (preyConfig == null || !preyConfig.hasBehavior(reactionName))) {
-                    ForcedInteractions.hit(actor, prey, hitMove, 1);
+                    if (hopAtImpact) ForcedInteractions.hitAfterReaction(actor, prey, hitMove, null, true);
+                    else ForcedInteractions.hit(actor, prey, hitMove, 1);
                 } else {
                     var reaction = preyConfig.buildBehavior(reactionName, prey);
                     if (getTargetLook() && prey.isLookRight() == actor.isLookRight())
                         prey.setLookRight(!actor.isLookRight());
-                    if (hitMove.power() > 0) ForcedInteractions.hitAfterReaction(actor, prey, hitMove, reaction);
+                    if (hitMove.power() > 0) ForcedInteractions.hitAfterReaction(actor, prey, hitMove, reaction, hopAtImpact);
+                    else if (hopAtImpact) ForcedInteractions.huntHopAfterReaction(actor, prey, reaction);
                     else prey.setBehavior(reaction);
                 }
+                if (eval("ScanCaptureReelTarget", Boolean.class, false))
+                    actor.setUserData(ReelForward.SCAN_TARGET, new Point(targetX, targetY));
                 actor.setBehavior(next);
             }
             catch( final NullPointerException e )

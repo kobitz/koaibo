@@ -72,7 +72,7 @@ public abstract class ActionBase implements Action
 
     private ResourceBundle schema;
     private ForcedInteractions.ActionTrigger forceTrigger;
-    private int forceTick, forceDropTick;
+    private int forceTick, forceEndTick, forceDropTick;
 
     public ActionBase( ResourceBundle schema, final List<Animation> animations, final VariableMap context )
     {
@@ -121,8 +121,11 @@ public abstract class ActionBase implements Action
                         "Special".equalsIgnoreCase(eval("ForceCategory", String.class, "")),
                         com.group_finity.mascot.MoveEffect.parse(eval("ForceEffects", String.class, "")),
                         "Status".equalsIgnoreCase(eval("ForceCategory", String.class, ""))))
-                    .consumeOnHit(eval("ForceConsume", Boolean.class, false));
+                    .consumeOnHit(eval("ForceConsume", Boolean.class, false))
+                    .withHitBox(eval("ForceHitBox", String.class, ""))
+                    .withActorBehavior(eval("ForceActorBehavior", String.class, ""));
                 forceTick = Math.max(0, eval("ForceTick", Number.class, 0).intValue());
+                forceEndTick = eval("ForceEndTick", Number.class, Integer.MAX_VALUE).intValue();
                 forceDropTick = effect == ForcedInteractions.Effect.Carry
                     ? eval("ForceDropTick", Number.class, Integer.MAX_VALUE).intValue() : Integer.MAX_VALUE;
             }
@@ -151,7 +154,7 @@ public abstract class ActionBase implements Action
         tick( );
         if (forceTrigger != null && mascot.getManager() != null) {
             int time = getTime();
-            if (time >= forceTick() && time <= forceDropTick)
+            if (time >= forceTick() && (time == forceDropTick || time < forceDropTick && time <= forceEndTick))
                 mascot.getManager().getForcedInteractions().queue(mascot, this, forceTrigger, time == forceDropTick);
         }
     }
@@ -201,6 +204,11 @@ public abstract class ActionBase implements Action
         }
     }
         
+    public boolean usesAnchorForScreenBounds() throws VariableException
+    {
+        return eval("UseAnchorForScreenBounds", Boolean.class, false);
+    }
+
     public Boolean isDraggable( ) throws VariableException
     {
         return eval( schema.getString( PARAMETER_DRAGGABLE ), Boolean.class, DEFAULT_DRAGGABLE );
@@ -239,6 +247,12 @@ public abstract class ActionBase implements Action
     protected void setTime( final int time )
     {
         startTime = getMascot( ).getTime( ) - time;
+    }
+
+    public String getConfiguredName()
+    {
+        try { return getName(); }
+        catch( VariableException ignored ) { return ""; }
     }
 
     private String getName( ) throws VariableException

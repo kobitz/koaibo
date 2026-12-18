@@ -72,6 +72,11 @@ public abstract class BorderedAction extends ActionBase {
 		}
 	}
 
+	public boolean isAttachedTo( final String type ) {
+		return border != null && getSchema().getString(type).equals(cachedBorderType)
+			&& border.isOn(getMascot().getAnchor());
+	}
+
 	private String getBorderType() throws VariableException {
 		return eval( getSchema( ).getString( PARAMETER_BORDERTYPE ), String.class, DEFAULT_BORDERTYPE);
 	}

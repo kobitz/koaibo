@@ -34,8 +34,10 @@ public class SelfDestruct extends Animate
         if( ( getTime( ) == getAnimation( ).getDuration( ) - 1 || getAnimation( ).getDuration( ) == 1 ) )
         {
             log.info( "SelfDestruct: damaging " + getMascot( ) );
+            var reaction = getMascot().getBehavior();
             if (getMascot().resolveBattleReaction()) {
-                if (!getMascot().isDisposed() && !getMascot().isFainted()) throw new LostGroundException();
+                if (getMascot().getBehavior() == reaction && !getMascot().isDisposed() && !getMascot().isFainted())
+                    throw new LostGroundException();
             } else if (!getMascot().takeDamage()) throw new LostGroundException();
         }
     }

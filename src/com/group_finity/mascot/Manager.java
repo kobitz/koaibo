@@ -360,6 +360,7 @@ public class Manager {
 					mascot.getEnvironment().tick();
 					envPhaseNs = System.nanoTime() - pe0;
 					final long pt0 = System.nanoTime();
+					applySteeringInput( mascot );
 					mascot.tick(localLighting);
 
 					// ── Hotkey hold-to-loop ──────────────────────────────────────
@@ -710,6 +711,12 @@ public class Manager {
 
 	public void setBehaviorAllSafe( final String imageSet, final String name )
 	{
+		setBehaviorAllSafe(imageSet, name, false, null);
+	}
+
+	void setBehaviorAllSafe(final String imageSet, final String name, final boolean dashModifier,
+	                        final java.util.function.BooleanSupplier triggerHeld)
+	{
 		/* snapshot below: never call into behaviors while holding the list lock */
 		{
 			for( final Mascot mascot : mascotsSnapshot( ) )
@@ -719,8 +726,15 @@ public class Manager {
 				{
 					com.group_finity.mascot.config.Configuration configuration =
 						Main.getInstance( ).getConfiguration( mascot.getImageSet( ) );
-					if( configuration.getBehaviorBuilders( ).containsKey( name ) && mascot.isCurrentActionInterruptable( ) )
-						mascot.setBehavior( configuration.buildBehavior( name, mascot ) );
+					if( dashModifier && configuration.hasBehavior( SteeringInput.Movement.DASH.behavior )
+					&& mascot.getEnvironment().getFloor().isOn( mascot.getAnchor() ) ) continue;
+					if( configuration.getBehaviorBuilders().containsKey(name) && mascot.isCurrentActionInterruptable() )
+					{
+						var behavior = configuration.buildBehavior(name, mascot);
+						if (behavior instanceof com.group_finity.mascot.behavior.UserBehavior user)
+							user.setTriggerHeld(triggerHeld);
+						mascot.setBehavior(behavior);
+					}
 				}
 				catch( final com.group_finity.mascot.exception.BehaviorInstantiationException e )
 				{
@@ -777,6 +791,90 @@ public class Manager {
 	 * Called by Manager.tick() via HotkeyManager.tickHeldKeys().
 	 * Caller must already hold synchronized(getMascots()).
 	 */
+
+	private void applySteeringInput( final Mascot mascot )
+		throws com.group_finity.mascot.exception.BehaviorInstantiationException,
+		       com.group_finity.mascot.exception.CantBeAliveException
+	{
+		final SteeringInput.Movement movement = mascot.sampleSteeringInput();
+		final int direction = mascot.getSteeringDirection();
+		if( mascot.isDragging() || mascot.isFainted() || mascot.getBehavior() instanceof ForcedMotion
+			|| !mascot.isCurrentActionInterruptable() ) return;
+		final int aim = mascot.getAimDirection();
+		final String current = mascot.getCurrentBehaviorName();
+		if( direction == 0 && aim == 0 && (current == null || !current.startsWith("SteerSurface")) ) return;
+
+		final var configuration = Main.getInstance().getConfiguration( mascot.getImageSet() );
+		if( configuration == null ) return;
+		com.group_finity.mascot.action.Action active = null;
+		if( mascot.getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior user )
+		{
+			active = user.getAction();
+			while( active instanceof com.group_finity.mascot.action.ComplexAction complex )
+				active = complex.getCurrentChildAction();
+		}
+		if( configuration.hasBehavior( "SteerSurfaceClingWall" )
+			&& active instanceof com.group_finity.mascot.action.BorderedAction bordered )
+		{
+			final boolean onFloor = mascot.getEnvironment().getFloor().isOn( mascot.getAnchor() );
+			String surface = null;
+			if( bordered.isAttachedTo( com.group_finity.mascot.action.BorderedAction.BORDERTYPE_CEILING ) )
+			{
+				surface = aim > 0 ? "SteerSurfaceDropCeiling"
+					: direction == 0 ? "SteerSurfaceClingCeiling" : "SteerSurfaceClimbCeiling";
+			}
+			else if( !onFloor && bordered.isAttachedTo( com.group_finity.mascot.action.BorderedAction.BORDERTYPE_WALL ) )
+			{
+				final int toward = mascot.isLookRight() ? 1 : -1;
+				if (configuration.hasBehavior("SteerSurfaceHeldWall"))
+				{
+					if (direction == 0 && aim <= 0 && !mascot.isManualOnly()
+						&& "SteerSurfaceClingWall".equals(current)) return;
+					surface = direction == -toward ? "SteerSurfaceDropWall"
+						: direction == toward ? "SteerSurfaceHeldWall" : "SteerSurfaceSlideWall";
+				}
+				else
+				{
+					if( "SteerSurfaceMountWall".equals(current) && aim == 0 && direction != -toward
+						&& active instanceof com.group_finity.mascot.action.Move ) return;
+					surface = direction == -toward ? "SteerSurfaceDropWall"
+						: aim < 0 ? "SteerSurfaceClimbWall"
+						: aim > 0 ? "SteerSurfaceSlideWall" : "SteerSurfaceClingWall";
+				}
+			}
+			if( surface != null && configuration.hasBehavior( surface ) )
+			{
+				if( !surface.equals( current ) )
+					mascot.setBehavior( configuration.buildBehavior( surface, mascot ) );
+				return;
+			}
+		}
+		final var environment = mascot.getEnvironment();
+		final var anchor = mascot.getAnchor();
+		if( active instanceof com.group_finity.mascot.action.Jump
+			|| active instanceof com.group_finity.mascot.action.Fall ) return;
+		if( active instanceof com.group_finity.mascot.action.ActionBase action )
+		{
+			try
+			{
+				if( !action.isDraggable() ) return;
+			}
+			catch( com.group_finity.mascot.exception.VariableException ignored ) { }
+		}
+		if( aim > 0 && configuration.hasBehavior("SteerSurfaceDropWindow")
+			&& environment.isOnWindowFloor() && !environment.getWorkArea().getBottomBorder().isOn(anchor) )
+		{
+			if( !"SteerSurfaceDropWindow".equals(current) )
+				mascot.setBehavior(configuration.buildBehavior("SteerSurfaceDropWindow", mascot));
+			return;
+		}
+		if( direction == 0 || !environment.getFloor().isOn(anchor)
+			|| !configuration.hasBehavior(SteeringInput.Movement.RUN.behavior) ) return;
+		final String desired = configuration.hasBehavior(movement.behavior)
+			? movement.behavior : SteeringInput.Movement.RUN.behavior;
+		if( active instanceof com.group_finity.mascot.action.Move && desired.equals(current) ) return;
+		mascot.setBehavior( configuration.buildBehavior( desired, mascot ) );
+	}
 
 	/**
 	 * Called on !hold key release to immediately cancel the current move/jump action

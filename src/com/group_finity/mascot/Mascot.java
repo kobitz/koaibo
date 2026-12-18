@@ -481,10 +481,77 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     // Jump.getTargetX() each tick. Volatile so the JNH thread and tick thread
     // see it without locking.
     private volatile int jumpTargetXOffset = 0;
+    final SteeringInput steeringInput = new SteeringInput();
+    private int steeringDirection;
+    private final SteeringInput aimInput = new SteeringInput();
+    private volatile int aimDirection;
+
+    public int getAimDirection() { return aimDirection; }
+
+    public boolean isBehaviorTriggerHeld()
+    {
+        if (!(getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior user)) return false;
+        var trigger = user.getTriggerHeld();
+        return trigger != null && trigger.getAsBoolean();
+    }
+
+    public boolean hasHopTargetInBox( final int x, final int y, final int width, final int height )
+    {
+        return getManager() != null && ForcedInteractions.hasHopTarget( this, getManager().getMascotList(),
+            new ForcedInteractions.HitBox( x, y, width, height ) );
+    }
+    private volatile String previousActionName = "";
+    private volatile boolean previousActionGliding;
+    private volatile boolean previousGlideCancelled;
+
+    public String getPreviousActionName() { return previousActionName; }
+    public boolean isPreviousActionGliding() { return previousActionGliding; }
+    public boolean isPreviousGlideCancelled() { return previousGlideCancelled; }
+
+    synchronized void pressAim( final String key, final int direction )
+    {
+        aimInput.press( key, direction, SteeringInput.Movement.RUN );
+        aimDirection = aimInput.sample().direction();
+    }
+
+    synchronized void releaseAim( final String key )
+    {
+        aimInput.release( key );
+        aimDirection = aimInput.sample().direction();
+    }
+
+    /** Current direction sampled once per mascot tick, or zero with no steering input. */
+    public int getSteeringDirection() { return steeringDirection; }
+
+    SteeringInput.Movement sampleSteeringInput()
+    {
+        final SteeringInput.Sample sample = steeringInput.sample();
+        steeringDirection = sample.direction();
+        return sample.movement();
+    }
 
     // ── Manual-only mode ──────────────────────────────────────────────────────
     // When true, buildNextBehavior only allows Fall/Dragged/Thrown/Stand/GrabWall.
     boolean manualOnly = false;
+    private volatile String attackCrest = "";
+
+    public String getAttackCrest()
+    {
+        var options = attackCrests();
+        String selected = attackCrest;
+        return options.contains(selected) ? selected : options.isEmpty() ? "" : options.get(0);
+    }
+
+    java.util.List<String> attackCrests()
+    {
+        var configuration = Main.getInstance().getConfiguration(getImageSet());
+        return configuration == null ? java.util.List.of() : configuration.getAttackCrests();
+    }
+
+    void selectAttackCrest(String crest)
+    {
+        if (attackCrests().contains(crest)) attackCrest = crest;
+    }
 
     // ── Assistant mode ─────────────────────────────────────────────────────────
     // When true, left-clicking the mascot opens a chat input box instead of
@@ -717,6 +784,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             floorEnabled=saved.flag("floor",floorEnabled);
             tooltipEnabled=saved.flag("tooltip",tooltipEnabled);
             assistantMode=saved.flag("assistant",assistantMode);
+            String savedCrest = saved.get("attackCrest");
+            if (savedCrest != null) attackCrest = savedCrest;
             faceTrackingOverride=com.group_finity.mascot.image.FaceControl.source(saved.get("tracking"));
         }
         log.log( Level.INFO, "Created a mascot ({0})", this );
@@ -3326,6 +3395,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             dispose( );
             return;
         }
+        com.group_finity.mascot.action.Action active = this.behavior instanceof UserBehavior user
+            ? user.getAction() : null;
+        while( active instanceof com.group_finity.mascot.action.ComplexAction complex )
+            active = complex.getCurrentChildAction();
+        previousActionName = active instanceof com.group_finity.mascot.action.ActionBase action
+            ? action.getConfiguredName() : "";
+        previousActionGliding = active instanceof com.group_finity.mascot.action.Fall fall && fall.isGliding();
+        previousGlideCancelled = active instanceof com.group_finity.mascot.action.Fall fall && fall.isGlideCancelled();
+
         final String current = getCurrentBehaviorName();
         if( current != null )
         {
@@ -3794,6 +3872,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("floor",Boolean.toString(floorEnabled));
         settings.put("tooltip",Boolean.toString(tooltipEnabled));
         settings.put("assistant",Boolean.toString(assistantMode));
+        if (!attackCrest.isEmpty()) settings.put("attackCrest", attackCrest);
         if (!isItemMascot()) settings.put("damage",Integer.toString(isMoveFainted() ? 0 : health.snapshot().damage()));
         var build = battleBuild;
         if (!isItemMascot() && build != null) {

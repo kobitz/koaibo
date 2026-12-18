@@ -100,7 +100,8 @@ final class ForcedMotion implements Behavior
         }
         else if (advanceHop() || ticks >= duration)
         {
-            release();
+            target.resolveBattleReaction();
+            if (!target.isFainted()) release();
             return;
         }
         if (animation != null && animation.getDuration() > 0)

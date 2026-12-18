@@ -724,6 +724,19 @@ final class MascotPopupMenu
         popup.addSeparator();
         popup.add(movementMenu);
         popup.add(appearanceMenu);
+        var crests = m.attackCrests();
+        if (!crests.isEmpty()) {
+            JMenu crestMenu = new JMenu("Crest");
+            var group = new javax.swing.ButtonGroup();
+            String selected = m.getAttackCrest();
+            for (String crest : crests) {
+                var crestOption = new javax.swing.JRadioButtonMenuItem(crest, crest.equals(selected));
+                crestOption.addActionListener(event -> m.selectAttackCrest(crest));
+                group.add(crestOption);
+                crestMenu.add(crestOption);
+            }
+            popup.add(crestMenu);
+        }
         popup.add(toolsMenu);
         popup.add( new JSeparator( ) );
         // Assistant mode toggle — lets the mascot respond to left-clicks via local LLM

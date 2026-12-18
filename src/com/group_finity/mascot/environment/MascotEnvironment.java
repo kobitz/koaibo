@@ -227,6 +227,19 @@ public class MascotEnvironment
         return NotOnBorder.INSTANCE;
     }
 
+    /** A window top under the current anchor, excluding other mascots and the desktop floor. */
+    public boolean isOnWindowFloor()
+    {
+        Point anchor = mascot.getAnchor();
+        var areas = getWindowContactAreas();
+        for (int i = 0; i < areas.size(); i++)
+        {
+            Area area = areas.get(i);
+            if (!area.isMascotSurface() && area.getTopBorder().isOn(anchor) && onWorkArea(area)) return true;
+        }
+        return false;
+    }
+
     private final Point floorProbe = new Point();
 
     /** First exposed floor in the same upward snap range used by Fall. */
@@ -238,13 +251,19 @@ public class MascotEnvironment
     /** A mascot beside a die can block horizontal motion without becoming a floor for its upper corners. */
     public int landingY(int x, int lowY, int highY, double dieCenterY)
     {
+        return landingY(x, lowY, highY, dieCenterY, Integer.MIN_VALUE);
+    }
+
+    public int landingY(int x, int lowY, int highY, double dieCenterY, int ignoredWindowTop)
+    {
         int best = Integer.MAX_VALUE;
         var areas = getWindowContactAreas();
         for (int i = 0; i < areas.size(); i++)
         {
             Area area = areas.get(i);
             int top = area.getTop();
-            if (top < lowY || top > highY || top >= best || area.isMascotSurface() && top <= dieCenterY) continue;
+            if (top < lowY || top > highY || top >= best
+                || (area.isMascotSurface() ? top <= dieCenterY : top == ignoredWindowTop)) continue;
             floorProbe.setLocation(x, top);
             if (area.getTopBorder().isOn(floorProbe) && onWorkArea(area)) best = top;
         }

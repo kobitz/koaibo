@@ -97,6 +97,16 @@ public class UserBehavior implements Behavior
         return this.configuration;
     }
 
+    private java.util.function.BooleanSupplier triggerHeld;
+
+    /** Native press that started this behavior, or null for non-keyboard/mouse invocation. */
+    public void setTriggerHeld(java.util.function.BooleanSupplier triggerHeld)
+    {
+        this.triggerHeld = triggerHeld;
+    }
+
+    public java.util.function.BooleanSupplier getTriggerHeld() { return triggerHeld; }
+
     public Action getAction( )
     {
         return this.action;
@@ -298,8 +308,13 @@ public class UserBehavior implements Behavior
                 {
                     final var screen = getEnvironment().getScreen();
                     final var bounds = getMascot().getBounds();
-                    final int horizontalExit = screen.horizontalExit(bounds, getMascot().getAnchor());
-                    if (horizontalExit != 0 || screen.getBottom() <= bounds.y)
+                    final Point anchor = getMascot().getAnchor();
+                    final boolean anchorBounds = getAction() instanceof com.group_finity.mascot.action.ActionBase action
+                        && action.usesAnchorForScreenBounds() && !getMascot().isScreenLoop();
+                    final int horizontalExit = anchorBounds
+                        ? (anchor.x < screen.getLeft() ? -1 : anchor.x > screen.getRight() ? 1 : 0)
+                        : screen.horizontalExit(bounds, anchor);
+                    if (horizontalExit != 0 || (anchorBounds ? anchor.y > screen.getBottom() : screen.getBottom() <= bounds.y))
                     {
                         log.log( Level.INFO, "Out of the screen bounds({0},{1})", new Object[ ] { getMascot( ), this } );
 

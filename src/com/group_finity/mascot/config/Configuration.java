@@ -51,6 +51,9 @@ public class Configuration
     private final Map<String, java.util.List<Entry>> animationTemplates = new LinkedHashMap<String, java.util.List<Entry>>( );
     private final List<TransitionEntry> transitions = new ArrayList<TransitionEntry>( );
     private ResourceBundle schema;
+    private List<String> attackCrests = List.of();
+
+    public List<String> getAttackCrests() { return attackCrests; }
     private int hitPoints = BattleMath.DEFAULT_HP;
     /** Stats the pack XML sets itself; the roster fills in the others. */
     private final java.util.Set<String> declared = new java.util.HashSet<>();
@@ -685,6 +688,12 @@ public class Configuration
                 node.getName( ).equals( schema.getString( "PersonalityBrief" ) ) )
             {
                 information.put( node.getName( ), node.getText( ) );
+            }
+            else if( node.getName().equals(schema.containsKey("AttackCrests")
+                ? schema.getString("AttackCrests") : "AttackCrests") )
+            {
+                attackCrests = java.util.Arrays.stream(node.getText().split(","))
+                    .map(String::strip).filter(name -> !name.isEmpty()).distinct().toList();
             }
             else if( node.getName( ).equals( schema.getString( "SplashImages" ) ) )
             {

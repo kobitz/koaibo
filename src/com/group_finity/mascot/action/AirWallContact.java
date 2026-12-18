@@ -22,6 +22,11 @@ final class AirWallContact {
 
     static boolean check(Mascot m, int x0, int y0, int x1, int y1,
                          double nativeReach, double nativeRise) {
+        return check(m, x0, y0, x1, y1, nativeReach, nativeRise, DEFAULT_BEHAVIOR);
+    }
+
+    static boolean check(Mascot m, int x0, int y0, int x1, int y1,
+                         double nativeReach, double nativeRise, String behavior) {
         if (nativeReach <= 0 || x0 == x1) return false;
         final int reach = Math.max(1, (int)Math.round(nativeReach*m.statScale()));
         final int rise = (int)Math.round(nativeRise*m.statScale());
@@ -58,7 +63,7 @@ final class AirWallContact {
         m.setUserData("jumpExitVelocityX",0);
         m.setUserData("jumpCurrentTargetX",null);
         m.setUserData("jumpCurrentTargetY",null);
-        m.setUserData(KEY, DEFAULT_BEHAVIOR);
+        m.setUserData(KEY, behavior);
         return true;
     }
 }

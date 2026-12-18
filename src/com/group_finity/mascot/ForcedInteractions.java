@@ -38,6 +38,10 @@ public final class ForcedInteractions
         private final Effect effect;
         private final boolean contact;
         private final boolean area;
+        private final boolean sweep;
+        private HitBox hitBox;
+        private String actorBehavior = "";
+        private boolean actorReactionPending;
         private final String behavior, imageSet;
         private final int range, carryX, carryY, damage;
         private final BattleMath.Move move;
@@ -64,13 +68,26 @@ public final class ForcedInteractions
             this.move = move;
             this.damage = clampDamage(damage);
             this.effect = effect;
-            this.contact = "Contact".equalsIgnoreCase(selection.trim());
+            this.sweep = "Sweep".equalsIgnoreCase(selection.trim());
+            this.contact = sweep || "Contact".equalsIgnoreCase(selection.trim());
             this.area = effect == Effect.Damage && "Area".equalsIgnoreCase(selection.trim());
             this.behavior = behavior.trim();
             this.imageSet = imageSet.trim().toLowerCase(Locale.ROOT);
             this.range = Math.max(-512, Math.min(512, range));
             this.carryX = Math.max(-256, Math.min(256, carryX));
             this.carryY = Math.max(-256, Math.min(256, carryY));
+        }
+
+        public ActionTrigger withHitBox(String bounds)
+        {
+            hitBox = HitBox.parse(bounds);
+            return this;
+        }
+
+        public ActionTrigger withActorBehavior(String behavior)
+        {
+            actorBehavior = behavior.trim();
+            return this;
         }
 
         /** After a hit lands, remove the acting mascot too. For spawned projectiles. */
@@ -93,6 +110,7 @@ public final class ForcedInteractions
     /** A consuming trigger removes its mascot once the hit has landed. Always true so it chains after the effect. */
     private static boolean landed(Mascot actor, Mascot target, Action action, ActionTrigger trigger)
     {
+        if (!trigger.actorBehavior.isEmpty()) trigger.actorReactionPending = true;
         if (action instanceof com.group_finity.mascot.action.MoveProjectile projectile) projectile.showImpact(target);
         if (trigger.consume && !(action instanceof com.group_finity.mascot.action.MoveProjectile projectile
                 && projectile.beginReturn())) actor.dispose();
@@ -104,6 +122,58 @@ public final class ForcedInteractions
         if (target.isSubstituteDoll())
             return mayHit(actor.getId(), actor.getOwnerId(), target.battleTargetId(), -1);
         return mayHit(actor.getId(), actor.getOwnerId(), target.getId(), target.getOwnerId());
+    }
+
+    /** Anchor-relative coordinates at scale one, written for a right-facing actor. */
+    record HitBox(int x, int y, int width, int height)
+    {
+        static HitBox parse(String value)
+        {
+            if (value.isBlank()) return null;
+            String[] parts = value.split(",", -1);
+            if (parts.length == 4)
+            {
+                try
+                {
+                    int x = Integer.parseInt(parts[0].trim()), y = Integer.parseInt(parts[1].trim());
+                    int width = Integer.parseInt(parts[2].trim()), height = Integer.parseInt(parts[3].trim());
+                    if (width > 0 && height > 0) return new HitBox(x, y, width, height);
+                }
+                catch (NumberFormatException ignored) { /* malformed boxes have no reach */ }
+            }
+            return new HitBox(0, 0, 0, 0);
+        }
+
+        Rectangle bounds(int anchorX, int anchorY, double scale, boolean right)
+        {
+            if (width <= 0 || height <= 0) return new Rectangle();
+            double left = right ? x : -(double) x - width;
+            int x0 = anchorX + (int) Math.floor(left * scale);
+            int y0 = anchorY + (int) Math.floor(y * scale);
+            int x1 = anchorX + (int) Math.ceil((left + width) * scale);
+            int y1 = anchorY + (int) Math.ceil((y + (double) height) * scale);
+            return new Rectangle(x0, y0, x1 - x0, y1 - y0);
+        }
+
+        Rectangle bounds(Mascot actor)
+        {
+            var anchor = actor.getAnchor();
+            return bounds(anchor.x, anchor.y, actor.statScale(), actor.isLookRight());
+        }
+    }
+
+    /** The same eligibility and geometry used by a Hop sweep, for behavior conditions. */
+    static boolean hasHopTarget(Mascot actor, List<Mascot> mascots, HitBox box)
+    {
+        if (!canAct(actor)) return false;
+        Rectangle origin = box.bounds(actor);
+        for (Mascot target : mascots)
+        {
+            if (!mayHit(actor, target) || !canTarget(target, Effect.Hop)) continue;
+            Rectangle bounds = target.getInteractionBounds();
+            if (bounds != null && origin.intersects(bounds)) return true;
+        }
+        return false;
     }
 
     private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }
@@ -185,8 +255,8 @@ public final class ForcedInteractions
             return;
         }
 
-        Rectangle origin = actor.getInteractionBounds();
-        if (origin == null) return;
+        Rectangle origin = trigger.hitBox == null ? actor.getInteractionBounds() : trigger.hitBox.bounds(actor);
+        if (origin == null || (trigger.hitBox != null && origin.isEmpty())) return;
         double range = trigger.range * actor.statScale();
         Target closest = null;
         double closestDistance = Double.POSITIVE_INFINITY;
@@ -197,6 +267,7 @@ public final class ForcedInteractions
                     && projectile.isReturning())) break;
             if (!mayHit(actor, mascot) || (!trigger.imageSet.isEmpty() && !trigger.imageSet.equalsIgnoreCase(mascot.getImageSet())))
                 continue;
+            if (trigger.hitBox != null && range == 0 && !origin.intersects(target.bounds())) continue;
             double distance = distanceWithinRangeSquared(origin, target.bounds(), range);
             if (!Double.isFinite(distance)) continue;
 
@@ -205,7 +276,15 @@ public final class ForcedInteractions
                 // Keep a contact latched only after its effect has been applied.
                 // A mascot held by the mouse can become eligible on release.
                 int id = mascot.battleTargetId();
-                if (trigger.nextTouches.contains(id) || trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
+                if (trigger.sweep)
+                {
+                    if (!trigger.touching.contains(id) && canTarget(mascot, trigger.effect)
+                        && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
+                            trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
+                        && landed(actor, mascot, contact.action(), trigger))
+                        trigger.touching.add(id);
+                }
+                else if (trigger.nextTouches.contains(id) || trigger.touching.contains(id) || (canTarget(mascot, trigger.effect)
                         && applyEffect(actor, mascot, contact.action(), trigger.effect, trigger.behavior,
                             trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
                         && landed(actor, mascot, contact.action(), trigger)))
@@ -222,10 +301,34 @@ public final class ForcedInteractions
                 trigger.behavior, trigger.carryX, trigger.carryY, trigger.damage, trigger.move)
                 && landed(actor, closest.mascot(), contact.action(), trigger);
 
-        Set<Integer> previous = trigger.touching;
-        trigger.touching = trigger.nextTouches;
-        trigger.nextTouches = previous;
-        trigger.nextTouches.clear();
+        if (trigger.actorReactionPending)
+        {
+            trigger.actorReactionPending = false;
+            startActorReaction(actor, trigger.actorBehavior);
+        }
+
+        if (!trigger.sweep)
+        {
+            Set<Integer> previous = trigger.touching;
+            trigger.touching = trigger.nextTouches;
+            trigger.nextTouches = previous;
+            trigger.nextTouches.clear();
+        }
+    }
+
+    private static void startActorReaction(Mascot actor, String behavior)
+    {
+        if (!canAct(actor)) return;
+        try
+        {
+            var config = Main.getInstance().getConfiguration(actor.getImageSet());
+            if (config != null && config.hasBehavior(behavior) && config.isBehaviorEnabled(behavior, actor))
+                actor.setBehavior(config.buildBehavior(behavior));
+        }
+        catch (BehaviorInstantiationException | CantBeAliveException | RuntimeException e)
+        {
+            LOG.log(Level.FINE, "Could not start the acting mascot's hit reaction", e);
+        }
     }
 
     static boolean withinRadius(Rectangle bounds, int x, int y, double radius)
@@ -294,20 +397,55 @@ public final class ForcedInteractions
                                         com.group_finity.mascot.behavior.Behavior reaction)
         throws CantBeAliveException
     {
-        move = BattleField.SHARED.adjust(move, System.nanoTime());
-        final BattleMath.Move used = move;
+        hitAfterReaction(actor, target, move, reaction, false);
+    }
+
+    public static void hitAfterReaction(Mascot actor, Mascot target, BattleMath.Move move,
+                                        com.group_finity.mascot.behavior.Behavior reaction, boolean hop)
+        throws CantBeAliveException
+    {
+        final BattleMath.Move used = BattleField.SHARED.adjust(move, System.nanoTime());
         Roll roll = roll(actor, target, used, 1);
         boolean menuCast = actor.isMenuMoveCast();
         if (!roll.landed()) return;
+        Runnable impact = () -> land(actor, target, used, roll, menuCast);
         if (target.isSubstituteDoll() || target.activeSubstitute() != null)
-            land(actor, target, used, roll, menuCast);
-        else target.setBattleReaction(reaction, () -> land(actor, target, used, roll, menuCast));
+            impact.run();
+        else
+        {
+            int away = knockDirection(target, actor);
+            Runnable finish = hop ? () -> damageAfterHop(target, away, impact) : impact;
+            if (reaction == null) finish.run();
+            else target.setBattleReaction(reaction, finish);
+        }
     }
 
-    public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion)
+    public static void grapple(Mascot actor, Mascot target, BattleMath.Move move, String motion, boolean hop)
         throws CantBeAliveException
     {
-        if (canHit(actor, target)) hitAfterReaction(actor, target, move, new GrappleReaction(actor, target, motion));
+        if (canHit(actor, target)) hitAfterReaction(actor, target, move, new GrappleReaction(actor, target, motion), hop);
+    }
+
+    /** Keep a pack-authored hunt reaction and defer its usual one-point impact. */
+    public static void huntHopAfterReaction(Mascot actor, Mascot target,
+                                             com.group_finity.mascot.behavior.Behavior reaction)
+        throws CantBeAliveException
+    {
+        int away = knockDirection(target, actor);
+        target.setBattleReaction(reaction, () -> damageAfterHop(target, away, target::takeDamage));
+    }
+
+    private static void damageAfterHop(Mascot target, int away, Runnable impact)
+    {
+        if (!canTarget(target, Effect.Hop)) return;
+        try
+        {
+            target.setBattleReaction(knockMotion(target, away, true), impact);
+        }
+        catch (CantBeAliveException e)
+        {
+            LOG.log(Level.FINE, "Could not start the hop before damage", e);
+        }
     }
 
     /** What one use of a move did: the points it takes and whether it landed at all (status moves land for 0 points). */
@@ -451,12 +589,21 @@ public final class ForcedInteractions
     /** Throws the target away from the actor: a hop (big) or a stumble (small). */
     static void knock(Mascot target, Mascot from, boolean hop) throws CantBeAliveException
     {
+        target.setBehavior(knockMotion(target, knockDirection(target, from), hop));
+    }
+
+    private static int knockDirection(Mascot target, Mascot from)
+    {
         int away = Integer.compare(target.getAnchor().x, from.getAnchor().x);
-        if (away == 0) away = from.isLookRight() ? 1 : -1;
+        return away == 0 ? (from.isLookRight() ? 1 : -1) : away;
+    }
+
+    private static ForcedMotion knockMotion(Mascot target, int away, boolean hop)
+    {
         double scale = Math.max(.5, Math.min(2, target.statScale()));
         double speed = (hop ? 15 : 8) * scale;
         double lift = (hop ? -15 : -6) * scale;
-        target.setBehavior(new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift));
+        return new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift);
     }
 
     private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,

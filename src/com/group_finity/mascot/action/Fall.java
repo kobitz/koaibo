@@ -49,6 +49,26 @@ public class Fall extends ActionBase {
 	private double modX;
 
 	private double modY;
+    private boolean fastFallOnDown;
+    private int airSteerDelayTicks;
+    private int airSteerFallback;
+    private int ignoredWindowTop;
+    private Integer releaseColumn;
+    private int fastFallDelayTicks;
+    private int downFallStartTick;
+    private boolean fastFallActive;
+    private boolean glideHangFirstLoop;
+    private int glideStartTick;
+    private int glideHangTicks;
+    private boolean glideSuppressed;
+    private volatile boolean gliding;
+    private volatile boolean glideCancelled;
+
+    public boolean isFastFallActive() { return fastFallActive; }
+
+    public boolean isGlideSuppressed() { return glideSuppressed; }
+    public boolean isGliding() { return gliding; }
+    public boolean isGlideCancelled() { return glideCancelled; }
 
 	public Fall( java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context )
         {
@@ -59,9 +79,39 @@ public class Fall extends ActionBase {
 	public void init(final Mascot mascot) throws VariableException {
 		super.init(mascot);
         mascot.recordStat( com.group_finity.mascot.assistant.MascotStats.FELL, 1 );
+        fastFallOnDown = eval( "FastFallOnDown", Boolean.class, false );
+        airSteerDelayTicks = eval("AirSteerDelayTicks", Number.class, 0).intValue();
+        airSteerFallback = eval("AirSteerFallback", Number.class, 0).intValue();
+        fastFallDelayTicks = Math.max(0, eval("FastFallDelayTicks", Number.class, 0).intValue());
+        downFallStartTick = -1;
+        fastFallActive = false;
+        glideCancelled = eval( "GlideBlocked", Boolean.class, false );
+        glideSuppressed = glideCancelled;
+        gliding = false;
+        glideHangFirstLoop = eval("GlideHangFirstLoop", Boolean.class, false);
+        glideStartTick = -1;
+        glideHangTicks = 0;
 
 		this.setVelocityX(getInitialVx());
 		this.setVelocityY(getInitialVy());
+        var environment = getEnvironment();
+        Point anchor = mascot.getAnchor();
+        ignoredWindowTop = Integer.MIN_VALUE;
+        releaseColumn = null;
+        if (eval("DropThroughWindow", Boolean.class, false) && environment.isOnWindowFloor())
+        {
+            ignoredWindowTop = anchor.y;
+            releaseColumn = anchor.x;
+        }
+
+        int releaseOffset = eval("CeilingReleaseOffsetY", Number.class, 0).intValue();
+        if (releaseOffset > 0)
+        {
+            releaseColumn = anchor.x;
+            int y = anchor.y + releaseOffset;
+            int support = environment.landingY(anchor.x, anchor.y + 1, y);
+            mascot.setAnchorXY(anchor.x, Math.min(y, support));
+        }
 	}
 
     /** Use this pack's fall art independently of its fall physics and statistics. */
@@ -75,10 +125,10 @@ public class Fall extends ActionBase {
 
 		Point pos = getMascot().getAnchor();
 		boolean onBorder = false;
-		if ( getEnvironment().getFloor().isOn(pos) ) {
+		if ( pos.y != ignoredWindowTop && getEnvironment().getFloor().isOn(pos) ) {
 			onBorder = true;
 		}
-		if ( getEnvironment().getWall().isOn(pos) ) {
+		if ( checksWallAt(pos.x) && getEnvironment().getWall().isOn(pos) ) {
 			onBorder = true;
 		}
 		return super.hasNext() && !onBorder;
@@ -87,13 +137,48 @@ public class Fall extends ActionBase {
     @Override
     protected void tick( ) throws LostGroundException, VariableException
     {
+        final int time = getTime();
+        final boolean down = fastFallOnDown && getMascot().getAimDirection() > 0;
+        if (down)
+        {
+            glideSuppressed = true;
+            if (gliding) glideCancelled = true;
+        }
+        if (!down || getVelocityY() < 0) downFallStartTick = -1;
+        else if (downFallStartTick < 0) downFallStartTick = time;
+        fastFallActive = down && (fastFallDelayTicks == 0
+            || downFallStartTick >= 0 && time - downFallStartTick >= fastFallDelayTicks);
+        gliding = eval( "GlideOpen", Boolean.class, false );
+        if (glideHangFirstLoop)
+        {
+            if (!gliding) glideStartTick = -1;
+            else if (glideStartTick < 0)
+            {
+                glideStartTick = time;
+                glideHangTicks = getAnimation().getDuration();
+            }
+        }
+
+        int direction = time < airSteerDelayTicks ? 0 : getMascot().getSteeringDirection();
+        if (time >= airSteerDelayTicks && direction == 0) direction = airSteerFallback;
+        if (direction != 0)
+            setVelocityX(direction * Math.max(Math.abs(getVelocityX()), 5 * getMascot().getCurrentScale()));
+
         if( this.getVelocityX( ) != 0 )
         {
             getMascot( ).setLookRight( this.getVelocityX( ) > 0 );
         }
 
         this.setVelocityX( this.getVelocityX( ) - ( this.getVelocityX( ) * getResistanceX( ) ) );
-        this.setVelocityY( this.getVelocityY( ) - ( this.getVelocityY( ) * getResistanceY( ) ) + getGravity( ) );
+        if (glideStartTick >= 0 && time - glideStartTick < glideHangTicks)
+        {
+            setVelocityY(0);
+            setModY(0);
+        }
+        else
+        {
+            setVelocityY(getVelocityY() - getVelocityY() * getResistanceY() + getGravity());
+        }
 
         putVariable( getSchema( ).getString( VARIABLE_VELOCITYX ), getVelocityX( ) );
         putVariable( getSchema( ).getString( VARIABLE_VELOCITYY ), getVelocityY( ) );
@@ -125,7 +210,9 @@ public class Fall extends ActionBase {
             getMascot( ).setAnchorXY( x, y );
             if( dy > 0 )
             {
-                int landing = getEnvironment().landingY(x, y - snapRange, y);
+                int landing = ignoredWindowTop == Integer.MIN_VALUE
+                    ? getEnvironment().landingY(x, y - snapRange, y)
+                    : getEnvironment().landingY(x, y - snapRange, y, Double.NEGATIVE_INFINITY, ignoredWindowTop);
                 if (landing != Integer.MAX_VALUE)
                 {
                     getMascot().setAnchorXY(x, landing);
@@ -139,13 +226,22 @@ public class Fall extends ActionBase {
                 return;
             }
             previousX=x; previousY=y;
-            if( getEnvironment( ).getWall( true ).isOn( getMascot( ).getAnchor( ) ) )
+            if( checksWallAt(x) && getEnvironment().getWall(true).isOn(getMascot().getAnchor()) )
             {
                 break;
             }
         }
 
-        getAnimation( ).next( getMascot( ), getTime( ) );
+        getAnimation().next(getMascot(), glideStartTick >= 0 ? time - glideStartTick : time);
+    }
+
+    // Sliding past the edge being released should not immediately reattach to it.
+    // The normal wall rules resume as soon as the mascot moves sideways.
+    private boolean checksWallAt(int x)
+    {
+        if (releaseColumn != null && x == releaseColumn) return false;
+        releaseColumn = null;
+        return true;
     }
 
     private int getInitialVx( ) throws VariableException

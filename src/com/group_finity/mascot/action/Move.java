@@ -29,6 +29,19 @@ public class Move extends BorderedAction
     protected boolean turning = false;
     
     private Boolean hasTurning = null;
+    private int steeringTurnStart = -1;
+    private double wallReach, wallRise;
+    private String wallBehavior;
+
+    @Override
+    public void init( final com.group_finity.mascot.Mascot mascot ) throws VariableException
+    {
+        super.init( mascot );
+        steeringTurnStart = -1;
+        wallReach = eval("AirWallReach", Number.class, 0).doubleValue();
+        wallRise = eval("AirWallRise", Number.class, 0).doubleValue();
+        wallBehavior = eval("AirWallBehavior", String.class, AirWallContact.DEFAULT_BEHAVIOR);
+    }
 
     public Move( java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context )
     {
@@ -64,6 +77,16 @@ public class Move extends BorderedAction
 
         boolean down = false;
 
+        if( canSteer() )
+        {
+            final boolean right = getMascot().getSteeringDirection() > 0;
+            if( right != getMascot().isLookRight() && hasTurningAnimation() )
+            {
+                turning = true;
+                steeringTurnStart = getTime();
+            }
+            if( targetX == DEFAULT_TARGETX ) getMascot().setLookRight( right );
+        }
         if( targetX != DEFAULT_TARGETX )
         {
             if( getMascot( ).getAnchor( ).x != targetX )
@@ -78,15 +101,16 @@ public class Move extends BorderedAction
             down = getMascot( ).getAnchor( ).y < targetY;
         }
         
-        // check if turning animation has finished
-        if( turning && getTime( ) >= getAnimation( ).getDuration( ) )
+        final int turnTime = steeringTurnStart < 0 ? getTime() : getTime() - steeringTurnStart;
+        if( turning && turnTime >= getAnimation().getDuration() )
         {
             turning = false;
+            steeringTurnStart = -1;
         }
 
         final int walkX0 = getMascot( ).getAnchor( ).x;
         final int walkY0 = getMascot( ).getAnchor( ).y;
-        getAnimation( ).next( getMascot( ), getTime( ) );
+        getAnimation().next( getMascot(), steeringTurnStart < 0 ? getTime() : turnTime );
         statDistance( walkX0, walkY0 );
 
         if( targetX != DEFAULT_TARGETX )
@@ -104,6 +128,14 @@ public class Move extends BorderedAction
             {
                 getMascot( ).setAnchor( new Point( getMascot( ).getAnchor( ).x, targetY ) );
             }
+        }
+        if (wallReach > 0)
+        {
+            Point anchor = getMascot().getAnchor();
+            int probeX = anchor.x;
+            if (probeX == walkX0 && canSteer()) probeX += getMascot().getSteeringDirection();
+            if (AirWallContact.check(getMascot(), walkX0, walkY0, probeX, anchor.y,
+                    wallReach, wallRise, wallBehavior)) return;
         }
         if (getBorder() != null)
         {
@@ -179,7 +211,19 @@ public class Move extends BorderedAction
 
     public int getTargetX( ) throws VariableException
     {
-        return eval( getSchema( ).getString( PARAMETER_TARGETX ), Number.class, DEFAULT_TARGETX ).intValue( );
+        final int target = eval( getSchema( ).getString( PARAMETER_TARGETX ), Number.class, DEFAULT_TARGETX ).intValue( );
+        if( target == DEFAULT_TARGETX || !canSteer() ) return target;
+        final int x = getMascot().getAnchor().x;
+        final int direction = getMascot().getSteeringDirection();
+        if( target == x || Integer.compare( target, x ) == direction ) return target;
+        final int redirected = x + direction * Math.abs( target - x );
+        setTargetX( redirected );
+        return redirected;
+    }
+
+    private boolean canSteer() throws VariableException
+    {
+        return getMascot() != null && getMascot().getSteeringDirection() != 0 && eval( "Steerable", Boolean.class, false );
     }
 
     public int getTargetY( ) throws VariableException

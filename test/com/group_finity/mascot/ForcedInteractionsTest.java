@@ -27,6 +27,15 @@ public final class ForcedInteractionsTest
         assert ForcedInteractions.clampDamage(-7) == 1;
         assert ForcedInteractions.clampDamage(Integer.MAX_VALUE) == 100_000;
 
+        var slash = ForcedInteractions.HitBox.parse("8,-100,112,92");
+        assert slash.bounds(200, 300, 1, true).equals(new Rectangle(208, 200, 112, 92));
+        assert slash.bounds(200, 300, 1, false).equals(new Rectangle(80, 200, 112, 92));
+        assert slash.bounds(200, 300, .5, true).equals(new Rectangle(204, 250, 56, 46));
+        assert !slash.bounds(200, 300, 1, true).intersects(new Rectangle(90, 220, 30, 70));
+        assert ForcedInteractions.HitBox.parse("8,-100,0,92").bounds(200, 300, 1, true).isEmpty();
+        assert ForcedInteractions.HitBox.parse("broken").bounds(200, 300, 1, true).isEmpty();
+        assert ForcedInteractions.HitBox.parse("") == null;
+
         int fire = BeamEffect.CHARGE_TICKS + 8;
         var frame = new BeamEffect.Frame(10, 100, 250, 100, 1, fire, Color.CYAN);
         assert ForcedInteractions.beamHits(frame, new Rectangle(100, 101, 10, 10));

@@ -54,6 +54,12 @@ public class Jump extends ActionBase
     // Resolved once in init() so we don't parse the string every tick
     private enum LiveMode { NONE, CURSOR, IE, HUNT }
     private LiveMode liveMode = LiveMode.NONE;
+    private Integer steeredTargetX;
+    private int lastSteeringDirection;
+    private boolean fastFallOnDown;
+    private int minimumReleaseTicks;
+    private int airSteerDistance;
+    private java.util.function.BooleanSupplier triggerHeld;
 
     public Jump( java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context )
     {
@@ -64,6 +70,14 @@ public class Jump extends ActionBase
     public void init( final com.group_finity.mascot.Mascot mascot ) throws VariableException
     {
         super.init( mascot );
+        steeredTargetX = null;
+        lastSteeringDirection = 0;
+        fastFallOnDown = eval( "FastFallOnDown", Boolean.class, false );
+        minimumReleaseTicks = eval("JumpReleaseMinTicks", Number.class, -1).intValue();
+        airSteerDistance = Math.max(0, eval("AirSteerDistance", Number.class, 0).intValue());
+        triggerHeld = minimumReleaseTicks >= 0
+            && mascot.getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior user
+            ? user.getTriggerHeld() : null;
         mascot.recordStat( com.group_finity.mascot.assistant.MascotStats.JUMPED, 1 );
         String raw = eval( getSchema( ).getString( PARAMETER_LIVE_TARGET ), String.class, DEFAULT_LIVE_TARGET ).trim( ).toLowerCase( );
         switch( raw )
@@ -82,6 +96,9 @@ public class Jump extends ActionBase
         if( getMascot( ).getUserData( "screenLoopTeleportedRight" ) != null )
             return true;
 
+        if( fastFallOnDown && getMascot().getAimDirection() > 0 ) return false;
+        if (triggerHeld != null && getTime() >= minimumReleaseTicks && !triggerHeld.getAsBoolean())
+            return false;
         final int targetX = getTargetX( );
         final int targetY = getTargetY( );
 
@@ -120,7 +137,8 @@ public class Jump extends ActionBase
         getMascot( ).setUserData( "jumpCurrentTargetX", targetX );
         getMascot( ).setUserData( "jumpCurrentTargetY", targetY );
 
-        getMascot( ).setLookRight( getMascot( ).getAnchor( ).x < targetX );
+        int currentX = getMascot().getAnchor().x;
+        if (airSteerDistance == 0 || targetX != currentX) getMascot().setLookRight(currentX < targetX);
 
         final double distanceX = targetX - getMascot( ).getAnchor( ).x;
         final double distanceY = targetY - getMascot( ).getAnchor( ).y - ( getArc( ) ? Math.abs( distanceX ) / 2 : 0 );
@@ -146,7 +164,8 @@ public class Jump extends ActionBase
             final int nextY = distance <= velocity ? targetY : airY + velocityY;
             if (AirWallContact.check(getMascot(), airX, airY, nextX, nextY,
                     eval("AirWallReach", Number.class, 0).doubleValue(),
-                    eval("AirWallRise", Number.class, 0).doubleValue())) return;
+                    eval("AirWallRise", Number.class, 0).doubleValue(),
+                    eval("AirWallBehavior", String.class, AirWallContact.DEFAULT_BEHAVIOR))) return;
 
             getMascot( ).setAnchor( new Point( getMascot( ).getAnchor( ).x + velocityX,
                                                getMascot( ).getAnchor( ).y + velocityY ) );
@@ -189,8 +208,25 @@ public class Jump extends ActionBase
             }
             default:
             {
+                final int direction = getMascot().getSteeringDirection();
+                final int x = getMascot().getAnchor().x;
+                if (airSteerDistance > 0)
+                {
+                    // Keep an in-air nudge proportional to the remaining rise so a held
+                    // direction cannot keep moving the apex target away indefinitely.
+                    int rise = Math.max(0, getMascot().getAnchor().y - getTargetY());
+                    int reach = (int)Math.round(airSteerDistance * getMascot().getCurrentScale());
+                    return x + direction * Math.min(reach, rise / 3);
+                }
+
                 Number val = eval( getSchema( ).getString( PARAMETER_TARGETX ), Number.class, DEFAULT_TARGETX );
-                int baseX = val != null ? val.intValue( ) : DEFAULT_TARGETX;
+                int baseX = steeredTargetX != null ? steeredTargetX : ( val != null ? val.intValue() : DEFAULT_TARGETX );
+                if( direction != 0 && direction != lastSteeringDirection && Integer.compare( baseX, x ) != direction )
+                {
+                    baseX = x + direction * Math.max( 8, Math.abs( baseX - x ) );
+                    steeredTargetX = baseX;
+                }
+                lastSteeringDirection = direction;
                 int steer = getMascot( ).consumeJumpTargetXOffset( );
                 if( steer != 0 )
                 {

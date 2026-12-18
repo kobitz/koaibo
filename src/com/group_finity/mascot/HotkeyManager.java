@@ -116,9 +116,19 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
      * key the rebuilt combo no longer matches and the heldCombos entry would leak. Looking
      * up the press-time combo guarantees release always clears what press set.
      */
-    private final Map<Integer, String> pressedKeyCombos   = new ConcurrentHashMap<>( );
-    private final Map<Integer, String> pressedMouseCombos = new ConcurrentHashMap<>( );
+    private static final class Press implements java.util.function.BooleanSupplier {
+        final String combo;
+        volatile boolean held = true;
 
+        Press(String combo) { this.combo = combo; }
+
+        @Override public boolean getAsBoolean() { return held; }
+    }
+
+    private final Map<Integer, Press> pressedKeyCombos = new ConcurrentHashMap<>();
+    private final Map<Integer, Press> pressedMouseCombos = new ConcurrentHashMap<>();
+
+    private int steeringModifiers;
     private Manager manager;
     private boolean hooked = false;
 
@@ -226,19 +236,30 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
         if( toggledKeys.contains( keyCode ) ) return;
         toggledKeys.add( keyCode );
 
-        String combo = buildKeyCombo( e );
-        pressedKeyCombos.put( keyCode, combo );
-        firePress( combo );
+        final int steeringModifier = steeringModifier( keyCode );
+        steeringModifiers = e.getModifiers() | steeringModifier;
+        if( steeringModifier != 0 && manager != null )
+        {
+            final SteeringInput.Movement movement = steeringMovement();
+            for( final Mascot mascot : manager.getMascotList() )
+                mascot.steeringInput.selectMovement( movement );
+        }
+
+        Press press = new Press(buildKeyCombo(e));
+        pressedKeyCombos.put(keyCode, press);
+        firePress(press);
     }
 
     @Override
     public void nativeKeyReleased( NativeKeyEvent e ) {
         toggledKeys.remove( e.getKeyCode() );
+        steeringModifiers = e.getModifiers() & ~steeringModifier( e.getKeyCode() );
 
         // Use the combo recorded at press time — rebuilding from current modifiers
         // leaks the held entry if a modifier was released first.
-        final String pressCombo = pressedKeyCombos.remove( e.getKeyCode() );
-        final String combo = pressCombo != null ? pressCombo : buildKeyCombo( e );
+        final Press press = pressedKeyCombos.remove(e.getKeyCode());
+        if (press != null) press.held = false;
+        final String combo = press != null ? press.combo : buildKeyCombo(e);
         heldCombos.remove( combo );
 
         // Cancel the current move/jump action so it stops immediately.
@@ -253,16 +274,18 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     public void nativeMousePressed( NativeMouseEvent e )
     {
         if (MoveTargeting.isActive()) return;
-        String combo = buildMouseCombo( e );
-        pressedMouseCombos.put( e.getButton(), combo );
-        firePress( combo );
+        Press press = new Press(buildMouseCombo(e));
+        Press previous = pressedMouseCombos.put(e.getButton(), press);
+        if (previous != null) previous.held = false;
+        firePress(press);
     }
 
     @Override
     public void nativeMouseReleased( NativeMouseEvent e )
     {
-        final String pressCombo = pressedMouseCombos.remove( e.getButton() );
-        final String combo = pressCombo != null ? pressCombo : buildMouseCombo( e );
+        final Press press = pressedMouseCombos.remove(e.getButton());
+        if (press != null) press.held = false;
+        final String combo = press != null ? press.combo : buildMouseCombo(e);
         heldCombos.remove( combo );
         cancelHeldForCombo( combo );
     }
@@ -275,27 +298,85 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
      * Fire a pressed combo across all active image sets, resolving per-mascot overrides.
      * Registers the combo as held if it resolves to any !hold binding for any image set.
      */
-    private void firePress( final String combo )
+    private void firePress(final Press press)
     {
-        if( manager == null || !comboIsBound( combo ) ) return;
+        if( manager == null ) return;
+        final String combo = press.combo;
+        String unmodified = combo;
+        if( unmodified.startsWith( "ctrl+" ) ) unmodified = unmodified.substring( 5 );
+        if( unmodified.startsWith( "shift+" ) ) unmodified = unmodified.substring( 6 );
+        if( !comboIsBound( combo ) && !comboIsBound( unmodified ) ) return;
 
         boolean anyHold = false;
         for( String imageSet : activeImageSets( ) )
         {
-            for( Binding b : effectiveBindings( combo, imageSet ) )
+            final List<Binding> resolved = effectiveBindings( combo, imageSet );
+            if( resolved.isEmpty() && !unmodified.equals( combo ) )
             {
+                for( final Binding b : effectiveBindings( unmodified, imageSet ) )
+                    if( !pressDirectionBinding( imageSet, combo, b.behaviorEntry )
+                        && ("ContextSlash".equals(b.behaviorEntry) || "ManualJump".equals(b.behaviorEntry)) )
+                        manager.setBehaviorAllSafe(imageSet, b.behaviorEntry, false, press);
+            }
+            for( final Binding b : resolved )
+            {
+                if( pressDirectionBinding( imageSet, combo, b.behaviorEntry ) ) continue;
                 if( b.hold ) anyHold = true;
                 if( !applyJumpSteerIfDirectional( b.behaviorEntry, imageSet, manager ) )
-                    manager.setBehaviorAllSafe( imageSet, b.behaviorEntry );
+                {
+                    final boolean dashModifier = "shift+shift".equals( combo ) && "DashForward".equals( b.behaviorEntry );
+                    manager.setBehaviorAllSafe(imageSet, b.behaviorEntry, dashModifier, press);
+                }
             }
         }
         if( anyHold ) heldCombos.add( combo );
+    }
+
+    private boolean pressDirectionBinding( final String imageSet, final String combo, final String binding )
+    {
+        final boolean vertical = "AimUp".equals( binding ) || "AimDown".equals( binding );
+        final int direction = switch( binding )
+        {
+            case "SteerLeft", "AimUp" -> -1;
+            case "SteerRight", "AimDown" -> 1;
+            default -> 0;
+        };
+        if( direction == 0 ) return false;
+        for( final Mascot mascot : manager.getMascotList() )
+        {
+            if( !imageSet.equals( mascot.getImageSet() ) ) continue;
+            if( vertical ) mascot.pressAim( combo, direction );
+            else mascot.steeringInput.press( combo, direction, steeringMovement() );
+        }
+        return true;
+    }
+
+    private static int steeringModifier( final int keyCode )
+    {
+        return switch( keyCode )
+        {
+            case NativeKeyEvent.VC_SHIFT -> NativeKeyEvent.SHIFT_MASK;
+            case NativeKeyEvent.VC_CONTROL -> NativeKeyEvent.CTRL_MASK;
+            default -> 0;
+        };
+    }
+
+    private SteeringInput.Movement steeringMovement()
+    {
+        if( ( steeringModifiers & NativeKeyEvent.SHIFT_MASK ) != 0 ) return SteeringInput.Movement.DASH;
+        if( ( steeringModifiers & NativeKeyEvent.CTRL_MASK ) != 0 ) return SteeringInput.Movement.WALK;
+        return SteeringInput.Movement.RUN;
     }
 
     /** Cancel any held actions a combo resolves to (stops Move/Jump in place on release). */
     private void cancelHeldForCombo( final String combo )
     {
         if( manager == null ) return;
+        for( final Mascot mascot : manager.getMascotList() )
+        {
+            mascot.steeringInput.release( combo );
+            mascot.releaseAim( combo );
+        }
         for( String imageSet : activeImageSets( ) )
             for( Binding b : effectiveBindings( combo, imageSet ) )
                 if( b.hold )
