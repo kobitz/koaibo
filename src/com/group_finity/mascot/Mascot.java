@@ -1449,14 +1449,21 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         dispose( );
                         return;
                     }
-                    // Speed stages run the behavior faster or slower in time, so animations, transitions and
-                    // movement all stay in step with each other instead of the mascot being nudged along.
+                    // Advance the action clock with movement and pose steps.
                     for (int step = 0, steps = speedSteps(); step < steps && !isDisposed(); step++)
+                    {
+                        if (step > 0 && usesNormalBehaviorSpeed())
+                        {
+                            speedStepCarry = 0;
+                            break;
+                        }
                         if (script == null || !script.step(this))
                         {
                             script = null;
                             getBehavior( ).next( );
                         }
+                        setTime( getTime( ) + 1 );
+                    }
                 }
                 catch( final CantBeAliveException e )
                 {
@@ -1527,7 +1534,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     savedBehaviorName = getCurrentBehaviorName( );
                 }
 
-                setTime( getTime( ) + 1 );
             }
             
             if( debugWindow != null && behavior != null )
@@ -2578,12 +2584,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     private long abilityTickAt, fieldTickAt, fieldSetAt;
 
-    /**
-     * Makes movement follow the Speed stage: after the behavior has moved the mascot this tick, adds or takes
-     * back the difference so +2 walks twice as far and -2 half as far. Dragging, being carried, falling and
-     * a thrown mascot are left alone, and so is a spawned move effect.
-     */
     private double speedStepCarry;
+
+    private boolean usesNormalBehaviorSpeed()
+    {
+        return ownerId >= 0 || isDragging() || getBehavior() instanceof ForcedMotion || isMoveFainted()
+            || (getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall());
+    }
 
     /**
      * How many times the behavior advances this tick: 1 normally, 2 at double speed, none on some ticks at half speed.
@@ -2591,21 +2598,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      */
     private int speedSteps()
     {
-        double multiplier = 1;
-        if (ownerId < 0)
-        {
-            var stats = battleStats();
-            multiplier = battleStatus.speedMultiplier()
-                * BattleData.abilities().fieldSpeed(stats.ability(), BattleField.SHARED.keys(System.nanoTime()))
-                * BattleData.items().speedScale(stats.item());
-        }
-        if( multiplier == 1 || isDragging( ) || getBehavior( ) instanceof ForcedMotion || isMoveFainted( )
-            || ( getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior ub && ub.isFreeFall( ) ) )
+        if (usesNormalBehaviorSpeed())
         {
             speedStepCarry = 0;
             return 1;
         }
-        speedStepCarry += Math.max(0.1, Math.min(6, multiplier));
+        var stats = battleStats();
+        double effectiveSpeed = battleStatus.effectiveSpeed(stats.speed())
+            * BattleData.abilities().fieldSpeed(stats.ability(), BattleField.SHARED.keys(System.nanoTime()))
+            * BattleData.items().speedScale(stats.item());
+        speedStepCarry += effectiveSpeed / BattleMath.DEFAULT_SPEED;
         int steps = (int) speedStepCarry;
         speedStepCarry -= steps;
         return steps;

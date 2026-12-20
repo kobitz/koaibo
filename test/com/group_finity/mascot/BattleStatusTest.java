@@ -117,18 +117,22 @@ public final class BattleStatusTest
 
         // Speed: stage 2 doubles, 4 triples, 6 quadruples, -2 halves; paralysis halves again.
         var speed = new BattleStatus();
-        assert speed.speedMultiplier() == 1;
+        assert BattleMath.Stats.DEFAULT.speed() == 100;
+        assert speed.effectiveSpeed(50) == 50;
+        assert speed.effectiveSpeed(100) == 100;
+        assert speed.effectiveSpeed(200) == 200;
         speed.changeStage("speed", 2, 0);
-        assert speed.speedMultiplier() == 2;
+        assert speed.effectiveSpeed(100) == 200;
         speed.changeStage("speed", 2, 0);
-        assert speed.speedMultiplier() == 3;
+        assert speed.effectiveSpeed(100) == 300;
         speed.changeStage("speed", 9, 0);
-        assert speed.speedMultiplier() == 4;
+        assert speed.effectiveSpeed(200) == 800;
         speed.clear();
         speed.changeStage("speed", -2, 0);
-        assert speed.speedMultiplier() == .5;
+        assert speed.effectiveSpeed(100) == 50;
         speed.inflict("paralysis", List.of("Normal", ""), 0);
-        assert speed.speedMultiplier() == .25;
+        assert speed.effectiveSpeed(100) == 25;
+        assert speed.effectiveSpeed(50) == 12.5;
 
         // Sleep: cannot act for 4 seconds, wakes by itself, and cure clears a major status.
         var sleeper = new BattleStatus();

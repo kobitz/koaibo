@@ -170,10 +170,10 @@ final class BattleStatus
 
     synchronized double accuracyMultiplier() { return accuracyMultiplier(stage("accuracy")); }
 
-    /** How fast the mascot moves: its Speed stage (+2 is double, -2 half, +6 quadruple) halved by paralysis. */
-    synchronized double speedMultiplier()
+    /** Effective Speed before field and held-item bonuses, including fractional stage and status effects. */
+    synchronized double effectiveSpeed(int baseSpeed)
     {
-        return stageMultiplier(stage("speed")) * statusScale("speed");
+        return baseSpeed * stageMultiplier(stage("speed")) * statusScale("speed");
     }
 
     /** Battle stats with stages applied, burn halving Attack and paralysis halving Speed. */
@@ -183,7 +183,7 @@ final class BattleStatus
         int guts = BattleData.abilities().gutsPercent(base.ability());
         if (major != Major.NONE && guts > 100) attack = attack * guts / 100.0;
         else attack *= statusScale("atk");
-        double speed = base.speed() * stageMultiplier(stage("speed")) * statusScale("speed");
+        double speed = effectiveSpeed(base.speed());
         double defense = base.defense() * stageMultiplier(stage("def")) * statusScale("def");
         if (major != Major.NONE) defense = defense * BattleData.abilities().statusDefense(base.ability()) / 100.0;
         return new BattleMath.Stats((int) Math.max(1, attack), (int) Math.max(1, defense),

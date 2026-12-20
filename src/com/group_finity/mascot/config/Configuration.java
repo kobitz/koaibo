@@ -59,7 +59,7 @@ public class Configuration
     private final java.util.Set<String> declared = new java.util.HashSet<>();
     private String faintBehavior = "";
     private int attack = BattleMath.DEFAULT_STAT, defense = BattleMath.DEFAULT_STAT;
-    private int speed = BattleMath.DEFAULT_STAT;
+    private int speed = BattleMath.DEFAULT_SPEED;
     private int specialAttack = BattleMath.DEFAULT_STAT, specialDefense = BattleMath.DEFAULT_STAT;
     private String declaredType = "", secondaryType = "", ability = "";
     private volatile BattleMath.Stats battleStats;

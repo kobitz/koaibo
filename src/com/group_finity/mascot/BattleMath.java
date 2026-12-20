@@ -7,6 +7,7 @@ package com.group_finity.mascot;
 public final class BattleMath
 {
     public static final int DEFAULT_STAT = 50;
+    public static final int DEFAULT_SPEED = 100;
     /** Hit points of a mascot whose pack, profile and roster entry give none. */
     public static final int DEFAULT_HP = 1;
     public static final String DEFAULT_TYPE = "Normal";
@@ -36,7 +37,7 @@ public final class BattleMath
 
         public Stats(int attack, int defense, String type)
         {
-            this(attack, defense, type, attack, defense, DEFAULT_STAT, "", "");
+            this(attack, defense, type, attack, defense, DEFAULT_SPEED, "", "");
         }
 
         /** These stats with Build-window points added to Attack, Defense, Special Attack, Special Defense and Speed (HP is the health maximum). */
