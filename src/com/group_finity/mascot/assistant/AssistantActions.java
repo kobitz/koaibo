@@ -162,6 +162,25 @@ public final class AssistantActions
         }
     }
 
+    void runBehaviorWithReply( final String name,
+                               final com.group_finity.mascot.config.Configuration cfg,
+                               final String mascotName )
+    {
+        SwingUtilities.invokeLater( () ->
+        {
+            final String failure = tryRunBehavior( name, cfg );
+            new AssistantSupport( host ).ensureFreshBubble();
+            if( failure == null )
+            {
+                final String reply = "Using " + name;
+                ChatLog.append( mascotName, reply );
+                host.assistantBubble().showResponse( reply, host.getBounds() );
+            }
+            else
+                host.assistantBubble().showError( failure, host.getBounds() );
+        } );
+    }
+
     public void setMascotTimer( final String timeValue, final String reminder )
     {
         final long durationMs = parseTimerDurationMs( timeValue );

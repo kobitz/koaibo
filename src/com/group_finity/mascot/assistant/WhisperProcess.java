@@ -61,7 +61,7 @@ public class WhisperProcess
             {
                 synchronized( server )
                 {
-                    if( !AssistantShared.hasActiveMascots() && server.proc != null )
+                    if( !hasTranscriptionClients() && server.proc != null )
                         server.restartServer();
                 }
             }
@@ -97,6 +97,12 @@ public class WhisperProcess
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    private static boolean hasTranscriptionClients()
+    {
+        return AssistantShared.hasActiveMascots()
+            || ( AssistantShared.whisperVoiceEnabled() && VoiceCommandListener.getInstance().isRunning() );
+    }
+
     /**
      * Ensure the server process is running. Blocks until "READY" is received.
      * Safe to call multiple times.
@@ -104,7 +110,7 @@ public class WhisperProcess
     public synchronized boolean ensureStarted()
     {
         // An audio job may already be queued when the last assistant switches off.
-        if( !AssistantShared.hasActiveMascots() ) return false;
+        if( !hasTranscriptionClients() ) return false;
         if( ready && proc != null && proc.isAlive() ) return true;
 
         // Find whisper_server.py relative to the jar

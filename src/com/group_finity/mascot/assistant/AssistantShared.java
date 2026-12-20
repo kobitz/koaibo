@@ -88,7 +88,7 @@ public final class AssistantShared
         return elapsedNanos < EMBEDDED_STARTUP_QUIET_NANOS;
     }
 
-    /** Master AI switch ({@code AiEnabled} in settings.properties, default on). Off: no model calls, no mic or loopback capture, background services sleep. */
+    /** Master switch for model calls and AI background services. */
     public static boolean aiEnabled()
     {
         final Boolean live = aiOverride;
@@ -97,21 +97,44 @@ public final class AssistantShared
         return main == null || Boolean.parseBoolean( main.getProperties().getProperty( "AiEnabled", "true" ).trim() );
     }
 
-    /** Turns all AI features on or off at run time; background services wake or go back to sleep without a restart. */
+    /** Older installations inherit their previous microphone setting until an explicit choice is saved. */
+    public static boolean whisperVoiceEnabled()
+    {
+        final Main main = Main.getInstance();
+        return main == null ? aiEnabled() : whisperVoiceEnabled( main.getProperties(), aiEnabled() );
+    }
+
+    public static boolean whisperVoiceEnabled( final java.util.Properties properties, final boolean aiEnabled )
+    {
+        return Boolean.parseBoolean( properties.getProperty( "WhisperVoiceEnabled", String.valueOf( aiEnabled ) ).trim() );
+    }
+
+    private static void refreshVoiceRecognition()
+    {
+        final VoiceCommandListener listener = VoiceCommandListener.getInstance();
+        if( whisperVoiceEnabled() )
+            listener.resumeIfRegistered();
+        else
+            listener.suspend();
+        WhisperProcess.releaseIfIdle();
+    }
+
+    /** Apply AI settings and refresh the independent voice recognition setting. */
     public static void setAiEnabled( final boolean enabled )
     {
-        if( aiEnabled() == enabled && aiOverride != null ) return;
+        if( aiEnabled() == enabled && aiOverride != null )
+        {
+            refreshVoiceRecognition();
+            return;
+        }
         synchronized( ACTIVITY_LOCK )
         {
             aiOverride = enabled;
             activityGeneration++;
             ACTIVITY_LOCK.notifyAll();
         }
-        if( enabled )
-        {
-            VoiceCommandListener.getInstance().resumeIfRegistered();
-            return;
-        }
+        refreshVoiceRecognition();
+        if( enabled ) return;
         synchronized( AUDIO_LOCK )
         {
             if( audioBuffer != null ) { final AudioTranscriptBuffer old = audioBuffer; audioBuffer = null; old.stop(); }
@@ -119,8 +142,6 @@ public final class AssistantShared
         final Thread releaseEmbedded = new Thread( EmbeddedLlm::close, "embedded-llm-release" );
         releaseEmbedded.setDaemon( true );
         releaseEmbedded.start( );
-        VoiceCommandListener.getInstance().suspend();
-        WhisperProcess.getInstance().stop();
     }
 
     /** Wait without polling while every mascot has Assistant Mode off. */

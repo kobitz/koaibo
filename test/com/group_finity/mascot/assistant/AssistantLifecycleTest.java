@@ -70,7 +70,15 @@ public final class AssistantLifecycleTest
         AssistantShared.setMascotActive( first, true );
         check( awoken.await( 1, TimeUnit.SECONDS ), "assistant reactivation wakes services" );
         AssistantShared.setMascotActive( first, false );
-        // Master AI switch: off puts every service back to sleep and stops capture, on wakes them without a restart.
+        final java.util.Properties voiceSettings = new java.util.Properties();
+        check( AssistantShared.whisperVoiceEnabled( voiceSettings, true ), "legacy AI on keeps voice enabled" );
+        check( !AssistantShared.whisperVoiceEnabled( voiceSettings, false ), "legacy AI off keeps voice disabled" );
+        voiceSettings.setProperty( "WhisperVoiceEnabled", "true" );
+        check( AssistantShared.whisperVoiceEnabled( voiceSettings, false ), "voice can run without AI" );
+        voiceSettings.setProperty( "WhisperVoiceEnabled", "false" );
+        check( !AssistantShared.whisperVoiceEnabled( voiceSettings, true ), "voice can be off while AI is on" );
+
+        // Master AI switch: off stops AI work and system audio capture.
         final int ai = 201;
         AssistantShared.setMascotActive( ai, true );
         final TestAudioBuffer aiCapture = new TestAudioBuffer();

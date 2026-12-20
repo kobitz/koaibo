@@ -173,7 +173,11 @@ public class VoiceCommandListener
     {
         callbacks.remove( mascotName.toLowerCase() );
         log.info( "[Voice] Unregistered: " + mascotName );
-        if( callbacks.isEmpty() ) stop();
+        if( callbacks.isEmpty() )
+        {
+            stop();
+            WhisperProcess.releaseIfIdle();
+        }
     }
 
     /** Register an overheard-speech reaction for a mascot. Capture lifecycle is
@@ -204,16 +208,16 @@ public class VoiceCommandListener
 
     // ── Private ───────────────────────────────────────────────────────────────
 
-    /** Stops the microphone without forgetting the registered mascots (AI switched off). */
+    /** Stops the microphone without forgetting the registered mascots. */
     public void suspend() { stop(); }
 
-    /** Starts the microphone again for mascots that are still registered (AI switched back on). */
+    /** Starts the microphone again for mascots that are still registered. */
     public void resumeIfRegistered() { if( !callbacks.isEmpty() ) startIfNeeded(); }
 
     private synchronized void startIfNeeded()
     {
         if( running.get() ) return;
-        if( !AssistantShared.aiEnabled() ) return;
+        if( !AssistantShared.whisperVoiceEnabled() ) return;
 
         line = findMicLine();
         if( line == null )
@@ -307,6 +311,11 @@ public class VoiceCommandListener
     {
         if( !running.get() ) return;
         running.set( false );
+        synchronized( pendingLock )
+        {
+            if( pending != null ) pending.timer.cancel( false );
+            pending = null;
+        }
 
         if( pollExecutor != null ) { pollExecutor.shutdownNow(); pollExecutor = null; }
         if( transcriptionExecutor != null ) { transcriptionExecutor.shutdownNow(); transcriptionExecutor = null; }
@@ -526,7 +535,7 @@ public class VoiceCommandListener
 
         log.fine( "[Voice] Endpoint heard: " + transcript );
 
-        final String sysHint  = AudioTranscriptBuffer.lastSysTranscript;
+        final String sysHint  = AssistantShared.aiEnabled() ? AudioTranscriptBuffer.lastSysTranscript : null;
         final String stripped = ( sysHint != null )
             ? AudioTranscriptBuffer.stripOverlap( sysHint, transcript ) : null;
         final String toCheck  = ( stripped != null && !stripped.isBlank() )
@@ -608,7 +617,7 @@ public class VoiceCommandListener
 
         // Strip system audio words from mic transcript before name checking.
         // Prevents video/speaker bleed from drowning out or polluting the name trigger.
-        final String sysHint  = AudioTranscriptBuffer.lastSysTranscript;
+        final String sysHint  = AssistantShared.aiEnabled() ? AudioTranscriptBuffer.lastSysTranscript : null;
         final String stripped = ( sysHint != null )
             ? AudioTranscriptBuffer.stripOverlap( sysHint, transcript )
             : transcript;
@@ -631,6 +640,7 @@ public class VoiceCommandListener
      */
     private boolean checkForCommands( final String transcriptIn, final String sysHint, final boolean allowHold )
     {
+        if( !running.get() || !AssistantShared.whisperVoiceEnabled() ) return false;
         String transcript = transcriptIn;
         // A name-only call ("hey hornet") is waiting for the rest of the sentence: join them.
         if( allowHold )
@@ -688,7 +698,7 @@ public class VoiceCommandListener
                             }
                             lastCommandTime.put( name, System.currentTimeMillis() );
                             log.warning( "[Voice] Name trigger: " + name + " (no continuation)" );
-                            cb.accept( heldText );
+                            if( running.get() && AssistantShared.whisperVoiceEnabled() ) cb.accept( heldText );
                         }, holdMs, TimeUnit.MILLISECONDS );
                         pending = pc;
                     }
@@ -780,6 +790,7 @@ public class VoiceCommandListener
      */
     private void fireSpeechReaction( final String micText )
     {
+        if( !AssistantShared.aiEnabled() ) return;
         if( speechListeners.isEmpty() ) return;
         final java.util.List<java.util.function.Consumer<String>> listeners =
             new ArrayList<>( speechListeners.values() );

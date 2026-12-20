@@ -197,42 +197,10 @@ public final class AssistantReplies
     {
         log.info( "[Voice] Name trigger fired for " + m.getImageSet() );
 
-        // Ensure the shared audio buffer is running
-        final com.group_finity.mascot.assistant.AudioTranscriptBuffer buf = AssistantShared.ensureAudioBuffer();
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance().getConfiguration( m.getImageSet() );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )
             ? cfg.getInformation( "Name" ) : m.getImageSet();
-        final String personality = new AssistantPrompts( m ).getPersonality( cfg, mascotName );
-        final String ntSpeechRule = AssistantPrompts.getSpeechRule( cfg );
-
-        final java.text.SimpleDateFormat ntSdf =
-            new java.text.SimpleDateFormat( "EEEE, MMMM d yyyy 'at' h:mm a" );
-        final String ntTimeStr = ntSdf.format( new java.util.Date() );
-        final String ntPlace =
-            com.group_finity.mascot.assistant.WeatherTool.getCachedPlaceName();
-        final String ntCachedWx =
-            com.group_finity.mascot.assistant.WeatherTool.getCachedResult();
-        final String ntEnvCtx = "\n[Current time: " + ntTimeStr + ".]"
-            + ( ntPlace   != null ? "\n[User location: " + ntPlace + ".]"       : "" )
-            + ( ntCachedWx != null ? "\n[Current weather: " + ntCachedWx + ".]" : "" );
-
-        final String system = AssistantPrompts.withSpeechReminder( personality
-            + ntEnvCtx
-            + "\n\n---"
-            + "\nRULES (override everything else):"
-            + ( ntSpeechRule.isEmpty() ? "" : "\n- CRITICAL SPEECH CONSTRAINT: " + ntSpeechRule )
-            + "\n- Reply in ONE sentence. Two at most if truly necessary."
-            + "\n- The user just called your name — respond to them directly."
-            + "\n- Be brief and in-character. No greetings, no filler."
-            + "\n- Speak your response directly — do not wrap it in quotation marks."
-            + "\n- Only when the user explicitly asks you to set a timer, reminder, or alarm in THIS message — never on your own initiative: append [TIMER:VALUE:reminder text]. VALUE = whole minutes for durations, e.g. [TIMER:15:reminder text], or the exact clock time the user said, e.g. [TIMER:5:30pm:reminder text] for 'at 5:30pm'. For clock times: copy it exactly, do NOT convert to minutes. The reminder text must be drawn from what the user actually said, never invented."
-            + "\n- When asked about time or weather: you MUST state the actual values from context (e.g. the real temperature, the real time). Express them in your character voice, but the real numbers must appear in your answer. Do not replace them with metaphor or fictional equivalents."
-            + "\n---", ntSpeechRule );
-
-        if( AssistantShared.ollamaClient == null ) AssistantShared.ollamaClient = AssistantSupport.createOllamaClient();
-        final OllamaClient client = AssistantShared.ollamaClient;
-
         new Thread( () ->
         {
             // Voice commands must use the same deterministic executor as typed
@@ -253,32 +221,51 @@ public final class AssistantReplies
                 return; // The executor reports actual errors; never ask the LLM to claim success.
             }
 
-            // ── Step 1: Dispatch behavior immediately from the mic transcript ──────
-            // vclTranscript is already transcribed by VCL — no Whisper call needed.
-            // Don't wait for system audio; keyword commands must feel instant.
-            final com.group_finity.mascot.config.Configuration trigCfg =
-                Main.getInstance().getConfiguration( m.getImageSet() );
-            final boolean[] behaviorDispatched = { false };
-            if( trigCfg != null )
+            final AssistantActions actions = new AssistantActions( m );
+            final String behavior = actions.findActionByKeyword( voiceCommand, cfg );
+            if( behavior != null )
             {
-                final String behaviorMatch = new AssistantActions( m ).findActionByKeyword( vclTranscript, trigCfg );
-                if( behaviorMatch != null )
-                {
-                    behaviorDispatched[0] = true;
-                    javax.swing.SwingUtilities.invokeLater(
-                        () -> new AssistantActions( m ).tryRunBehavior( behaviorMatch, trigCfg ) );
-                    com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", vclTranscript );
-                    log.info( "[Voice] Dispatched behavior: " + behaviorMatch );
-                    return; // Don't queue an unrelated LLM reply for a direct movement order.
-                }
+                ChatLog.append( "User(voice)", voiceCommand );
+                if( AssistantShared.aiEnabled() )
+                    javax.swing.SwingUtilities.invokeLater( () -> actions.tryRunBehavior( behavior, cfg ) );
+                else
+                    actions.runBehaviorWithReply( behavior, cfg, mascotName );
+                return;
             }
+            if( !AssistantShared.aiEnabled() ) return;
 
-            // ── Step 2: System audio transcription (skip if behavior matched) ──────
-            // buf.transcribe() blocks on WhisperProcess lock — expensive.
-            // If the user issued a pure action command, skip it to avoid stalling
-            // the Whisper server while the mascot is already executing the behavior.
-            final String sysTranscript = ( buf != null && !behaviorDispatched[0] )
-                ? buf.transcribe() : null;
+            final String personality = new AssistantPrompts( m ).getPersonality( cfg, mascotName );
+            final String ntSpeechRule = AssistantPrompts.getSpeechRule( cfg );
+
+            final java.text.SimpleDateFormat ntSdf =
+                new java.text.SimpleDateFormat( "EEEE, MMMM d yyyy 'at' h:mm a" );
+            final String ntTimeStr = ntSdf.format( new java.util.Date() );
+            final String ntPlace =
+                com.group_finity.mascot.assistant.WeatherTool.getCachedPlaceName();
+            final String ntCachedWx =
+                com.group_finity.mascot.assistant.WeatherTool.getCachedResult();
+            final String ntEnvCtx = "\n[Current time: " + ntTimeStr + ".]"
+                + ( ntPlace   != null ? "\n[User location: " + ntPlace + ".]"       : "" )
+                + ( ntCachedWx != null ? "\n[Current weather: " + ntCachedWx + ".]" : "" );
+
+            final String system = AssistantPrompts.withSpeechReminder( personality
+                + ntEnvCtx
+                + "\n\n---"
+                + "\nRULES (override everything else):"
+                + ( ntSpeechRule.isEmpty() ? "" : "\n- CRITICAL SPEECH CONSTRAINT: " + ntSpeechRule )
+                + "\n- Reply in ONE sentence. Two at most if truly necessary."
+                + "\n- The user just called your name — respond to them directly."
+                + "\n- Be brief and in-character. No greetings, no filler."
+                + "\n- Speak your response directly — do not wrap it in quotation marks."
+                + "\n- Only when the user explicitly asks you to set a timer, reminder, or alarm in THIS message — never on your own initiative: append [TIMER:VALUE:reminder text]. VALUE = whole minutes for durations, e.g. [TIMER:15:reminder text], or the exact clock time the user said, e.g. [TIMER:5:30pm:reminder text] for 'at 5:30pm'. For clock times: copy it exactly, do NOT convert to minutes. The reminder text must be drawn from what the user actually said, never invented."
+                + "\n- When asked about time or weather: you MUST state the actual values from context (e.g. the real temperature, the real time). Express them in your character voice, but the real numbers must appear in your answer. Do not replace them with metaphor or fictional equivalents."
+                + "\n---", ntSpeechRule );
+
+            if( AssistantShared.ollamaClient == null ) AssistantShared.ollamaClient = AssistantSupport.createOllamaClient();
+            final OllamaClient client = AssistantShared.ollamaClient;
+
+            final AudioTranscriptBuffer buf = AssistantShared.ensureAudioBuffer();
+            final String sysTranscript = buf == null ? null : buf.transcribe();
             final boolean hasSys = sysTranscript != null && !sysTranscript.isBlank();
 
             // Strip system audio words from the mic transcript so video/speaker

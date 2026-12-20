@@ -120,12 +120,13 @@ public final class AssistantInput
         }
         final String keywordMatch = cfg != null ? new AssistantActions( m ).findActionByKeyword( userText, cfg ) : null;
         log.info( "Voice keyword match for \"" + userText + "\": " + keywordMatch );
+        if( finishWithAiOff( userText, "User(voice)", keywordMatch, cfg, mascotName ) ) return;
         final String system       = new AssistantPrompts( m ).buildSystemPrompt( cfg, mascotName, userText );
 
         // ── Fire action immediately — don't wait for Ollama ──────────────────
         // This means voice commands interrupt whatever the mascot is doing right now,
         // same as manually selecting a behavior from the right-click menu.
-        if( keywordMatch != null && cfg != null )
+        if( keywordMatch != null && AssistantShared.ollamaClient != null )
         {
             SwingUtilities.invokeLater( ( ) ->
             {
@@ -181,24 +182,33 @@ public final class AssistantInput
         }
         else
         {
-            // No LLM — keyword action only
-            SwingUtilities.invokeLater( ( ) ->
-            {
-                if( m.assistantBubble() != null )
-                {
-                    if( keywordMatch != null && cfg != null )
-                    {
-                        final String fail = new AssistantActions( m ).tryRunBehavior( keywordMatch, cfg );
-                        m.assistantBubble().showResponse(
-                            fail == null ? "On it!" : fail, m.getBounds( ) );
-                    }
-                    else
-                    {
-                        m.assistantBubble().showError( "The AI provider is unavailable. Open Settings > Chat & AI > Provider & Models to check your model.", m.getBounds( ) );
-                    }
-                }
-            });
+            if( keywordMatch != null )
+                new AssistantActions( m ).runBehaviorWithReply( keywordMatch, cfg, mascotName );
+            else
+                showInputError( "The AI provider is unavailable. Open Settings > Chat & AI > Provider & Models to check your model." );
         }
+    }
+
+    private boolean finishWithAiOff( final String userText, final String sender, final String behavior,
+                                     final com.group_finity.mascot.config.Configuration cfg,
+                                     final String mascotName )
+    {
+        if( AssistantShared.aiEnabled() ) return false;
+        ChatLog.append( sender, userText );
+        if( behavior != null )
+            new AssistantActions( m ).runBehaviorWithReply( behavior, cfg, mascotName );
+        else
+            showInputError( "AI is turned off (Settings, Chat & AI)." );
+        return true;
+    }
+
+    private void showInputError( final String message )
+    {
+        SwingUtilities.invokeLater( () ->
+        {
+            new AssistantSupport( m ).ensureFreshBubble();
+            m.assistantBubble().showError( message, m.getBounds() );
+        } );
     }
 
     public void openAssistantInput( final JComponent quickPanel )
@@ -209,7 +219,7 @@ public final class AssistantInput
         // Lazily create the shared Ollama client — must go through createOllamaClient()
         // so the configured OllamaModel/OllamaEndpoint settings are honored (the bare
         // constructor would silently fall back to the hardcoded default model).
-        if( AssistantShared.ollamaClient == null )
+        if( AssistantShared.aiEnabled() && AssistantShared.ollamaClient == null )
             AssistantShared.ollamaClient = AssistantSupport.createOllamaClient( );
 
         // Ensure a bubble exists so the dialog has something to attach to
@@ -239,6 +249,7 @@ public final class AssistantInput
 
                 // ── Step 1: keyword action fires immediately ───────────────────
                 final String keywordMatch = cfg != null ? new AssistantActions( m ).findActionByKeyword( userText, cfg ) : null;
+                if( finishWithAiOff( userText, "User", keywordMatch, cfg, mascotName ) ) return;
                 if( keywordMatch != null && cfg != null )
                     new AssistantActions( m ).tryRunBehavior( keywordMatch, cfg ); // on EDT — dialog callback is on EDT
 
@@ -315,6 +326,9 @@ public final class AssistantInput
             com.group_finity.mascot.assistant.ChatLog.append( "User", userText );
             return;
         }
+
+        if( !AssistantShared.aiEnabled() && finishWithAiOff( userText, "User",
+                new AssistantActions( m ).findActionByKeyword( userText, cfg ), cfg, mascotName ) ) return;
 
         final String system = new AssistantPrompts( m ).buildSystemPrompt( cfg, mascotName, userText );
 

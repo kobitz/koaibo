@@ -91,6 +91,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private String bubbleFontName = "";
     private boolean bubbleBg      = false;
     private boolean aiEnabled     = true;
+    private boolean whisperVoiceEnabled = true;
     private String ollamaModel    = "gemma4:e2b-it-qat";
     private String visionModel    = "gemma4:e2b-it-qat";
     private String aiProvider     = "ollama";
@@ -264,6 +265,7 @@ public class SettingsWindow extends javax.swing.JFrame
         bubbleFontName = properties.getProperty( "BubbleFontName", "" );
         bubbleBg       = Boolean.parseBoolean( properties.getProperty( "BubbleBackground", "false" ) );
         aiEnabled      = Boolean.parseBoolean( properties.getProperty( "AiEnabled", "true" ).trim( ) );
+        whisperVoiceEnabled = com.group_finity.mascot.assistant.AssistantShared.whisperVoiceEnabled( properties, aiEnabled );
         ollamaModel    = properties.getProperty( "OllamaModel",   "gemma4:e2b-it-qat" );
         visionModel    = properties.getProperty( "VisionModel",   "gemma4:e2b-it-qat" );
         aiProvider     = properties.getProperty( "AiProvider",    "ollama" );
@@ -729,9 +731,9 @@ public class SettingsWindow extends javax.swing.JFrame
         onDocumentChange( txtApiKey,         v -> aiApiKey = v );
         onDocumentChange( txtEmbeddingModel, v -> aiEmbeddingModel = v.trim( ) );
 
-        final javax.swing.JCheckBox chkAiEnabled = new javax.swing.JCheckBox("Enable AI (chat replies, reactions, voice, screen and audio listening)", aiEnabled);
+        final javax.swing.JCheckBox chkAiEnabled = new javax.swing.JCheckBox("Enable AI (chat replies, reactions, screen and system audio)", aiEnabled);
         chkAiEnabled.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-        chkAiEnabled.setToolTipText("Off: no model calls, no microphone or audio capture, and the background AI services go idle.");
+        chkAiEnabled.setToolTipText("Controls generated replies and AI reactions. Voice recognition has its own setting.");
         chkAiEnabled.addActionListener(e -> aiEnabled = chkAiEnabled.isSelected());
         pnlChatBubbles.add(chkAiEnabled);
         pnlChatBubbles.add(javax.swing.Box.createVerticalStrut(12));
@@ -836,6 +838,12 @@ public class SettingsWindow extends javax.swing.JFrame
         voiceControls.add(option(properties, "Sounds", true,
             Main.getInstance().getLanguageString("SoundEffects", "Sound effects")), 1);
         voiceControls.add(javax.swing.Box.createVerticalStrut(12), 2);
+        final javax.swing.JCheckBox chkWhisperVoice = new javax.swing.JCheckBox(
+            "Enable Whisper voice recognition", whisperVoiceEnabled );
+        chkWhisperVoice.setAlignmentX( java.awt.Component.LEFT_ALIGNMENT );
+        chkWhisperVoice.setToolTipText( "Listen for commands addressed to a mascot in Assistant Mode, even when AI replies are disabled." );
+        chkWhisperVoice.addActionListener( e -> whisperVoiceEnabled = chkWhisperVoice.isSelected() );
+        voiceControls.add( chkWhisperVoice, 3 );
         installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );
 
         return true;
@@ -3403,6 +3411,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "BubbleFontName", bubbleFontName );
                 properties.setProperty( "BubbleBackground", String.valueOf( bubbleBg ) );
                 properties.setProperty( "AiEnabled", String.valueOf( aiEnabled ) );
+                properties.setProperty( "WhisperVoiceEnabled", String.valueOf( whisperVoiceEnabled ) );
                 properties.setProperty( "OllamaModel",  ollamaModel );
                 properties.setProperty( "VisionModel",  visionModel );
                 if( "openai".equals( aiProvider ) && !"true".equals( properties.getProperty( "AiRemoteAcknowledged" ) ) )
