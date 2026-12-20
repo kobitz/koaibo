@@ -58,6 +58,21 @@ img/YourMascot/
 └── *.png
 ```
 
+### Mascot Editor
+
+You don't have to hand-edit XML. **Mascot Editor** is a standalone tool for creating and editing Koaibo and Shimeji-ee mascot packs:
+
+- Open an `img` folder and browse its mascot packs in a sidebar.
+- Edit actions and behaviors as forms, or switch to the raw XML.
+- Drag sprites into an animation, reorder frames by dragging, and set each frame's ticks (one tick is 40 ms).
+- Preview with scrubbing, half-speed playback, zoom, pan and onion skinning, and drag the anchor crosshair to line up frames.
+- Turn on **Onion skin** to see the neighboring frames as faint ghosts aligned to the anchor, so you can check that a walk cycle lines up without flipping back and forth.
+- Your workspace, layout and light or dark mode are remembered between sessions.
+
+<p align="center"><img src="docs/media/koaibo/mascot-editor-onion-skin.gif" alt="Mascot Editor preview with Onion skin switched on: faint ghosts of the neighboring walk frames appear behind the current frame." width="70%"></p>
+
+The Windows installer adds a Start menu shortcut, and the tray menu opens it too. It runs on 64-bit Java 17 or later and can open packs without Koaibo installed. See the [Mascot Editor guide](TECHNICAL.md#mascot-editor) for details.
+
 - [Creating your own mascot](TECHNICAL.md#making-your-own)
 - [Adding a personality](TECHNICAL.md#adding-the-ai-layer)
 - [Dynamic face and expression format](docs/FACE_CONTROL.md)
