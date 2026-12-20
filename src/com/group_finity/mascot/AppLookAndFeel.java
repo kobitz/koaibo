@@ -21,13 +21,13 @@ import javax.swing.plaf.metal.MetalLookAndFeel;
  * Built-in, redistributable look and feel for dialogs not explicitly drawn by
  * SettingsLook. No third-party UI delegate or window decoration is required.
  */
-final class AppLookAndFeel
+public final class AppLookAndFeel
 {
     private static FontUIResource appFont;
 
     private AppLookAndFeel() { }
 
-    static void install( final Font font ) throws javax.swing.UnsupportedLookAndFeelException
+    public static void install( final Font font ) throws javax.swing.UnsupportedLookAndFeelException
     {
         JFrame.setDefaultLookAndFeelDecorated( false );
         JDialog.setDefaultLookAndFeelDecorated( false );
@@ -63,6 +63,13 @@ final class AppLookAndFeel
             if( UIManager.getLookAndFeelDefaults().get( key ) instanceof FontUIResource )
                 UIManager.put( key, appFont );
         }
+        WindowTitleBars.install();
+        applyPalette();
+    }
+
+    public static void applyStandardPalette( final boolean light )
+    {
+        SettingsLook.applyPalette( light ? AppearancePalettes.LIGHT : AppearancePalettes.DARK );
         applyPalette();
     }
 
@@ -117,6 +124,7 @@ final class AppLookAndFeel
                 "ComboBox.buttonShadow", "ComboBox.buttonDarkShadow",
                 "ComboBox.buttonHighlight", "Spinner.arrowButtonBorderColor" );
         defaults( accent, "focus", "primaryControl" );
+        WindowTitleBars.refresh();
     }
 
     private static ColorUIResource color( final Color color )

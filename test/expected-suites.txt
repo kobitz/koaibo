@@ -24,6 +24,7 @@ com.group_finity.mascot.config.ConfigurationSplashTest
 com.group_finity.mascot.config.SavedMascotDataTest
 com.group_finity.mascot.config.ScaleRenderPolicyTest
 com.group_finity.mascot.config.TransformRestoreTest
+com.group_finity.mascot.editor.MascotEditorTest
 com.group_finity.mascot.effect.BeamEffectTest
 com.group_finity.mascot.effect.BeamProfileTest
 com.group_finity.mascot.effect.VisorBeamStyleTest

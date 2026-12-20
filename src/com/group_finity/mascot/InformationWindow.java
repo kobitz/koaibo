@@ -12,7 +12,6 @@ import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
-import java.awt.image.BufferedImage;
 import java.net.URI;
 import java.nio.file.Paths;
 import java.util.ResourceBundle;
@@ -45,22 +44,7 @@ public class InformationWindow extends javax.swing.JFrame
         // initialise controls
         setLocationRelativeTo( null );
         
-        // load icon
-        Image icon = null;
-        try
-        {
-            icon = new ImageIcon( Paths.get( ".", "img", "icon.png" ).toString( ) ).getImage( );
-        }
-        catch( final Exception e )
-        {
-            // not bothering reporting errors with loading the tray icon as it would have already been reported to the user by now
-        }
-        finally
-        {
-            if( icon == null )
-                icon = new BufferedImage( 16, 16, BufferedImage.TYPE_INT_RGB );
-        }
-        setIconImage( icon );
+        setIconImages( WindowSupport.icons( ) );
         
         // load image (single SplashImage, or the first page of SplashImages)
         this.imageSet = imageSet;

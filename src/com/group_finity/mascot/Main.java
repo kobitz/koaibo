@@ -201,6 +201,23 @@ public class Main
         Main.showError( message + "\n" + instance.languageBundle.getString( "SeeLogForDetails" ) );
     }
 
+    static void launchMascotEditor( final Component parent )
+    {
+        final Path directory = Paths.get( "" ).toAbsolutePath( );
+        final Path editor = directory.resolve( "Mascot Editor.exe" );
+        try
+        {
+            new ProcessBuilder( editor.toString( ) ).directory( directory.toFile( ) ).start( );
+        }
+        catch( final IOException error )
+        {
+            log.log( Level.WARNING, "Could not launch " + editor, error );
+            JOptionPane.showMessageDialog( parent,
+                    "Could not open Mascot Editor.exe. Check that it is in the Koaibo installation folder.",
+                    "Mascot Editor", JOptionPane.ERROR_MESSAGE );
+        }
+    }
+
     public static void main( final String[] args )
     {
         try
@@ -353,91 +370,16 @@ public class Main
         transformImageSets.remove(imageSet);
         try
         {
-            // ── Actions ───────────────────────────────────────────────────────
-            // Original override logic: per-image-set file replaces global if present.
-            Path filePath = Paths.get( ".", "conf" );
-            Path actionsPath = filePath.resolve( "actions.xml" );
-            if( filePath.resolve( "\u52D5\u4F5C.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u52D5\u4F5C.xml" );
-
-            filePath = Paths.get( ".", "conf", imageSet );
-            if( filePath.resolve( "actions.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "actions.xml" );
-            else if( filePath.resolve( "\u52D5\u4F5C.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u52D5\u4F5C.xml" );
-            else if( filePath.resolve( "\u00D5\u00EF\u00F2\u00F5\u00A2\u00A3.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00D5\u00EF\u00F2\u00F5\u00A2\u00A3.xml" );
-            else if( filePath.resolve( "\u00A6-\u00BA@.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00A6-\u00BA@.xml" );
-            else if( filePath.resolve( "\u00F4\u00AB\u00EC\u00FD.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00F4\u00AB\u00EC\u00FD.xml" );
-            else if( filePath.resolve( "one.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "one.xml" );
-            else if( filePath.resolve( "1.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "1.xml" );
-
-            filePath = Paths.get( ".", "img", imageSet, "conf" );
-            if( filePath.resolve( "actions.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "actions.xml" );
-            else if( filePath.resolve( "\u52D5\u4F5C.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u52D5\u4F5C.xml" );
-            else if( filePath.resolve( "\u00D5\u00EF\u00F2\u00F5\u00A2\u00A3.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00D5\u00EF\u00F2\u00F5\u00A2\u00A3.xml" );
-            else if( filePath.resolve( "\u00A6-\u00BA@.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00A6-\u00BA@.xml" );
-            else if( filePath.resolve( "\u00F4\u00AB\u00EC\u00FD.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "\u00F4\u00AB\u00EC\u00FD.xml" );
-            else if( filePath.resolve( "one.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "one.xml" );
-            else if( filePath.resolve( "1.xml" ).toFile( ).exists( ) )
-                actionsPath = filePath.resolve( "1.xml" );
+            final Path actionsPath = com.group_finity.mascot.config.PackConfigurationFiles.resolve(
+                    Paths.get( ".", "img" ), imageSet, com.group_finity.mascot.config.PackConfigurationFiles.Kind.ACTIONS );
 
             log.log( Level.INFO, imageSet + " Read Action File ({0})", actionsPath );
             final Document actions = DocumentBuilderFactory.newInstance( ).newDocumentBuilder( ).parse( new FileInputStream( actionsPath.toFile( ) ) );
             Configuration configuration = new Configuration( );
             configuration.load( new Entry( actions.getDocumentElement( ) ), imageSet );
 
-            // ── Behaviors ─────────────────────────────────────────────────────
-            filePath = Paths.get( ".", "conf" );
-            Path behaviorsPath = filePath.resolve( "behaviors.xml" );
-            if( filePath.resolve( "\u884C\u52D5.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u884C\u52D5.xml" );
-
-            filePath = Paths.get( ".", "conf", imageSet );
-            if( filePath.resolve( "behaviors.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "behaviors.xml" );
-            else if( filePath.resolve( "behavior.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "behavior.xml" );
-            else if( filePath.resolve( "\u884C\u52D5.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u884C\u52D5.xml" );
-            else if( filePath.resolve( "\u00DE\u00ED\u00EE\u00D5\u00EF\u00F2.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00DE\u00ED\u00EE\u00D5\u00EF\u00F2.xml" );
-            else if( filePath.resolve( "\u00AA\u00B5\u00A6-.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00AA\u00B5\u00A6-.xml" );
-            else if( filePath.resolve( "\u00ECs\u00F4\u00AB.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00ECs\u00F4\u00AB.xml" );
-            else if( filePath.resolve( "two.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "two.xml" );
-            else if( filePath.resolve( "2.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "2.xml" );
-
-            filePath = Paths.get( ".", "img", imageSet, "conf" );
-            if( filePath.resolve( "behaviors.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "behaviors.xml" );
-            else if( filePath.resolve( "behavior.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "behavior.xml" );
-            else if( filePath.resolve( "\u884C\u52D5.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u884C\u52D5.xml" );
-            else if( filePath.resolve( "\u00DE\u00ED\u00EE\u00D5\u00EF\u00F2.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00DE\u00ED\u00EE\u00D5\u00EF\u00F2.xml" );
-            else if( filePath.resolve( "\u00AA\u00B5\u00A6-.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00AA\u00B5\u00A6-.xml" );
-            else if( filePath.resolve( "\u00ECs\u00F4\u00AB.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "\u00ECs\u00F4\u00AB.xml" );
-            else if( filePath.resolve( "two.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "two.xml" );
-            else if( filePath.resolve( "2.xml" ).toFile( ).exists( ) )
-                behaviorsPath = filePath.resolve( "2.xml" );
+            final Path behaviorsPath = com.group_finity.mascot.config.PackConfigurationFiles.resolve(
+                    Paths.get( ".", "img" ), imageSet, com.group_finity.mascot.config.PackConfigurationFiles.Kind.BEHAVIORS );
 
             log.log( Level.INFO, imageSet + " Read Behavior File ({0})", behaviorsPath );
             final Document behaviors = DocumentBuilderFactory.newInstance( ).newDocumentBuilder( ).parse( new FileInputStream( behaviorsPath.toFile( ) ) );
@@ -447,7 +389,7 @@ public class Main
                     configuration.load( new Entry( generated.getDocumentElement( ) ), imageSet );
 
             // ── Info ──────────────────────────────────────────────────────────
-            filePath = Paths.get( ".", "conf" );
+            Path filePath = Paths.get( ".", "conf" );
             Path infoPath = filePath.resolve( "info.xml" );
             filePath = Paths.get( ".", "conf", imageSet );
             if( filePath.resolve( "info.xml" ).toFile( ).exists( ) )
@@ -926,6 +868,12 @@ public class Main
                             }
                         } );
                         
+                        final JButton btnEditor = new JButton( "Mascot Editor..." );
+                        btnEditor.addActionListener( click -> {
+                            form.dispose( );
+                            launchMascotEditor( frame );
+                        } );
+
                         final JButton btnSettings = new JButton( languageBundle.getString( "Settings" ) );
                         btnSettings.addActionListener( new ActionListener( )
                         {
@@ -1299,7 +1247,7 @@ public class Main
 
                         for( final JButton button : new JButton[]{ btnCallShimeji,
                                 btnReduceToOne,
-                                btnAppearance, btnWindows, btnLibrary,
+                                btnAppearance, btnWindows, btnLibrary, btnEditor,
                                 btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
                             SettingsLook.styleButton( button, false );
 
@@ -1317,7 +1265,7 @@ public class Main
                         gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
                         // null marks a divider between groups
                         for( final JButton button : new JButton[]{ null, btnAppearance, btnWindows,
-                                null, btnLibrary, btnSettings, btnLanguage,
+                                null, btnLibrary, btnEditor, btnSettings, btnLanguage,
                                 null, btnPauseAll,
                                 null, btnReduceToOne, btnDismissAll } )
                         {

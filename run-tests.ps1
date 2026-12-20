@@ -36,7 +36,7 @@ try {
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
         Copy-Item -LiteralPath $source -Destination $destination
     }
-    $classpath = "$repo\target\classes;$repo\lib\*"
+    $classpath = "$repo\target\classes;$repo\target\mascot-editor.jar;$repo\lib\*"
     & $javac --release 17 -encoding UTF-8 -cp $classpath -d classes $sources.FullName
     if ($LASTEXITCODE) { throw 'Test compilation failed.' }
     $failures = @()

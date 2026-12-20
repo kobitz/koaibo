@@ -55,7 +55,7 @@ public final class KoaiboButtonUI extends BasicButtonUI
             final boolean active = button.isEnabled();
             final boolean pressed = button.getModel().isArmed() && button.getModel().isPressed();
             g.setColor( !active ? SettingsLook.FIELD
-                    : pressed || button.getModel().isRollover() ? SettingsLook.SELECTED
+                    : pressed || button.getModel().isSelected() || button.getModel().isRollover() ? SettingsLook.SELECTED
                     : SettingsLook.RAIL );
             g.fillRoundRect( 0, 0, component.getWidth() - 1,
                     component.getHeight() - 1, 9, 9 );

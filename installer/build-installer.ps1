@@ -45,6 +45,9 @@ function Find-SupportFile([string]$RelativePath) {
 }
 
 $inputs = @(Join-Path $InstallDir 'koaibo.exe'; Join-Path $InstallDir 'koaibo.jar')
+$editor = Join-Path $InstallDir 'Mascot Editor.exe'
+if (!(Test-Path -LiteralPath $editor -PathType Leaf)) { throw "Missing editor launcher: $editor. Restage the binaries." }
+$inputs += $editor
 foreach ($file in 'Setup.bat','README.txt') {
     $path = Join-Path $here $file
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing installer input: $path" }

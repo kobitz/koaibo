@@ -76,7 +76,8 @@ Type: files; Name: "{app}\Shimeji.exe"
 Type: files; Name: "{app}\Shimeji-ee.jar"
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
+Name: "desktopicon"; Description: "Create a &desktop shortcut for Koaibo"; GroupDescription: "Shortcuts:"
+Name: "editordesktopicon"; Description: "Create a desktop shortcut for &Mascot Editor"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "startupicon"; Description: "Start koaibo when I sign in to Windows"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "localmodel"; Description: "Download the local AI model (4.34 GB)"; GroupDescription: "Optional local AI"; Flags: unchecked
 
@@ -95,10 +96,12 @@ Source: "{tmp}\next.sha256"; DestDir: "{app}"; DestName: "shipped.sha256"; Flags
 [Icons]
 ; WorkingDir matters: the app resolves img/, conf/ and settings relative to its working directory.
 Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#DisplayName} Mascot Editor"; Filename: "{app}\Mascot Editor.exe"; WorkingDir: "{app}"
 Name: "{autoprograms}\{#DisplayName} (Administrator - hardware sensors)"; Filename: "{app}\Admin.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
 Name: "{autoprograms}\Set up local voice recognition"; Filename: "{app}\Setup.bat"; WorkingDir: "{app}"; IconFilename: "{app}\koaibo.exe"
 Name: "{autoprograms}\Uninstall {#DisplayName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#DisplayName} Mascot Editor"; Filename: "{app}\Mascot Editor.exe"; WorkingDir: "{app}"; Tasks: editordesktopicon
 Name: "{userstartup}\{#DisplayName}"; Filename: "{app}\koaibo.exe"; WorkingDir: "{app}"; Tasks: startupicon
 
 [Run]
@@ -121,7 +124,9 @@ begin
   if not DirExists(AppDir) then begin Result := True; Exit; end;
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -Command "$env:PSModulePath=Join-Path $PSHOME ''Modules''; $ErrorActionPreference=''Stop''; ' +
-    '$root=(Get-Location).Path; $native=@((Join-Path $root ''koaibo.exe''),(Join-Path $root ''TempSensor.exe'')); ' +
+    '$root=(Get-Location).Path; $editor=Join-Path $root ''Mascot Editor.exe''; ' +
+    'if(Get-Process -Name ''Mascot Editor'' -ErrorAction SilentlyContinue | Where-Object Path -eq $editor){exit 2}; ' +
+    '$native=@((Join-Path $root ''koaibo.exe''),(Join-Path $root ''TempSensor.exe'')); ' +
     '$jvm=@((Join-Path $root ''jre\bin\java.exe''),(Join-Path $root ''jre\bin\javaw.exe'')); ' +
     'foreach($p in @(Get-Process -Name koaibo,TempSensor,java,javaw -ErrorAction SilentlyContinue)) {' +
     '$image=$p.Path; $stop=$image -in $native; if($image -in $jvm){' +
@@ -135,7 +140,7 @@ end;
 function InitializeUninstall(): Boolean;
 begin
   Result := StopLocalProcess(ExpandConstant('{app}'));
-  if not Result then MsgBox('Close koaibo in this installation and retry.', mbError, MB_OK);
+  if not Result then MsgBox('Close koaibo and Mascot Editor in this installation and retry.', mbError, MB_OK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -146,7 +151,7 @@ var
 begin
   Result := '';
   if not StopLocalProcess(ExpandConstant('{app}')) then begin
-    Result := 'Close koaibo in this installation and retry.'; Exit;
+    Result := 'Close koaibo and Mascot Editor in this installation and retry.'; Exit;
   end;
   ExtractTemporaryFile('plan-assets.ps1');
   ExtractTemporaryFile('shipped.sha256');

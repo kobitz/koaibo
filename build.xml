@@ -6,7 +6,9 @@
 	<target name="clean">
 		<!-- Regression runs have their own output and may still be in use. -->
 		<delete dir="target/classes" />
+		<delete dir="target/editor-classes" />
 		<delete file="target/koaibo.jar" />
+		<delete file="target/mascot-editor.jar" />
 		<mkdir dir="target" />
 	</target>
 
@@ -17,13 +19,47 @@
 			<src path="src_win"/>
 			<src path="src_generic"/>
 			<src path="src_virtual"/>
+			<exclude name="com/group_finity/mascot/editor/**"/>
 			<classpath>
 				<fileset dir="lib" includes="*.jar" />
 			</classpath>
 		</javac>
 	</target>
 
-	<target name="jar" depends="compile">
+	<target name="compile-editor">
+		<delete dir="target/editor-classes" />
+		<mkdir dir="target/editor-classes" />
+		<javac destdir="target/editor-classes" release="17" includeantruntime="false"
+		       classpath="lib/jna.jar"
+		       debug="yes" encoding="UTF-8"
+		       includes="com/group_finity/mascot/editor/**/*.java,com/group_finity/mascot/config/PackConfigurationFiles.java,
+                          com/group_finity/mascot/AppLookAndFeel.java,com/group_finity/mascot/AppearancePalettes.java,
+                          com/group_finity/mascot/SettingsLook.java,com/group_finity/mascot/Koaibo*UI.java,
+                          com/group_finity/mascot/KoaiboControls.java,com/group_finity/mascot/WindowTitleBars.java,
+                          com/group_finity/mascot/WindowSupport.java,
+                          com/group_finity/mascot/win/jna/Dwmapi.java">
+			<src path="src"/>
+			<src path="src_win"/>
+		</javac>
+		<copy todir="target/editor-classes/com/group_finity/mascot/editor">
+			<fileset dir="conf" includes="schema*.properties"/>
+		</copy>
+	</target>
+
+	<target name="editor-jar" depends="compile-editor">
+		<jar destfile="target/mascot-editor.jar">
+			<manifest>
+				<attribute name="Main-Class" value="com.group_finity.mascot.editor.MascotEditor"/>
+			</manifest>
+			<fileset dir="target/editor-classes"/>
+			<zipfileset dir="conf" includes="Ubuntu-R.ttf"/>
+			<zipfileset dir="." includes="img/icon-editor.png"/>
+			<zipfileset src="lib/jna.jar" excludes="META-INF/MANIFEST.MF,META-INF/*.SF,META-INF/*.RSA"/>
+			<zipfileset dir="." includes="LICENSE" prefix="META-INF"/>
+		</jar>
+	</target>
+
+	<target name="jar" depends="compile,editor-jar">
 		<!-- Fat jar: merges EVERY jar in lib/ into the output, so only keep jars the code actually uses. -->
 		<jar destfile="target/koaibo.jar" manifest="MANIFEST.MF">
 			<fileset dir="target/classes" />

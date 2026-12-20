@@ -80,8 +80,8 @@ public final class SettingsNavigationTest
 
             final Image brand = WindowSupport.brandImage();
             check( brand != null, "the cat-bot logo is available to settings and About" );
-            check( brand.getWidth( null ) == 112 && brand.getHeight( null ) == 112,
-                    "full-resolution 112px logo is loaded rather than the 16px tray icon" );
+            check( brand.getWidth( null ) == 256 && brand.getHeight( null ) == 256,
+                    "full-resolution 256px launcher artwork is available as the brand image" );
             check( !WindowSupport.icons().isEmpty() && WindowSupport.icons().get( 0 ) == brand,
                     "window branding uses the same source as Settings and About" );
 

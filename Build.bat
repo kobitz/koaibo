@@ -78,6 +78,10 @@ if "%CHOICE%"=="1" (
 )
 "%LAUNCH4J%" "%CONFIG%"
 if errorlevel 1 goto :l4j_failed
+if defined INSTALL_DIR (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\installer\build-editor-launcher.ps1" -Launch4j "%LAUNCH4J%" -Directory "%INSTALL_DIR%"
+    if errorlevel 1 goto :l4j_failed
+)
 
 echo.
 echo ================================
@@ -152,11 +156,14 @@ if exist "%ROOT%\img\icon.ico" >> "%L4JXML%" echo   ^<icon^>%ROOT%\img\icon.ico^
 "%L4J%" "%L4JXML%"
 if errorlevel 1 goto :l4j_failed
 if not exist "%DIST%\koaibo.exe" goto :l4j_failed
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\installer\build-editor-launcher.ps1" -Launch4j "%L4J%" -Directory "%DIST%"
+if errorlevel 1 goto :l4j_failed
 
 echo.
 echo ================================
 echo  Build complete!
 echo  %DIST%\koaibo.exe
+echo  %DIST%\Mascot Editor.exe
 echo ================================
 echo  The whole dist\koaibo folder is the app: zip it or copy it anywhere.
 set "RUNCHOICE="

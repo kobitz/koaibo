@@ -42,6 +42,13 @@ public final class KoaiboSliderUI extends BasicSliderUI
 
     @Override protected Dimension getThumbSize() { return new Dimension( 15, 15 ); }
 
+    @Override public void setThumbLocation( final int x, final int y )
+    {
+        super.setThumbLocation( x, y );
+        // The fill changes over the track between the old and new values.
+        slider.repaint();
+    }
+
     @Override public void paintTrack( final Graphics graphics )
     {
         final Graphics2D g = (Graphics2D) graphics.create();
@@ -59,10 +66,11 @@ public final class KoaiboSliderUI extends BasicSliderUI
                 g.setColor( SettingsLook.OUTLINE );
                 g.fillRoundRect( left, y, right - left, 4, 4, 4 );
                 g.setColor( slider.isEnabled() ? SettingsLook.ACCENT : SettingsLook.MUTED );
-                if( slider.getInverted() )
-                    g.fillRoundRect( valueX, y, right - valueX, 4, 4, 4 );
+                if( drawInverted() )
+                    g.clipRect( valueX, y, right - valueX, 4 );
                 else
-                    g.fillRoundRect( left, y, valueX - left, 4, 4, 4 );
+                    g.clipRect( left, y, valueX - left, 4 );
+                g.fillRoundRect( left, y, right - left, 4, 4, 4 );
             }
             else
             {
@@ -74,10 +82,11 @@ public final class KoaiboSliderUI extends BasicSliderUI
                 g.setColor( SettingsLook.OUTLINE );
                 g.fillRoundRect( x, top, 4, bottom - top, 4, 4 );
                 g.setColor( slider.isEnabled() ? SettingsLook.ACCENT : SettingsLook.MUTED );
-                if( slider.getInverted() )
-                    g.fillRoundRect( x, top, 4, valueY - top, 4, 4 );
+                if( drawInverted() )
+                    g.clipRect( x, top, 4, valueY - top );
                 else
-                    g.fillRoundRect( x, valueY, 4, bottom - valueY, 4, 4 );
+                    g.clipRect( x, valueY, 4, bottom - valueY );
+                g.fillRoundRect( x, top, 4, bottom - top, 4, 4 );
             }
         }
         finally { g.dispose(); }

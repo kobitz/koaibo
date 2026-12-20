@@ -6,6 +6,7 @@ import java.awt.Image;
 import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -20,17 +21,17 @@ public final class WindowSupport
     private WindowSupport( ) { }
 
     /** The same cat-bot art in the Settings header, About page, and window icons. */
-    private static final Image BRAND_IMAGE = loadBrandImage( );
+    private static final Image BRAND_IMAGE = loadIcon( "icon-large.png" );
 
     public static Image brandImage( )
     {
         return BRAND_IMAGE;
     }
 
-    private static Image loadBrandImage( )
+    private static Image loadIcon( final String name )
     {
         // Prefer the copy bundled with the jar: the working directory need not be the install folder.
-        try( final InputStream resource = WindowSupport.class.getResourceAsStream( "/img/icon-large.png" ) )
+        try( final InputStream resource = WindowSupport.class.getResourceAsStream( "/img/" + name ) )
         {
             if( resource != null )
             {
@@ -41,28 +42,43 @@ public final class WindowSupport
         catch( final java.io.IOException e ) { /* development-tree fallback below */ }
         try
         {
-            final File file = new File( "img", "icon-large.png" );
+            final File file = new File( "img", name );
             return file.isFile( ) ? ImageIO.read( file ) : null;
         }
         catch( final java.io.IOException e ) { return null; }
     }
 
-    /** Window/taskbar icons: the large art first (About tab uses the large one), then the 16px tray art. */
+    /** Window and taskbar sizes are derived from the same artwork as the Windows launcher. */
     public static List<Image> icons( )
     {
-        final List<Image> icons = new ArrayList<>( );
-        if( BRAND_IMAGE != null ) icons.add( BRAND_IMAGE );
-        for( final String name : new String[ ] { "icon.png" } )
+        return iconSizes( BRAND_IMAGE );
+    }
+
+    public static List<Image> icons( final String name )
+    {
+        return iconSizes( loadIcon( name ) );
+    }
+
+    private static List<Image> iconSizes( final Image source )
+    {
+        if( source == null )
+            return List.of();
+
+        final List<Image> icons = new ArrayList<>();
+        for( final int side : new int[] { 256, 128, 96, 64, 48, 40, 32, 24, 20, 16 } )
         {
-            try
+            if( source.getWidth( null ) == side && source.getHeight( null ) == side )
+                icons.add( source );
+            else
             {
-                final File file = new File( "img", name );
-                final Image image = file.isFile( ) ? ImageIO.read( file ) : null;
-                if( image != null ) icons.add( image );
-            }
-            catch( final java.io.IOException e )
-            {
-                // an unreadable icon just means the default Java one
+                final BufferedImage resized = new BufferedImage( side, side, BufferedImage.TYPE_INT_ARGB_PRE );
+                final var graphics = resized.createGraphics();
+                try
+                {
+                    scaledIcon( source, side ).paintIcon( null, graphics, 0, 0 );
+                }
+                finally { graphics.dispose(); }
+                icons.add( resized );
             }
         }
         return icons;
