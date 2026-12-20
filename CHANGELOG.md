@@ -2,6 +2,13 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.4 (Dec 2026)
+
+- **Standalone Mascot Editor.** Open an `img` folder to create and edit Koaibo and Shimeji-ee mascot packs. Edit actions, behaviors, XML, frame order, timing and anchors. The preview supports scrubbing, half-speed playback, zoom, pan and onion skinning. The editor remembers your workspace between sessions.
+- **Windows Setup includes Mascot Editor.** Launch it from Koaibo or the Start menu, or select the optional desktop shortcut during installation. The separate Windows editor download runs on 64-bit Java 17 or later and can open mascot packs without a Koaibo installation.
+- **Movement and battle updates.** Directional movement and crest attacks use the appropriate animation paths. Speed affects mascot movement and actions, dice rolls scatter more naturally, and terrain effects and item-drop gravity have been tuned.
+- **Independent Whisper voice commands.** Use local Whisper for voice commands while AI replies are disabled.
+
 ## v2.1.3 (Dec 2026)
 
 - **Complete popup labels.** Menu rows reserve enough room for full captions alongside switches and submenu arrows.
