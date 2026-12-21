@@ -282,7 +282,21 @@ final class AnimationEditor extends JPanel {
     private final JSlider scrubber = new JSlider(1, 1, 1);
     private int[] tabFrameOffsets = {0};
     private boolean updatingScrubber;
-    private final JLabel frameCount = new JLabel("0 of 0", SwingConstants.RIGHT);
+    private final JLabel frameCount = new JLabel("0 of 0", SwingConstants.RIGHT) {
+        @Override public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            FontMetrics metrics = getFontMetrics(getFont());
+            int digitWidth = 0;
+            for (char digit = '0'; digit <= '9'; digit++)
+                digitWidth = Math.max(digitWidth, metrics.charWidth(digit));
+            String total = Integer.toString(sequenceFrameCount());
+            Insets insets = getInsets();
+            // Keep the slider track fixed as the current frame gains or loses digits.
+            size.width = insets.left + total.length() * digitWidth
+                    + metrics.stringWidth(" of " + total) + insets.right;
+            return size;
+        }
+    };
     private final JCheckBox faceRight = new JCheckBox("Face right");
     private final JLabel zoomValue = new JLabel("Fit", SwingConstants.CENTER);
     private final JSlider zoomSlider = new JSlider(SwingConstants.VERTICAL, -200, 160, 0);
