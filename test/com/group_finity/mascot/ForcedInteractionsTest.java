@@ -36,6 +36,20 @@ public final class ForcedInteractionsTest
         assert ForcedInteractions.HitBox.parse("broken").bounds(200, 300, 1, true).isEmpty();
         assert ForcedInteractions.HitBox.parse("") == null;
 
+        // AvoidForcedZones: stop short of a zone ahead, ignore zones behind, above, or already around the mover.
+        var body = new Rectangle(100, 200, 40, 60);
+        var fireZone = java.util.List.of(new Rectangle(300, 220, 50, 50));
+        assert ForcedInteractions.clampToZones(120, 500, body, fireZone, 8) == 120 + (300 - 8 - 140);
+        assert ForcedInteractions.clampToZones(120, 250, body, fireZone, 8) == 250;
+        assert ForcedInteractions.clampToZones(120, 20, body, fireZone, 8) == 20;
+        assert ForcedInteractions.clampToZones(120, 500, new Rectangle(100, 100, 40, 60), fireZone, 8) == 500;
+        assert ForcedInteractions.clampToZones(120, 500, body, java.util.List.of(), 8) == 500;
+        var left = java.util.List.of(new Rectangle(0, 200, 60, 60));
+        assert ForcedInteractions.clampToZones(120, -50, body, left, 10) == 120 - (100 - 70);
+        assert ForcedInteractions.clampToZones(320, 500, new Rectangle(300, 200, 40, 60), fireZone, 8) == 500;
+        assert ForcedInteractions.clampToZones(285, 500, new Rectangle(265, 200, 40, 60), fireZone, 8) == 500;
+        assert ForcedInteractions.clampToZones(120, 120, body, fireZone, 8) == 120;
+
         int fire = BeamEffect.CHARGE_TICKS + 8;
         var frame = new BeamEffect.Frame(10, 100, 250, 100, 1, fire, Color.CYAN);
         assert ForcedInteractions.beamHits(frame, new Rectangle(100, 101, 10, 10));

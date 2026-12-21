@@ -161,6 +161,14 @@ public abstract class ActionBase implements Action
 
     protected int forceTick() { return forceTick; }
 
+    /** The force trigger if it would fire on the next tick, else null. For movers avoiding forced zones. */
+    public ForcedInteractions.ActionTrigger liveForceTrigger()
+    {
+        if (forceTrigger == null) return null;
+        int next = getTime() + 1;
+        return next >= forceTick && next <= forceEndTick && next < forceDropTick ? forceTrigger : null;
+    }
+
     private void initFrame( )
     {
         getVariables( ).initFrame( );

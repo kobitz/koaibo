@@ -84,6 +84,35 @@ public final class ForcedInteractions
             return this;
         }
 
+        /** The area this trigger can currently reach, for movers that want to stay out of it. Null when it reaches nothing. */
+        Rectangle zone(Mascot actor)
+        {
+            if (area)
+            {
+                var center = actor.getAnchor();
+                int radius = (int) Math.ceil(Math.max(0, range * actor.statScale()));
+                return new Rectangle(center.x - radius, center.y - radius, radius * 2, radius * 2);
+            }
+            Rectangle origin = hitBox == null ? actor.getInteractionBounds() : hitBox.bounds(actor);
+            if (origin == null || origin.isEmpty()) return null;
+            int reach = (int) Math.ceil(Math.max(0, range * actor.statScale()));
+            origin = new Rectangle(origin);
+            origin.grow(reach, reach);
+            return origin;
+        }
+
+        /** Whether a mascot standing in the zone would be affected: same target set, and not already immune. */
+        boolean affects(Mascot target)
+        {
+            return (imageSet.isEmpty() || imageSet.equalsIgnoreCase(target.getImageSet())) && canTarget(target, effect);
+        }
+
+        /** One-shot triggers stop being a hazard once they have fired; contact triggers keep firing on new arrivals. */
+        boolean live()
+        {
+            return contact && effect != Effect.Carry || !fired;
+        }
+
         public ActionTrigger withActorBehavior(String behavior)
         {
             actorBehavior = behavior.trim();
@@ -174,6 +203,50 @@ public final class ForcedInteractions
             if (bounds != null && origin.intersects(bounds)) return true;
         }
         return false;
+    }
+
+    /**
+     * Areas where another mascot's running action would force something on {@code self}: Hop, Stumble, Behavior, Carry,
+     * Damage or Dismiss. Used by Move's {@code AvoidForcedZones}. Looks one tick ahead so a mover stops before the
+     * effect starts rather than after.
+     */
+    public static List<Rectangle> hazardZones(Mascot self, List<Mascot> mascots)
+    {
+        List<Rectangle> zones = new ArrayList<>();
+        if (self == null || mascots == null) return zones;
+        for (Mascot other : mascots)
+        {
+            if (other == self || !mayHit(other, self) || !canAct(other)) continue;
+            for (var action : other.activeActionChain())
+            {
+                ActionTrigger trigger = action.liveForceTrigger();
+                if (trigger == null || !trigger.live() || !trigger.affects(self)) continue;
+                Rectangle zone = trigger.zone(other);
+                if (zone != null) zones.add(zone);
+            }
+        }
+        return zones;
+    }
+
+    /**
+     * Where a horizontal move from {@code x} toward {@code target} should end so a body at {@code bounds} (the mover's
+     * current opaque bounds) stops {@code margin} pixels short of any zone it would enter. A mover already inside or
+     * within the margin of a zone is left alone so it can walk out.
+     */
+    static int clampToZones(int x, int target, Rectangle bounds, List<Rectangle> zones, int margin)
+    {
+        if (target == x || bounds == null || zones.isEmpty()) return target;
+        int direction = Integer.compare(target, x);
+        int allowed = Math.abs(target - x);
+        for (Rectangle zone : zones)
+        {
+            if (zone.isEmpty() || bounds.y >= zone.y + zone.height || bounds.y + bounds.height <= zone.y) continue;
+            int gap = direction > 0 ? zone.x - margin - (bounds.x + bounds.width)
+                                    : bounds.x - (zone.x + zone.width + margin);
+            if (gap < 0) continue;
+            allowed = Math.min(allowed, gap);
+        }
+        return x + direction * allowed;
     }
 
     private record Contact(Mascot actor, Action action, ActionTrigger trigger, boolean dropping) { }

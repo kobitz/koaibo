@@ -157,3 +157,13 @@ The aim is locked on the cursor position when the cast starts. Use `BeamHitEffec
 Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot**, **VisorBeamDismiss** and **VisorBeamMouseKill**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
 
 For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the action that actually animates the fire. For the temperature-reactive packs, the regular idle goes through `ScaleWithLoad`. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.
+
+## Avoiding forced zones
+
+Add `AvoidForcedZones="true"` to a `Move`-type action (Walk, Run, Dash, `MoveWithTurn` and the like) or its `ActionReference` and the mover will not walk into the reach of another mascot's active forced action. Its target is shortened so it stops `AvoidMargin` pixels (default 8, scaled with the mover) before the zone. Example:
+
+```xml
+<ActionReference Name="Walk" TargetX="${mascot.environment.workArea.left + Math.random() * 400}" AvoidForcedZones="true"/>
+```
+
+A zone is the `ForceHitBox`, or the actor's sprite bounds grown by `ForceRange` when there is no hit box (`Area` damage uses its radius). Every `ForceEffect` counts. A zone only counts while its trigger is live, that is between `ForceTick` and `ForceEndTick`, and for one-shot triggers until they have fired. Zones whose `ForceTargetSet` excludes the mover, or whose effect it is already immune to, are ignored. This covers the horizontal move only: `TargetY` and jumps are not checked. A mover that already stands inside or within the margin of a zone is not blocked, so it can walk out. A walk that ends at the zone edge finishes like any other arrival, so the behavior picks again next.

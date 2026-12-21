@@ -32,6 +32,8 @@ public class Move extends BorderedAction
     private int steeringTurnStart = -1;
     private double wallReach, wallRise;
     private String wallBehavior;
+    private boolean avoidZones;
+    private int avoidMargin;
 
     @Override
     public void init( final com.group_finity.mascot.Mascot mascot ) throws VariableException
@@ -41,6 +43,8 @@ public class Move extends BorderedAction
         wallReach = eval("AirWallReach", Number.class, 0).doubleValue();
         wallRise = eval("AirWallRise", Number.class, 0).doubleValue();
         wallBehavior = eval("AirWallBehavior", String.class, AirWallContact.DEFAULT_BEHAVIOR);
+        avoidZones = eval("AvoidForcedZones", Boolean.class, false);
+        avoidMargin = Math.max(0, eval("AvoidMargin", Number.class, 8).intValue());
     }
 
     public Move( java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context )
@@ -212,7 +216,20 @@ public class Move extends BorderedAction
     public int getTargetX( ) throws VariableException
     {
         final int target = eval( getSchema( ).getString( PARAMETER_TARGETX ), Number.class, DEFAULT_TARGETX ).intValue( );
-        if( target == DEFAULT_TARGETX || !canSteer() ) return target;
+        if( target == DEFAULT_TARGETX ) return target;
+        if( avoidZones ) return avoidForcedZones( steerTarget( target ) );
+        return steerTarget( target );
+    }
+
+    /** Stops short of any active forced-action zone (campfire hop box and the like) instead of walking into it. */
+    private int avoidForcedZones( final int target )
+    {
+        return getMascot().clampTargetToForcedZones( target, (int) Math.ceil( avoidMargin * getMascot().statScale() ) );
+    }
+
+    private int steerTarget( final int target ) throws VariableException
+    {
+        if( !canSteer() ) return target;
         final int x = getMascot().getAnchor().x;
         final int direction = getMascot().getSteeringDirection();
         if( target == x || Integer.compare( target, x ) == direction ) return target;

@@ -3205,6 +3205,28 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return null;
     }
 
+    /** The running action and the actions it is currently playing, outermost first. */
+    java.util.List<com.group_finity.mascot.action.ActionBase> activeActionChain() {
+        var chain = new java.util.ArrayList<com.group_finity.mascot.action.ActionBase>();
+        var active = activeFaceAction();
+        while (active != null) {
+            if (active instanceof com.group_finity.mascot.action.ActionBase base) chain.add(base);
+            active = active instanceof com.group_finity.mascot.action.ComplexAction complex
+                ? complex.getCurrentChildAction() : null;
+        }
+        return chain;
+    }
+
+    /** Pixels the body may travel toward a target before entering a forced-action zone; see Move's AvoidForcedZones. */
+    public int clampTargetToForcedZones( final int target, final int margin )
+    {
+        if ( getManager() == null ) return target;
+        var bounds = getInteractionBounds();
+        if ( bounds == null ) return target;
+        var zones = ForcedInteractions.hazardZones( this, getManager().getMascotList() );
+        return ForcedInteractions.clampToZones( getAnchor().x, target, bounds, zones, margin );
+    }
+
     boolean isRunningAction(com.group_finity.mascot.action.Action action) {
         var active = activeFaceAction();
         while (active != null) {
