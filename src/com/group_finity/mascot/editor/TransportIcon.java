@@ -8,9 +8,10 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 
 enum TransportIcon implements Icon {
-    BACK, PLAY, PAUSE, NEXT, HALF_SPEED, ZOOM_OUT, ZOOM_IN;
+    BACK, PLAY, PAUSE, NEXT, HALF_SPEED, ZOOM_OUT, ZOOM_IN, DROPDOWN, CLOSE, UNDO, REDO, MORE, SETTINGS;
 
     static void set(AbstractButton button, TransportIcon icon, String label, String tooltip) {
         button.setIcon(icon);
@@ -47,6 +48,43 @@ enum TransportIcon implements Icon {
                 case ZOOM_IN -> {
                     g.drawLine(4, 8, 14, 8);
                     g.drawLine(9, 3, 9, 13);
+                }
+                case DROPDOWN -> g.drawPolyline(new int[]{5, 9, 13}, new int[]{6, 10, 6}, 3);
+                case CLOSE -> {
+                    g.drawLine(6, 5, 12, 11);
+                    g.drawLine(12, 5, 6, 11);
+                }
+                case UNDO, REDO -> {
+                    if (this == REDO) {
+                        g.translate(18, 0);
+                        g.scale(-1, 1);
+                    }
+                    g.drawPolyline(new int[]{7, 3, 7}, new int[]{3, 7, 11}, 3);
+                    Path2D curve = new Path2D.Double();
+                    curve.moveTo(3, 7);
+                    curve.lineTo(11, 7);
+                    curve.curveTo(16, 7, 16, 13, 11, 13);
+                    g.draw(curve);
+                }
+                case MORE -> {
+                    for (int center : new int[]{4, 9, 14})
+                        g.fillOval(center - 1, 7, 2, 2);
+                }
+                case SETTINGS -> {
+                    Path2D teeth = new Path2D.Double();
+                    for (int point = 0; point < 24; point++) {
+                        double angle = Math.PI * point / 12;
+                        double radius = point % 4 < 2 ? 6.5 : 5;
+                        double xPoint = 9 + radius * Math.cos(angle);
+                        double yPoint = 8 + radius * Math.sin(angle);
+                        if (point == 0)
+                            teeth.moveTo(xPoint, yPoint);
+                        else
+                            teeth.lineTo(xPoint, yPoint);
+                    }
+                    teeth.closePath();
+                    g.draw(teeth);
+                    g.drawOval(7, 6, 4, 4);
                 }
                 case HALF_SPEED -> {
                     g.drawLine(4, 4, 4, 12);

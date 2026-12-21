@@ -52,7 +52,7 @@ final class EditorLayout {
                 int size = available(this);
                 layingOut = true;
                 try {
-                    if (size > 0 && size != laidOutSize) {
+                    if (size > 0 && (size != laidOutSize || getDividerLocation() < 0)) {
                         laidOutSize = size;
                         boolean horizontal = orientation == HORIZONTAL_SPLIT;
                         int minLeading = horizontal ? leading.getMinimumSize().width : leading.getMinimumSize().height;

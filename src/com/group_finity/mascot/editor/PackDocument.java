@@ -35,6 +35,17 @@ final class PackDocument {
     Document xml;
     private ResourceBundle schema;
 
+    record Content(Document xml, ResourceBundle schema) {}
+
+    Content content() {
+        return new Content(xml, schema);
+    }
+
+    void restore(Content content) {
+        xml = content.xml();
+        schema = content.schema();
+    }
+
     PackDocument(Path img, Path pack, Kind kind) throws Exception {
         this.pack = pack;
         this.kind = kind;
@@ -75,8 +86,7 @@ final class PackDocument {
         String listName = aliases.containsKey(list) ? aliases.getString(list) : list;
         if (children(root).stream().noneMatch(node -> node.getTagName().equals(listName)))
             throw new IOException("Expected a " + listName + " in " + kind.filename);
-        schema = aliases;
-        xml = parsed;
+        restore(new Content(parsed, aliases));
     }
 
     String alias(String key) {

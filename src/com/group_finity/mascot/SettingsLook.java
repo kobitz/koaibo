@@ -297,6 +297,8 @@ public final class SettingsLook
 
     public static final class FlatTabsUI extends BasicTabbedPaneUI
     {
+        public static final String COMPACT = "koaibo.compactTabs";
+
         public static javax.swing.plaf.ComponentUI createUI( final JComponent component )
         {
             return new FlatTabsUI();
@@ -304,8 +306,9 @@ public final class SettingsLook
         @Override protected void installDefaults()
         {
             super.installDefaults();
-            tabAreaInsets = new Insets( 6, 4, 9, 4 );
-            tabInsets = new Insets( 9, 15, 9, 15 );
+            final boolean compact = Boolean.TRUE.equals( tabPane.getClientProperty( COMPACT ) );
+            tabAreaInsets = compact ? new Insets( 2, 4, 3, 4 ) : new Insets( 6, 4, 9, 4 );
+            tabInsets = compact ? new Insets( 4, 10, 4, 10 ) : new Insets( 9, 15, 9, 15 );
             contentBorderInsets = new Insets( 0, 0, 0, 0 );
         }
 

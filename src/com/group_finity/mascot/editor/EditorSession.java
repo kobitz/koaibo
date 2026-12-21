@@ -1,7 +1,10 @@
 package com.group_finity.mascot.editor;
 
+import java.awt.Color;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -12,9 +15,50 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
         static final Selection EMPTY = new Selection("", "", 0);
     }
 
+    record AnimationTab(String action, int clip, int frame) {}
+
+    enum OnionPalette {
+        BLUE_GREEN("Blue > Green", new Color(59, 170, 255), new Color(56, 211, 108)),
+        RED_GREEN("Red > Green", new Color(248, 73, 78), new Color(56, 211, 108)),
+        ORANGE_BLUE("Orange > Blue", new Color(255, 147, 48), new Color(59, 170, 255));
+
+        private final String label;
+        final Color before;
+        final Color after;
+
+        OnionPalette(String label, Color before, Color after) {
+            this.label = label;
+            this.before = before;
+            this.after = after;
+        }
+
+        @Override public String toString() { return label; }
+
+        static OnionPalette read(String name) {
+            try {
+                return valueOf(name);
+            } catch (IllegalArgumentException error) {
+                return RED_GREEN;
+            }
+        }
+    }
+
+    record OnionSkin(boolean enabled, boolean colored, OnionPalette palette, int ghostOpacity, int workingOpacity) {
+        static final OnionSkin DEFAULT = new OnionSkin(false, false, OnionPalette.RED_GREEN, 25, 100);
+
+        OnionSkin {
+            ghostOpacity = Math.max(0, Math.min(100, ghostOpacity));
+            workingOpacity = Math.max(0, Math.min(100, workingOpacity));
+        }
+    }
+
     record Preview(int clip, int frame, boolean playing, double scale, double panX, double panY,
-                   boolean right, boolean halfSpeed, boolean onionSkin) {
-        static final Preview DEFAULT = new Preview(-1, 0, true, 0, 0, 0, false, false, false);
+                   boolean right, boolean halfSpeed, OnionSkin onionSkin, List<AnimationTab> tabs, int activeTab) {
+        static final Preview DEFAULT = new Preview(-1, 0, true, 0, 0, 0, false, false, OnionSkin.DEFAULT, List.of(), 0);
+
+        Preview {
+            tabs = List.copyOf(tabs);
+        }
     }
 
     static EditorSession load() {
@@ -27,8 +71,12 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
                             prefs.getBoolean("playing", true), readNumber(prefs, "scale"),
                             readNumber(prefs, "panX"), readNumber(prefs, "panY"),
                             prefs.getBoolean("right", false), prefs.getBoolean("halfSpeed", false),
-                            prefs.getBoolean("onionSkin", false)));
-        } catch (SecurityException error) {
+                            new OnionSkin(prefs.getBoolean("onionSkin", false), prefs.getBoolean("onionColored", false),
+                                    OnionPalette.read(prefs.get("onionPalette", OnionSkin.DEFAULT.palette().name())),
+                                    prefs.getInt("onionGhostOpacity", OnionSkin.DEFAULT.ghostOpacity()),
+                                    prefs.getInt("onionWorkingOpacity", OnionSkin.DEFAULT.workingOpacity())), readTabs(prefs),
+                            prefs.getInt("activeAnimationTab", 0)));
+        } catch (SecurityException | BackingStoreException error) {
             return new EditorSession(null, "", false, Selection.EMPTY, Selection.EMPTY, Preview.DEFAULT);
         }
     }
@@ -49,12 +97,49 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
             prefs.putDouble("panY", preview.panY());
             prefs.putBoolean("right", preview.right());
             prefs.putBoolean("halfSpeed", preview.halfSpeed());
-            prefs.putBoolean("onionSkin", preview.onionSkin());
+            OnionSkin onion = preview.onionSkin();
+            prefs.putBoolean("onionSkin", onion.enabled());
+            prefs.putBoolean("onionColored", onion.colored());
+            prefs.put("onionPalette", onion.palette().name());
+            prefs.putInt("onionGhostOpacity", onion.ghostOpacity());
+            prefs.putInt("onionWorkingOpacity", onion.workingOpacity());
+            saveTabs(prefs, preview);
             prefs.flush();
         } catch (SecurityException | BackingStoreException error) {
             System.getLogger(EditorSession.class.getName()).log(System.Logger.Level.WARNING,
                     "Could not save the editor session", error);
         }
+    }
+
+    private static List<AnimationTab> readTabs(Preferences prefs) throws BackingStoreException {
+        if (!prefs.nodeExists("animationTabs"))
+            return List.of();
+        Preferences folder = prefs.node("animationTabs");
+        int count = folder.childrenNames().length;
+        List<AnimationTab> tabs = new ArrayList<>(count);
+        for (int i = 0; i < count && folder.nodeExists(Integer.toString(i)); i++) {
+            Preferences tab = folder.node(Integer.toString(i));
+            tabs.add(new AnimationTab(tab.get("action", ""), tab.getInt("clip", -1), tab.getInt("frame", 0)));
+        }
+        return tabs;
+    }
+
+    private static void saveTabs(Preferences prefs, Preview preview) throws BackingStoreException {
+        Preferences folder = prefs.node("animationTabs");
+        int oldCount = folder.childrenNames().length;
+        for (int i = 0; i < preview.tabs().size(); i++) {
+            AnimationTab state = preview.tabs().get(i);
+            Preferences tab = folder.node(Integer.toString(i));
+            putText(tab, "action", state.action());
+            tab.putInt("clip", state.clip());
+            tab.putInt("frame", state.frame());
+        }
+        for (int i = preview.tabs().size(); i < oldCount; i++) {
+            String child = Integer.toString(i);
+            if (folder.nodeExists(child))
+                folder.node(child).removeNode();
+        }
+        prefs.putInt("activeAnimationTab", preview.activeTab());
     }
 
     private static Path readFolder(String value) {

@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Supplier;
 
 public final class MascotEditor extends JFrame {
     private final EditorLayout layout = new EditorLayout();
@@ -28,7 +29,8 @@ public final class MascotEditor extends JFrame {
     private final JPanel packsTab = new JPanel();
     private final JLabel status = new JLabel(" ");
     private final JPanel toolbar = new JPanel(new BorderLayout());
-    private final JButton themeButton;
+    private final JButton undoButton = iconButton(TransportIcon.UNDO, "Undo", "Undo (Ctrl+Z)", this::undo);
+    private final JButton redoButton = iconButton(TransportIcon.REDO, "Redo", "Redo (Ctrl+Y)", this::redo);
     private final JButton packsButton = button("Mascot Packs", () -> setPacksVisible(false));
     private final JPanel sidebar = new SettingsLook.Card(new BorderLayout(0, 10));
     private final JSplitPane workspace = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar, tabs);
@@ -58,7 +60,8 @@ public final class MascotEditor extends JFrame {
         previewViewport = new AnimationEditor.Viewport(session.preview());
         setIconImages(WindowSupport.icons("icon-editor.png"));
         lightMode = light;
-        themeButton = button(light ? "Dark mode" : "Light mode", this::toggleTheme);
+        tabs.putClientProperty(SettingsLook.FlatTabsUI.COMPACT, Boolean.TRUE);
+        tabs.updateUI();
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) {
@@ -72,16 +75,34 @@ public final class MascotEditor extends JFrame {
             }
         });
 
-        var fileTools = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        var fileTools = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
         fileTools.setOpaque(false);
-        fileTools.add(button("Set img directory\u2026", this::chooseFolder));
-        fileTools.add(button("New mascot\u2026", this::newPack));
-        fileTools.add(button("Save current tab", this::save));
+        JButton file = menuButton(this::fileMenu, false);
+        file.setText("File");
+        file.setHorizontalTextPosition(SwingConstants.LEADING);
+        TransportIcon.set(file, TransportIcon.DROPDOWN, "File", "Mascot files and folders");
+        file.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
+        file.setPreferredSize(new Dimension(62, 26));
+        JButton save = button("Save", this::save);
+        save.setToolTipText("Save current tab (Ctrl+S)");
+        save.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
+        save.setPreferredSize(new Dimension(60, 26));
+        fileTools.add(file);
+        fileTools.add(save);
+        fileTools.add(undoButton);
+        fileTools.add(redoButton);
+        updateHistoryButtons();
+        JButton settings = menuButton(this::appearanceMenu, true);
+        TransportIcon.set(settings, TransportIcon.SETTINGS, "Editor settings", "Editor settings");
         toolbar.add(fileTools);
-        toolbar.add(themeButton, BorderLayout.EAST);
+        toolbar.add(settings, BorderLayout.EAST);
         add(toolbar, BorderLayout.NORTH);
         getRootPane().registerKeyboardAction(event -> save(),
                 KeyStroke.getKeyStroke("control S"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        getRootPane().registerKeyboardAction(event -> undo(),
+                KeyStroke.getKeyStroke("control Z"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        getRootPane().registerKeyboardAction(event -> redo(),
+                KeyStroke.getKeyStroke("control Y"), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         library.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         library.setFixedCellHeight(27);
@@ -118,6 +139,7 @@ public final class MascotEditor extends JFrame {
             } else {
                 documentTab = selectedTab;
             }
+            updateHistoryButtons();
         });
         setPacksVisible(layout.get("packsVisible", 1) != 0);
         add(workspace);
@@ -242,16 +264,38 @@ public final class MascotEditor extends JFrame {
         }
     }
 
-    private void toggleTheme() {
+    private JPopupMenu fileMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(menuItem("Set img directory\u2026", this::chooseFolder));
+        menu.add(menuItem("New mascot\u2026", this::newPack));
+        return menu;
+    }
+
+    private JPopupMenu appearanceMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        var dark = new JRadioButtonMenuItem("Dark mode", !lightMode);
+        var light = new JRadioButtonMenuItem("Light mode", lightMode);
+        var modes = new ButtonGroup();
+        modes.add(dark);
+        modes.add(light);
+        dark.addActionListener(event -> setLightMode(false));
+        light.addActionListener(event -> setLightMode(true));
+        menu.add(dark);
+        menu.add(light);
+        return menu;
+    }
+
+    private void setLightMode(boolean light) {
+        if (light == lightMode)
+            return;
         if (actions != null)
             actions.finishEditing();
-        lightMode = !lightMode;
+        lightMode = light;
         EditorAppearance.apply(lightMode);
         EditorAppearance.saveLightMode(lightMode);
         SwingUtilities.updateComponentTreeUI(this);
         if (!sidebar.isVisible())
             workspace.setDividerSize(0);
-        themeButton.setText(lightMode ? "Dark mode" : "Light mode");
         updateThemeSurfaces();
         if (actions != null)
             actions.refreshTheme();
@@ -265,7 +309,7 @@ public final class MascotEditor extends JFrame {
         toolbar.setBackground(rail);
         toolbar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, outline),
-                BorderFactory.createEmptyBorder(8, 4, 8, 12)));
+                BorderFactory.createEmptyBorder(3, 4, 3, 8)));
         status.setBackground(rail);
         status.setForeground(UIManager.getColor("Label.disabledForeground"));
         status.setBorder(BorderFactory.createCompoundBorder(
@@ -277,6 +321,30 @@ public final class MascotEditor extends JFrame {
         JButton button = new JButton(text);
         button.addActionListener(event -> handler.run());
         return button;
+    }
+
+    static JButton iconButton(TransportIcon icon, String label, String tooltip, Runnable handler) {
+        JButton button = button("", handler);
+        TransportIcon.set(button, icon, label, tooltip);
+        button.setPreferredSize(new Dimension(29, 26));
+        return button;
+    }
+
+    static JButton menuButton(Supplier<JPopupMenu> buildMenu, boolean alignRight) {
+        JButton button = new JButton();
+        button.setPreferredSize(new Dimension(29, 26));
+        button.addActionListener(event -> {
+            JPopupMenu menu = buildMenu.get();
+            int offset = alignRight ? button.getWidth() - menu.getPreferredSize().width : 0;
+            menu.show(button, offset, button.getHeight());
+        });
+        return button;
+    }
+
+    static JMenuItem menuItem(String label, Runnable handler) {
+        JMenuItem item = new JMenuItem(label);
+        item.addActionListener(event -> handler.run());
+        return item;
     }
 
     private void chooseFolder() {
@@ -350,6 +418,7 @@ public final class MascotEditor extends JFrame {
             updatingTabs = false;
         }
         updatePacksTab();
+        updateHistoryButtons();
     }
 
     private DocumentEditor openTab(String title, Kind kind) {
@@ -375,6 +444,29 @@ public final class MascotEditor extends JFrame {
         int index = tabs.indexOfComponent(editor);
         if (index >= 0)
             tabs.setTitleAt(index, (editor == actions ? "Actions" : "Behaviors") + (editor.dirty() ? " *" : ""));
+        updateHistoryButtons();
+    }
+
+    private void updateHistoryButtons() {
+        DocumentEditor editor = activeDocument();
+        undoButton.setEnabled(editor != null && editor.canUndo());
+        redoButton.setEnabled(editor != null && editor.canRedo());
+    }
+
+    private DocumentEditor activeDocument() {
+        return tabs.getSelectedComponent() instanceof DocumentEditor editor ? editor : null;
+    }
+
+    private void undo() {
+        DocumentEditor editor = activeDocument();
+        if (editor != null)
+            editor.undo();
+    }
+
+    private void redo() {
+        DocumentEditor editor = activeDocument();
+        if (editor != null)
+            editor.redo();
     }
 
     void error(Exception error) {

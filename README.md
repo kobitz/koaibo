@@ -9,7 +9,7 @@
   <a href="TECHNICAL.md"><img alt="Documentation" src="https://img.shields.io/badge/Read-Documentation-465b76?style=for-the-badge"></a>
 </p>
 <p align="center">
-  <a href="#getting-started">Getting started</a> · <a href="#what-makes-koaibo-different">Features</a> · <a href="#make-it-yours">Customization</a> · <a href="#privacy--local-ai">Privacy</a>
+  <a href="#getting-started">Getting started</a> · <a href="#what-makes-koaibo-different">Features</a> · <a href="#make-it-yours">Customization</a> · <a href="#mascot-editor">Mascot Editor</a> · <a href="#privacy--local-ai">Privacy</a>
 </p>
 
 koaibo is a heavily modified fork of [Shimeji-ee](https://kilkakon.com/shimeji/) that brings the classic desktop mascot experience together with an optional, local-first AI assistant layer. Your companions can roam your desktop, interact with windows, develop their own personalities, and respond to what is happening around them.
@@ -58,25 +58,25 @@ img/YourMascot/
 └── *.png
 ```
 
-### Mascot Editor
-
-You don't have to hand-edit XML. **Mascot Editor** is a standalone tool for creating and editing Koaibo and Shimeji-ee mascot packs:
-
-- Open an `img` folder and browse its mascot packs in a sidebar.
-- Edit actions and behaviors as forms, or switch to the raw XML.
-- Drag sprites into an animation, reorder frames by dragging, and set each frame's ticks (one tick is 40 ms).
-- Preview with scrubbing, half-speed playback, zoom, pan and onion skinning, and drag the anchor crosshair to line up frames.
-- Turn on **Onion skin** to see the neighboring frames as faint ghosts aligned to the anchor, so you can check that a walk cycle lines up without flipping back and forth.
-- Your workspace, layout and light or dark mode are remembered between sessions.
-
-<p align="center"><img src="docs/media/koaibo/mascot-editor-onion-skin.gif" alt="Mascot Editor preview with Onion skin switched on: faint ghosts of the neighboring walk frames appear behind the current frame." width="70%"></p>
-
-The Windows installer adds a Start menu shortcut, and the tray menu opens it too. It runs on 64-bit Java 17 or later and can open packs without Koaibo installed. See the [Mascot Editor guide](TECHNICAL.md#mascot-editor) for details.
-
 - [Creating your own mascot](TECHNICAL.md#making-your-own)
 - [Adding a personality](TECHNICAL.md#adding-the-ai-layer)
 - [Dynamic face and expression format](docs/FACE_CONTROL.md)
 - [Global and per-mascot hotkeys](TECHNICAL.md#hotkeys)
+
+### Mascot Editor
+
+<p align="center"><img src="docs/media/koaibo/mascot-editor.gif" alt="Mascot Editor demo showing frame scrubbing, onion skinning, timing and anchor edits, and a loop across two animation tabs." width="100%"></p>
+
+Create and edit Koaibo and Shimeji-ee mascot packs in a standalone Windows editor. Open **Mascot Editor** from Koaibo or the Start menu after installation. You can also download the separate editor EXE, which runs with 64-bit Java 17 or newer. [Download from the latest release](https://github.com/kobitz/koaibo/releases/latest)
+
+1. Choose **Set img directory** and select the `img` folder that contains your mascot packs. In development builds, find this command under **File**.
+2. Pick a pack, then select an action or behavior. Edit labeled fields or open **Edit XML** to work directly in the source. In development builds, **+** beside the filter adds an entry, and **⋯** opens **Edit XML** and **Delete selected**.
+3. Drag frames to reorder them, set their timing in 40 ms ticks, or drag the anchor in the preview. Scrub or step through frames, play at half speed, and turn on **Onion skin** to compare neighboring poses against the anchor. In development builds, use **Fit** and the vertical zoom slider inside the preview.
+4. In development builds, click **+** beside the animation tabs. Choose an action from the sidebar, then open the tab’s down arrow to select or create an animation. Play, paused frame stepping, and onion skinning follow the tab order.
+5. Turn on **Onion skin** to adjust ghost and working-frame opacity. With **Color code** enabled, choose **Blue → Green**, **Red → Green**, or the colorblind **Orange → Blue** palette. The first color marks previous frames.
+6. In development builds, use **Undo** or **Redo** in the toolbar, or press **Ctrl+Z** or **Ctrl+Y**. Minimize the action editor below the preview for more canvas space, then click **Action editor** to reopen it.
+
+The editor remembers your workspace, layout, and theme between sessions. [Mascot Editor guide](TECHNICAL.md#mascot-editor)
 
 ## Privacy & local AI
 

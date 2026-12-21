@@ -14,6 +14,8 @@ import java.util.Map;
 
 public final class MascotEditorTest {
     public static void main(String[] args) throws Exception {
+        checkSequenceNavigation();
+        checkOnionSkinSettings();
         Path img = Path.of("img").toAbsolutePath();
         PackDocument koaibo = new PackDocument(img, img.resolve("koaibo"), Kind.ACTIONS);
         check(koaibo.entries().stream().anyMatch(node -> koaibo.get(node, "Name").equals("Stand")),
@@ -29,6 +31,7 @@ public final class MascotEditorTest {
         String shared = "<Mascot><ActionList><!-- retain --><Action Name=\"Stand\" Custom=\"42\"/></ActionList></Mascot>";
         Files.writeString(conf.resolve("actions.xml"), shared);
         PackDocument document = new PackDocument(assets, inherited, Kind.ACTIONS);
+        checkEditHistory(document);
         document.set(document.entries().get(0), "Name", "Idle");
         document.save();
         check(Files.readString(conf.resolve("actions.xml")).equals(shared),
@@ -87,6 +90,89 @@ public final class MascotEditorTest {
             Files.deleteIfExists(temp);
         }
         System.out.println("MascotEditorTest passed");
+    }
+
+    private static void checkSequenceNavigation() {
+        int[] counts = {2, 0, 1, 3};
+        java.util.function.IntUnaryOperator frames = tab -> counts[tab];
+        var first = new AnimationEditor.FramePosition(0, 0);
+        var second = new AnimationEditor.FramePosition(0, 1);
+        var single = new AnimationEditor.FramePosition(2, 0);
+        var last = new AnimationEditor.FramePosition(3, 2);
+        check(first.advance(1, counts.length, frames).equals(second), "next steps within the same animation");
+        check(second.advance(1, counts.length, frames).equals(single), "next skips an empty animation tab");
+        check(single.advance(-1, counts.length, frames).equals(second), "back enters the previous tab at its last frame");
+        check(single.advance(1, counts.length, frames).equals(new AnimationEditor.FramePosition(3, 0)),
+                "single-frame animation participates in the loop");
+        check(last.advance(1, counts.length, frames).equals(first), "next wraps to the first tab");
+        check(first.advance(-1, counts.length, frames).equals(last), "back wraps to the last tab");
+        var empty = new AnimationEditor.FramePosition(1, -1);
+        check(empty.advance(1, counts.length, frames).equals(single), "an empty selected tab can enter the loop");
+        check(empty.advance(-1, counts.length, tab -> 0).equals(empty), "an entirely empty loop stays put");
+    }
+
+    private static void checkEditHistory(PackDocument document) throws Exception {
+        var history = new EditHistory(() -> {});
+        var action = document.entries().get(0);
+        var typing = new Object();
+        history.setAttribute(action, "Custom", "4", typing);
+        history.setAttribute(action, "Custom", "45", typing);
+        history.undo();
+        check("42".equals(action.getAttribute("Custom")) && !history.dirty(), "undo restores the original field and clean state");
+        history.redo();
+        check("45".equals(action.getAttribute("Custom")), "typing in one field is redone together");
+        history.saved();
+        history.setAttribute(action, "Custom", "46", typing);
+        history.undo();
+        check(!history.dirty(), "undo can return to the saved revision");
+        history.setAttribute(action, "Optional", "", null);
+        check(!history.canRedo() && action.hasAttribute("Optional"), "a new edit clears redo and tracks empty attributes");
+        history.undo();
+        check(!action.hasAttribute("Optional"), "undo restores an absent attribute");
+
+        var animation = document.append(action, "Animation");
+        history.added(animation);
+        var first = document.append(animation, "Pose");
+        history.added(first);
+        animation.appendChild(document.xml.createComment("keep in place"));
+        var second = document.append(animation, "Pose");
+        history.added(second);
+        history.moveBefore(second, first);
+        history.undo();
+        check(first.getNextSibling().getNodeType() == org.w3c.dom.Node.COMMENT_NODE
+                && animation.getLastChild() == second, "reorder undo preserves the exact XML position");
+        history.redo();
+        check(animation.getFirstChild() == second, "redo restores the frame order");
+        history.remove(first);
+        history.undo();
+        check(first.getParentNode() == animation, "undo reinserts a deleted frame");
+
+        var before = document.content();
+        document.replace("<Mascot><ActionList><Action Name=\"Other\"/></ActionList></Mascot>"
+                .getBytes(StandardCharsets.UTF_8));
+        var after = document.content();
+        history.record(() -> document.restore(before), () -> document.restore(after));
+        history.undo();
+        check(document.entries().get(0) == action, "undoing XML replacement restores the original node identities");
+        history.redo();
+        check("Other".equals(document.get(document.entries().get(0), "Name")), "XML replacement can be redone");
+        history.undo();
+        history.undo();
+        check(animation.getFirstChild() == first, "earlier edits still work after undoing XML replacement");
+        action.removeChild(animation);
+        action.setAttribute("Custom", "42");
+    }
+
+    private static void checkOnionSkinSettings() {
+        var defaults = EditorSession.Preview.DEFAULT.onionSkin();
+        check(!defaults.enabled() && !defaults.colored(), "onion skin and coloring are opt-in");
+        check(defaults.palette() == EditorSession.OnionPalette.RED_GREEN, "red and green is the default palette");
+        check(defaults.ghostOpacity() == 25 && defaults.workingOpacity() == 100, "legacy opacity defaults");
+        check(EditorSession.OnionPalette.read("ORANGE_BLUE") == EditorSession.OnionPalette.ORANGE_BLUE,
+                "the colorblind palette can be restored");
+        check(EditorSession.OnionPalette.read("unknown") == defaults.palette(), "unknown palettes use the default");
+        var clamped = new EditorSession.OnionSkin(true, true, defaults.palette(), -8, 130);
+        check(clamped.ghostOpacity() == 0 && clamped.workingOpacity() == 100, "stored opacity stays in range");
     }
 
     private static void check(boolean condition, String message) {
