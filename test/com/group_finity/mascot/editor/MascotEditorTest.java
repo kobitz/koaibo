@@ -15,6 +15,7 @@ import java.util.Map;
 public final class MascotEditorTest {
     public static void main(String[] args) throws Exception {
         checkSequenceNavigation();
+        checkFrameVelocity();
         checkOnionSkinSettings();
         Path img = Path.of("img").toAbsolutePath();
         PackDocument koaibo = new PackDocument(img, img.resolve("koaibo"), Kind.ACTIONS);
@@ -161,6 +162,25 @@ public final class MascotEditorTest {
         check(animation.getFirstChild() == first, "earlier edits still work after undoing XML replacement");
         action.removeChild(animation);
         action.setAttribute("Custom", "42");
+    }
+
+    private static void checkFrameVelocity() {
+        var diagonal = AnimationEditor.FrameVelocity.parse(" -3, 4 ");
+        var tip = diagonal.tip(100, 100, 300, 300, 10, false);
+        check(tip.x == 70 && tip.y == 140, "diagonal arrow preserves both velocity components");
+        var mirrored = diagonal.tip(100, 100, 300, 300, 10, true);
+        check(mirrored.x == 130 && mirrored.y == 140, "facing right reverses horizontal velocity only");
+        var shortTip = AnimationEditor.FrameVelocity.parse("1,0").tip(100, 100, 300, 300, 10, false);
+        check(tip.distance(100, 100) == 5 * shortTip.distance(100, 100), "unclipped length is proportional to speed");
+        check(AnimationEditor.FrameVelocity.parse("0,0").tip(100, 100, 300, 300, 10, false) == null,
+                "stationary frames have no arrow");
+        check(AnimationEditor.FrameVelocity.parse("5,") == null
+                && AnimationEditor.FrameVelocity.parse("0,1,2") == null, "incomplete or malformed velocity has no arrow");
+        var clipped = diagonal.tip(22, 100, 300, 300, 10, false);
+        check(clipped.x == 5 && clipped.y > 100, "arrow tip stays on screen without changing direction");
+        check(diagonal.offset(2, -1, false).xmlValue().equals("-1,3"), "dragging sets both frame components");
+        check(diagonal.offset(2, -1, true).xmlValue().equals("-5,3"), "right-facing drag saves the left-facing XML value");
+        check(diagonal.offset(3, -4, false).magnitude() == 0, "dragging to the anchor can clear velocity");
     }
 
     private static void checkOnionSkinSettings() {

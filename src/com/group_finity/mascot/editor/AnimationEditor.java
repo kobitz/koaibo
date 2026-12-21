@@ -21,6 +21,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -39,7 +41,14 @@ import java.util.function.IntUnaryOperator;
 final class AnimationEditor extends JPanel {
     private static final int TICK_MILLIS = 40;
     private static final int ANCHOR_COLUMN = 3;
+    private static final int VELOCITY_COLUMN = 4;
     private static final int ANCHOR_HIT_RADIUS = 10;
+    private static final int VELOCITY_HIT_RADIUS = 8;
+    private static final double VELOCITY_PIXELS_PER_UNIT = 10;
+    private static final double MAX_VELOCITY_ARROW_LENGTH = 140;
+    private static final int VELOCITY_ARROW_PADDING = 5;
+    private static final BasicStroke VELOCITY_ARROW_OUTLINE = new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final BasicStroke VELOCITY_ARROW_STROKE = new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private static final int PREVIEW_PADDING = 12;
     private static final int ZOOM_STEPS_PER_OCTAVE = 20;
     private static final double MIN_ZOOM = 0.001;
@@ -58,6 +67,7 @@ final class AnimationEditor extends JPanel {
         private Element reference;
         private int clip = -1;
         private int frame;
+        private boolean facingRight;
     }
 
     record FramePosition(int tab, int frame) {
@@ -136,6 +146,65 @@ final class AnimationEditor extends JPanel {
         }
     }
 
+    record FrameVelocity(int x, int y) {
+        static FrameVelocity parse(String value) {
+            String[] parts = value.split(",", -1);
+            if (parts.length != 2)
+                return null;
+            try {
+                return new FrameVelocity(Integer.parseInt(parts[0].strip()), Integer.parseInt(parts[1].strip()));
+            } catch (NumberFormatException invalid) {
+                return null;
+            }
+        }
+
+        double screenX(boolean right) {
+            return right ? -(double) x : x;
+        }
+
+        double magnitude() {
+            return Math.hypot(x, y);
+        }
+
+        FrameVelocity offset(double screenDx, double screenDy, boolean right) {
+            return new FrameVelocity(AnchorDrag.coordinate(x + (right ? -screenDx : screenDx)),
+                    AnchorDrag.coordinate(y + screenDy));
+        }
+
+        Point2D.Double tip(double anchorX, double anchorY, int width, int height,
+                           double pixelsPerUnit, boolean right) {
+            double magnitude = magnitude();
+            if (magnitude == 0 || anchorX < 0 || anchorX >= width || anchorY < 0 || anchorY >= height)
+                return null;
+            double dx = screenX(right);
+            double dy = y;
+            double scale = Math.min(pixelsPerUnit, MAX_VELOCITY_ARROW_LENGTH / magnitude);
+            scale = Math.min(scale, visibleScale(anchorX, dx, width));
+            scale = Math.min(scale, visibleScale(anchorY, dy, height));
+            if (scale * magnitude < VELOCITY_ARROW_PADDING)
+                return null;
+            return new Point2D.Double(anchorX + dx * scale, anchorY + dy * scale);
+        }
+
+        private static double visibleScale(double anchor, double component, int size) {
+            if (component == 0)
+                return Double.POSITIVE_INFINITY;
+            double edge = component > 0 ? size - VELOCITY_ARROW_PADDING : VELOCITY_ARROW_PADDING;
+            return (edge - anchor) / component;
+        }
+
+        String xmlValue() { return x + "," + y; }
+    }
+
+    private record VelocityDrag(PreviewLayout layout, Point press, FrameVelocity start, FrameVelocity value,
+                                double pixelsPerUnit, boolean right) {
+        VelocityDrag moved(Point cursor) {
+            double dx = ((double) cursor.x - press.x) / pixelsPerUnit;
+            double dy = ((double) cursor.y - press.y) / pixelsPerUnit;
+            return new VelocityDrag(layout, press, start, start.offset(dx, dy, right), pixelsPerUnit, right);
+        }
+    }
+
     private final PackDocument pack;
     private final MascotEditor owner;
     private final EditHistory history;
@@ -156,6 +225,8 @@ final class AnimationEditor extends JPanel {
     private PreviewPose previousGhost;
     private PreviewPose nextGhost;
     private AnchorDrag anchorDrag;
+    private FrameVelocity frameVelocity;
+    private VelocityDrag velocityDrag;
     private final Rectangle2D.Double previewBounds = new Rectangle2D.Double();
     private final JLabel preview = new JLabel("No frames", SwingConstants.CENTER) {
         @Override protected void paintComponent(Graphics graphics) {
@@ -170,6 +241,7 @@ final class AnimationEditor extends JPanel {
     };
     private final JSlider scrubber = new JSlider(1, 1, 1);
     private final JLabel frameCount = new JLabel("0 of 0", SwingConstants.RIGHT);
+    private final JCheckBox faceRight = new JCheckBox("Face right");
     private final JLabel zoomValue = new JLabel("Fit", SwingConstants.CENTER);
     private final JSlider zoomSlider = new JSlider(SwingConstants.VERTICAL, -200, 160, 0);
     private final JPanel previewSurface = new JPanel(new BorderLayout());
@@ -215,6 +287,7 @@ final class AnimationEditor extends JPanel {
         this.history = history;
         this.showTabAction = showTabAction;
         viewport = owner.previewViewport();
+        faceRight.setSelected(viewport.facingRight);
         animationTabs.getAccessibleContext().setAccessibleName("Animation sequence");
         animationTabs.setPreferredSize(new Dimension(0,
                 animationTabs.getFontMetrics(animationTabs.getFont()).getHeight() + 27));
@@ -254,7 +327,7 @@ final class AnimationEditor extends JPanel {
         timeline.getColumnModel().getColumn(1).setPreferredWidth(134);
         timeline.getColumnModel().getColumn(2).setPreferredWidth(48);
         timeline.getColumnModel().getColumn(3).setPreferredWidth(63);
-        timeline.getColumnModel().getColumn(4).setPreferredWidth(74);
+        timeline.getColumnModel().getColumn(VELOCITY_COLUMN).setPreferredWidth(74);
         timeline.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
             @Override protected void setValue(Object value) {
                 setIcon(value instanceof Icon icon ? icon : null);
@@ -325,20 +398,26 @@ final class AnimationEditor extends JPanel {
         installPlaybackKeys(preview);
 
         preview.setMinimumSize(new Dimension(200, 165));
-        preview.setToolTipText("Space plays or pauses. Arrow keys step while paused. Scroll to zoom or drag to pan.");
+        preview.setToolTipText("Space plays or pauses. Arrow keys step while paused. Drag the velocity arrow tip to edit, scroll to zoom, or drag the canvas to pan.");
         preview.addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent event) { updateZoomValue(); }
         });
-        MouseAdapter anchorMouse = new MouseAdapter() {
+        MouseAdapter previewMouse = new MouseAdapter() {
             @Override public void mouseMoved(MouseEvent event) {
-                int cursor = canGrabAnchor(event.getPoint()) ? Cursor.CROSSHAIR_CURSOR : Cursor.HAND_CURSOR;
+                int cursor = Cursor.HAND_CURSOR;
+                if (canGrabVelocity(event.getPoint()))
+                    cursor = Cursor.MOVE_CURSOR;
+                else if (canGrabAnchor(event.getPoint()))
+                    cursor = Cursor.CROSSHAIR_CURSOR;
                 preview.setCursor(previewPose == null ? Cursor.getDefaultCursor() : Cursor.getPredefinedCursor(cursor));
             }
 
             @Override public void mousePressed(MouseEvent event) {
                 if (SwingUtilities.isLeftMouseButton(event) || SwingUtilities.isMiddleMouseButton(event))
                     preview.requestFocusInWindow();
-                if (SwingUtilities.isLeftMouseButton(event) && canGrabAnchor(event.getPoint())) {
+                if (SwingUtilities.isLeftMouseButton(event) && canGrabVelocity(event.getPoint())) {
+                    beginVelocityDrag(event.getPoint());
+                } else if (SwingUtilities.isLeftMouseButton(event) && canGrabAnchor(event.getPoint())) {
                     beginAnchorDrag(event.getPoint());
                 } else if ((SwingUtilities.isLeftMouseButton(event) || SwingUtilities.isMiddleMouseButton(event))
                         && previewPose != null) {
@@ -351,6 +430,9 @@ final class AnimationEditor extends JPanel {
                 if (anchorDrag != null) {
                     anchorDrag = anchorDrag.moved(event.getPoint());
                     preview.repaint();
+                } else if (velocityDrag != null) {
+                    velocityDrag = velocityDrag.moved(event.getPoint());
+                    preview.repaint();
                 } else if (panStart != null) {
                     viewport.panX += event.getX() - panStart.x;
                     viewport.panY += event.getY() - panStart.y;
@@ -361,6 +443,7 @@ final class AnimationEditor extends JPanel {
 
             @Override public void mouseReleased(MouseEvent event) {
                 finishAnchorDrag(event.getPoint());
+                finishVelocityDrag(event.getPoint());
                 panStart = null;
                 mouseMoved(event);
             }
@@ -369,9 +452,9 @@ final class AnimationEditor extends JPanel {
                 zoomAt(Math.pow(1.2, -event.getPreciseWheelRotation()), event.getPoint());
             }
         };
-        preview.addMouseListener(anchorMouse);
-        preview.addMouseMotionListener(anchorMouse);
-        preview.addMouseWheelListener(anchorMouse);
+        preview.addMouseListener(previewMouse);
+        preview.addMouseMotionListener(previewMouse);
+        preview.addMouseWheelListener(previewMouse);
         TransportIcon.set(back, TransportIcon.BACK, "Previous frame", "Previous frame while paused (Left or Up)");
         TransportIcon.set(next, TransportIcon.NEXT, "Next frame", "Next frame while paused (Right or Down)");
         TransportIcon.set(play, TransportIcon.PAUSE, "Pause", "Pause preview (Space)");
@@ -394,11 +477,14 @@ final class AnimationEditor extends JPanel {
             viewport.halfSpeed = halfSpeed.isSelected();
             updateSpeed();
         });
-        JCheckBox right = new JCheckBox("Face right", viewport.facingRight);
-        right.setOpaque(false);
-        right.addActionListener(event -> {
+        faceRight.setOpaque(false);
+        faceRight.setToolTipText("Face right in this animation tab");
+        faceRight.addActionListener(event -> {
             anchorDrag = null;
-            viewport.facingRight = right.isSelected();
+            velocityDrag = null;
+            viewport.facingRight = faceRight.isSelected();
+            if (activeTab >= 0)
+                sequence.get(activeTab).facingRight = viewport.facingRight;
             measurePreview();
             drawFrame();
         });
@@ -428,7 +514,7 @@ final class AnimationEditor extends JPanel {
         transport.add(play);
         transport.add(next);
         transport.add(halfSpeed);
-        transport.add(right);
+        transport.add(faceRight);
         transport.add(onion);
         JPanel playback = new JPanel(new BorderLayout());
         playback.add(scrubControls, BorderLayout.NORTH);
@@ -749,6 +835,7 @@ final class AnimationEditor extends JPanel {
         tab.action = action;
         tab.actionName = action == null ? "" : pack.get(action, "Name");
         tab.clip = selectedClip;
+        tab.facingRight = viewport.facingRight;
         addTab(tab);
         playing = false;
         activateTab(sequence.size() - 1, 0);
@@ -815,6 +902,7 @@ final class AnimationEditor extends JPanel {
         tab.reference = selected == null ? null : selected.reference();
         tab.clip = selectedClip;
         tab.frame = frame;
+        tab.facingRight = viewport.facingRight;
         setTabLabel(activeTab, selected, action != null);
     }
 
@@ -853,10 +941,17 @@ final class AnimationEditor extends JPanel {
         } finally {
             changingTab = false;
         }
+        PreviewTab tab = sequence.get(index);
+        setPreviewFacing(tab.facingRight);
         boolean newEntry = entry != action;
-        replaceAction(entry, sequence.get(index), available, requestedFrame);
+        replaceAction(entry, tab, available, requestedFrame);
         if (newEntry)
             showTabAction.accept(entry);
+    }
+
+    private void setPreviewFacing(boolean right) {
+        viewport.facingRight = right;
+        faceRight.setSelected(right);
     }
 
     private void replaceAction(Element entry, PreviewTab state, List<Clip> available, int requestedFrame) {
@@ -929,6 +1024,7 @@ final class AnimationEditor extends JPanel {
 
     private void refreshPreview(int requestedFrame) {
         anchorDrag = null;
+        velocityDrag = null;
         if (timeline.isEditing()) {
             drawFrame();
             return;
@@ -1235,8 +1331,9 @@ final class AnimationEditor extends JPanel {
     private void togglePlayback() {
         if (!canAnimate())
             return;
-        if (anchorDrag != null) {
+        if (anchorDrag != null || velocityDrag != null) {
             anchorDrag = null;
+            velocityDrag = null;
             preview.repaint();
         }
         playing = !playing;
@@ -1326,6 +1423,7 @@ final class AnimationEditor extends JPanel {
 
     private void showFrame(int index) {
         anchorDrag = null;
+        velocityDrag = null;
         frame = index;
         elapsed = 0;
         int count = poses.size();
@@ -1361,18 +1459,18 @@ final class AnimationEditor extends JPanel {
 
     private PreviewPose previewPose(Element pose) {
         Clip selected = clip();
-        return previewPose(pose, selected, template(selected));
+        return previewPose(pose, selected, template(selected), viewport.facingRight);
     }
 
-    private PreviewPose previewPose(Element pose, Clip clip, Element template) {
-        BufferedImage right = viewport.facingRight ? image(pack.get(pose, "ImageRight")) : null;
+    private PreviewPose previewPose(Element pose, Clip clip, Element template, boolean facingRight) {
+        BufferedImage right = facingRight ? image(pack.get(pose, "ImageRight")) : null;
         BufferedImage sprite = right == null ? image(pack.get(pose, "Image")) : right;
         if (sprite == null)
             return null;
         String[] anchor = effective(pose, "ImageAnchor", clip, template).split(",", -1);
         int x = anchor.length == 2 ? number(anchor[0], sprite.getWidth() / 2) : sprite.getWidth() / 2;
         int y = anchor.length == 2 ? number(anchor[1], sprite.getHeight()) : sprite.getHeight();
-        return new PreviewPose(sprite, new Point(x, y), viewport.facingRight, viewport.facingRight && right == null);
+        return new PreviewPose(sprite, new Point(x, y), facingRight, facingRight && right == null);
     }
 
     private void measurePreview() {
@@ -1388,7 +1486,11 @@ final class AnimationEditor extends JPanel {
     }
 
     private void drawFrame() {
-        previewPose = frame < poses.size() ? previewPose(poses.get(frame)) : null;
+        Element pose = frame < poses.size() ? poses.get(frame) : null;
+        Clip selected = clip();
+        Element source = pose == null ? null : template(selected);
+        previewPose = pose == null ? null : previewPose(pose, selected, source, viewport.facingRight);
+        frameVelocity = previewPose == null ? null : FrameVelocity.parse(effective(pose, "Velocity", selected, source));
         boolean showGhosts = viewport.onionSkin && previewPose != null;
         previousGhost = null;
         nextGhost = null;
@@ -1417,7 +1519,8 @@ final class AnimationEditor extends JPanel {
         if (position.tab() == activeTab)
             return null;
         TabContent tab = candidates.get(position.tab());
-        return previewPose(tab.poses().get(position.frame()), tab.clip(), tab.template());
+        return previewPose(tab.poses().get(position.frame()), tab.clip(), tab.template(),
+                sequence.get(position.tab()).facingRight);
     }
 
     private PreviewPose tintedGhost(PreviewPose ghost, Color color) {
@@ -1500,7 +1603,7 @@ final class AnimationEditor extends JPanel {
 
     private void zoomAt(double factor, Point point) {
         PreviewLayout before = previewLayout();
-        if (before == null || anchorDrag != null)
+        if (before == null || anchorDrag != null || velocityDrag != null)
             return;
         double minimum = Math.min(MIN_ZOOM, before.scale());
         double maximum = Math.max(MAX_ZOOM, before.scale());
@@ -1545,8 +1648,53 @@ final class AnimationEditor extends JPanel {
         preview.repaint();
     }
 
+    private Point2D.Double velocityTip(PreviewLayout layout) {
+        if (layout == null || previewPose == null || frameVelocity == null)
+            return null;
+        return frameVelocity.tip(layout.x(), layout.y(), preview.getWidth(), preview.getHeight(),
+                VELOCITY_PIXELS_PER_UNIT, previewPose.right());
+    }
+
+    private boolean canGrabVelocity(Point point) {
+        if (frameVelocity == null || frameVelocity.magnitude() == 0 || !editable())
+            return false;
+        PreviewLayout layout = previewLayout();
+        Point2D.Double tip = velocityTip(layout);
+        return tip != null && tip.distance(point) <= VELOCITY_HIT_RADIUS
+                && tip.distance(point) < point.distance(layout.x(), layout.y());
+    }
+
+    private void beginVelocityDrag(Point point) {
+        commit();
+        PreviewLayout layout = previewLayout();
+        Point2D.Double tip = velocityTip(layout);
+        if (tip == null || !editable())
+            return;
+        playing = false;
+        updatePlayback();
+        timeline.setRowSelectionInterval(frame, frame);
+        double pixelsPerUnit = tip.distance(layout.x(), layout.y()) / frameVelocity.magnitude();
+        velocityDrag = new VelocityDrag(layout, point, frameVelocity, frameVelocity, pixelsPerUnit, previewPose.right());
+    }
+
+    private void finishVelocityDrag(Point point) {
+        if (velocityDrag == null)
+            return;
+        VelocityDrag completed = velocityDrag.moved(point);
+        velocityDrag = null;
+        if (!completed.start().equals(completed.value())) {
+            frames.setValueAt(completed.value().xmlValue(), frame, VELOCITY_COLUMN);
+            timeline.scrollRectToVisible(timeline.getCellRect(frame, VELOCITY_COLUMN, true));
+        }
+        preview.repaint();
+    }
+
     private void paintPreview(Graphics graphics) {
-        PreviewLayout layout = anchorDrag == null ? previewLayout() : anchorDrag.layout();
+        PreviewLayout layout = previewLayout();
+        if (anchorDrag != null)
+            layout = anchorDrag.layout();
+        else if (velocityDrag != null)
+            layout = velocityDrag.layout();
         if (layout == null)
             return;
         double anchorX = anchorDrag == null ? layout.x() : anchorDrag.markerX();
@@ -1580,6 +1728,7 @@ final class AnimationEditor extends JPanel {
             int x = (int) Math.round(anchorX);
             int y = (int) Math.round(anchorY);
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            paintVelocityArrow(canvas, anchorX, anchorY);
             canvas.setColor(preview.getBackground());
             canvas.fillOval(x - 5, y - 5, 11, 11);
             canvas.setColor(UIManager.getColor("Slider.foreground"));
@@ -1588,6 +1737,35 @@ final class AnimationEditor extends JPanel {
         } finally {
             canvas.dispose();
         }
+    }
+
+    private void paintVelocityArrow(Graphics2D canvas, double x, double y) {
+        FrameVelocity velocity = velocityDrag == null ? frameVelocity : velocityDrag.value();
+        if (velocity == null)
+            return;
+        double pixelsPerUnit = velocityDrag == null ? VELOCITY_PIXELS_PER_UNIT : velocityDrag.pixelsPerUnit();
+        Point2D.Double tip = velocity.tip(x, y, preview.getWidth(), preview.getHeight(), pixelsPerUnit, previewPose.right());
+        if (tip == null)
+            return;
+        double length = tip.distance(x, y);
+        double vx = (tip.x - x) / length;
+        double vy = (tip.y - y) / length;
+        double head = Math.min(length * .55, 10);
+        double wing = head * .55;
+        Path2D.Double arrow = new Path2D.Double();
+        arrow.moveTo(x, y);
+        arrow.lineTo(tip.x, tip.y);
+        arrow.moveTo(tip.x - vx * head - vy * wing, tip.y - vy * head + vx * wing);
+        arrow.lineTo(tip.x, tip.y);
+        arrow.lineTo(tip.x - vx * head + vy * wing, tip.y - vy * head - vx * wing);
+        Stroke original = canvas.getStroke();
+        canvas.setStroke(VELOCITY_ARROW_OUTLINE);
+        canvas.setColor(preview.getBackground());
+        canvas.draw(arrow);
+        canvas.setStroke(VELOCITY_ARROW_STROKE);
+        canvas.setColor(UIManager.getColor("Slider.foreground"));
+        canvas.draw(arrow);
+        canvas.setStroke(original);
     }
 
     private static void paintSprite(Graphics2D canvas, PreviewPose pose, double x, double y, double scale) {
@@ -1605,7 +1783,7 @@ final class AnimationEditor extends JPanel {
         rememberTab();
         List<EditorSession.AnimationTab> tabs = sequence.size() == 1 ? List.of() : sequence.stream()
                 .map(tab -> new EditorSession.AnimationTab(tab.action != null && tab.action.getOwnerDocument() == pack.xml
-                        ? pack.get(tab.action, "Name") : tab.actionName, tab.clip, tab.frame))
+                        ? pack.get(tab.action, "Name") : tab.actionName, tab.clip, tab.frame, tab.facingRight))
                 .toList();
         return viewport.session(selectedClip, frame, playing, tabs, activeTab);
     }
@@ -1622,6 +1800,7 @@ final class AnimationEditor extends JPanel {
                     tab.actionName = saved.action();
                     tab.clip = saved.clip();
                     tab.frame = saved.frame();
+                    tab.facingRight = saved.right();
                     addTab(tab);
                 }
                 addTabControl();
@@ -1630,6 +1809,7 @@ final class AnimationEditor extends JPanel {
                 changingTab = false;
             }
             if (sequence.isEmpty()) {
+                setPreviewFacing(state.right());
                 actionClips = List.of();
                 selectedClip = -1;
                 refreshPreview(0);
@@ -1638,10 +1818,11 @@ final class AnimationEditor extends JPanel {
                 activateTab(selected, sequence.get(selected).frame);
             }
         } else {
-            if (!actionClips.isEmpty() && state.clip() >= 0)
-                chooseClip(Math.min(state.clip(), actionClips.size() - 1));
-            if (!poses.isEmpty())
-                seekFrame(Math.max(0, Math.min(state.frame(), poses.size() - 1)));
+            setPreviewFacing(state.right());
+            int clip = state.clip() < 0 ? selectedClip : Math.min(state.clip(), actionClips.size() - 1);
+            chooseClip(clip);
+            refreshPreview(state.frame());
+            rememberTab();
         }
         playing = state.playing();
         updatePlayback();

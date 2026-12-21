@@ -15,7 +15,7 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
         static final Selection EMPTY = new Selection("", "", 0);
     }
 
-    record AnimationTab(String action, int clip, int frame) {}
+    record AnimationTab(String action, int clip, int frame, boolean right) {}
 
     enum OnionPalette {
         BLUE_GREEN("Blue > Green", new Color(59, 170, 255), new Color(56, 211, 108)),
@@ -64,17 +64,18 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
     static EditorSession load() {
         try {
             Preferences prefs = Preferences.userNodeForPackage(EditorSession.class).node("session");
+            boolean right = prefs.getBoolean("right", false);
             return new EditorSession(readFolder(prefs.get("folder", "")), prefs.get("pack", ""),
                     prefs.getBoolean("behaviorsTab", false),
                     readSelection(prefs, "actions"), readSelection(prefs, "behaviors"),
                     new Preview(prefs.getInt("clip", -1), prefs.getInt("frame", 0),
                             prefs.getBoolean("playing", true), readNumber(prefs, "scale"),
                             readNumber(prefs, "panX"), readNumber(prefs, "panY"),
-                            prefs.getBoolean("right", false), prefs.getBoolean("halfSpeed", false),
+                            right, prefs.getBoolean("halfSpeed", false),
                             new OnionSkin(prefs.getBoolean("onionSkin", false), prefs.getBoolean("onionColored", false),
                                     OnionPalette.read(prefs.get("onionPalette", OnionSkin.DEFAULT.palette().name())),
                                     prefs.getInt("onionGhostOpacity", OnionSkin.DEFAULT.ghostOpacity()),
-                                    prefs.getInt("onionWorkingOpacity", OnionSkin.DEFAULT.workingOpacity())), readTabs(prefs),
+                                    prefs.getInt("onionWorkingOpacity", OnionSkin.DEFAULT.workingOpacity())), readTabs(prefs, right),
                             prefs.getInt("activeAnimationTab", 0)));
         } catch (SecurityException | BackingStoreException error) {
             return new EditorSession(null, "", false, Selection.EMPTY, Selection.EMPTY, Preview.DEFAULT);
@@ -111,7 +112,7 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
         }
     }
 
-    private static List<AnimationTab> readTabs(Preferences prefs) throws BackingStoreException {
+    private static List<AnimationTab> readTabs(Preferences prefs, boolean legacyFacingRight) throws BackingStoreException {
         if (!prefs.nodeExists("animationTabs"))
             return List.of();
         Preferences folder = prefs.node("animationTabs");
@@ -119,7 +120,8 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
         List<AnimationTab> tabs = new ArrayList<>(count);
         for (int i = 0; i < count && folder.nodeExists(Integer.toString(i)); i++) {
             Preferences tab = folder.node(Integer.toString(i));
-            tabs.add(new AnimationTab(tab.get("action", ""), tab.getInt("clip", -1), tab.getInt("frame", 0)));
+            tabs.add(new AnimationTab(tab.get("action", ""), tab.getInt("clip", -1), tab.getInt("frame", 0),
+                    tab.getBoolean("right", legacyFacingRight)));
         }
         return tabs;
     }
@@ -133,6 +135,7 @@ record EditorSession(Path folder, String pack, boolean behaviorsTab,
             putText(tab, "action", state.action());
             tab.putInt("clip", state.clip());
             tab.putInt("frame", state.frame());
+            tab.putBoolean("right", state.right());
         }
         for (int i = preview.tabs().size(); i < oldCount; i++) {
             String child = Integer.toString(i);
