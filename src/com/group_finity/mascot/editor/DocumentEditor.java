@@ -3,6 +3,7 @@ package com.group_finity.mascot.editor;
 import com.group_finity.mascot.SettingsLook;
 import com.group_finity.mascot.config.PackConfigurationFiles.Kind;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -30,6 +31,7 @@ final class DocumentEditor extends JPanel {
     private final EditHistory history;
     private boolean updatingList;
     private Element shownEntry;
+    private JButton expandInspector;
 
     private record InspectorNode(Element element, String label) {
         @Override public String toString() { return label; }
@@ -114,6 +116,7 @@ final class DocumentEditor extends JPanel {
                     "propertiesHeight", 164);
             JPanel previewDock = new JPanel(new BorderLayout());
             JButton expand = new JButton("Action editor");
+            expandInspector = expand;
             expand.setHorizontalAlignment(SwingConstants.LEADING);
             expand.setToolTipText("Expand the action editor");
             Consumer<Boolean> showInspector = visible -> {
@@ -151,6 +154,49 @@ final class DocumentEditor extends JPanel {
                 showEntry();
         });
         refreshList(null);
+    }
+
+    PackDocument document() { return pack; }
+
+    boolean goToIssue(PackValidator.Issue issue) {
+        Element target = issue.target();
+        if (target == null || target.getOwnerDocument() != pack.xml
+                || (pack.xml.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_CONTAINED_BY) == 0)
+            return false;
+        Element entry = issue.entry();
+        if (!pack.entries().contains(entry)) {
+            editSource(target);
+            return true;
+        }
+        if (!entries.contains(entry))
+            search.setText("");
+        list.setSelectedValue(entry, true);
+        if (animation != null && pack.is(target, "Pose")) {
+            if (!animation.showValidationFrame(target, issue.field()))
+                editSource(target);
+            return true;
+        }
+        if (expandInspector != null && expandInspector.isShowing())
+            expandInspector.doClick(0);
+        for (int index = 0; index < section.getItemCount(); index++) {
+            if (section.getItemAt(index).element() == target) {
+                section.setSelectedIndex(index);
+                String key = pack.alias(issue.field());
+                for (Component component : fields.getComponents()) {
+                    if (component instanceof JComponent field && key.equals(field.getName())) {
+                        field.scrollRectToVisible(new Rectangle(field.getSize()));
+                        if (field instanceof JTextField text)
+                            text.selectAll();
+                        field.requestFocusInWindow();
+                        return true;
+                    }
+                }
+                section.requestFocusInWindow();
+                return true;
+            }
+        }
+        editSource(target);
+        return true;
     }
 
     boolean dirty() { return history.dirty(); }
@@ -327,7 +373,13 @@ final class DocumentEditor extends JPanel {
                 String key = attribute.getNodeName();
                 if (key.equals("xmlns") || key.startsWith("xmlns:"))
                     continue;
-                JTextField input = new JTextField(attribute.getNodeValue());
+                String value = attribute.getNodeValue();
+                if (key.equals(pack.alias("AvoidForcedZones"))
+                        && (value.equalsIgnoreCase("true") || value.equalsIgnoreCase("false"))) {
+                    addAvoidForcedZonesToggle(item.element(), key, i, Boolean.parseBoolean(value));
+                    continue;
+                }
+                JTextField input = new JTextField(value);
                 input.setName(key);
                 Object typing = new Object();
                 input.addFocusListener(new FocusAdapter() {
@@ -355,9 +407,31 @@ final class DocumentEditor extends JPanel {
                         animation.refreshPreview();
                 });
             }
+            String avoidZones = pack.alias("AvoidForcedZones");
+            if (pack.is(item.element(), "Action") && pack.alias("Move").equals(pack.get(item.element(), "Type"))
+                    && !item.element().hasAttribute(avoidZones))
+                addAvoidForcedZonesToggle(item.element(), avoidZones, attributes.getLength(), false);
         }
         fields.revalidate();
         fields.repaint();
+    }
+
+    private void addAvoidForcedZonesToggle(Element action, String key, int row, boolean enabled) {
+        JCheckBox checkbox = new JCheckBox("Avoid forced actions", enabled);
+        checkbox.setName(key);
+        checkbox.setToolTipText("Steer away from nearby actions that could force this mascot to react");
+        checkbox.addActionListener(event -> {
+            history.endGroup();
+            history.setAttribute(action, key, Boolean.toString(checkbox.isSelected()), null);
+            if (animation != null)
+                animation.refreshPreview();
+        });
+        GridBagConstraints constraints = new GridBagConstraints();
+        constraints.insets = new Insets(3, 6, 3, 6);
+        constraints.gridy = row;
+        constraints.gridwidth = 2;
+        constraints.anchor = GridBagConstraints.WEST;
+        fields.add(checkbox, constraints);
     }
 
     private void addField() {
@@ -456,14 +530,19 @@ final class DocumentEditor extends JPanel {
     }
 
     private void editSource() {
+        editSource(null);
+    }
+
+    private void editSource(Element target) {
         try {
             if (animation != null)
                 animation.commit();
-            String original = pack.sourceText();
+            PackDocument.SourceLocation source = pack.sourceLocation(target);
+            String original = source.text();
             JTextArea text = new JTextArea(original, 29, 94);
             text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
             text.setTabSize(4);
-            text.setCaretPosition(0);
+            text.setCaretPosition(source.offset());
             installTextUndo(text);
             var pane = new JScrollPane(text);
             String selectedName = shownEntry == null ? "" : pack.get(shownEntry, "Name");

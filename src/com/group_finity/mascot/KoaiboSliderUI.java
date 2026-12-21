@@ -4,15 +4,20 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
+import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JSlider;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicSliderUI;
 
 /** Flat, palette-aware track and thumb. BasicSliderUI retains mouse/keyboard mechanics. */
 public final class KoaiboSliderUI extends BasicSliderUI
 {
+    public static final String FRAME_MARKERS = "koaibo.slider.frameMarkers";
+
     public KoaiboSliderUI( final JSlider slider ) { super( slider ); }
 
     public static ComponentUI createUI( final JComponent component )
@@ -47,6 +52,33 @@ public final class KoaiboSliderUI extends BasicSliderUI
         super.setThumbLocation( x, y );
         // The fill changes over the track between the old and new values.
         slider.repaint();
+    }
+
+    @Override protected TrackListener createTrackListener( final JSlider slider )
+    {
+        return new TrackListener()
+        {
+            @Override public void mousePressed( final MouseEvent event )
+            {
+                if( slider.isEnabled() && SwingUtilities.isLeftMouseButton( event )
+                        && slider.getClientProperty( FRAME_MARKERS ) instanceof List<?> markers
+                        && !thumbRect.contains( event.getPoint() ) )
+                {
+                    int value = valueForXPosition( event.getX() );
+                    for( Object marker : markers )
+                    {
+                        if( marker instanceof Integer frame && xPositionForValue( frame ) == event.getX() )
+                        {
+                            value = frame;
+                            break;
+                        }
+                    }
+                    slider.setValue( value );
+                    calculateThumbLocation();
+                }
+                super.mousePressed( event );
+            }
+        };
     }
 
     @Override public void paintTrack( final Graphics graphics )
@@ -90,6 +122,24 @@ public final class KoaiboSliderUI extends BasicSliderUI
             }
         }
         finally { g.dispose(); }
+    }
+
+    @Override public void paint( final Graphics graphics, final JComponent component )
+    {
+        super.paint( graphics, component );
+        if( !( slider.getClientProperty( FRAME_MARKERS ) instanceof List<?> markers ) )
+            return;
+        final int centerY = trackRect.y + trackRect.height / 2;
+        graphics.setColor( SettingsLook.MUTED );
+        for( Object marker : markers )
+        {
+            if( marker instanceof Integer frame )
+            {
+                final int x = xPositionForValue( frame );
+                if( x < thumbRect.x || x >= thumbRect.x + thumbRect.width )
+                    graphics.drawLine( x, centerY - 5, x, centerY + 5 );
+            }
+        }
     }
 
     @Override public void paintThumb( final Graphics graphics )

@@ -10,6 +10,8 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
@@ -28,6 +30,10 @@ public final class MascotEditor extends JFrame {
     private final JTabbedPane tabs = new JTabbedPane();
     private final JPanel packsTab = new JPanel();
     private final JLabel status = new JLabel(" ");
+    private final JPanel validationPanel = new JPanel(new BorderLayout(0, 4));
+    private final JLabel validationSummary = new JLabel();
+    private final DefaultListModel<PackValidator.Issue> validationIssues = new DefaultListModel<>();
+    private final JList<PackValidator.Issue> validationList = new JList<>(validationIssues);
     private final JPanel toolbar = new JPanel(new BorderLayout());
     private final JButton undoButton = iconButton(TransportIcon.UNDO, "Undo", "Undo (Ctrl+Z)", this::undo);
     private final JButton redoButton = iconButton(TransportIcon.REDO, "Redo", "Redo (Ctrl+Y)", this::redo);
@@ -144,7 +150,11 @@ public final class MascotEditor extends JFrame {
         setPacksVisible(layout.get("packsVisible", 1) != 0);
         add(workspace);
         status.setOpaque(true);
-        add(status, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(status, BorderLayout.SOUTH);
+        configureValidationPanel();
+        footer.add(validationPanel);
+        add(footer, BorderLayout.SOUTH);
         updateThemeSurfaces();
         configureWindow();
         Path start = folder == null ? session.folder() : folder.toAbsolutePath().normalize();
@@ -268,7 +278,73 @@ public final class MascotEditor extends JFrame {
         JPopupMenu menu = new JPopupMenu();
         menu.add(menuItem("Set img directory\u2026", this::chooseFolder));
         menu.add(menuItem("New mascot\u2026", this::newPack));
+        menu.addSeparator();
+        JMenuItem validate = menuItem("Validate Pack", this::validatePack);
+        validate.setEnabled(selected != null);
+        menu.add(validate);
         return menu;
+    }
+
+    private void configureValidationPanel() {
+        validationPanel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        validationPanel.setVisible(false);
+        validationList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        validationList.setVisibleRowCount(5);
+        validationList.getAccessibleContext().setAccessibleName("Pack validation results");
+        validationList.setToolTipText("Click an issue or press Enter to open its location");
+        validationList.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent event) {
+                int row = validationList.locationToIndex(event.getPoint());
+                if (SwingUtilities.isLeftMouseButton(event) && row >= 0
+                        && validationList.getCellBounds(row, row).contains(event.getPoint()))
+                    openValidationIssue(validationIssues.get(row));
+            }
+        });
+        validationList.registerKeyboardAction(event -> openValidationIssue(validationList.getSelectedValue()),
+                KeyStroke.getKeyStroke("ENTER"), JComponent.WHEN_FOCUSED);
+
+        var controls = new JPanel(new FlowLayout(FlowLayout.TRAILING, 4, 0));
+        controls.add(button("Recheck", this::validatePack));
+        controls.add(button("Close", () -> validationPanel.setVisible(false)));
+        var header = new JPanel(new BorderLayout());
+        header.add(validationSummary);
+        header.add(controls, BorderLayout.EAST);
+        validationPanel.add(header, BorderLayout.NORTH);
+        validationPanel.add(new JScrollPane(validationList));
+    }
+
+    private void validatePack() {
+        if (selected == null)
+            return;
+        if (actions != null)
+            actions.finishEditing();
+        if (behaviors != null)
+            behaviors.finishEditing();
+        var issues = PackValidator.validate(actions == null ? null : actions.document(),
+                behaviors == null ? null : behaviors.document());
+        validationIssues.clear();
+        issues.forEach(validationIssues::addElement);
+        int count = issues.size();
+        validationSummary.setText(count == 0 ? "Validate Pack  \u2014  No issues found"
+                : "Validate Pack  \u2014  " + count + (count == 1 ? " issue" : " issues"));
+        validationPanel.setVisible(true);
+        validationList.requestFocusInWindow();
+    }
+
+    private void openValidationIssue(PackValidator.Issue issue) {
+        if (issue == null)
+            return;
+        boolean inActions = issue.kind() == Kind.ACTIONS;
+        DocumentEditor editor = inActions ? actions : behaviors;
+        if (editor != null) {
+            tabs.setSelectedComponent(editor);
+            if (!editor.goToIssue(issue))
+                validationSummary.setText("The configuration changed. Recheck to refresh the results.");
+        } else {
+            int index = tabs.indexOfTab(inActions ? "Actions" : "Behaviors");
+            if (index >= 0)
+                tabs.setSelectedIndex(index);
+        }
     }
 
     private JPopupMenu appearanceMenu() {
@@ -403,6 +479,8 @@ public final class MascotEditor extends JFrame {
     }
 
     private void loadPack(Path pack) {
+        validationPanel.setVisible(false);
+        validationIssues.clear();
         closeEditors();
         selected = pack;
         updatingTabs = true;

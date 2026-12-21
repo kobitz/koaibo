@@ -72,6 +72,7 @@ public final class MascotEditorTest {
                 }
                 configuration.load(new Entry(created.xml.getDocumentElement()), name);
             }
+            checkValidation(img, pack);
             for (String behavior : List.of("Stand", "Fall", "Dragged", "Thrown")) {
                 check(configuration.buildAction(behavior, Map.of()) != null, "starter action builds: " + behavior);
                 check(configuration.buildBehavior(behavior) != null, "starter behavior builds: " + behavior);
@@ -93,6 +94,64 @@ public final class MascotEditorTest {
         System.out.println("MascotEditorTest passed");
     }
 
+    private static void checkValidation(Path img, Path pack) throws Exception {
+        var actions = new PackDocument(img, pack, Kind.ACTIONS);
+        var behaviors = new PackDocument(img, pack, Kind.BEHAVIORS);
+        check(PackValidator.validate(actions, behaviors).isEmpty(), "a new pack passes validation");
+        actions.replace("""
+                <Mascot><ActionList>
+                    <Action Name="Stand" Type="Stay" Duration="${mascot.time}">
+                      <Animation>
+                        <Pose Image="/shime1.png" ImageAnchor="0,16" Velocity="0,0" Duration="1"/>
+                        <Pose Image="/missing.png" ImageRight="/alternate.png" ImageAnchor="oops" Velocity="3" Duration="0"/>
+                      </Animation>
+                    </Action>
+                    <Action Name="Sequence" Type="Sequence">
+                      <ActionReference Name="MissingAction"/>
+                      <ActionReference Name="Sequence"/>
+                    </Action>
+                    <AnimationTemplate Name="Shared">
+                      <Pose Image="/missing.png" ImageAnchor="0,16" Velocity="0,0"/>
+                    </AnimationTemplate>
+                    <Action Name="UseTemplate" Type="Stay">
+                      <Animation Template="Shared" Duration="3">
+                        <Pose Image="/ignored.png"/>
+                      </Animation>
+                    </Action>
+                </ActionList></Mascot>
+                """.getBytes(StandardCharsets.UTF_8));
+        behaviors.replace("""
+                <Mascot><BehaviorList>
+                    <Behavior Name="Valid" Action="Stand" Frequency="0">
+                      <NextBehaviorList>
+                        <BehaviorReference Name="Nested" Action="MissingAction" Frequency="1"/>
+                      </NextBehaviorList>
+                    </Behavior>
+                    <Behavior Name="MissingAction" Frequency="bad"/>
+                </BehaviorList></Mascot>
+                """.getBytes(StandardCharsets.UTF_8));
+
+        var issues = PackValidator.validate(actions, behaviors);
+        check(issues.size() == 11, "expected validation issues: " + issues);
+        var frame = issues.stream().filter(issue -> issue.field().equals("Duration")).findFirst().orElseThrow();
+        check(frame.location().contains("Animation 1 / Frame 2") && actions.is(frame.target(), "Pose"),
+                "invalid ticks identify the exact animation and frame");
+        check(issues.stream().anyMatch(issue -> issue.message().contains("Circular action")), "cycle is detected");
+        check(issues.stream().anyMatch(issue -> issue.kind() == Kind.BEHAVIORS
+                        && issue.field().equals("Action") && behaviors.is(issue.target(), "BehaviourReference")),
+                "a nested behavior's action resolves at the reference itself");
+        var template = issues.stream().filter(issue -> actions.is(issue.entry(), "AnimationTemplate")).findFirst().orElseThrow();
+        check(issues.stream().noneMatch(issue -> issue.message().contains("ignored.png")),
+                "a resolved template overrides inline poses");
+        String unmarked = actions.sourceText();
+        var source = actions.sourceLocation(template.target());
+        check(source.text().substring(source.offset()).startsWith("<Pose Image=\"/missing.png\"")
+                        || source.text().substring(source.offset()).startsWith("<Pose ImageAnchor=\"0,16\""),
+                "template issue jumps to a Pose instead of the enclosing action");
+        check(source.text().equals(unmarked) && actions.sourceText().equals(unmarked),
+                "XML navigation preserves the exact document");
+    }
+
     private static void checkSequenceNavigation() {
         int[] counts = {2, 0, 1, 3};
         java.util.function.IntUnaryOperator frames = tab -> counts[tab];
@@ -110,6 +169,17 @@ public final class MascotEditorTest {
         var empty = new AnimationEditor.FramePosition(1, -1);
         check(empty.advance(1, counts.length, frames).equals(single), "an empty selected tab can enter the loop");
         check(empty.advance(-1, counts.length, tab -> 0).equals(empty), "an entirely empty loop stays put");
+
+        int[] offsets = {0, 2, 2, 3, 6};
+        check(AnimationEditor.FramePosition.atSequenceIndex(2, offsets).equals(single),
+                "the first divider seeks to frame one of the next playable tab");
+        check(AnimationEditor.FramePosition.atSequenceIndex(5, offsets).equals(last),
+                "the sequence endpoint seeks to the last frame of the last tab");
+        int[] reordered = {0, 3, 3, 4, 6};
+        check(AnimationEditor.FramePosition.atSequenceIndex(3, reordered).equals(single),
+                "the divider follows the new ordering after a move");
+        check(AnimationEditor.FramePosition.atSequenceIndex(0, new int[]{0, 0}).tab() == -1,
+                "an empty sequence has no seek destination");
     }
 
     private static void checkEditHistory(PackDocument document) throws Exception {

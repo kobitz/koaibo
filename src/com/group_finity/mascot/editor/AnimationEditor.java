@@ -1,5 +1,6 @@
 package com.group_finity.mascot.editor;
 
+import com.group_finity.mascot.KoaiboSliderUI;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -10,6 +11,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.DataFlavor;
+import java.awt.dnd.DragSource;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -71,6 +73,14 @@ final class AnimationEditor extends JPanel {
     }
 
     record FramePosition(int tab, int frame) {
+        static FramePosition atSequenceIndex(int index, int[] offsets) {
+            for (int tab = 0; index >= 0 && tab + 1 < offsets.length; tab++) {
+                if (index < offsets[tab + 1])
+                    return new FramePosition(tab, index - offsets[tab]);
+            }
+            return new FramePosition(-1, -1);
+        }
+
         FramePosition advance(int direction, int tabCount, IntUnaryOperator frameCount) {
             int adjacent = frame + direction;
             if (frame >= 0 && adjacent >= 0 && adjacent < frameCount.applyAsInt(tab))
@@ -208,7 +218,37 @@ final class AnimationEditor extends JPanel {
     private final PackDocument pack;
     private final MascotEditor owner;
     private final EditHistory history;
-    private final JTabbedPane animationTabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+    private record TabSlide(double from, int to, long started) {
+        private static final long DURATION = 160_000_000;
+
+        boolean finished(long now) { return now - started >= DURATION; }
+
+        double x(long now) {
+            double remaining = 1 - Math.min(1, (now - started) / (double) DURATION);
+            return to + (from - to) * remaining * remaining * remaining;
+        }
+    }
+
+    private final Map<Component, TabSlide> tabSlides = new LinkedHashMap<>();
+    private PreviewTab draggedTab;
+    private Component settlingTab;
+    private double tabGrabOffset;
+    private double draggedTabX;
+    private final JTabbedPane animationTabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT) {
+        @Override protected void paintChildren(Graphics graphics) {
+            super.paintChildren(graphics);
+            paintTabMotion(graphics);
+        }
+    };
+    private final Timer tabMotionTimer = new Timer(16, event -> {
+        long now = System.nanoTime();
+        tabSlides.values().removeIf(slide -> slide.finished(now));
+        if (!tabSlides.containsKey(settlingTab))
+            settlingTab = null;
+        if (tabSlides.isEmpty())
+            ((Timer) event.getSource()).stop();
+        animationTabs.repaint();
+    });
     private final List<PreviewTab> sequence = new ArrayList<>();
     private final JButton addTabButton = MascotEditor.button("", this::addAnimationTab);
     private List<Clip> actionClips = List.of();
@@ -240,6 +280,8 @@ final class AnimationEditor extends JPanel {
         }
     };
     private final JSlider scrubber = new JSlider(1, 1, 1);
+    private int[] tabFrameOffsets = {0};
+    private boolean updatingScrubber;
     private final JLabel frameCount = new JLabel("0 of 0", SwingConstants.RIGHT);
     private final JCheckBox faceRight = new JCheckBox("Face right");
     private final JLabel zoomValue = new JLabel("Fit", SwingConstants.CENTER);
@@ -497,12 +539,11 @@ final class AnimationEditor extends JPanel {
             onionControls.setVisible(viewport.onionSkin);
             drawFrame();
         });
-        scrubber.getAccessibleContext().setAccessibleName("Preview frame");
-        scrubber.setToolTipText("Drag while paused to jump to a frame");
+        scrubber.getAccessibleContext().setAccessibleName("Frame in animation sequence");
+        scrubber.setToolTipText("Click or drag while paused. Each divider marks the first frame of a tab.");
         scrubber.addChangeListener(event -> {
-            int index = scrubber.getValue() - 1;
-            if (scrubber.isEnabled() && index != frame)
-                seekFrame(index);
+            if (!updatingScrubber && scrubber.isEnabled())
+                seekSequenceFrame(scrubber.getValue() - 1);
         });
         JPanel scrubControls = new JPanel(new BorderLayout(4, 0));
         scrubControls.setBorder(BorderFactory.createEmptyBorder(0, 3, 3, 4));
@@ -728,12 +769,7 @@ final class AnimationEditor extends JPanel {
             }
         };
         tab.title.putClientProperty("html.disable", true);
-        tab.title.addMouseListener(new MouseAdapter() {
-            @Override public void mousePressed(MouseEvent event) {
-                if (SwingUtilities.isLeftMouseButton(event))
-                    animationTabs.setSelectedIndex(sequence.indexOf(tab));
-            }
-        });
+        tab.title.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
         tab.picker = tabButton(TransportIcon.DROPDOWN, "Choose animation", () -> showAnimationMenu(tab));
         JButton close = tabButton(TransportIcon.CLOSE, "Close animation tab", () -> removeAnimationTab(tab));
         JPanel header = new JPanel(new BorderLayout(4, 0));
@@ -741,6 +777,58 @@ final class AnimationEditor extends JPanel {
         header.add(tab.picker, BorderLayout.WEST);
         header.add(tab.title);
         header.add(close, BorderLayout.EAST);
+        MouseAdapter drag = new MouseAdapter() {
+            private Point start;
+
+            @Override public void mousePressed(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event))
+                    start = SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), animationTabs);
+            }
+
+            @Override public void mouseDragged(MouseEvent event) {
+                if (start == null || sequence.size() < 2)
+                    return;
+                Point point = SwingUtilities.convertPoint(event.getComponent(), event.getPoint(), animationTabs);
+                if (draggedTab != tab) {
+                    if (start.distance(point) < DragSource.getDragThreshold())
+                        return;
+                    commit();
+                    int index = sequence.indexOf(tab);
+                    tabGrabOffset = start.x - tabX(index, System.nanoTime());
+                    tabSlides.remove(header);
+                    settlingTab = null;
+                    draggedTab = tab;
+                }
+                draggedTabX = point.x - tabGrabOffset;
+                moveDraggedTab(point);
+                animationTabs.repaint();
+            }
+
+            @Override public void mouseReleased(MouseEvent event) {
+                if (!SwingUtilities.isLeftMouseButton(event) || start == null)
+                    return;
+                start = null;
+                int from = sequence.indexOf(tab);
+                if (draggedTab != tab) {
+                    if (from >= 0)
+                        animationTabs.setSelectedIndex(from);
+                    return;
+                }
+                draggedTab = null;
+                if (from >= 0) {
+                    settlingTab = header;
+                    slideTab(header, draggedTabX, animationTabs.getBoundsAt(from).x, System.nanoTime());
+                    if (!tabSlides.containsKey(header))
+                        settlingTab = null;
+                }
+                animationTabs.repaint();
+            }
+        };
+        header.setCursor(tab.title.getCursor());
+        header.addMouseListener(drag);
+        header.addMouseMotionListener(drag);
+        tab.title.addMouseListener(drag);
+        tab.title.addMouseMotionListener(drag);
         boolean wasChanging = changingTab;
         changingTab = true;
         try {
@@ -750,6 +838,130 @@ final class AnimationEditor extends JPanel {
         } finally {
             changingTab = wasChanging;
         }
+    }
+
+    private void paintTabMotion(Graphics graphics) {
+        int lifted = draggedTab == null
+                ? animationTabs.indexOfTabComponent(settlingTab) : sequence.indexOf(draggedTab);
+        if ((lifted < 0 && tabSlides.isEmpty()) || sequence.isEmpty())
+            return;
+
+        Component firstHeader = animationTabs.getTabComponentAt(0);
+        Component viewport = SwingUtilities.getAncestorOfClass(JViewport.class, firstHeader);
+        if (viewport == null)
+            return;
+        Rectangle strip = SwingUtilities.convertRectangle(viewport,
+                new Rectangle(0, 0, viewport.getWidth(), viewport.getHeight()), animationTabs);
+
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            g.clip(strip);
+            g.setColor(animationTabs.getBackground());
+            g.fill(strip);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            long now = System.nanoTime();
+            for (int index = 0; index < animationTabs.getTabCount(); index++) {
+                if (index != lifted)
+                    paintMovingTab(g, index, tabX(index, now), false);
+            }
+            if (lifted >= 0)
+                paintMovingTab(g, lifted, draggedTab == null ? tabX(lifted, now) : draggedTabX, true);
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private void paintMovingTab(Graphics2D graphics, int index, double x, boolean lifted) {
+        Rectangle bounds = animationTabs.getBoundsAt(index);
+        if (!graphics.hitClip((int) x, bounds.y, bounds.width, bounds.height))
+            return;
+        Component header = animationTabs.getTabComponentAt(index);
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            g.translate(x - bounds.x, 0);
+            if (lifted || index == animationTabs.getSelectedIndex()) {
+                g.setColor(UIManager.getColor("List.selectionBackground"));
+                g.fillRoundRect(bounds.x + 2, bounds.y + 2, bounds.width - 4, bounds.height - 4, 10, 10);
+            }
+            if (lifted) {
+                g.setColor(UIManager.getColor("focus"));
+                g.setStroke(new BasicStroke(2));
+                g.drawRoundRect(bounds.x + 2, bounds.y + 3, bounds.width - 5, bounds.height - 7, 8, 8);
+            }
+            Point origin = SwingUtilities.convertPoint(header, 0, 0, animationTabs);
+            g.translate(origin.x, origin.y);
+            header.paint(g);
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private double tabX(int index, long now) {
+        TabSlide slide = tabSlides.get(animationTabs.getTabComponentAt(index));
+        return slide == null ? animationTabs.getBoundsAt(index).x : slide.x(now);
+    }
+
+    private void slideTab(Component header, double from, int to, long now) {
+        if (Math.abs(from - to) < 0.5) {
+            tabSlides.remove(header);
+            return;
+        }
+        tabSlides.put(header, new TabSlide(from, to, now));
+        tabMotionTimer.start();
+    }
+
+    private void moveDraggedTab(Point point) {
+        int target = animationTabs.indexAtLocation(point.x, point.y);
+        if (target < 0)
+            return;
+        int from = sequence.indexOf(draggedTab);
+        if (target == sequence.size()) {
+            moveAnimationTab(from, target - 1);
+        } else if (target != from) {
+            double midpoint = animationTabs.getBoundsAt(target).getCenterX();
+            if (target < from ? point.x < midpoint : point.x >= midpoint)
+                moveAnimationTab(from, target);
+        }
+    }
+
+    private void moveAnimationTab(int from, int to) {
+        if (from < 0 || from == to)
+            return;
+        var previousPositions = new LinkedHashMap<Component, Double>();
+        long now = System.nanoTime();
+        for (int index = Math.min(from, to); index <= Math.max(from, to); index++) {
+            if (index != from)
+                previousPositions.put(animationTabs.getTabComponentAt(index), tabX(index, now));
+        }
+        PreviewTab selected = sequence.get(activeTab);
+        int direction = Integer.signum(to - from);
+        changingTab = true;
+        try {
+            // Move the neighboring headers around the dragged one so it keeps receiving mouse events.
+            for (int index = from; index != to; index += direction) {
+                int neighbor = index + direction;
+                String title = animationTabs.getTitleAt(neighbor);
+                Component panel = animationTabs.getComponentAt(neighbor);
+                Component header = animationTabs.getTabComponentAt(neighbor);
+                sequence.add(index, sequence.remove(neighbor));
+                animationTabs.removeTabAt(neighbor);
+                animationTabs.insertTab(title, null, panel, null, index);
+                animationTabs.setTabComponentAt(index, header);
+            }
+            activeTab = sequence.indexOf(selected);
+            animationTabs.setSelectedIndex(activeTab);
+        } finally {
+            changingTab = false;
+        }
+        animationTabs.doLayout();
+        now = System.nanoTime();
+        for (var position : previousPositions.entrySet()) {
+            int index = animationTabs.indexOfTabComponent(position.getKey());
+            slideTab(position.getKey(), position.getValue(), animationTabs.getBoundsAt(index).x, now);
+        }
+        rebuildScrubber();
+        updateScrubber();
+        drawFrame();
     }
 
     private void addTabControl() {
@@ -868,6 +1080,8 @@ final class AnimationEditor extends JPanel {
             playing = false;
             activateTab(next, sequence.get(next).frame);
         } else {
+            rebuildScrubber();
+            updateScrubber();
             drawFrame();
             updatePlayback();
         }
@@ -1046,6 +1260,7 @@ final class AnimationEditor extends JPanel {
                 : "Drag frames to reorder them or drop a sprite to add a frame");
         frames.fireTableDataChanged();
         measurePreview();
+        rebuildScrubber();
         showFrame(Math.max(0, Math.min(requestedFrame, poses.size() - 1)));
         if (!poses.isEmpty())
             timeline.setRowSelectionInterval(frame, frame);
@@ -1068,6 +1283,29 @@ final class AnimationEditor extends JPanel {
                 return;
             }
         }
+    }
+
+    boolean showValidationFrame(Element pose, String key) {
+        if (!(pose.getParentNode() instanceof Element clip) || !pack.is(clip, "Animation"))
+            return false;
+        if (activeTab < 0)
+            addAnimationTab();
+        selectClip(clip);
+        int row = poses.indexOf(pose);
+        if (row < 0)
+            return false;
+        playing = false;
+        updatePlayback();
+        seekFrame(row);
+        int column = switch (key) {
+            case "Duration" -> 2;
+            case "ImageAnchor" -> ANCHOR_COLUMN;
+            case "Velocity" -> VELOCITY_COLUMN;
+            default -> 1;
+        };
+        timeline.changeSelection(row, column, false, false);
+        timeline.requestFocusInWindow();
+        return true;
     }
 
     private void chooseClip(int index) {
@@ -1285,8 +1523,8 @@ final class AnimationEditor extends JPanel {
             return null;
         return images.computeIfAbsent(path, key -> {
             try {
-                Path resolved = pack.pack.resolve(key.replaceFirst("^[/\\\\]+", "")).normalize();
-                if (!resolved.startsWith(pack.pack) || !Files.isRegularFile(resolved))
+                Path resolved = pack.spritePath(key);
+                if (resolved == null || !Files.isRegularFile(resolved))
                     return null;
                 BufferedImage sprite = ImageIO.read(resolved.toFile());
                 if (sprite == null || !sprite.getColorModel().hasAlpha() || sprite.isAlphaPremultiplied())
@@ -1349,7 +1587,7 @@ final class AnimationEditor extends JPanel {
     }
 
     private boolean canAnimate() {
-        return poses.size() > 1 || sequence.size() > 1;
+        return sequenceFrameCount() > 1;
     }
 
     private void updatePlayback() {
@@ -1359,7 +1597,7 @@ final class AnimationEditor extends JPanel {
         play.setEnabled(canAnimate);
         back.setEnabled(canAnimate && !playing);
         next.setEnabled(canAnimate && !playing);
-        scrubber.setEnabled(poses.size() > 1 && !playing);
+        scrubber.setEnabled(canAnimate && !playing);
         if (playing && canAnimate)
             player.start();
         else
@@ -1415,6 +1653,47 @@ final class AnimationEditor extends JPanel {
         }
     }
 
+    private int sequenceFrameCount() {
+        return tabFrameOffsets[tabFrameOffsets.length - 1];
+    }
+
+    private void rebuildScrubber() {
+        tabFrameOffsets = new int[sequence.size() + 1];
+        var markers = new ArrayList<Integer>();
+        for (int tab = 0; tab < sequence.size(); tab++) {
+            int count = tab == activeTab ? poses.size() : tabContent(tab).poses().size();
+            int start = tabFrameOffsets[tab];
+            if (count > 0 && start > 0)
+                markers.add(start + 1);
+            tabFrameOffsets[tab + 1] = start + count;
+        }
+        scrubber.putClientProperty(KoaiboSliderUI.FRAME_MARKERS, List.copyOf(markers));
+    }
+
+    private void seekSequenceFrame(int index) {
+        FramePosition target = FramePosition.atSequenceIndex(index, tabFrameOffsets);
+        if (target.tab() < 0)
+            return;
+        if (target.tab() != activeTab)
+            activateTab(target.tab(), target.frame());
+        else if (target.frame() != frame)
+            seekFrame(target.frame());
+    }
+
+    private void updateScrubber() {
+        int count = sequenceFrameCount();
+        int index = activeTab < 0 || poses.isEmpty() ? 0 : tabFrameOffsets[activeTab] + frame + 1;
+        updatingScrubber = true;
+        try {
+            scrubber.getModel().setRangeProperties(Math.max(1, index), 0, 1, Math.max(1, count),
+                    scrubber.getValueIsAdjusting());
+        } finally {
+            updatingScrubber = false;
+        }
+        frameCount.setText(index + " of " + count);
+        scrubber.repaint();
+    }
+
     private void seekFrame(int index) {
         showFrame(index);
         timeline.setRowSelectionInterval(index, index);
@@ -1426,10 +1705,7 @@ final class AnimationEditor extends JPanel {
         velocityDrag = null;
         frame = index;
         elapsed = 0;
-        int count = poses.size();
-        scrubber.getModel().setRangeProperties(index + 1, 0, 1, Math.max(1, count),
-                scrubber.getValueIsAdjusting());
-        frameCount.setText((count == 0 ? 0 : index + 1) + " of " + count);
+        updateScrubber();
         drawFrame();
     }
 

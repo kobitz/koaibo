@@ -5,6 +5,7 @@ import com.group_finity.mascot.config.PackConfigurationFiles.Kind;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
@@ -151,12 +152,49 @@ final class PackDocument {
         return result;
     }
 
+    Path spritePath(String name) {
+        if (name.isBlank())
+            return null;
+        Path path = pack.resolve(name.replace('\\', '/').replaceFirst("^/+", "")).normalize();
+        return path.startsWith(pack) ? path : null;
+    }
+
     String sourceText() throws Exception {
+        return sourceText(xml);
+    }
+
+    record SourceLocation(String text, int offset) {}
+
+    SourceLocation sourceLocation(Element target) throws Exception {
+        if (target == null)
+            return new SourceLocation(sourceText(), 0);
+        List<Integer> route = new ArrayList<>();
+        for (Node node = target; node != xml; node = node.getParentNode()) {
+            int index = 0;
+            for (Node sibling = node.getPreviousSibling(); sibling != null; sibling = sibling.getPreviousSibling())
+                index++;
+            route.add(index);
+        }
+        Document copy = (Document) xml.cloneNode(true);
+        Node node = copy;
+        for (int i = route.size() - 1; i >= 0; i--)
+            node = node.getChildNodes().item(route.get(i));
+        // A marker in the copy identifies this exact tag even when several frames have identical XML.
+        String marker = "koaiboLocate" + java.util.UUID.randomUUID().toString().replace("-", "");
+        ((Element) node).setAttribute(marker, "1");
+        String marked = sourceText(copy);
+        String attribute = " " + marker + "=\"1\"";
+        int at = marked.indexOf(attribute);
+        return new SourceLocation(marked.substring(0, at) + marked.substring(at + attribute.length()),
+                marked.lastIndexOf('<', at));
+    }
+
+    private String sourceText(Document document) throws Exception {
         var factory = TransformerFactory.newInstance();
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         var transformer = factory.newTransformer();
         var result = new StringWriter();
-        transformer.transform(new DOMSource(xml), new StreamResult(result));
+        transformer.transform(new DOMSource(document), new StreamResult(result));
         return result.toString();
     }
 
