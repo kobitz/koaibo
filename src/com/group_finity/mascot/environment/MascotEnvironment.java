@@ -18,6 +18,7 @@ public class MascotEnvironment
     private final Mascot mascot;
 
     private Area currentWorkArea;
+    private Area followedSurface;
 
 
     public MascotEnvironment( Mascot mascot )
@@ -29,6 +30,7 @@ public class MascotEnvironment
 
     public void tick( )
     {
+        followedSurface = null;
         impl.setOwnerId( mascot.getId( ) );
         if( mascot.isScreenLoop( ) && !isMultiscreen( ) && !mascot.isDragging( ) && currentWorkArea != null
                 && mascot.getUserData( "screenLoopTeleportedRight" ) == null )
@@ -92,6 +94,23 @@ public class MascotEnvironment
                     mascot.setUserData( "screenLoopTeleportedRight", wentRight );
             }
         }
+    }
+
+    /** Window deltas describe one environment tick, even when the behavior takes several steps. */
+    public Point followBorder( Border border, Point anchor )
+    {
+        Area surface = border instanceof Wall wall ? wall.getArea()
+            : border instanceof FloorCeiling edge ? edge.getArea() : null;
+        if( !( surface instanceof WindowSurface ) )
+            return border.move( anchor );
+        if( surface == followedSurface )
+            return anchor;
+        followedSurface = surface;
+        Point moved = border.move( anchor );
+        int top = (isMultiscreen() ? getScreen() : getWorkArea()).getTop();
+        if( anchor.y >= top && moved.y < top )
+            return anchor;
+        return moved;
     }
 
     static boolean crossesOuterEdge(int x, int edge, int dx, int outward, int margin)

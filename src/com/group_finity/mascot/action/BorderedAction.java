@@ -68,7 +68,7 @@ public abstract class BorderedAction extends ActionBase {
         }
 
 		if (getBorder() != null) {
-			getMascot().setAnchor(getBorder().move(getMascot().getAnchor()));
+			getMascot().setAnchor(getEnvironment().followBorder(getBorder(), getMascot().getAnchor()));
 		}
 	}
 
