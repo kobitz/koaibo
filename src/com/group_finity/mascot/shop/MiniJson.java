@@ -11,7 +11,7 @@ import java.util.Map;
  * Throws {@link IllegalArgumentException} on malformed input; nesting is capped so a hostile
  * catalog cannot overflow the stack.
  */
-final class MiniJson
+public final class MiniJson
 {
     private static final int MAX_DEPTH = 32;
     private final String s;
@@ -19,7 +19,7 @@ final class MiniJson
 
     private MiniJson( final String s ) { this.s = s; }
 
-    static Object parse( final String text )
+    public static Object parse( final String text )
     {
         final MiniJson p = new MiniJson( text );
         p.ws();

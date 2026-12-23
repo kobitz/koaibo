@@ -353,6 +353,7 @@ public class Main
         preservingSavedInstances=false;
         updateConfigFile();
         getManager( ).start( );
+        LiveChat.restoreSignIns();
         HotkeyManager.getInstance( ).init( getManager( ) );
         // Start the video area HTTP server so browser extensions can
         // register live video player rects as synthetic Shimeji windows.

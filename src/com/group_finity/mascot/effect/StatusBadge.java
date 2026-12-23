@@ -258,6 +258,19 @@ public final class StatusBadge {
     private static long nextOrder;
     private long order;
     private Rectangle placed = new Rectangle();
+    public record Placement(int top, int bottom, boolean above) { }
+    private volatile Placement visiblePlacement;
+
+    public Placement visiblePlacement() {
+        return newest.get() == null ? null : visiblePlacement;
+    }
+
+    private void publishPlacement() {
+        Placement prior = visiblePlacement;
+        int bottom = placed.y + placed.height;
+        if (prior == null || prior.top() != placed.y || prior.bottom() != bottom || prior.above() != above)
+            visiblePlacement = new Placement(placed.y, bottom, above);
+    }
     private boolean above = true;
     private int tailX = WIDTH / 2;
     public static final int STACK_GAP = 2;
@@ -397,6 +410,7 @@ public final class StatusBadge {
             paintedOpacity = opacity(System.nanoTime() - sample.changedAt());
             window.setVisible(true);
             if (!setClickThrough(window)) { closeOnEdt(); return; }
+            publishPlacement();
             timer = new Timer(33, e -> refresh());
             timer.setCoalesce(true);
             timer.start();
@@ -426,6 +440,7 @@ public final class StatusBadge {
         painted = sample.model();
         if (window.getWidth() != placed.width || window.getHeight() != placed.height) window.setBounds(placed);
         else if (window.getX() != placed.x || window.getY() != placed.y) window.setLocation(placed.x, placed.y);
+        publishPlacement();
         if (look) window.getContentPane().repaint();
         if (++ticks % 15 == 0) window.toFront();
     }
@@ -435,6 +450,7 @@ public final class StatusBadge {
         if (timer != null) { timer.stop(); timer = null; }
         if (window != null) { window.dispose(); window = null; }
         painted = null;
+        visiblePlacement = null;
         LIVE.remove(this);
         if (ownsSlot) { activeWindows--; ownsSlot = false; }
         // A newer state may have arrived while this window was closing.

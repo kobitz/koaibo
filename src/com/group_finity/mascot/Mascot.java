@@ -863,6 +863,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 }
             }
         } );
+        liveChat.restoreSettings(saved);
     }
 
     @Override
@@ -1038,7 +1039,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                 if (clickPressPoint != null && !isDragging()
                         && clickPressPoint.distance(event.getLocationOnScreen()) < CLICK_MAX_MOVE_PX)
-                    SwingUtilities.invokeLater(this::openQuickBattlePanel);
+                    SwingUtilities.invokeLater(liveChat.canCompose() ? liveChat::compose : this::openQuickBattlePanel);
                 clickPressPoint = null;
                 return;
             }
@@ -1682,6 +1683,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 java.util.List<com.group_finity.mascot.assistant.AssistantBubble> dead = null;
                 Rectangle bubbleWorkArea = null;
                 Rectangle bubbleWallArea = null;
+                final var statusPlacement = statusBadge.visiblePlacement();
                 for( final com.group_finity.mascot.assistant.AssistantBubble b : activeBubbles )
                 {
                     if( b.isFullyDespawned() )
@@ -1691,13 +1693,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     }
                     else
                     {
-                        b.setMascotRef( getAnchor( ).x, isLookRight( ) );
+                        b.setMascotRef( anchor.x, anchor.y, isLookRight( ) );
                         if( bubbleWorkArea == null )
                         {
                             bubbleWorkArea = environment.getWorkArea().toRectangle();
                             bubbleWallArea = bubbleWalls( ab, bubbleWorkArea );
                         }
                         b.setPlacementBounds( bubbleWorkArea, bubbleWallArea );
+                        b.setStatusPlacement( statusPlacement );
                         b.reposition( ab );
                     }
                 }
@@ -2305,6 +2308,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if( assistantBubble == null )
             {
                 assistantBubble = new com.group_finity.mascot.assistant.AssistantBubble( this::handleReply, getImageSet() );
+                assistantBubble.setMascotRef( anchor.x, anchor.y, isLookRight( ) );
+                assistantBubble.setStatusPlacement( statusBadge.visiblePlacement() );
                 activeBubbles.add( assistantBubble );
             }
             final java.awt.Rectangle b = getBounds( );
@@ -2313,6 +2318,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                 assistantBubble.showSay( text, b );
         } );
     }
+
+    final LiveChat liveChat = new LiveChat(this);
 
     private volatile boolean disposed = false;
 
@@ -2804,6 +2811,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         wakeFromMoveFaint = false;
         moveFaintPainted = false;
         moveFaintUntil = System.nanoTime() + MOVE_FAINT_NS;
+        liveChat.knockedOut();
     }
 
     private void recoverFromMoveFaint()
@@ -2868,6 +2876,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             faintTicks = 0;
             fainted = true;
             setBehavior(faintBehavior);
+            liveChat.knockedOut();
             return true;
         }
         catch (com.group_finity.mascot.exception.BehaviorInstantiationException | CantBeAliveException | RuntimeException e)
@@ -2909,6 +2918,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        liveChat.close();
         DiceRollGroup roll = diceRoll;
         if (roll != null) roll.keep(roll.original());
         if (capsule != null) capsule.interruptTransfer();
@@ -3910,6 +3920,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (releasedFromCapsule) settings.put(com.group_finity.mascot.config.SavedMascotData.RELEASED_FROM_CAPSULE, "true");
         settings.put("tracking",faceTrackingOverride==null?"":faceTrackingOverride);
         if (transformOrigin != null) settings.put("transformOrigin", transformOrigin);
+        liveChat.saveSettings(settings);
         var props=Main.getInstance().getProperties();
         settings.put("disabled",props.getProperty("DisabledBehaviours.mascot"+id,
             props.getProperty("DisabledBehaviours.imageset."+imageSet,"")));
@@ -4717,6 +4728,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );
         if(changed) {
+            liveChat.refreshVoiceMode();
             if (!isItemMascot() && !java.util.Objects.equals(previousBattleSet, battleImageSet)
                 && health.setMaximum(configuredHitPoints(battleImageSet))) {
                 dispose();
@@ -4776,6 +4788,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             timerBubble = new com.group_finity.mascot.assistant.AssistantBubble(
                 this::handleReply, getImageSet( ) );
+            timerBubble.setMascotRef( anchor.x, anchor.y, isLookRight( ) );
+            timerBubble.setStatusPlacement( statusBadge.visiblePlacement() );
             activeBubbles.add( timerBubble );
         }
         return timerBubble;
@@ -4856,7 +4870,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void setDragging( final boolean isDragging )
     {
+        final boolean started = isDragging && !dragging;
         dragging = isDragging;
+        if( !started || activeBubbles.isEmpty() ) return;
+        final Runnable refresh = () -> {
+            if( isDisposed() ) return;
+            for( final var bubble : activeBubbles ) bubble.refreshMessageOpacity();
+        };
+        if( SwingUtilities.isEventDispatchThread() ) refresh.run();
+        else SwingUtilities.invokeLater( refresh );
     }
 
     public boolean isHotspotClicked( )

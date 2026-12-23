@@ -21,6 +21,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -229,12 +230,17 @@ final class AnimationEditor extends JPanel {
         }
     }
 
+    private record TabArtwork(BufferedImage image, int insetX, int insetY) {}
+
     private final Map<Component, TabSlide> tabSlides = new LinkedHashMap<>();
+    private final Map<Component, TabArtwork> tabArtwork = new LinkedHashMap<>();
     private PreviewTab draggedTab;
     private Component settlingTab;
     private double tabGrabOffset;
     private double draggedTabX;
     private final JTabbedPane animationTabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT) {
+        @Override protected boolean isPaintingOrigin() { return !tabArtwork.isEmpty(); }
+
         @Override protected void paintChildren(Graphics graphics) {
             super.paintChildren(graphics);
             paintTabMotion(graphics);
@@ -245,8 +251,11 @@ final class AnimationEditor extends JPanel {
         tabSlides.values().removeIf(slide -> slide.finished(now));
         if (!tabSlides.containsKey(settlingTab))
             settlingTab = null;
-        if (tabSlides.isEmpty())
+        if (tabSlides.isEmpty()) {
             ((Timer) event.getSource()).stop();
+            if (draggedTab == null)
+                tabArtwork.clear();
+        }
         animationTabs.repaint();
     });
     private final List<PreviewTab> sequence = new ArrayList<>();
@@ -345,6 +354,9 @@ final class AnimationEditor extends JPanel {
         viewport = owner.previewViewport();
         faceRight.setSelected(viewport.facingRight);
         animationTabs.getAccessibleContext().setAccessibleName("Animation sequence");
+        animationTabs.getAccessibleContext().setAccessibleDescription("Scroll over the tab strip to reach more tabs");
+        animationTabs.setToolTipText("Scroll to see more animation tabs");
+        animationTabs.addMouseWheelListener(this::scrollAnimationTabs);
         animationTabs.setPreferredSize(new Dimension(0,
                 animationTabs.getFontMetrics(animationTabs.getFont()).getHeight() + 27));
         addTab(new PreviewTab());
@@ -812,6 +824,7 @@ final class AnimationEditor extends JPanel {
                     tabSlides.remove(header);
                     settlingTab = null;
                     draggedTab = tab;
+                    captureTabArtwork();
                 }
                 draggedTabX = point.x - tabGrabOffset;
                 moveDraggedTab(point);
@@ -835,6 +848,8 @@ final class AnimationEditor extends JPanel {
                     if (!tabSlides.containsKey(header))
                         settlingTab = null;
                 }
+                if (tabSlides.isEmpty())
+                    tabArtwork.clear();
                 animationTabs.repaint();
             }
         };
@@ -854,14 +869,40 @@ final class AnimationEditor extends JPanel {
         }
     }
 
+    private JViewport animationTabViewport() {
+        if (animationTabs.getTabCount() == 0)
+            return null;
+        Component header = animationTabs.getTabComponentAt(0);
+        return (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, header);
+    }
+
+    private void captureTabArtwork() {
+        // Render the live headers once, outside Swing's repaint pass and without double buffering.
+        tabArtwork.clear();
+        for (int index = 0; index < animationTabs.getTabCount(); index++) {
+            Component header = animationTabs.getTabComponentAt(index);
+            if (header.getWidth() <= 0 || header.getHeight() <= 0)
+                return;
+            Rectangle bounds = animationTabs.getBoundsAt(index);
+            Point origin = SwingUtilities.convertPoint(header, 0, 0, animationTabs);
+            BufferedImage image = new BufferedImage(header.getWidth(), header.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = image.createGraphics();
+            try {
+                header.printAll(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            tabArtwork.put(header, new TabArtwork(image, origin.x - bounds.x, origin.y - bounds.y));
+        }
+    }
+
     private void paintTabMotion(Graphics graphics) {
         int lifted = draggedTab == null
                 ? animationTabs.indexOfTabComponent(settlingTab) : sequence.indexOf(draggedTab);
-        if ((lifted < 0 && tabSlides.isEmpty()) || sequence.isEmpty())
+        if ((lifted < 0 && tabSlides.isEmpty()) || tabArtwork.size() != animationTabs.getTabCount())
             return;
 
-        Component firstHeader = animationTabs.getTabComponentAt(0);
-        Component viewport = SwingUtilities.getAncestorOfClass(JViewport.class, firstHeader);
+        JViewport viewport = animationTabViewport();
         if (viewport == null)
             return;
         Rectangle strip = SwingUtilities.convertRectangle(viewport,
@@ -889,7 +930,7 @@ final class AnimationEditor extends JPanel {
         Rectangle bounds = animationTabs.getBoundsAt(index);
         if (!graphics.hitClip((int) x, bounds.y, bounds.width, bounds.height))
             return;
-        Component header = animationTabs.getTabComponentAt(index);
+        TabArtwork artwork = tabArtwork.get(animationTabs.getTabComponentAt(index));
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             g.translate(x - bounds.x, 0);
@@ -902,9 +943,8 @@ final class AnimationEditor extends JPanel {
                 g.setStroke(new BasicStroke(2));
                 g.drawRoundRect(bounds.x + 2, bounds.y + 3, bounds.width - 5, bounds.height - 7, 8, 8);
             }
-            Point origin = SwingUtilities.convertPoint(header, 0, 0, animationTabs);
-            g.translate(origin.x, origin.y);
-            header.paint(g);
+            if (artwork != null)
+                g.drawImage(artwork.image(), bounds.x + artwork.insetX(), bounds.y + artwork.insetY(), null);
         } finally {
             g.dispose();
         }
@@ -948,6 +988,8 @@ final class AnimationEditor extends JPanel {
                 previousPositions.put(animationTabs.getTabComponentAt(index), tabX(index, now));
         }
         PreviewTab selected = sequence.get(activeTab);
+        JViewport viewport = animationTabViewport();
+        Point scrollPosition = viewport == null ? null : viewport.getViewPosition();
         int direction = Integer.signum(to - from);
         changingTab = true;
         try {
@@ -968,6 +1010,12 @@ final class AnimationEditor extends JPanel {
             changingTab = false;
         }
         animationTabs.doLayout();
+        if (scrollPosition != null) {
+            // Reselection can otherwise jump the strip back to the active tab during a reorder.
+            int maxX = Math.max(0, viewport.getViewSize().width - viewport.getExtentSize().width);
+            scrollPosition.x = Math.min(scrollPosition.x, maxX);
+            viewport.setViewPosition(scrollPosition);
+        }
         now = System.nanoTime();
         for (var position : previousPositions.entrySet()) {
             int index = animationTabs.indexOfTabComponent(position.getKey());
@@ -976,6 +1024,27 @@ final class AnimationEditor extends JPanel {
         rebuildScrubber();
         updateScrubber();
         drawFrame();
+    }
+
+    private void scrollAnimationTabs(MouseWheelEvent event) {
+        int rotation = event.getWheelRotation();
+        if (rotation == 0 || draggedTab != null)
+            return;
+        String command = rotation > 0 ? "scrollTabsForwardAction" : "scrollTabsBackwardAction";
+        Action scroll = animationTabs.getActionMap().get(command);
+        if (scroll == null || !scroll.isEnabled())
+            return;
+        // The slide coordinates are relative to the current viewport.
+        tabMotionTimer.stop();
+        tabSlides.clear();
+        tabArtwork.clear();
+        settlingTab = null;
+        var step = new ActionEvent(animationTabs, ActionEvent.ACTION_PERFORMED, command);
+        int steps = Math.min(Math.abs(rotation), animationTabs.getTabCount());
+        for (int i = 0; i < steps; i++)
+            scroll.actionPerformed(step);
+        animationTabs.repaint();
+        event.consume();
     }
 
     private void addTabControl() {
@@ -2133,5 +2202,7 @@ final class AnimationEditor extends JPanel {
 
     void close() {
         player.stop();
+        tabMotionTimer.stop();
+        tabArtwork.clear();
     }
 }

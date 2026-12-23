@@ -4,10 +4,13 @@ com.group_finity.mascot.MascotLibraryTest
 com.group_finity.mascot.MenuStyleTest
 com.group_finity.mascot.SettingsNavigationTest
 com.group_finity.mascot.TintBucketTest
+com.group_finity.mascot.TwitchChatClientTest
+com.group_finity.mascot.YouTubeChatClientTest
 com.group_finity.mascot.action.ScaleSmoothingTest
 com.group_finity.mascot.assistant.AgentToolsTest
 com.group_finity.mascot.assistant.AiSettingsTest
 com.group_finity.mascot.assistant.AssistantActionsTest
+com.group_finity.mascot.assistant.AssistantBubblePlacementTest
 com.group_finity.mascot.assistant.AssistantInputDialogColorTest
 com.group_finity.mascot.assistant.AssistantLifecycleTest
 com.group_finity.mascot.assistant.ExecutableLocatorTest
@@ -78,3 +81,4 @@ com.group_finity.mascot.dice.DiceTest
 com.group_finity.mascot.DiceRollGroupTest
 com.group_finity.mascot.image.ImagePairTest
 com.group_finity.mascot.assistant.EmbeddedLlmTest
+com.group_finity.mascot.LiveChatVoicesTest

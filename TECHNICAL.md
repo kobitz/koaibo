@@ -210,6 +210,26 @@ XML-driven behaviors (`conf/actions.xml`, `conf/behaviors.xml`, per-mascot overr
 
 **Windows chat-bubble performance:** Empty bubble windows are briefly parked off-screen and reused to avoid repeated heavyweight topmost-window shows. At most 24 are retained for up to three minutes. Set `BubbleNativeParking=false` in `conf/settings.properties` and restart Koaibo to use the previous hide-on-idle behavior if a graphics driver has trouble with parked windows. Warnings beginning with `[BubbleNative]` identify native window operations that took at least 120 ms.
 
+### Twitch live chat
+
+Right-click a mascot and choose **Twitch Chat → Sign in**. Koaibo includes its public Twitch Client ID, so there is no setup field for users. Maintainers testing another public app registration can override `TwitchClientId` in `conf/settings.properties`; use `http://localhost:18274/twitch/callback` as the redirect URI. This opens Twitch in the default browser. After authorizing chat read and write access, return to Koaibo and enter a channel name or paste its Twitch link. Koaibo keeps the tokens in memory for the session.
+
+The selected mascot displays recent incoming messages in bubbles. Click the mascot to write to the channel, or reply through a chat bubble. Only messages you explicitly send are posted, using your signed-in Twitch account. Twitch messages are kept out of the AI assistant. For busy channels the display keeps a bounded queue and prioritizes newer messages.
+
+### YouTube live chat
+
+For Koaibo's application registration, enable **YouTube Data API v3** in Google Cloud, configure Google Auth Platform consent, and create a **Desktop app** OAuth client. For a project in testing, add the tester's Google account to the test-user list. Koaibo includes its public Client ID. Maintainers can override it with `YouTubeClientId` when testing a different registration. Koaibo uses Google's desktop browser authorization with a loopback callback and keeps session tokens in memory.
+
+Right-click a mascot and choose **YouTube Chat → Sign in**. Sign in to Google in your browser, then paste a YouTube live video link. Chat bubbles show new text messages from that broadcast. Clicking the mascot opens the composer and sends only text you explicitly submit through the signed-in account. Twitch and YouTube sign-ins are shared across the app.
+
+### Chatter voices
+
+By default a mascot mirrors its own room and includes the chatter name in each message. Use **Choose a room for this mascot** in the provider menu. Multiple mascots can mirror different rooms with the same provider sign-in.
+
+Choose **Track a chatter in the shared room** in **Chat Voice** to give a mascot one chatter's messages and a name label. This can also be the default for a mascot type. All participating mascots use the same room. Use **Choose the shared room** in either provider menu to change it. When tracking first starts, Koaibo can use an existing connected room as the shared room.
+
+Each tracking mascot picks an unclaimed account at random from chatters active in the last five minutes. If every recent chatter is taken, the mascot waits for another. Accounts are exclusive across mascots and rooms on the same provider. The voice stays assigned until knockout or removal, so chatter inactivity and reconnects leave the assignment intact. Shared chat replies use the account signed into that room.
+
 ### Using a cloud / OpenAI-compatible API
 
 Open **Settings → Chat Bubbles**, set **AI Provider** to *OpenAI-compatible API*, enter the base URL and key, click **Load models**, then pick the text, vision and (optionally) embedding models. Any server that implements `POST /chat/completions` and `GET /models` works.

@@ -738,6 +738,9 @@ final class MascotPopupMenu
             popup.add(crestMenu);
         }
         popup.add(toolsMenu);
+        popup.add(m.liveChat.menu(LiveChat.Service.TWITCH));
+        popup.add(m.liveChat.menu(LiveChat.Service.YOUTUBE));
+        popup.add(m.liveChat.voiceMenu());
         popup.add( new JSeparator( ) );
         // Assistant mode toggle — lets the mascot respond to left-clicks via local LLM
         final JCheckBoxMenuItem assistantModeMenu = new JCheckBoxMenuItem( "Assistant Mode", m.assistantMode );
