@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Next
+
+- **Fix: AI replies stay out of live chat.** An AI message could reuse an idle Twitch or YouTube bubble, so replying to it posted your text to the stream.
+- **Dragging holds chat fades.** Grabbing a mascot restores its visible messages, and they stay solid until you let go.
+- **Chatter names stay with the mascot.** The name sits just above the mascot (below it when there is no room) and no longer moves with bubble stacking.
+
 ## v2.1.4 (Dec 2026)
 
 - **Standalone Mascot Editor.** Open an `img` folder to create and edit Koaibo and Shimeji-ee mascot packs. Edit actions, behaviors, XML, frame order, timing and anchors. The preview supports scrubbing, half-speed playback, zoom, pan and onion skinning. The editor remembers your workspace between sessions.

@@ -210,13 +210,18 @@ public class AssistantBubble
     // iterates via reposition() -> layout(). A plain ArrayList risks
     // ConcurrentModificationException on that path.
     private final List<Message> messages = new CopyOnWriteArrayList<>();
-    private Message chatterLabel;
+    /** The chatter's name. Fades with its messages but lives in its own window, outside the stack. */
+    private volatile Message chatterLabel;
+    private final ChatNameTag nameTag = new ChatNameTag();
+    private volatile boolean fadeHeld;
 
     /** Tiny overlay window for the X dismiss button. */
     private final JWindow xWindow;
     private Message selectedMessage = null;  // message being replied to
 
     private ReplyCallback replyCallback = null;
+    /** False when replies go somewhere other than the assistant, e.g. public live chat. */
+    private final boolean reusable;
 
     // Chronological index for Y-stacking: every showResponse() stamps this with
     // System.currentTimeMillis(). positionWindow() finds the immediately newer sibling
@@ -247,7 +252,6 @@ public class AssistantBubble
     private int       lastMascotCY = Integer.MIN_VALUE;   // mascot center Y for proximity checks
     // Cached from layout() so paintComponent() never recomputes line counts mid-frame
     private int       cachedBubbleContentH = 0;
-    private int       cachedLabelHeight = 0;
 
     // Smooth window movement
     private static final float LERP      = 0.2f; // fraction of distance to close each tick
@@ -393,12 +397,7 @@ public class AssistantBubble
             final FontMetrics fm = g2.getFontMetrics();
             final int lineH = fm.getHeight();
             final boolean above = bubbleAbove;
-            final Message label = chatterLabel;
-            final List<Message> stack = chatRows( messages, label );
-            final int labelHeight = label != null && label.alpha > 0f ? cachedLabelHeight : 0;
-            final int labelExtent = labelHeight + ( labelHeight > 0 && !stack.isEmpty() ? BUBBLE_GAP : 0 );
-            final int chatTop = above ? 0 : labelExtent;
-            g2.translate( 0, chatTop );
+            final List<Message> stack = messages;
             final int tailOffset = showBubbleBg ? ( above ? 2 : 10 ) : 0;
             int baseline = fm.getAscent() + SHADOW_PAD + tailOffset;
 
@@ -419,7 +418,7 @@ public class AssistantBubble
             // Cached from layout() so paintComponent never recomputes line counts each frame.
             final int bubbleContentH = ( cachedBubbleContentH > 0
                 && showBubbleBg && thinking && visCount > 0 )
-                ? cachedBubbleContentH : getHeight() - labelExtent;
+                ? cachedBubbleContentH : getHeight();
 
             final boolean multiBubble = showBubbleBg && !thinking && visCount > 1;
             boolean textAlreadyDrawn = false;
@@ -478,7 +477,7 @@ public class AssistantBubble
                 {
                     // ── Per-message bubbles ────────────────────────────
                     textAlreadyDrawn = true;
-                    int yOff = above || labelHeight > 0 ? 0 : tailH + 2;
+                    int yOff = above ? 0 : tailH + 2;
 
                     for( int i = 0; i < stack.size(); i++ )
                     {
@@ -548,19 +547,19 @@ public class AssistantBubble
                         final int textBaseline = yOff + SHADOW_PAD + MSG_V_PAD
                                                  + fm.getAscent()
                                                  + ( tailAbove ? tailH : 0 );
-                        msg.yStart = chatTop + textBaseline - fm.getAscent();
+                        msg.yStart = textBaseline - fm.getAscent();
 
                         if( selectedMessage == msg )
                         {
                             g2.setColor( new Color( 128, 128, 128, 60 ) );
-                            g2.fillRoundRect( xOff2 + SHADOW_PAD + 2, msg.yStart - chatTop,
+                            g2.fillRoundRect( xOff2 + SHADOW_PAD + 2, msg.yStart,
                                 bW - SHADOW_PAD * 2 - 4,
                                 lineH * lines, 4, 4 );
                         }
 
                         final int localEnd = drawWrappedShadowed(
                             g2, msg.getDisplayText(), textBaseline, textCenterX, textColor( 1.0f ), shadowColor( 1.0f ) );
-                        msg.yEnd = chatTop + localEnd;
+                        msg.yEnd = localEnd;
 
                         g2.setComposite( prevComp2 );
 
@@ -598,19 +597,19 @@ public class AssistantBubble
                     firstDrawn = true;
                     anyMsgDrawn = true;
 
-                    msg.yStart = chatTop + baseline - fm.getAscent();
+                    msg.yStart = baseline - fm.getAscent();
 
                     if( selectedMessage == msg )
                     {
                         g2.setColor( new Color( 128, 128, 128, 60 ) );
-                        g2.fillRoundRect( SHADOW_PAD, msg.yStart - chatTop,
+                        g2.fillRoundRect( SHADOW_PAD, msg.yStart,
                             getWidth() - SHADOW_PAD * 2,
                             fm.getHeight() * countWrappedLines( fm, msg.getDisplayText() ),
                             4, 4 );
                     }
 
                     baseline = drawWrappedShadowed( g2, msg.getDisplayText(), baseline, textColor( 1.0f ), shadowColor( 1.0f ) );
-                    msg.yEnd = chatTop + baseline;
+                    msg.yEnd = baseline;
 
                     g2.setComposite( prevComp3 );
                 }
@@ -643,28 +642,7 @@ public class AssistantBubble
                 }
             }
 
-            if( labelHeight > 0 )
-            {
-                g2.translate( 0, -chatTop );
-                paintChatterLabel( g2, label, above ? getHeight() - labelHeight : 0, labelHeight );
-            }
             g2.dispose();
-        }
-
-        private void paintChatterLabel( final Graphics2D g2, final Message label, final int top, final int height )
-        {
-            g2.setFont( getFont().deriveFont( Font.BOLD ) );
-            final FontMetrics fm = g2.getFontMetrics();
-            final Rectangle textArea = new Rectangle( SHADOW_PAD, top, Math.max( 0, getWidth() - 2 * SHADOW_PAD ), height );
-            final Rectangle textBounds = new Rectangle();
-            final String name = SwingUtilities.layoutCompoundLabel( fm, label.getDisplayText(), null,
-                SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER,
-                textArea, new Rectangle(), textBounds, 0 );
-            final int anchorX = refX == Integer.MIN_VALUE ? getWidth() / 2 : refX - window.getX();
-            final int x = Math.max( textArea.x, Math.min( textArea.x + textArea.width - textBounds.width,
-                anchorX - textBounds.width / 2 ) );
-            g2.setComposite( AlphaComposite.getInstance( AlphaComposite.SRC_OVER, label.alpha ) );
-            drawShadowed( g2, name, x, textBounds.y + fm.getAscent(), textColor( 1.0f ), shadowColor( 1.0f ) );
         }
 
         int countWrappedLines( final FontMetrics fm, final String text )
@@ -705,7 +683,7 @@ public class AssistantBubble
         Message messageAt( final int y )
         {
             for( final Message msg : messages )
-                if( msg != chatterLabel && msg.alpha > 0f && y >= msg.yStart && y < msg.yEnd )
+                if( msg.alpha > 0f && y >= msg.yStart && y < msg.yEnd )
                     return msg;
             return null;
         }
@@ -731,6 +709,9 @@ public class AssistantBubble
             panel.setFont( buildFont() );
             panel.repaint();
         }
+        final Message label = chatterLabel;
+        if( label != null && panel != null )
+            nameTag.setText( label.getDisplayText(), panel.getFont(), bubbleWidth );
         if( replyDialog != null )
             replyDialog.setSize( bubbleWidth, replyDialog.getHeight() );
     }
@@ -873,8 +854,8 @@ public class AssistantBubble
         if( !SwingUtilities.isEventDispatchThread() ) return false;
         synchronized( parkStateLock )
         {
-            if( disposed || retired || !parked || thinking || timerActive
-                    || !messages.isEmpty() ) return false;
+            if( !reusable || disposed || retired || !parked || thinking || timerActive
+                    || !messages.isEmpty() || chatterLabel != null ) return false;
             final long now = System.nanoTime();
             if( now - parkedSinceNs >= PARK_WINDOW_NS )
             {
@@ -896,6 +877,12 @@ public class AssistantBubble
     // ── Constructor ───────────────────────────────────────────────────────────
     public AssistantBubble( final ReplyCallback replyCallback, final String ownerImageSet )
     {
+        this( replyCallback, ownerImageSet, true );
+    }
+
+    private AssistantBubble( final ReplyCallback replyCallback, final String ownerImageSet, final boolean reusable )
+    {
+        this.reusable       = reusable;
         this.replyCallback  = replyCallback;
         this.ownerImageSet  = ownerImageSet;
         ALL_BUBBLES.add( this );
@@ -1014,6 +1001,15 @@ public class AssistantBubble
         // Reply UI is allocated on demand in openReplyDialog().
     }
 
+    /**
+     * A bubble whose replies are posted outside the app. It is never handed to an AI exchange,
+     * which would keep this reply target and publish what the user typed to the assistant.
+     */
+    public static AssistantBubble forPublicChat( final ReplyCallback send, final String ownerImageSet )
+    {
+        return new AssistantBubble( send, ownerImageSet, false );
+    }
+
     /** Build the focusable reply window on first use, on the EDT. */
     private void ensureReplyDialog()
     {
@@ -1128,9 +1124,7 @@ public class AssistantBubble
     {
         if( name.isBlank() ) return;
         final Message label = updateChatterLabel( name );
-        lastResponseTimestamp = System.currentTimeMillis();
-        hasAiMessages = true;
-        layout( mascotBounds );
+        placeNameTag( mascotBounds );
         startFadeTimer( label );
     }
 
@@ -1140,7 +1134,11 @@ public class AssistantBubble
     {
         final Message msg = new Message( text, null, replyTo );
         msg.fromChatter = true;
-        if( !name.isBlank() ) updateChatterLabel( name );
+        if( !name.isBlank() )
+        {
+            updateChatterLabel( name );
+            placeNameTag( mascotBounds ); // before the bubble, so it lays out clear of the name
+        }
         showResponse( msg, mascotBounds );
     }
 
@@ -1149,7 +1147,6 @@ public class AssistantBubble
         if( chatterLabel == null )
         {
             chatterLabel = new Message( name, null );
-            messages.add( chatterLabel );
         }
         if( chatterLabel.timer != null )
         {
@@ -1158,6 +1155,8 @@ public class AssistantBubble
         }
         chatterLabel.displayText = name;
         chatterLabel.alpha = 1f;
+        nameTag.setText( name, panel.getFont(), bubbleWidth );
+        nameTag.setAlpha( 1f );
         return chatterLabel;
     }
 
@@ -1165,11 +1164,8 @@ public class AssistantBubble
     {
         if( chatterLabel == null || chatterLabel.timer != null ) return;
         chatterLabel.alpha = chatterOpacity( messages );
-        if( chatterLabel.alpha == 0f )
-        {
-            messages.remove( chatterLabel );
-            chatterLabel = null;
-        }
+        nameTag.setAlpha( chatterLabel.alpha );
+        if( chatterLabel.alpha == 0f ) chatterLabel = null;
     }
 
     static float chatterOpacity( final List<Message> messages )
@@ -1178,15 +1174,6 @@ public class AssistantBubble
         for( final Message message : messages )
             if( message.fromChatter ) alpha = Math.max( alpha, message.alpha );
         return alpha;
-    }
-
-    static List<Message> chatRows( final List<Message> messages, final Message label )
-    {
-        if( label == null ) return messages;
-        final List<Message> rows = new ArrayList<>( messages.size() );
-        for( final Message message : messages )
-            if( message != label ) rows.add( message );
-        return rows;
     }
 
     /** Append a mascot reply to a message's thread (for chained replies). */
@@ -1341,7 +1328,9 @@ public class AssistantBubble
 
     public void reposition( final Rectangle mascotBounds )
     {
-        if( disposed || retired || parked || !window.isVisible() ) return;
+        if( disposed || retired ) return;
+        placeNameTag( mascotBounds );
+        if( parked || !window.isVisible() ) return;
         // Fast path: if window size hasn't changed, just update the target position
         // without re-running layout() (scratch BufferedImage, font metrics, setSize, etc.).
         // reposition() is called every 40ms tick; layout() is expensive.
@@ -1396,7 +1385,9 @@ public class AssistantBubble
         for( final Message msg : messages )
             if( msg.timer != null ) { msg.timer.stop(); msg.timer = null; }
         messages.clear();
+        if( chatterLabel != null && chatterLabel.timer != null ) chatterLabel.timer.stop();
         chatterLabel = null;
+        nameTag.setAlpha( 0f );
         selectedMessage = null;
         hasAiMessages = false;
         hasSayMessage = false;
@@ -1419,6 +1410,7 @@ public class AssistantBubble
         disposed = true;
         ALL_BUBBLES.remove( this );
         dismiss();
+        nameTag.dispose();
         if( replyDialog != null ) replyDialog.dispose();
         xWindow.dispose();
         window.dispose();
@@ -1477,7 +1469,9 @@ public class AssistantBubble
     {
         if( window == null || lastMascotTop == Integer.MIN_VALUE || !bubbleAbove ) return 0f;
         final int tipY = window.getY() + window.getHeight();
-        return Math.max( 0, lastMascotTop - Y_GAP - tipY );
+        final Rectangle tag = nameTag.bounds();
+        final int nearest = tag != null && nameTag.above() ? tag.y - INTER_BUBBLE_GAP : lastMascotTop - Y_GAP;
+        return Math.max( 0, nearest - tipY );
     }
 
     /** Where the tail base goes so the tip stays at {@code tip} while the lean is scaled by {@code blendG}. */
@@ -1596,19 +1590,19 @@ public class AssistantBubble
             for( int i = 0; i < messages.size(); i++ )
             {
                 final Message existing = messages.get( i );
-                if( existing.fromSay || existing == chatterLabel ) { insertIdx = i; break; }
+                if( existing.fromSay ) { insertIdx = i; break; }
             }
             messages.add( insertIdx, msg );
             hasAiMessages = true;
         }
         else
         {
-            messages.add( messages.size() - ( chatterLabel == null ? 0 : 1 ), msg );
+            messages.add( msg );
             hasSayMessage = true;
             if( lastResponseTimestamp == 0L )
                 lastResponseTimestamp = System.currentTimeMillis();
         }
-        while( messages.size() > MAX_MESSAGES + ( chatterLabel == null ? 0 : 1 ) )
+        while( messages.size() > MAX_MESSAGES )
         {
             final Message old = messages.remove( 0 );
             if( old.timer != null ) { old.timer.stop(); old.timer = null; }
@@ -1636,15 +1630,34 @@ public class AssistantBubble
         }
     }
 
-    /** Restart the standard fade for messages that are still visible. Called on the EDT. */
-    public void refreshMessageOpacity()
+    /**
+     * Hold every fade while the mascot is dragged. Grabbing restores full opacity; the normal fade
+     * starts again on release. Safe to call from any thread, and cheap when nothing changes.
+     */
+    public void setFadeHeld( final boolean held )
     {
-        if( disposed || retired || parked ) return;
+        if( fadeHeld == held ) return;
+        fadeHeld = held;
+        if( SwingUtilities.isEventDispatchThread() ) refreshMessageOpacity();
+        else SwingUtilities.invokeLater( this::refreshMessageOpacity );
+    }
+
+    /** Restart the standard fade for messages that are still visible. Called on the EDT. */
+    private void refreshMessageOpacity()
+    {
+        if( disposed || retired ) return;
         boolean refreshed = false;
         for( final Message msg : messages )
         {
             if( msg.alpha <= 0f || msg.fromTimer || msg.timer == null ) continue;
             startFadeTimer( msg );
+            refreshed = true;
+        }
+        final Message label = chatterLabel;
+        if( label != null && label.timer != null )
+        {
+            label.alpha = 1f;
+            startFadeTimer( label );
             refreshed = true;
         }
         if( refreshed )
@@ -1669,7 +1682,7 @@ public class AssistantBubble
 
         msg.timer = new Timer( FADE_TICK_MS, e ->
         {
-            if( e.getSource() != msg.timer ) return;
+            if( e.getSource() != msg.timer || fadeHeld ) return;
             // Don't fade selected message while reply dialog is open
             if( msg == selectedMessage && replyDialog != null && replyDialog.isVisible() ) return;
 
@@ -1704,7 +1717,7 @@ public class AssistantBubble
                 msg.timer.stop();
                 msg.timer = null;
                 messages.remove( msg );
-                if( msg == chatterLabel ) chatterLabel = null;
+                if( msg == chatterLabel ) { chatterLabel = null; nameTag.setAlpha( 0f ); }
                 else if( msg.fromChatter ) syncChatterLabel();
                 if( selectedMessage == msg ) closeReplyDialog();
                 recheckAiMessages();
@@ -1717,6 +1730,7 @@ public class AssistantBubble
             if( msg.alpha != prevAlpha || msg.timer == null )
             {
                 if( msg.fromChatter && msg.timer != null ) syncChatterLabel();
+                if( msg == chatterLabel ) nameTag.setAlpha( msg.alpha );
                 panel.repaint();
             }
 
@@ -1851,7 +1865,7 @@ public class AssistantBubble
     public boolean isFullyDespawned()
     {
         if( disposed || retired ) return true;
-        if( thinking || timerActive || showQueued || !messages.isEmpty() ) return false;
+        if( thinking || timerActive || showQueued || !messages.isEmpty() || chatterLabel != null ) return false;
         if( parked )
         {
             synchronized( parkStateLock )
@@ -1892,17 +1906,11 @@ public class AssistantBubble
 
         final int lineH = fm.getHeight();
 
-        final Message label = chatterLabel;
-        final List<Message> stack = chatRows( messages, label );
-        final FontMetrics labelMetrics = label != null && label.alpha > 0f
-            ? java.awt.Toolkit.getDefaultToolkit().getFontMetrics( panel.getFont().deriveFont( Font.BOLD ) ) : null;
-        cachedLabelHeight = labelMetrics == null ? 0 : labelMetrics.getHeight() + 2 * SHADOW_PAD;
-        final int labelExtent = cachedLabelHeight + ( cachedLabelHeight > 0 && !stack.isEmpty() ? BUBBLE_GAP : 0 );
+        final List<Message> stack = messages;
 
         // Measure the widest line across all visible messages to fit the bubble
         final int MIN_WIDTH = 60;
-        int measuredW = labelMetrics == null ? MIN_WIDTH
-            : Math.max( MIN_WIDTH, labelMetrics.stringWidth( label.getDisplayText() ) + 2 * SHADOW_PAD + 6 );
+        int measuredW = MIN_WIDTH;
         final int avail = bubbleWidth - SHADOW_PAD * 2 - BUBBLE_H_PAD * 2;
         for( final Message msg : stack )
         {
@@ -1943,19 +1951,14 @@ public class AssistantBubble
         if( mascotBounds != null )
         {
             final int tentativeH = SHADOW_PAD * 2 + fm.getAscent() + fm.getDescent()
-                                   + lineH * ( totalLines - 1 ) + 4 + 10 + labelExtent;
+                                   + lineH * ( totalLines - 1 ) + 4 + 10;
             final Rectangle screen = chatArea( getUsableScreen( mascotBounds, bubbleWidth, tentativeH ),
                 mascotBounds, statusPlacement, tentativeH );
             bubbleAbove = ( mascotBounds.y - tentativeH - Y_GAP ) >= screen.y;
         }
         final int tailExtra = showBubbleBg ? 12 : 0; // room for tail + 2px clearance
         final int chatHeight;
-        if( cachedLabelHeight > 0 && visCount == 0 && !thinking )
-        {
-            chatHeight = 0;
-            cachedBubbleContentH = 0;
-        }
-        else if( showBubbleBg && !thinking && visCount > 1 )
+        if( showBubbleBg && !thinking && visCount > 1 )
         {
             // Mirror paintComponent's yOff logic exactly so height matches what gets drawn
             final int tailH = 10;
@@ -1964,7 +1967,7 @@ public class AssistantBubble
                 if( stack.get(i).alpha > 0f )
                 { if( firstVis < 0 ) firstVis = i; lastVis = i; }
 
-            int totalH = bubbleAbove || cachedLabelHeight > 0 ? 0 : tailH + 2;
+            int totalH = bubbleAbove ? 0 : tailH + 2;
             boolean firstMsg = true;
             for( int i = 0; i < stack.size(); i++ )
             {
@@ -2004,7 +2007,7 @@ public class AssistantBubble
             cachedBubbleContentH = chatHeight;
         }
 
-        final int winH = chatHeight + labelExtent;
+        final int winH = chatHeight;
 
         // Only call setSize when dimensions actually changed — avoids native resize + repaint spam.
         if( winW != window.getWidth() || winH != window.getHeight() )
@@ -2107,14 +2110,15 @@ public class AssistantBubble
             lastTailX = mascotCX;
         }
         int winX = bubbleCX - w / 2;
-        int winY = mascotBounds.y - h - Y_GAP;
+        winX = Math.max( screen.x, Math.min( winX, screen.x + screen.width  - w ) );
         bubbleAbove = true;
+        int winY = clearOfNameTags( new Rectangle( winX, mascotBounds.y - h - Y_GAP, w, h ), mascotBounds, true );
         if( winY < screen.y )
         {
-            winY = mascotBounds.y + mascotBounds.height + Y_GAP;
             bubbleAbove = false;
+            winY = clearOfNameTags( new Rectangle( winX, mascotBounds.y + mascotBounds.height + Y_GAP, w, h ),
+                mascotBounds, false );
         }
-        winX = Math.max( screen.x, Math.min( winX, screen.x + screen.width  - w ) );
         winY = Math.max( screen.y, Math.min( winY, screen.y + screen.height - h ) );
 
         // Stacking: AI-response and Say bubbles participate in chronological ordering.
@@ -2231,6 +2235,10 @@ public class AssistantBubble
             }
         }
 
+        // Names never move for bubbles, so bubbles move for names (stacking may have pushed into one).
+        winY = clearOfNameTags( new Rectangle( winX, winY, w, h ), mascotBounds, bubbleAbove );
+        winY = Math.max( screen.y, Math.min( winY, screen.y + screen.height - h ) );
+
         final boolean targetChanged = targetX != winX || targetY != winY;
         targetX = winX;
         targetY = winY;
@@ -2277,6 +2285,41 @@ public class AssistantBubble
         // instead of one invokeLater per bubble per manager tick.
         if( !SHARED_MOVER.isRunning() && MOVER_START_QUEUED.compareAndSet( false, true ) )
             SwingUtilities.invokeLater( MOVER_STARTER );
+    }
+
+    private void placeNameTag( final Rectangle mascotBounds )
+    {
+        if( chatterLabel == null || mascotBounds == null ) return;
+        final PlacementBounds placement = placementBounds;
+        final Rectangle workArea = getUsableScreen( mascotBounds, bubbleWidth, 0 );
+        final Rectangle walls = placement == null ? workArea
+            : insideWalls( workArea, placement.walls(), bubbleWidth, 0 );
+        final int height = panel.getFontMetrics( panel.getFont() ).getHeight() + 2 * SHADOW_PAD;
+        nameTag.place( chatArea( walls, mascotBounds, statusPlacement, height ), mascotBounds,
+            refX == Integer.MIN_VALUE ? mascotBounds.x + mascotBounds.width / 2 : refX );
+    }
+
+    private int clearOfNameTags( final Rectangle bubble, final Rectangle mascotBounds, final boolean above )
+    {
+        final Rectangle moved = new Rectangle( bubble );
+        for( final AssistantBubble other : ALL_BUBBLES )
+        {
+            final Rectangle tag = other.nameTag.bounds();
+            if( tag == null ) continue;
+            // This mascot's name reserves its row even when the two do not overlap sideways.
+            final boolean own = refX != Integer.MIN_VALUE && other.refX == refX && other.refY == refY
+                && other.nameTag.above() == above;
+            moved.y = yClearOfTag( moved, tag, own, above );
+        }
+        return moved.y;
+    }
+
+    /** The y that keeps a bubble on the far side of a name tag from the mascot. */
+    static int yClearOfTag( final Rectangle bubble, final Rectangle tag, final boolean own, final boolean above )
+    {
+        if( !own && !bubble.intersects( tag ) ) return bubble.y;
+        return above ? Math.min( bubble.y, tag.y - INTER_BUBBLE_GAP - bubble.height )
+            : Math.max( bubble.y, tag.y + tag.height + INTER_BUBBLE_GAP );
     }
 
     // Called by SHARED_MOVER on EDT each frame. Returns true while still in motion.

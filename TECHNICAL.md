@@ -226,7 +226,7 @@ Right-click a mascot and choose **YouTube Chat → Sign in**. Sign in to Google 
 
 By default a mascot mirrors its own room and includes the chatter name in each message. Use **Choose a room for this mascot** in the provider menu. Multiple mascots can mirror different rooms with the same provider sign-in.
 
-Choose **Track a chatter in the shared room** in **Chat Voice** to give a mascot one chatter's messages and a name label. This can also be the default for a mascot type. All participating mascots use the same room. Use **Choose the shared room** in either provider menu to change it. When tracking first starts, Koaibo can use an existing connected room as the shared room.
+Choose **Track a chatter in the shared room** in **Chat Voice** to give a mascot one chatter's messages and a name label that stays beside the mascot, below the bubble stack. This can also be the default for a mascot type. All participating mascots use the same room. Use **Choose the shared room** in either provider menu to change it. When tracking first starts, Koaibo can use an existing connected room as the shared room.
 
 Each tracking mascot picks an unclaimed account at random from chatters active in the last five minutes. If every recent chatter is taken, the mascot waits for another. Accounts are exclusive across mascots and rooms on the same provider. The voice stays assigned until knockout or removal, so chatter inactivity and reconnects leave the assignment intact. Shared chat replies use the account signed into that room.
 

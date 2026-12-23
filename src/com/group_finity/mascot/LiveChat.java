@@ -492,7 +492,7 @@ final class LiveChat {
         if (bubble != null && !Objects.equals(room, bubbleRoom)) removeBubble();
         if (bubble == null || bubble.isFullyDespawned()) {
             bubbleRoom = room;
-            bubble = new AssistantBubble((reply, message) -> send(room, reply), mascot.getImageSet());
+            bubble = AssistantBubble.forPublicChat((reply, message) -> send(room, reply), mascot.getImageSet());
             var anchor = mascot.getAnchor();
             bubble.setMascotRef(anchor.x, anchor.y, mascot.isLookRight());
             mascot.activeBubbles.add(bubble);

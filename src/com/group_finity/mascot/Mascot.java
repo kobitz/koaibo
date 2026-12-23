@@ -1701,6 +1701,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         }
                         b.setPlacementBounds( bubbleWorkArea, bubbleWallArea );
                         b.setStatusPlacement( statusPlacement );
+                        b.setFadeHeld( isDragging( ) ); // covers bubbles created mid-drag
                         b.reposition( ab );
                     }
                 }
@@ -4870,15 +4871,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void setDragging( final boolean isDragging )
     {
-        final boolean started = isDragging && !dragging;
         dragging = isDragging;
-        if( !started || activeBubbles.isEmpty() ) return;
-        final Runnable refresh = () -> {
-            if( isDisposed() ) return;
-            for( final var bubble : activeBubbles ) bubble.refreshMessageOpacity();
-        };
-        if( SwingUtilities.isEventDispatchThread() ) refresh.run();
-        else SwingUtilities.invokeLater( refresh );
+        for( final var bubble : activeBubbles ) bubble.setFadeHeld( isDragging );
     }
 
     public boolean isHotspotClicked( )
