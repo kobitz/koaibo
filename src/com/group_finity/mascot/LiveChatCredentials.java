@@ -75,7 +75,9 @@ final class LiveChatCredentials {
 
     private static byte[] protect(byte[] data, boolean encrypt) throws IOException {
         if (data.length == 0) throw new IOException("The saved chat sign-in is empty.");
-        try (Memory buffer = new Memory(data.length)) {
+        try {
+            // The bundled JNA 3.2.7 Memory is not AutoCloseable; it frees itself when collected.
+            Memory buffer = new Memory(data.length);
             buffer.write(0, data, 0, data.length);
             var input = new Blob();
             input.length = data.length;
@@ -101,9 +103,12 @@ final class LiveChatCredentials {
         }
     }
 
-    @Structure.FieldOrder({"length", "data"})
     public static final class Blob extends Structure {
         public int length;
         public Pointer data;
+
+        protected java.util.List<String> getFieldOrder() {
+            return java.util.List.of("length", "data");
+        }
     }
 }
