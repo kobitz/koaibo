@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <project name="koaibo" basedir="." default="jar">
 
-	<property name="version" value="2.1.4" />
+	<property name="version" value="2.1.5" />
 
 	<target name="clean">
 		<!-- Regression runs have their own output and may still be in use. -->
