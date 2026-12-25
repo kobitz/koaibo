@@ -674,6 +674,7 @@ final class MascotPopupMenu
                 });
                 dice.add(choice);
             }
+            DiceThemeMenu.addTo(dice, m);
             popup.add(dice);
         }
         if (ManualMoves.hasMenu(m))

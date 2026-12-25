@@ -77,6 +77,7 @@ com.group_finity.mascot.effect.OverlayTimingTest
 com.group_finity.mascot.environment.WindowOcclusionTest
 com.group_finity.mascot.SpriteTintTest
 com.group_finity.mascot.action.BallPhysicsTest
+com.group_finity.mascot.dice.DiceThemeTest
 com.group_finity.mascot.dice.DiceTest
 com.group_finity.mascot.DiceRollGroupTest
 com.group_finity.mascot.image.ImagePairTest

@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- **Dice themes.** Right-click a die and choose **Dice** to give all dice, or one die type, a theme: gems, Dragon, or the animated Cosmic, Black Hole, Demonic, Divine and Mystic.
+- **A different look for a lucky or unlucky roll.** Pick another theme for the highest number, a 1, or any single number on one die type.
+- **Make your own themes.** Set face, pattern, edge, number and glow colors, edge thickness, a PNG texture and an effect in `conf/dice-themes.properties`. See `docs/DICE_THEMES.md`.
 - **Fix: AI replies stay out of live chat.** An AI message could reuse an idle Twitch or YouTube bubble, so replying to it posted your text to the stream.
 - **Dragging holds chat fades.** Grabbing a mascot restores its visible messages, and they stay solid until you let go.
 - **Chatter names stay with the mascot.** The name sits just above the mascot (below it when there is no room) and no longer moves with bubble stacking.

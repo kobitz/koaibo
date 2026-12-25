@@ -11,7 +11,7 @@ $classes = Join-Path $build 'classes'
 $pack = Join-Path $build 'pack'
 New-Item -ItemType Directory -Path $classes, $pack | Out-Null
 try {
-    & $javac --release 17 -encoding UTF-8 -d $classes "$dice/Polyhedron.java" "$dice/DieRenderer.java" "$PSScriptRoot/GenerateDicePack.java"
+    & $javac --release 17 -encoding UTF-8 -d $classes "$dice/Polyhedron.java" "$dice/DieRenderer.java" "$dice/DieThemePainter.java" "$dice/DiceTheme.java" "$PSScriptRoot/GenerateDicePack.java"
     if ($LASTEXITCODE) { throw 'Dice generator compilation failed.' }
     & $java '-Djava.awt.headless=true' -cp $classes GenerateDicePack $pack
     if ($LASTEXITCODE) { throw 'Dice generation failed.' }

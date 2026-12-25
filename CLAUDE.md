@@ -318,6 +318,10 @@ Chat & AI and Voice & Audio pages are assembled in `SettingsWindow.init()` (not 
 - **Keep these docs short.** `CHANGELOG.md` "## Next" is user-facing release notes (one short entry per change, no pass numbers). In this file, edit the existing description instead of appending a new note that supersedes it.
 - **Log-level convention (audited June 15 2026):** `log.warning` = a *problem* (failed/rejected/null/NaN/timeout) OR a discrete user-meaningful *event* (name trigger, sustained-noise bump, missing behavior tag, queue-full drop, TickWatch slow tick). Routine "did the normal thing successfully" status logs at `FINE` so it stays out of the INFO-level `ShimejieeLog` (still captured by ConsoleTap/Debug.bat at `Level.ALL`). Demoted to FINE in the audit: `[Memory] Peer tone set`, `[Memory] Summarized for`, `[Memory] Raw summary response` (verbose dump), `[Voice] Poll interval`/`Capture started on`/`Mic opened at` (startup info), `[WeatherTool] fetching`/`<result>` (status). When adding a log line, pick the level by this rule.
 
+## Dice themes
+
+`dice/DiceTheme` + `DiceThemes` (built-ins in Java, user overrides in `conf/dice-themes.properties`, settings keys `DiceTheme[.set.<imageSet>][.roll.<n|max>]`) + `DieThemePainter`; menu in `DiceThemeMenu`. A null theme takes the unchanged classic render path. Effects stay inside the silhouette so collision is unaffected; a resting die with an animated theme redraws every 120 ms. Format: `docs/DICE_THEMES.md`; test `dice/DiceThemeTest`.
+
 ## Current Mascots
 
 - **koaibo** (`img/koaibo`) -- the only bundled mascot and the default `ActiveShimeji`. Own `conf/actions.xml` + `behaviors.xml`, 131 frames, no sounds, no `<Information>`/personality. `previews/` and `source_art/` sit inside the set folder.

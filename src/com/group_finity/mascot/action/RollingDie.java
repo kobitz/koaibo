@@ -9,9 +9,12 @@ import java.util.List;
 import java.util.Random;
 import java.util.function.Predicate;
 
+import com.group_finity.mascot.Main;
 import com.group_finity.mascot.Mascot;
 import com.group_finity.mascot.animation.Animation;
 import com.group_finity.mascot.behavior.UserBehavior;
+import com.group_finity.mascot.dice.DiceTheme;
+import com.group_finity.mascot.dice.DiceThemes;
 import com.group_finity.mascot.dice.DieBody;
 import com.group_finity.mascot.dice.DieRenderer;
 import com.group_finity.mascot.dice.Polyhedron;
@@ -43,6 +46,12 @@ public class RollingDie extends ActionBase {
     private MascotImage frame;
     private Rectangle frameBounds;
     private boolean placing;
+    /** The number showing, 0 while moving; picks the theme. */
+    private int rolled;
+    private DiceTheme frameTheme;
+    private long framedAt;
+    /** Animated themes redraw a resting die about eight times a second. */
+    private static final long EFFECT_FRAME_MS = 120;
     private final Random random = new Random();
 
     public RollingDie(java.util.ResourceBundle schema, final List<Animation> animations, final VariableMap context) {
@@ -66,7 +75,11 @@ public class RollingDie extends ActionBase {
         body = reuse ? source.body : new DieBody(solid, radius, random);
         body.setSpriteSize(size);
         if (reuse && settings.size() == source.settings.size() && settings.color().equals(source.settings.color()))
+        {
             frame = source.frame;
+            frameTheme = source.frameTheme;
+        }
+        rolled = reuse ? source.rolled : 0;
         if (reuse) Arrays.fill(body.w, 0);
         if (source != null && source.body != null && !reuse) {
             System.arraycopy(source.body.r, 0, body.r, 0, body.r.length);
@@ -260,7 +273,10 @@ public class RollingDie extends ActionBase {
 
     private MascotImage renderFrame(double[] rotation) {
         int size = settings.size();
-        var image = DieRenderer.render(solid, rotation, size, settings.color(), 0, getMascot().usesItemZGravity());
+        frameTheme = theme();
+        framedAt = System.currentTimeMillis();
+        var image = DieRenderer.render(solid, rotation, size, settings.color(), 0, getMascot().usesItemZGravity(),
+            frameTheme, (framedAt % 1_000_000) / 1000.0);
         return MascotImage.fromStraightAlpha(image, new Point(size / 2, size / 2));
     }
 
@@ -306,10 +322,28 @@ public class RollingDie extends ActionBase {
         getMascot().setAnchorXY((int) Math.round(body.p[0]), (int) Math.round(body.p[1]));
         getAnimation().next(getMascot(), getTime());
         // The XML pose sets a fallback sprite each tick. Keep applying the last rendered frame while asleep.
-        if (!wasAsleep || !body.asleep) frame = renderFrame(body.r);
+        int value = landed
+            ? solid.numbers[screenGravity ? body.screenResultFace() : DieRenderer.rolledFace(solid, body.r)] : 0;
+        if (!body.asleep) rolled = 0;
+        else if (landed) rolled = value;
+        if (frame == null || !wasAsleep || !body.asleep || landed || themeNeedsRedraw()) frame = renderFrame(body.r);
         applyFrame();
         if (wasAsleep && !body.asleep) getMascot().clearDiceRollResult();
-        if (landed) announce(solid.numbers[screenGravity ? body.screenResultFace() : DieRenderer.rolledFace(solid, body.r)]);
+        if (landed) announce(value);
+    }
+
+    private DiceTheme theme() {
+        var main = Main.getInstance();
+        if (main == null) return null;
+        String id = DiceThemes.select(main.getProperties(), getMascot().getImageSet(), solid.sides, rolled);
+        return id == null ? null : DiceThemes.all().get(id);
+    }
+
+    /** A resting die: redraw when its theme is changed or edited, or to advance an effect. */
+    private boolean themeNeedsRedraw() {
+        DiceTheme theme = theme();
+        if (!java.util.Objects.equals(theme, frameTheme)) return true;
+        return theme != null && theme.animated() && System.currentTimeMillis() - framedAt >= EFFECT_FRAME_MS;
     }
 
     private boolean tryStack(DieBody.Arena arena) {
