@@ -449,6 +449,27 @@ public class VideoAreaServer
         smoothedById = Collections.unmodifiableMap(byId);
         return smoothedById;
     }
+    /** True when exactly one of the two points is inside a tracked video, whose edge strips
+     *  wall it off: nothing on one side can walk or jump to the other. */
+    public boolean separates( java.awt.Point a, java.awt.Point b )
+    {
+        final Map<String,Rectangle> byId = getSyntheticAreasById();
+        for( Map.Entry<String,Rectangle> e : byId.entrySet() )
+        {
+            if( !e.getKey().endsWith( "_left" ) ) continue;
+            final Rectangle left = e.getValue();
+            final Rectangle right = byId.get( e.getKey().substring( 0, e.getKey().length() - 5 ) + "_right" );
+            if( right != null && insideVideo( a, left, right ) != insideVideo( b, left, right ) ) return true;
+        }
+        return false;
+    }
+
+    // Outer edges and the top surface count as outside; the inner walls, floor and ceiling as inside.
+    private static boolean insideVideo( java.awt.Point p, Rectangle left, Rectangle right )
+    {
+        return p.x > left.x && p.x < right.x + right.width && p.y > left.y && p.y < left.y + left.height;
+    }
+
     public List<Rectangle> getFullscreenAreas()  { pruneExpired(); return fullscreenSnapshot; }
 
     /** Returns the site id (e.g. "youtube") for the synthetic area matching rect r, or "". */

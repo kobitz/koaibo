@@ -1134,6 +1134,8 @@ public class Manager {
 			for( final Mascot mascot : this.getMascots( ) )
 			{
 				if( !mascot.getAffordances( ).contains( affordance ) ) continue;
+				final VideoAreaServer videos = VideoAreaServer.getInstance( );
+				if( videos != null && videos.separates( anchor, mascot.getAnchor( ) ) ) continue;
 				double dx = mascot.getAnchor( ).x - anchor.x;
 				double dy = mascot.getAnchor( ).y - anchor.y;
 				double distSq = dx * dx + dy * dy;

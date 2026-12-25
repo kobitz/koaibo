@@ -2,6 +2,10 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Unreleased
+
+- Mascots no longer go after targets on the other side of a video's edge (inside to outside or the reverse).
+
 ## v2.1.5 (Dec 2026)
 
 - **Dice themes.** Right-click a die and choose **Dice** to give all dice, or one die type, a theme: gems, Dragon, or the animated Cosmic, Black Hole, Demonic, Divine and Mystic.
