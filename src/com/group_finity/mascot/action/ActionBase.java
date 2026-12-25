@@ -162,6 +162,14 @@ public abstract class ActionBase implements Action
     protected int forceTick() { return forceTick; }
 
     /** The force trigger if it would fire on the next tick, else null. For movers avoiding forced zones. */
+    /** Behavior to answer an incoming attack with while this action runs, or empty when it is no counter. */
+    public String counterBehavior()
+    {
+        if (!getVariables().getRawMap().containsKey("CounterBehavior")) return "";
+        try { return eval("CounterBehavior", String.class, "").trim(); }
+        catch (VariableException ignored) { return ""; }
+    }
+
     public ForcedInteractions.ActionTrigger liveForceTrigger()
     {
         if (forceTrigger == null) return null;

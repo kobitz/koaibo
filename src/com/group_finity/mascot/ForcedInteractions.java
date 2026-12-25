@@ -528,6 +528,7 @@ public final class ForcedInteractions
     {
         if (!canAct(actor) || !canHit(actor, target)) return Roll.NONE;
         if (target.battleStatus().protecting(System.nanoTime())) return Roll.NONE;
+        if (!move.status() && countered(actor, target)) return Roll.NONE;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         long fieldNow = System.nanoTime();
         var abilities = BattleData.abilities();
@@ -679,10 +680,40 @@ public final class ForcedInteractions
         return new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift);
     }
 
+    /**
+     * A target in a counter stance takes nothing from the attack. It turns toward the attacker and runs
+     * the behavior named by the action's {@code CounterBehavior}.
+     */
+    private static boolean countered(Mascot actor, Mascot target)
+    {
+        for (var stance : target.activeActionChain())
+        {
+            String name = stance.counterBehavior();
+            if (name.isEmpty()) continue;
+            try
+            {
+                var config = Main.getInstance().getConfiguration(target.getImageSet());
+                if (config == null || !config.hasBehavior(name)) return false;
+                int toward = Integer.compare(actor.getAnchor().x, target.getAnchor().x);
+                if (toward != 0) target.setLookRight(toward > 0);
+                target.setBehavior(config.buildBehavior(name, target));
+                return true;
+            }
+            catch (CantBeAliveException | BehaviorInstantiationException | RuntimeException e)
+            {
+                LOG.log(Level.WARNING, "Could not start the counter attack", e);
+                return false;
+            }
+        }
+        return false;
+    }
+
     private static boolean applyEffect(Mascot actor, Mascot target, Action action, Effect effect,
                                        String behavior, int carryX, int carryY, int damage,
                                        BattleMath.Move move)
     {
+        if ((effect == Effect.Hop || effect == Effect.Stumble || effect == Effect.Carry) && countered(actor, target))
+            return true;
         try
         {
             switch (effect)

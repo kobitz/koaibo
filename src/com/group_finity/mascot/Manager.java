@@ -868,6 +868,13 @@ public class Manager {
 				mascot.setBehavior(configuration.buildBehavior("SteerSurfaceDropWindow", mascot));
 			return;
 		}
+		if( aim > 0 && direction == 0 && environment.getFloor().isOn(anchor)
+			&& configuration.hasBehavior("SteerCrouch") )
+		{
+			if( !"SteerCrouch".equals(current) )
+				mascot.setBehavior(configuration.buildBehavior("SteerCrouch", mascot));
+			return;
+		}
 		if( direction == 0 || !environment.getFloor().isOn(anchor)
 			|| !configuration.hasBehavior(SteeringInput.Movement.RUN.behavior) ) return;
 		final String desired = configuration.hasBehavior(movement.behavior)
