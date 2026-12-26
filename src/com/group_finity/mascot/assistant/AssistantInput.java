@@ -98,6 +98,7 @@ public final class AssistantInput
                                    final String mascotName,
                                    final com.group_finity.mascot.config.Configuration cfg )
     {
+        if (HermesAgent.dispatch(m, userText, true)) return;
         // Bubble state is managed by AssistantCoordinator callbacks:
         //   wake word → onListening() → "Listening..."
         //   command captured → onThinking() → "Thinking..."
@@ -121,6 +122,7 @@ public final class AssistantInput
         final String keywordMatch = cfg != null ? new AssistantActions( m ).findActionByKeyword( userText, cfg ) : null;
         log.info( "Voice keyword match for \"" + userText + "\": " + keywordMatch );
         if( finishWithAiOff( userText, "User(voice)", keywordMatch, cfg, mascotName ) ) return;
+        if (AssistantShared.ollamaClient == null) AssistantShared.ollamaClient = AssistantSupport.createOllamaClient();
         final String system       = new AssistantPrompts( m ).buildSystemPrompt( cfg, mascotName, userText );
 
         // ── Fire action immediately — don't wait for Ollama ──────────────────
@@ -139,7 +141,7 @@ public final class AssistantInput
             if( isScreenQuery( userText ) )
             {
                 com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", userText );
-                new AssistantReplies( m ).handleScreenQuery( userText, system, AssistantShared.ollamaClient );
+                new AssistantReplies( m ).handleScreenQuery( userText, system, AssistantShared.ollamaClient, true );
                 return;
             }
             com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", userText );
@@ -153,6 +155,7 @@ public final class AssistantInput
                     AgentTools.forHost( m ).handleUser( userText, raw ); // direct replies to the user only
                     final String display = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( sanitizeResponse( raw ) ) ) );
                     com.group_finity.mascot.assistant.ChatLog.append( mascotName, display );
+                    CloudSpeech.speak(m.getImageSet(), display, true);
                     if( !isEphemeralQuery( userText ) )
                         com.group_finity.mascot.assistant.MascotMemory.forImageSet( m.getImageSet() )
                             .recordUserExchange( userText, display );
@@ -240,6 +243,7 @@ public final class AssistantInput
             mascotName,
             userText ->
             {
+                if (HermesAgent.dispatch(m, userText, false)) return;
                 // Agent commands run straight from the user's words (no model, works with Ollama off)
                 if( AgentTools.forHost( m ).withInputWindow(m.lastActiveWindow()).handleCommand( userText ) )
                 {
@@ -282,6 +286,7 @@ public final class AssistantInput
                     AgentTools.forHost( m ).withInputWindow(m.lastActiveWindow()).handleUser( userText, raw ); // direct replies to the user only
                             final String display = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( sanitizeResponse( raw ) ) ) );
                             com.group_finity.mascot.assistant.ChatLog.append( mascotName, display );
+                            CloudSpeech.speak(m.getImageSet(), display, false);
                             if( !isEphemeralQuery( userText ) )
                                 com.group_finity.mascot.assistant.MascotMemory.forImageSet( m.getImageSet() )
                                     .recordUserExchange( userText, display );
@@ -316,6 +321,7 @@ public final class AssistantInput
     public void handleReply( final String userText,
                               final com.group_finity.mascot.assistant.AssistantBubble.Message message )
     {
+        if (HermesAgent.dispatch(m, userText, false)) return;
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance().getConfiguration( m.getImageSet() );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )
@@ -366,6 +372,7 @@ public final class AssistantInput
                     AgentTools.forHost( m ).handleUser( userText, raw ); // direct replies to the user only
                     final String text = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( sanitizeResponse( raw ) ) ) );
                     com.group_finity.mascot.assistant.ChatLog.append( mascotName, text );
+                    CloudSpeech.speak(m.getImageSet(), text, false);
                     // Append mascot reply to thread for next chained reply
                     if( m.assistantBubble() != null && message != null )
                         m.assistantBubble().appendReplyToThread( message, text );

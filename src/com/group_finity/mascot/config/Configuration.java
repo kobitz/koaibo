@@ -294,10 +294,18 @@ public class Configuration
         return scaleRenderPolicy.isExact( );
     }
 
+    private com.group_finity.mascot.shop.LegacyPack legacyPack;
+    public com.group_finity.mascot.shop.LegacyPack legacyPack() { return legacyPack; }
+
     public void load( final Entry configurationNode, final String imageSet ) throws IOException, ConfigurationException
     {
         log.log( Level.INFO, "Start Reading Configuration File..." );
         
+        String level = configurationNode.getAttribute("LegacyLevel");
+        if (level != null && legacyPack == null)
+            legacyPack = new com.group_finity.mascot.shop.LegacyPack(
+                java.nio.file.Path.of("img", imageSet, "conf", "animation.json"), Integer.parseInt(level));
+
         // Actions, behaviors and information are loaded into the same configuration.
         // An omitted root attribute must not erase an earlier explicit setting.
         scaleRenderPolicy.read( configurationNode );
@@ -765,6 +773,13 @@ public class Configuration
 
     public Behavior buildNextBehavior( final String previousName, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        if (legacyPack != null) {
+            if (previousName == null) return buildBehavior(com.group_finity.mascot.shop.LegacyPack.name(legacyPack.initial));
+            if (mascot.getBehavior() instanceof UserBehavior user &&
+                user.getAction() instanceof com.group_finity.mascot.action.LegacyMotion motion &&
+                motion.nextName() != null && hasBehavior(motion.nextName()))
+                return buildBehavior(motion.nextName());
+        }
         if (previousName != null)
         {
             Behavior transformReturn = mascot.buildTransformReturn(true);

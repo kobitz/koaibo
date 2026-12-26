@@ -20,6 +20,8 @@ agent-calendar/
 dist/
 cache/
 tools/
+voice-env/
+voice-bootstrap/
 
 # API key for the optional cloud / OpenAI-compatible provider - never commit
 conf/api.properties

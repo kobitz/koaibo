@@ -2,6 +2,7 @@ com.group_finity.mascot.AppearancePalettesTest
 com.group_finity.mascot.LanguageOptionsTest
 com.group_finity.mascot.MascotLibraryTest
 com.group_finity.mascot.MenuStyleTest
+com.group_finity.mascot.ReleaseUpdaterTest
 com.group_finity.mascot.SettingsNavigationTest
 com.group_finity.mascot.TintBucketTest
 com.group_finity.mascot.TwitchChatClientTest
@@ -83,3 +84,5 @@ com.group_finity.mascot.DiceRollGroupTest
 com.group_finity.mascot.image.ImagePairTest
 com.group_finity.mascot.assistant.EmbeddedLlmTest
 com.group_finity.mascot.LiveChatVoicesTest
+com.group_finity.mascot.assistant.IntegrationTest
+com.group_finity.mascot.shop.LegacyPackTest

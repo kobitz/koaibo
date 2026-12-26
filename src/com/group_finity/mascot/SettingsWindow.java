@@ -91,6 +91,7 @@ public class SettingsWindow extends javax.swing.JFrame
     private String bubbleFontName = "";
     private boolean bubbleBg      = false;
     private boolean aiEnabled     = true;
+    private com.group_finity.mascot.assistant.IntegrationPanel integrations;
     private boolean whisperVoiceEnabled = true;
     private String ollamaModel    = "gemma4:e2b-it-qat";
     private String visionModel    = "gemma4:e2b-it-qat";
@@ -368,7 +369,7 @@ public class SettingsWindow extends javax.swing.JFrame
         pnlTabs.setTitleAt( 2, language.getString( "Theme" ) );
         pnlTabs.setTitleAt( 3, language.getString( "WindowMode" ) );
         pnlTabs.setTitleAt( pnlTabs.indexOfTab( "About" ) >= 0 ? pnlTabs.indexOfTab( "About" ) : 4, language.getString( "About" ) );
-        lblShimejiEE.setText( "koaibo" );
+        lblShimejiEE.setText( "Koaibo" );
         lblDevelopedBy.setText( language.getString( "DevelopedBy" ) );
         chkAlwaysShowShimejiChooser.setText( language.getString( "AlwaysShowShimejiChooser" ) );
         chkAlwaysShowInformationScreen.setText( language.getString( "AlwaysShowInformationScreen" ) );
@@ -406,6 +407,11 @@ public class SettingsWindow extends javax.swing.JFrame
         lblShimejiEE.setText( "koaibo" );
         lblDevelopedBy.setText( language.getString( "DevelopedBy" ) );
         btnWebsite.setText( "GitHub" );
+        javax.swing.JButton updateButton = new javax.swing.JButton("Check for updates");
+        updateButton.setToolTipText("Check this fork’s stable releases on GitHub");
+        updateButton.setEnabled(ReleaseUpdater.VERSION != null);
+        updateButton.addActionListener(e -> ReleaseUpdater.checkFrom(updateButton));
+        pnlAboutButtons.add(updateButton, 0);
         btnDiscord.setText( "Shimeji-ee" );
         btnPatreon.setVisible( false );
         btnDone.setText( language.getString( "Done" ) );
@@ -844,6 +850,8 @@ public class SettingsWindow extends javax.swing.JFrame
         chkWhisperVoice.setToolTipText( "Listen for commands addressed to a mascot in Assistant Mode, even when AI replies are disabled." );
         chkWhisperVoice.addActionListener( e -> whisperVoiceEnabled = chkWhisperVoice.isSelected() );
         voiceControls.add( chkWhisperVoice, 3 );
+        integrations = new com.group_finity.mascot.assistant.IntegrationPanel(properties);
+        chatGroups.addTab("Hermes & Voice", columnScroll(integrations));
         installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );
 
         return true;
@@ -3193,7 +3201,7 @@ public class SettingsWindow extends javax.swing.JFrame
                                                                         pnlAbout.add(rigid2);
 
                                                                         lblVersion.setFont(lblVersion.getFont().deriveFont(lblVersion.getFont().getSize()+4f));
-                                                                        lblVersion.setText("2.1.5");
+                                                                        lblVersion.setText(ReleaseUpdater.VERSION == null ? "Development build" : ReleaseUpdater.VERSION);
                                                                         lblVersion.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblVersion);
                                                                         pnlAbout.add(rigid3);
@@ -3202,7 +3210,7 @@ public class SettingsWindow extends javax.swing.JFrame
                                                                         lblDevelopedBy.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblDevelopedBy);
 
-                                                                        lblKilkakon.setText("kobitz, Claude and Codex");
+                                                                        lblKilkakon.setText("Hermes integration by mkpka");
                                                                         lblKilkakon.setAlignmentX(0.5F);
                                                                         pnlAbout.add(lblKilkakon);
                                                                         lblBasedOn.setText("based on Shimeji-ee 1.0.23 by Kilkakon");
@@ -3358,6 +3366,7 @@ public class SettingsWindow extends javax.swing.JFrame
             interactiveWindowReloadRequired = mode != WindowInteractionRules.read(properties).mode() ||
                                               !properties.getProperty( "InteractiveWindows", "" ).equals( interactiveWindows ) ||
                                               !properties.getProperty( "InteractiveWindowsBlacklist", "" ).equals( interactiveWindowsBlacklist );
+            if (integrations != null) integrations.store(properties);
             FileOutputStream output = new FileOutputStream( configPath.toFile( ) );
             
             try
@@ -3579,7 +3588,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
     private void btnWebsiteActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnWebsiteActionPerformed
     {//GEN-HEADEREND:event_btnWebsiteActionPerformed
-        browseToUrl( "https://github.com/kobitz/koaibo" );
+        browseToUrl( ReleaseUpdater.HOME );
     }//GEN-LAST:event_btnWebsiteActionPerformed
 
     private void btnDiscordActionPerformed(java.awt.event.ActionEvent evt)//GEN-FIRST:event_btnDiscordActionPerformed

@@ -453,7 +453,11 @@ public class VideoAreaServer
      *  wall it off: nothing on one side can walk or jump to the other. */
     public boolean separates( java.awt.Point a, java.awt.Point b )
     {
-        final Map<String,Rectangle> byId = getSyntheticAreasById();
+        return separates( getSyntheticAreasById(), a, b );
+    }
+
+    static boolean separates( Map<String,Rectangle> byId, java.awt.Point a, java.awt.Point b )
+    {
         for( Map.Entry<String,Rectangle> e : byId.entrySet() )
         {
             if( !e.getKey().endsWith( "_left" ) ) continue;

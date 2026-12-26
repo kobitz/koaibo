@@ -118,16 +118,26 @@ if exist "%DIST%" rmdir /s /q "%DIST%"
 mkdir "%DIST%"
 if errorlevel 1 goto :dist_failed
 copy /y "%ROOT%\target\koaibo.jar" "%DIST%\koaibo.jar" >nul
-xcopy "%ROOT%\conf" "%DIST%\conf\" /e /i /y /q >nul
+robocopy "%ROOT%\conf" "%DIST%\conf" /e /xf api.properties memory.json *.log /njh /njs /ndl /nfl
+if errorlevel 8 goto :dist_failed
 if exist "%ROOT%\img" powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\installer\copy-mascots.ps1" -Source "%ROOT%\img" -Dest "%DIST%\img"
 if errorlevel 1 goto :dist_failed
 if exist "%ROOT%\sound" xcopy "%ROOT%\sound" "%DIST%\sound\" /e /i /y /q >nul
+copy /y "%ROOT%\wakeword_server.py" "%DIST%\" >nul
+copy /y "%ROOT%\installer\Setup.bat" "%DIST%\" >nul
+copy /y "%ROOT%\docs\HERMES.md" "%DIST%\" >nul
+copy /y "%ROOT%\LICENSE" "%DIST%\" >nul
+copy /y "%ROOT%\docs\TWELVEMONKEYS.txt" "%DIST%\" >nul
 if exist "%ROOT%\whisper_server.py" copy /y "%ROOT%\whisper_server.py" "%DIST%\" >nul
 if exist "%ROOT%\whisper_prompt.txt" copy /y "%ROOT%\whisper_prompt.txt" "%DIST%\" >nul
 if exist "%ROOT%\TempSensor.exe" copy /y "%ROOT%\TempSensor.exe" "%DIST%\" >nul
 
 :: Use a bundled jre\ if the repo folder has one, else the Java installed on the machine (17+).
 set "JRE_PATH="
+if exist "%ROOT%\tools\runtime\bin\javaw.exe" (
+    xcopy "%ROOT%\tools\runtime" "%DIST%\jre\" /e /i /y /q >nul
+    set "JRE_PATH=jre"
+)
 if exist "%ROOT%\jre\bin\javaw.exe" (
     xcopy "%ROOT%\jre" "%DIST%\jre\" /e /i /y /q >nul
     set "JRE_PATH=jre"

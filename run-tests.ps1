@@ -26,7 +26,7 @@ Push-Location $run
 try {
     New-Item -ItemType Directory -Path classes,fixtures | Out-Null
     # Include tracked and new nonignored inputs; use working-tree bytes.
-    $fixtures = git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- conf img
+    $fixtures = git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- conf img ':(exclude)img/Bitz' ':(exclude)img/Hu Tihu'
     if ($LASTEXITCODE -or !$fixtures) { throw 'Cannot enumerate project fixtures.' }
     foreach ($file in $fixtures) {
         if ($file -match '(?:^|/)(?:api\.properties|memory\.json(?:\.bak)?|chat\.log|relationship_journal\.txt)$') { continue }

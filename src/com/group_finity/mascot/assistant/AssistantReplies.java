@@ -207,6 +207,7 @@ public final class AssistantReplies
             // commands. A chat reply saying "done" is not an executed action.
             final String voiceCommand = voiceCommandText( vclTranscript, mascotName,
                 cfg == null ? null : cfg.getInformation( "VoiceTrigger" ) );
+            if (HermesAgent.dispatch(m, voiceCommand, true)) return;
             if( !AgentIntent.parse( voiceCommand ).isEmpty() )
             {
                 final AgentTools voiceTools = AgentTools.forHost( m );
@@ -325,7 +326,7 @@ public final class AssistantReplies
             if( hasUser && isScreenQuery( cleanUser ) )
             {
                 com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", cleanUser );
-                handleScreenQuery( cleanUser, system, client );
+                handleScreenQuery( cleanUser, system, client, true );
                 return;
             }
 
@@ -339,6 +340,7 @@ public final class AssistantReplies
                     new AssistantActions( m ).fireActionFromResponse( raw );
                     final String text = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( raw ) ) );
                     com.group_finity.mascot.assistant.ChatLog.append( mascotName, text );
+                    CloudSpeech.speak(m.getImageSet(), text, true);
                     if( !isEphemeralQuery( memoryContext ) )
                         com.group_finity.mascot.assistant.MascotMemory.forImageSet( m.getImageSet() )
                             .recordUserExchange( "[Called by name] " + memoryContext, text );
@@ -388,6 +390,11 @@ public final class AssistantReplies
                                     final String system,
                                     final OllamaClient client )
     {
+        handleScreenQuery(userText, system, client, false);
+    }
+
+    void handleScreenQuery(String userText, String system, OllamaClient client, boolean voice)
+    {
         final String visionModel = AiSettings.visionModel();
         new Thread( () ->
         {
@@ -404,6 +411,7 @@ public final class AssistantReplies
                         public void onResponse( final String raw )
                         {
                             final String display = new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( sanitizeResponse( raw ) ) ) );
+                            CloudSpeech.speak(m.getImageSet(), display, voice);
                             com.group_finity.mascot.assistant.ChatLog.append( m.getImageSet() + "(screen glance)", display );
                             SwingUtilities.invokeLater( () ->
                             {

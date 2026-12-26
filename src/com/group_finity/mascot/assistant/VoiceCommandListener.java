@@ -152,6 +152,11 @@ public class VoiceCommandListener
     // max/min RMS ratio below which a full-cap no-silence segment is pure noise.
     private static final float NOISE_VARIANCE_RATIO   = 1.4f;
 
+    private volatile WakeWorker wake;
+
+    public void registerTarget(AssistantHost host) { WakeWorker.hosts.put(host.getId(),host); }
+    public void unregisterTarget(AssistantHost host) { WakeWorker.hosts.remove(host.getId()); }
+
     private VoiceCommandListener() {}
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -202,7 +207,7 @@ public class VoiceCommandListener
      */
     public byte[] snapshotMic()
     {
-        if( !running.get() ) return null;
+        if( !running.get() || wake != null || WakeWorker.enabled() || CloudSpeech.muted() ) return null;
         return snapshot();
     }
 
@@ -287,7 +292,8 @@ public class VoiceCommandListener
                 t.setDaemon( true );
                 return t;
             }, new ThreadPoolExecutor.DiscardOldestPolicy() );
-        pollExecutor.scheduleAtFixedRate( () ->
+        if (WakeWorker.enabled()) wake = new WakeWorker(this::transcribe);
+        else pollExecutor.scheduleAtFixedRate( () ->
         {
             // The ring-buffer poll is a fallback for speech that endpoint detection
             // missed. It must never bury finished utterances in a transcription queue.
@@ -311,6 +317,8 @@ public class VoiceCommandListener
     {
         if( !running.get() ) return;
         running.set( false );
+        if (wake != null) { wake.close(); wake = null; }
+        synchronized (ring) { writePos = 0; filled = 0; }
         synchronized( pendingLock )
         {
             if( pending != null ) pending.timer.cancel( false );
@@ -335,6 +343,7 @@ public class VoiceCommandListener
         {
             final int n = line.read( chunk, 0, chunk.length );
             if( n <= 0 ) continue;
+            if (!running.get() || Thread.currentThread() != captureThread) return;
             final byte[] pcm;
             final int    pcmLen;
             if( lineConvRatio == 1.0f )
@@ -345,6 +354,16 @@ public class VoiceCommandListener
             {
                 pcm = downmixResample16( chunk, n, lineConvChannels, lineConvRatio );
                 pcmLen = pcm.length;
+            }
+            WakeWorker detector = wake;
+            if (detector != null) { detector.feed(pcm, pcmLen); continue; }
+            if (WakeWorker.enabled()) continue;
+            if (CloudSpeech.muted()) {
+                synchronized (ring) { writePos = 0; filled = 0; }
+                inSpeech = false;
+                cmdBuf = null;
+                cmdLen = 0;
+                continue;
             }
             synchronized( ring )
             {

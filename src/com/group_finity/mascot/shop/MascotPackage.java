@@ -63,27 +63,40 @@ public final class MascotPackage
         final Path tmp = Files.createTempDirectory( imgDir, ".shop-" );   // dot-prefixed: the chooser ignores it
         try
         {
-            extract( zip, tmp );
+            if (Files.isDirectory(zip)) copyFolder(zip, tmp);
+            else extract( zip, tmp );
             final List<Path> roots = findMascotRoots( tmp );
             if( roots.isEmpty() )
-                throw new IOException( "This zip doesn't contain a mascot (no conf/actions.xml or img/<name>/shime1.png found)." );
+                throw new IOException( "This zip doesn't contain a mascot (no manifest.json, conf/actions.xml or img/<name>/shime1.png found)." );
 
             final List<String> names = new ArrayList<>();
+            List<Path> staged = new ArrayList<>();
+            Set<String> unique = new HashSet<>();
             for( final Path r : roots )
             {
+                if (jsonRoot(r)) {
+                    Path converted = Files.createTempDirectory(tmp, ".converted-");
+                    String title = LegacyPack.convert(r, converted);
+                    if (!unique.add(title.toLowerCase(Locale.ROOT)) || Files.exists(imgDir.resolve(title)))
+                        throw new IOException("A mascot named " + title + " already exists.");
+                    names.add(title);
+                    staged.add(converted);
+                    continue;
+                }
+                staged.add(r);
                 // Loose frames directly inside img/ have no folder name of their own.
                 final boolean unnamed = r.equals( tmp ) || r.getFileName().toString().equalsIgnoreCase( "img" );
                 final String n = sanitizeName( unnamed ? fallbackName : r.getFileName().toString() );
                 if( n == null ) throw new IOException( "The mascot folder has no usable name." );
-                if( names.contains( n ) ) throw new IOException( "The zip contains two mascots named " + n + "." );
+                if( !unique.add(n.toLowerCase(Locale.ROOT)) ) throw new IOException( "The zip contains two mascots named " + n + "." );
                 if( Files.exists( imgDir.resolve( n ) ) )
                     throw new IOException( n + " is already installed. Remove its folder from img/ first (this keeps your memory.json safe until you decide)." );
                 names.add( n );
             }
             for( int k = 0; k < roots.size(); k++ )
-                gatherSounds( tmp, roots.get( k ), names.get( k ), names );
+                if (!jsonRoot(roots.get(k))) gatherSounds( tmp, roots.get( k ), names.get( k ), names );
             for( int k = 0; k < roots.size(); k++ )
-                moveInto( roots.get( k ), imgDir.resolve( names.get( k ) ), tmp );
+                moveInto( staged.get( k ), imgDir.resolve( names.get( k ) ), tmp );
             return names;
         }
         finally
@@ -164,6 +177,42 @@ public final class MascotPackage
         }
     }
 
+    private static boolean jsonRoot(Path root) {
+        return Files.isRegularFile(root.resolve("manifest.json")) &&
+            (Files.isDirectory(root.resolve("sprites")) || Files.isRegularFile(root.resolve("animation.json"))) &&
+            !Files.isRegularFile(root.resolve("conf/actions.xml"));
+    }
+
+    /** Directory imports use the same isolated staging area. Do not follow links or copy launchers. */
+    private static void copyFolder(Path folder, Path tmp) throws IOException {
+        Path root = folder.toRealPath();
+        if (tmp.toRealPath().startsWith(root)) throw new IOException("Select the pack folder only");
+        int count = 0;
+        long total = 0;
+        try (var paths = Files.walk(root)) {
+            var it = paths.iterator();
+            while (it.hasNext()) {
+                Path file = it.next();
+                if (++count>MAX_ENTRIES) throw new IOException("Too many files");
+                if (Files.isSymbolicLink(file) || !file.toRealPath().startsWith(root))
+                    throw new IOException("Linked assets are not supported");
+                if (!Files.isRegularFile(file) || !file.getFileName().toString()
+                    .toLowerCase(Locale.ROOT).matches(".*[.](json|webp|png|xml|wav|properties|txt)")) continue;
+                Path out = tmp.resolve(root.relativize(file));
+                Files.createDirectories(out.getParent());
+                try (var in = Files.newInputStream(file); var stream = Files.newOutputStream(out)) {
+                    byte[] buffer = new byte[65536];
+                    long written = 0;
+                    for (int n; (n=in.read(buffer))!=-1;) {
+                        if ((written+=n)>MAX_ENTRY_BYTES || (total+=n)>MAX_TOTAL_BYTES)
+                            throw new IOException("Pack too large");
+                        stream.write(buffer,0,n);
+                    }
+                }
+            }
+        }
+    }
+
     private static void extract( final Path zip, final Path into ) throws IOException
     {
         long total = 0;
@@ -237,7 +286,7 @@ public final class MascotPackage
         try( java.util.stream.Stream<Path> s = Files.walk( tmp ) )
         {
             s.filter( Files::isDirectory )
-             .filter( d -> Files.isRegularFile( d.resolve( "conf" ).resolve( "actions.xml" ) ) )
+             .filter( d -> jsonRoot(d) || Files.isRegularFile( d.resolve( "conf" ).resolve( "actions.xml" ) ) )
              .forEach( found::add );
         }
         if( found.isEmpty() )

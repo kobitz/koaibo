@@ -86,8 +86,8 @@ public final class ShopWindow extends JPanel
         top.add( search );
         top.add( freeOnly );
         final JButton refresh = new JButton( "Refresh" );
-        final JButton imp = new JButton( "Import .zip..." );
-        imp.setToolTipText( "Install a mascot zip you downloaded from its creator's page" );
+        final JButton imp = new JButton( "Import ZIP or folder…" );
+        imp.setToolTipText( "Install a Shimeji ZIP or folder, including JSON and WebP packs" );
         top.add( refresh );
         top.add( imp );
         final JButton more = new JButton( "More sources..." );
@@ -403,7 +403,8 @@ public final class ShopWindow extends JPanel
         final String lastDir = settings.getProperty( "ShopImportDir", "" );
         final JFileChooser fc = new JFileChooser();
         if( !lastDir.isEmpty() && new File( lastDir ).isDirectory() ) fc.setCurrentDirectory( new File( lastDir ) );
-        fc.setDialogTitle( "Choose a mascot zip you downloaded" );
+        fc.setDialogTitle("Choose a mascot ZIP or folder");
+        fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
         fc.setFileFilter( new FileNameExtensionFilter( "Zip files", "zip" ) );
         if( fc.showOpenDialog( this ) != JFileChooser.APPROVE_OPTION ) return;
         final File f = fc.getSelectedFile();

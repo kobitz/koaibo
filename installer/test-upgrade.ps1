@@ -4,8 +4,18 @@ Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility') -ErrorA
 $repo = Split-Path $PSScriptRoot -Parent
 $work = (New-Item -ItemType Directory -Path (Join-Path $repo ("dist\upgrade-check-" + [guid]::NewGuid().ToString('N').Substring(0,8)))).FullName
 Write-Host "Installer regression workspace: $work"
-foreach ($dir in 'installer','conf','img') { Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination $work -Recurse }
-foreach ($file in 'LICENSE','whisper_server.py','shimeji-video-tracker.xpi') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $work }
+foreach ($dir in 'installer','conf') { Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination $work -Recurse }
+$fixtureImages = New-Item -ItemType Directory -Path (Join-Path $work 'img')
+$sets = Get-Content (Join-Path $repo 'installer\mascots.txt') | ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -and !$_.StartsWith('#') }
+foreach ($name in ($sets + 'icon.ico')) {
+    Copy-Item -LiteralPath (Join-Path $repo "img\$name") -Destination $fixtureImages.FullName -Recurse
+}
+$fixtureTarget = New-Item -ItemType Directory -Path (Join-Path $work 'target')
+Copy-Item -LiteralPath (Join-Path $repo 'target\mascot-editor.jar') -Destination $fixtureTarget.FullName
+foreach ($file in 'LICENSE','whisper_server.py','wakeword_server.py','shimeji-video-tracker.xpi') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $work }
+$fixtureDocs = New-Item -ItemType Directory -Path (Join-Path $work 'docs')
+foreach ($file in 'HERMES.md','TWELVEMONKEYS.txt') { Copy-Item -LiteralPath (Join-Path $repo "docs\$file") -Destination $fixtureDocs.FullName }
 $stage = Join-Path $work 'dist\release-input'
 & (Join-Path $PSScriptRoot 'stage-binaries.ps1') -Launch4j $Launch4j -Destination $stage
 $builder = Join-Path $work 'installer\build-installer.ps1'
@@ -46,6 +56,9 @@ $retiredSource = Join-Path $work 'img\Control\conf\obsolete-fixture.md'
 [IO.File]::WriteAllText($retiredSource,'obsolete release fixture')
 $retiredHash = (Get-FileHash -LiteralPath $retiredSource).Hash
 Install-Version '1.0'
+foreach ($file in 'LICENSE','HERMES.md','TWELVEMONKEYS.txt','wakeword_server.py') {
+    Check-Hash (Join-Path $app $file) (Get-FileHash -LiteralPath (Join-Path $work "dist\bundle\$file")).Hash
+}
 if ('moves' -in (Get-Content -LiteralPath $allowlist)) {
     $moveInputs = @('conf\moves.txt', 'conf\type-colors.txt', 'conf\types.txt', 'conf\roster.txt',
         'conf\abilities.txt', 'conf\items.txt', 'conf\status.txt', 'conf\field.txt',
@@ -100,7 +113,8 @@ if (!(Test-Path "$other\jre\bin\javaw.exe")) { throw 'Clean installer did not pr
 function Start-TestJvm($tree) {
     $exe = Join-Path $tree 'jre\bin\javaw.exe'
     $jar = Join-Path $tree 'koaibo.jar'
-    Start-Process $exe -WorkingDirectory $tree -ArgumentList ('-jar "'+$jar+'"') -WindowStyle Hidden -PassThru
+    $testHome = New-Item -ItemType Directory -Path (Join-Path $tree 'test-home')
+    Start-Process $exe -WorkingDirectory $tree -ArgumentList ('"-Duser.home='+$testHome.FullName+'" -jar "'+$jar+'"') -WindowStyle Hidden -PassThru
 }
 $peer = Start-TestJvm $other
 $subject = Start-TestJvm $app
@@ -108,9 +122,18 @@ try {
     Start-Sleep -Seconds 6
     if ($peer.HasExited -or $subject.HasExited) { throw 'Both Koaibo JVMs must be live before uninstall.' }
     $uninstall = Start-Process "$app\unins000.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="'+$work+'\uninstall.log"')
-    if ($uninstall.ExitCode -or (Test-Path "$app\koaibo.exe") -or !$subject.HasExited -or $peer.HasExited) {
-        throw "Scoped uninstall failed: exit=$($uninstall.ExitCode) subjectExited=$($subject.HasExited) peerExited=$($peer.HasExited)"
+    if (!$uninstall.ExitCode -or !(Test-Path "$app\koaibo.exe") -or $subject.HasExited -or $peer.HasExited) {
+        throw 'Uninstall must leave both apps and the installation intact while the local app is running.'
     }
+    $subject.CloseMainWindow() | Out-Null
+    if (!$subject.WaitForExit(5000)) { $subject.Kill(); $subject.WaitForExit() }
+    # Koaibo writes settings on startup and shutdown. Measure what uninstall itself preserves.
+    foreach ($file in @($local.Keys)) { $local[$file] = (Get-FileHash -LiteralPath (Join-Path $app $file)).Hash }
+    $uninstall = Start-Process "$app\unins000.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="'+$work+'\uninstall-closed.log"')
+    if ($uninstall.ExitCode -or (Test-Path "$app\koaibo.exe") -or $peer.HasExited) {
+        throw "Scoped uninstall after close failed: exit=$($uninstall.ExitCode) peerExited=$($peer.HasExited)"
+    }
+    foreach ($file in $local.Keys) { Check-Hash (Join-Path $app $file) $local[$file] }
 } finally {
     foreach ($p in $subject,$peer) { if (!$p.HasExited) { $p.Kill(); $p.WaitForExit() } }
 }

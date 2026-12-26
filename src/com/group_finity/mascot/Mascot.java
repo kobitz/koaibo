@@ -1039,7 +1039,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
                 if (clickPressPoint != null && !isDragging()
                         && clickPressPoint.distance(event.getLocationOnScreen()) < CLICK_MAX_MOVE_PX)
+                {
+                    com.group_finity.mascot.action.LegacyMotion.event(this,"TAP");
                     SwingUtilities.invokeLater(liveChat.canCompose() ? liveChat::compose : this::openQuickBattlePanel);
+                }
                 clickPressPoint = null;
                 return;
             }
@@ -1258,6 +1261,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         final com.group_finity.mascot.assistant.VoiceCommandListener vcl =
             com.group_finity.mascot.assistant.VoiceCommandListener.getInstance();
+        vcl.registerTarget(this);
         vcl.register( getPersonalityName(), this::handleNameTrigger );
         final String alias = getVoiceTrigger();
         if( alias != null ) vcl.register( alias, this::handleNameTrigger );
@@ -1268,6 +1272,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     {
         final com.group_finity.mascot.assistant.VoiceCommandListener vcl =
             com.group_finity.mascot.assistant.VoiceCommandListener.getInstance();
+        vcl.unregisterTarget(this);
         vcl.unregister( getPersonalityName() );
         final String alias = getVoiceTrigger();
         if( alias != null ) vcl.unregister( alias );

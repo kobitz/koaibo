@@ -177,7 +177,10 @@ public class UserBehavior implements Behavior
                 // Begin dragging
                 try
                 {
-                    getMascot( ).setBehavior( configuration.buildBehavior( configuration.getSchema( ).getString( BEHAVIOURNAME_DRAGGED ) ) );
+                    if (action instanceof com.group_finity.mascot.action.LegacyMotion motion &&
+                            com.group_finity.mascot.action.LegacyMotion.event(mascot, "DRAG_START"))
+                        mascot.setBehavior(configuration.buildBehavior(motion.nextName()));
+                    else getMascot( ).setBehavior( configuration.buildBehavior( configuration.getSchema( ).getString( BEHAVIOURNAME_DRAGGED ) ) );
                 }
                 catch( final BehaviorInstantiationException e )
                 {
@@ -206,6 +209,10 @@ public class UserBehavior implements Behavior
                 {
                     getMascot( ).setDragging( false );
                     var mascot = getMascot();
+                    if (action instanceof com.group_finity.mascot.action.LegacyMotion motion) {
+                        mascot.setBehavior(configuration.buildBehavior(motion.release()));
+                        return;
+                    }
                     if (!mascot.isItemMascot()) seatGentleDrop(mascot, event.getLocationOnScreen());
                     mascot.setUserData("MouseThrow", Boolean.TRUE);
                     try {

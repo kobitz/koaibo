@@ -1129,13 +1129,15 @@ public class Manager {
 	{
 		synchronized( this.getMascots( ) )
 		{
+			final VideoAreaServer videos = VideoAreaServer.getInstance( );
+			java.util.Map<String,java.awt.Rectangle> boundaries = null;
 			Mascot nearest = null;
 			double nearestDistSq = Double.MAX_VALUE;
 			for( final Mascot mascot : this.getMascots( ) )
 			{
 				if( !mascot.getAffordances( ).contains( affordance ) ) continue;
-				final VideoAreaServer videos = VideoAreaServer.getInstance( );
-				if( videos != null && videos.separates( anchor, mascot.getAnchor( ) ) ) continue;
+				if( videos != null && boundaries == null ) boundaries = videos.getSyntheticAreasById( );
+				if( boundaries != null && VideoAreaServer.separates( boundaries, anchor, mascot.getAnchor( ) ) ) continue;
 				double dx = mascot.getAnchor( ).x - anchor.x;
 				double dy = mascot.getAnchor( ).y - anchor.y;
 				double distSq = dx * dx + dy * dy;

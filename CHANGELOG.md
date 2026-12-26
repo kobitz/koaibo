@@ -4,6 +4,16 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Unreleased
 
+## v2.1.6 (Dec 2026)
+
+- Add optional Hermes Agent conversations, local wake-word recognition, and Fish Audio and ElevenLabs replies.
+- Import supported JSON Shimeji packs with PNG or WebP sprites.
+- Check for updates to the official Koaibo release and verify the installer before running it.
+- Preserve user files on uninstall and require running apps to close before updates.
+- Check Java startup and verify the editor wrapper against its build.
+- Share one video boundary snapshot per target search.
+- **Counter stances.** An action with `CounterBehavior` takes no damage or knockback from an attack and answers with the named behavior.
+- **Crouch on Down.** Packs with a `SteerCrouch` behavior crouch while Down is held on a floor. Down on a window still drops through it.
 - Mascots no longer go after targets on the other side of a video's edge (inside to outside or the reverse).
 
 ## v2.1.5 (Dec 2026)
@@ -11,8 +21,6 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 - **Dice themes.** Right-click a die and choose **Dice** to give all dice, or one die type, a theme: gems, Dragon, or the animated Cosmic, Black Hole, Demonic, Divine and Mystic.
 - **A different look for a lucky or unlucky roll.** Pick another theme for the highest number, a 1, or any single number on one die type.
 - **Make your own themes.** Set face, pattern, edge, number and glow colors, edge thickness, a PNG texture and an effect in `conf/dice-themes.properties`. See `docs/DICE_THEMES.md`.
-- **Counter stances.** An action with `CounterBehavior` takes no damage or knockback from an attack and answers with the named behavior.
-- **Crouch on Down.** Packs with a `SteerCrouch` behavior crouch while Down is held on a floor. Down on a window still drops through it.
 - **Fix: AI replies stay out of live chat.** An AI message could reuse an idle Twitch or YouTube bubble, so replying to it posted your text to the stream.
 - **Dragging holds chat fades.** Grabbing a mascot restores its visible messages, and they stay solid until you let go.
 - **Chatter names stay with the mascot.** The name sits just above the mascot (below it when there is no room) and no longer moves with bubble stacking.

@@ -40,5 +40,5 @@ $xml = Join-Path $stage.FullName 'launch4j.xml'
 $config.Save($xml)
 & $compiler $xml
 if ($LASTEXITCODE) { throw 'Launch4j failed.' }
-& (Join-Path $PSScriptRoot 'check-binary-pair.ps1') -Directory $stage.FullName
 & (Join-Path $PSScriptRoot 'build-editor-launcher.ps1') -Launch4j $compiler -Directory $stage.FullName
+& (Join-Path $PSScriptRoot 'check-binary-pair.ps1') -Directory $stage.FullName

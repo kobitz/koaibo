@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.1.5",
+    [string]$Version = "2.1.6",
     [string]$InstallDir = "",
     [string]$Iscc = "",
     [string]$ImgSource = "",      # clean mascot sets (default: <repo>\img). NOT the personal install folder
@@ -60,7 +60,7 @@ foreach ($f in $required) {
     }
     $inputs += $path
 }
-foreach ($f in 'whisper_server.py','shimeji-video-tracker.xpi','conf\settings.properties','img\icon.ico') {
+foreach ($f in 'whisper_server.py','wakeword_server.py','docs/HERMES.md','docs/TWELVEMONKEYS.txt','LICENSE','shimeji-video-tracker.xpi','conf\settings.properties','img\icon.ico') {
     if (!(Test-Path -LiteralPath (Join-Path $repo $f) -PathType Leaf)) { throw "Missing required repository input: $f" }
 }
 if ($BundleJre -and !(Test-Path -LiteralPath (Join-Path $InstallDir 'jre\bin\javaw.exe'))) { throw 'Missing bundled Java runtime.' }
@@ -115,7 +115,7 @@ $scrubFiles = @("memory.json", "memory.json.bak", "*.bak", "*.log", "*.log.*", "
 
 # --- allowlist: top-level files ------------------------------------------------------------------
 Copy-Item -LiteralPath $inputs -Destination $out
-Copy-Item -LiteralPath (Join-Path $repo 'whisper_server.py'),(Join-Path $repo 'shimeji-video-tracker.xpi') -Destination $out
+Copy-Item -LiteralPath (Join-Path $repo 'whisper_server.py'),(Join-Path $repo 'wakeword_server.py'),(Join-Path $repo 'docs/HERMES.md'),(Join-Path $repo 'docs/TWELVEMONKEYS.txt'),(Join-Path $repo 'shimeji-video-tracker.xpi'),(Join-Path $repo 'LICENSE') -Destination $out
 & (Join-Path $here "check-binary-pair.ps1") -Directory $out
 
 # --- allowlist: folders ---------------------------------------------------------------------------

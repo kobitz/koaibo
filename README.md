@@ -101,6 +101,10 @@ The complete original README is retained as the [technical reference](TECHNICAL.
 | [Issues](https://github.com/kobitz/koaibo/issues) | Report bugs and track actionable problems |
 | [Credits](CREDITS.md) | Original authors and third-party contributions |
 
+## Hermes Agent and voice
+
+Optional Hermes conversations, wake-word activation, cloud voices, and JSON Shimeji imports are described in the [Hermes guide](docs/HERMES.md). Check for Koaibo updates under **Settings → About**.
+
 ## Lineage & license
 
 koaibo is a fork of [Shimeji-ee](https://kilkakon.com/shimeji/) (Group Finity / Shimeji-ee Group / kilkakon), which descends from Group Finity's original Shimeji. Full credit to the original authors and contributors. See [CREDITS.md](CREDITS.md), [licence.txt](licence.txt), [originallicence.txt](originallicence.txt), and the preserved [original manual](readme.txt).

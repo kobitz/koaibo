@@ -270,6 +270,13 @@ final class MascotPopupMenu
         JMenuItem item;
         JCheckBoxMenuItem toggleItem;
         final com.group_finity.mascot.config.Configuration config = Main.getInstance( ).getConfiguration( m.getImageSet( ) );
+        if (config.legacyPack()!=null) {
+            for (String event : new String[]{"JUMP","IDLE"}) {
+                JMenuItem trigger = new JMenuItem(event.equals("JUMP") ? "Jump" : "Idle");
+                trigger.addActionListener(e -> com.group_finity.mascot.action.LegacyMotion.event(m,event));
+                submenu.add(trigger);
+            }
+        }
         if (m.getTransformOrigin() != null)
         {
             JMenuItem returnItem = new JMenuItem("Transform Back");

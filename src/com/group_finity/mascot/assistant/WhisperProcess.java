@@ -314,7 +314,7 @@ public class WhisperProcess
      * an existing file; otherwise the first {@code python}/{@code python3} on {@code PATH},
      * never the working directory (see {@link com.group_finity.mascot.environment.ExecutableLocator}).
      */
-    private static File findPython()
+    static File findPython()
     {
         try
         {
@@ -327,6 +327,8 @@ public class WhisperProcess
             }
         }
         catch( final Exception ignored ) {}
+        File venv = new File("voice-env/Scripts/python.exe").getAbsoluteFile();
+        if (venv.isFile()) return venv;
         final boolean win = System.getProperty( "os.name", "" ).toLowerCase().contains( "win" );
         return com.group_finity.mascot.environment.ExecutableLocator.findOnPath(
             win ? new String[]{ "python.exe" } : new String[]{ "python3", "python" },

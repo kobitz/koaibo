@@ -3,7 +3,7 @@
 ; the bundle carrying it. Without /DJreUrl the bundle must already contain jre\ (offline installer).
 
 #ifndef AppVersion
-  #define AppVersion "2.1.5"
+  #define AppVersion "2.1.6"
 #endif
 #ifndef JreUrl
   #define JreUrl ""
@@ -117,7 +117,7 @@ var
   Held: TStringList;
   ReviewDir: String;
 
-function StopLocalProcess(AppDir: String): Boolean;
+function CheckLocalProcessesClosed(AppDir: String): Boolean;
 var
   rc: Integer;
 begin
@@ -133,14 +133,14 @@ begin
     '$cmd=(Get-CimInstance Win32_Process -Filter (''ProcessId=''+$p.Id)).CommandLine; ' +
     'if($cmd -match ''\s-jar\s+(.+)$''){ $jar=$Matches[1].Trim().Trim([char]34); ' +
     '$stop=$jar -in @(''koaibo.jar'',''koaibo.exe'',(Join-Path $root ''koaibo.jar''),(Join-Path $root ''koaibo.exe'')) }}; ' +
-    'if($stop -and !$p.HasExited){$p.Kill();$p.WaitForExit()} }; exit 0"',
+    'if($stop -and !$p.HasExited){exit 2} }; exit 0"',
     AppDir, SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  Result := StopLocalProcess(ExpandConstant('{app}'));
-  if not Result then MsgBox('Close koaibo and Mascot Editor in this installation and retry.', mbError, MB_OK);
+  Result := CheckLocalProcessesClosed(ExpandConstant('{app}'));
+  if not Result then SuppressibleMsgBox('Close koaibo and Mascot Editor in this installation and retry.', mbError, MB_OK, IDOK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -150,7 +150,7 @@ var
   detail: AnsiString;
 begin
   Result := '';
-  if not StopLocalProcess(ExpandConstant('{app}')) then begin
+  if not CheckLocalProcessesClosed(ExpandConstant('{app}')) then begin
     Result := 'Close koaibo and Mascot Editor in this installation and retry.'; Exit;
   end;
   ExtractTemporaryFile('plan-assets.ps1');
@@ -262,11 +262,22 @@ begin
       RaiseException('Could not unpack the Java runtime (exit code ' + IntToStr(rc) + ').');
   except
     DelTree(tmpDir, True, True, True);
-    SuppressibleMsgBox('koaibo could not set up its Java runtime:' + #13#10 + GetExceptionMessage + #13#10#13#10 +
-      'The app will use a Java 17+ you already have installed. If you have none, install one from ' +
-      'https://adoptium.net, or run this installer again with an internet connection.',
-      mbInformation, MB_OK, IDOK);
+    RaiseException('Java setup failed. Retry with Internet access or use the offline installer. ' + GetExceptionMessage);
   end;
+end;
+
+procedure VerifyJava;
+var
+  rc: Integer;
+  java, appDir: String;
+begin
+  appDir := ExpandConstant('{app}');
+  java := appDir + '\jre\bin\java.exe';
+  if not FileExists(appDir + '\jre\bin\javaw.exe') or
+     not FileExists(java) or
+     not Exec(java, '--dry-run -jar koaibo.jar', appDir, SW_HIDE, ewWaitUntilTerminated, rc) or
+     (rc <> 0) then
+    RaiseException('Cannot start koaibo with the installed Java runtime. Repair the runtime with the offline installer.');
 end;
 
 procedure InstallLocalModel;
@@ -292,20 +303,11 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then begin
-    RetireUnmodifiedFiles;
     InstallJre;
+    VerifyJava;
+    RetireUnmodifiedFiles;
     InstallLocalModel;
   end;
 end;
 
-// Settings, memories and chat history are the user's data: keep them unless asked.
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-begin
-  if CurUninstallStep = usPostUninstall then
-  begin
-    if (not UninstallSilent) and DirExists(ExpandConstant('{app}')) then
-      if MsgBox('Also delete your settings, mascot memories and chat history?' + #13#10 +
-                'Choose No to keep them for a future install.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-        DelTree(ExpandConstant('{app}'), True, True, True);
-  end;
-end;
+// Leave user files and customized packs intact on uninstall.
