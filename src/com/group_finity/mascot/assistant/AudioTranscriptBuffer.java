@@ -7,7 +7,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Captures system audio (WASAPI loopback) into a 15-second rolling PCM buffer.
+ * Captures system audio (WASAPI loopback, or the output monitor on Linux) into a 15-second rolling PCM buffer.
  * Mic audio for echo removal is borrowed from VoiceCommandListener's ring buffer
  * rather than captured independently -- VCL already holds the mic line open.
  */
@@ -37,6 +37,7 @@ public class AudioTranscriptBuffer
     // ── Capture resources ─────────────────────────────────────────────────────
     private TargetDataLine        line   = null;
     private Thread                thread = null;
+    private volatile Process      monitor = null;
 
     private final AtomicBoolean running = new AtomicBoolean( false );
 
@@ -66,6 +67,9 @@ public class AudioTranscriptBuffer
     public boolean start()
     {
         if( running.get() ) return true;
+
+        if( com.sun.jna.Platform.isLinux() )
+            return startMonitor( LinuxMonitorCapture.open() ) || startDeviceScan();
 
         // WASAPI is COM-based: initialize, read and release the interfaces on
         // the SAME thread. Opening on the caller and closing from the menu's
@@ -132,6 +136,25 @@ public class AudioTranscriptBuffer
         // If opening stalled, let its daemon finish/close later while the
         // regular Java Sound fallback tries to start without blocking the tick.
         log.info( "[Audio] WASAPI unavailable, falling back to device scan." );
+        return startDeviceScan();
+    }
+
+    /** Buffers raw PCM from the Linux monitor process. False when there is no process. */
+    boolean startMonitor( final Process process )
+    {
+        if( process == null ) return false;
+        monitor = process;
+        running.set( true );
+        activeInstance = this;
+        thread = new Thread( () -> captureLoopMonitor( process ), "audio-capture" );
+        thread.setDaemon( true );
+        thread.start();
+        log.info( "[Audio] System capture started on the default output monitor." );
+        return true;
+    }
+
+    private boolean startDeviceScan()
+    {
         line = findLoopbackLine();
         if( line == null )
         {
@@ -165,6 +188,7 @@ public class AudioTranscriptBuffer
         currentSysRms = 0;
         if( thread != null ) { thread.interrupt(); thread = null; }
         if( line   != null ) { line.stop(); line.close(); line = null; }
+        if( monitor != null ) { monitor.destroy(); monitor = null; }
         if( activeInstance == this ) activeInstance = null;
         log.info( "[Audio] Capture stopped." );
     }
@@ -260,6 +284,28 @@ public class AudioTranscriptBuffer
                 try { Thread.sleep( 10 ); }
                 catch( InterruptedException e ) { Thread.currentThread().interrupt(); break; }
             }
+        }
+    }
+
+    private void captureLoopMonitor( final Process process )
+    {
+        final byte[] chunk = new byte[ 3200 ]; // 100 ms, always whole samples
+        try( InputStream in = process.getInputStream() )
+        {
+            while( running.get() )
+            {
+                final int n = in.readNBytes( chunk, 0, chunk.length );
+                if( n <= 0 || !running.get() ) break;
+                appendToSysRing( chunk, n );
+            }
+        }
+        catch( IOException e ) { log.log( Level.FINE, "[Audio] Monitor read ended", e ); }
+        finally
+        {
+            if( running.getAndSet( false ) )
+                log.warning( "[Audio] Output monitor capture ended unexpectedly." );
+            currentSysRms = 0;
+            process.destroy();
         }
     }
 

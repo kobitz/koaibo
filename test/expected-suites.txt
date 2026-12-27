@@ -86,4 +86,5 @@ com.group_finity.mascot.assistant.EmbeddedLlmTest
 com.group_finity.mascot.LiveChatVoicesTest
 com.group_finity.mascot.assistant.IntegrationTest
 com.group_finity.mascot.shop.LegacyPackTest
+com.group_finity.mascot.assistant.LinuxMonitorCaptureTest
 com.group_finity.mascot.environment.LinuxSensorsTest

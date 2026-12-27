@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Unreleased
 
+- Linux: assistant mascots can hear system audio through the default output monitor (needs pulseaudio-utils).
+- Linux: voice recognition uses a voice-env placed beside the app.
+
 ## v2.1.6 Linux Preview 4
 
 - Request configured keyboard shortcuts through the Wayland desktop portal and provide a GNOME custom shortcut command.
