@@ -35,8 +35,13 @@ class WhisperModel:
             return [], None
         return [types.SimpleNamespace(text="Koaibo jump please", avg_logprob=0, no_speech_prob=0)], None
 PY
+# The remapped microphone itself keeps an internal monitor stream open.
+baseline=$(pactl list short source-outputs | cut -f1)
 for session in x11 wayland; do
     XDG_SESSION_TYPE=$session timeout 60s java -Duser.home="$HOME" -cp "$work:$work/koaibo/koaibo.jar" com.group_finity.mascot.assistant.AudioProbe
     sleep .3
-    test -z "$(pactl list short source-outputs)"
+    if [[ $(pactl list short source-outputs | cut -f1) != "$baseline" ]]; then
+        pactl list short source-outputs
+        exit 1
+    fi
 done
