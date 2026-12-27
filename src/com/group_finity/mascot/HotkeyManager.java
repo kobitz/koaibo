@@ -131,6 +131,8 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     private int steeringModifiers;
     private Manager manager;
     private boolean hooked = false;
+    private volatile Process shortcutProcess;
+    private final Map<String, Press> portalPresses = new LinkedHashMap<>();
     private static boolean hookUnavailable;
 
     private HotkeyManager( ) { }
@@ -141,6 +143,17 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     {
         this.manager = manager;
         loadAllBindings( );
+        if (DesktopSession.isWayland()) {
+            Set<String> combos = new LinkedHashSet<>(bindings.keySet());
+            for (var map : perMascotBindings.values()) combos.addAll(map.keySet());
+            combos.removeIf(combo -> !combo.matches("[a-z0-9+]+"));
+            if (!combos.isEmpty()) {
+                Thread worker = new Thread(() -> listenForShortcuts(combos), "WaylandShortcuts");
+                worker.setDaemon(true);
+                worker.start();
+            }
+            return;
+        }
 
         // The native hook is also what closes the right-click menu when you click elsewhere, so it is
         // registered even when there are no hotkey bindings (a fresh install ships none).
@@ -158,6 +171,50 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
         hooked = true;
         log.log( Level.INFO, "HotkeyManager: global hook registered ({0} global combo(s), {1} per-mascot file(s)).",
             new Object[]{ bindings.size( ), perMascotBindings.size( ) } );
+    }
+
+    private void listenForShortcuts(Set<String> combos) {
+        try {
+            var jar = java.nio.file.Path.of(HotkeyManager.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            var script = jar.resolveSibling("shortcuts.py");
+            if (!java.nio.file.Files.isRegularFile(script)) return;
+            Process child = new ProcessBuilder("/usr/bin/python3", "-I", script.toString())
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            shortcutProcess = child;
+            try (var events = child.inputReader(); var config = child.outputWriter()) {
+                config.write(String.join(",", combos));
+                config.newLine();
+                config.flush();
+                String event;
+                while ((event = events.readLine()) != null) {
+                    if (event.length() < 2 || !combos.contains(event.substring(1))) continue;
+                    shortcutChanged(event.substring(1), event.charAt(0) == '+');
+                }
+            } finally {
+                child.destroy();
+                shortcutProcess = null;
+                for (String combo : List.copyOf(portalPresses.keySet())) shortcutChanged(combo, false);
+            }
+        } catch (IOException | java.net.URISyntaxException e) {
+            log.log(Level.WARNING, "Wayland shortcuts unavailable", e);
+        }
+    }
+
+    private void shortcutChanged(String combo, boolean down) {
+        if (down) {
+            if (portalPresses.containsKey(combo)) return;
+            Press press = new Press(combo);
+            portalPresses.put(combo, press);
+            steeringModifiers = (combo.contains("shift+") ? NativeKeyEvent.SHIFT_MASK : 0)
+                    | (combo.contains("ctrl+") ? NativeKeyEvent.CTRL_MASK : 0);
+            firePress(press);
+        } else {
+            Press press = portalPresses.remove(combo);
+            if (press == null) return;
+            press.held = false;
+            heldCombos.remove(combo);
+            cancelHeldForCombo(combo);
+        }
     }
 
     /** Registers JNativeHook once for the whole process. Returns false when the OS refuses. */
@@ -184,6 +241,8 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
 
     public void shutdown( )
     {
+        Process shortcuts = shortcutProcess;
+        if (shortcuts != null) shortcuts.destroy();
         if( !DesktopSession.isWayland() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
         {
             try

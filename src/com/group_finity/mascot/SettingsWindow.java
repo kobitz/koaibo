@@ -1350,7 +1350,16 @@ public class SettingsWindow extends javax.swing.JFrame
             ScreenLight.setCaptureMode(lightingCapture);
         });
         addRow(page, lblCapture, 4);
-        addRow(page, cmbCapture, 2);
+        if (DesktopSession.isWayland()) {
+            var retry = new javax.swing.JButton("Retry screen sharing");
+            retry.setToolTipText("The next lighting or screen capture request can ask for permission again.");
+            retry.addActionListener(event -> DesktopSession.retrySharing());
+            addRow(page, retry, 2);
+        } else if (com.sun.jna.Platform.isLinux()) {
+            addRow(page, new javax.swing.JLabel("X11 desktop"), 2);
+        } else {
+            addRow(page, cmbCapture, 2);
+        }
 
         final javax.swing.JComboBox<String> cmbProfile = new javax.swing.JComboBox<>( );
         for( final String name : LightingProfiles.names( properties ) )

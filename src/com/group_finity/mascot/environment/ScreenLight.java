@@ -270,13 +270,21 @@ public final class ScreenLight
                 }
                 continue;
             }
+            if (now < monitor.retryCpuAt) continue;
             Robot robot = robots.get(monitor.device);
             if (robot == null)
             {
                 robot = new Robot(monitor.device);
                 robots.put(monitor.device, robot);
             }
-            publish(monitor, average(robot.createScreenCapture(monitor.bounds)), false);
+            try {
+                var frame = com.group_finity.mascot.DesktopSession.capture(robot, monitor.bounds);
+                publish(monitor, average(frame), false);
+            } catch (SecurityException denied) {
+                monitor.rgb = -1;
+                if (monitor.retryCpuAt == 0) log.warning(denied.getMessage());
+                monitor.retryCpuAt = now + 1000;
+            }
         }
     }
 

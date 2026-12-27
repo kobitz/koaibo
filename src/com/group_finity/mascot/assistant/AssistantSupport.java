@@ -104,7 +104,7 @@ public final class AssistantSupport
             final java.awt.Rectangle screen = new java.awt.Rectangle(
                 java.awt.Toolkit.getDefaultToolkit().getScreenSize() );
             final java.awt.image.BufferedImage full =
-                new java.awt.Robot().createScreenCapture( screen );
+                com.group_finity.mascot.DesktopSession.capture(new java.awt.Robot(), screen);
 
             // 768-wide cap (was 1024): fewer vision tokens => less model preprocessing
             // and inference (the part that pegs the CPU) plus a smaller/faster encode.

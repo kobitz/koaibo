@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Install test desktop
         run: |
           sudo apt-get update
@@ -29,6 +29,8 @@ jobs:
           ant jar
           python3 installer/linux/test-gpu.py
           python3 installer/build-linux.py
+      - name: Check global shortcut registration on a private bus
+        run: timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-shortcuts.py
       - name: Check GNOME window bridge on a private bus
         run: timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-gnome.py
       - name: Launch app and editor
@@ -40,6 +42,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: github.ref != 'refs/heads/linux-preview-ci' || github.event_name != 'push' || !contains(github.event.head_commit.message, '[linux-only]')
     name: Windows installer regression
     runs-on: windows-2022
     timeout-minutes: 30

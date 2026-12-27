@@ -8,9 +8,15 @@ if [ -z "${DISPLAY:-}" ]; then
     exit 1
 fi
 
+if [ "$#" -eq 2 ] && [ "$1" = "--shortcut" ]; then
+    exec /usr/bin/python3 -I ./shortcuts.py "$2"
+fi
+
 java=java
 if [ -n "${JAVA_HOME:-}" ]; then
     java="$JAVA_HOME/bin/java"
+elif [ -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java ]; then
+    java=/usr/lib/jvm/java-21-openjdk-amd64/bin/java
 fi
 if ! command -v "$java" >/dev/null 2>&1; then
     printf '%s\n' 'Install a Java 17 or newer desktop runtime (openjdk-17-jre on Ubuntu).' >&2
@@ -22,5 +28,11 @@ if [ "$#" -gt 0 ] && [ "$1" = "--editor" ]; then
     jar=mascot-editor.jar
     shift
 fi
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] || { [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    # Limit Robot to the screen sharing portal on Wayland.
+    set -- -Dawt.robot.screenshotMethod=dbusScreencast -jar "$jar" "$@"
+else
+    set -- -Dawt.robot.screenshotMethod=x11 -jar "$jar" "$@"
+fi
 # The legacy X11 renderer reads the AWT visual ID to select an ARGB configuration.
-exec "$java" --add-exports=java.desktop/sun.awt=ALL-UNNAMED -jar "$jar" "$@"
+exec "$java" --add-exports=java.desktop/sun.awt=ALL-UNNAMED "$@"
