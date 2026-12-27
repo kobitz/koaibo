@@ -1,0 +1,90 @@
+name: Desktop checks
+
+on:
+  push:
+    branches: [main, linux-preview-ci]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux build and launch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install test desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ant xvfb xauth openbox xcompmgr xdotool x11-utils libxrender1 libxtst6 libxi6
+      - name: Build and package
+        run: |
+          ant jar
+          python3 installer/build-linux.py
+      - name: Launch app and editor
+        run: xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-preview
+          path: dist/koaibo-*-linux-preview.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer regression
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install build tools
+        shell: powershell
+        run: |
+          if (!(Get-Command ant -ErrorAction SilentlyContinue)) {
+            choco install ant -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $iscc = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'launch4j-3.50.zip'
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://downloads.sourceforge.net/project/launch4j/launch4j-3/3.50/launch4j-3.50-win32.zip' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+      - name: Stage reviewed helper binaries
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $setup = Join-Path $env:RUNNER_TEMP 'koaibo-Setup-2.1.6.exe'
+          $support = Join-Path $env:RUNNER_TEMP 'koaibo-support'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/kobitz/koaibo/releases/download/v2.1.6/koaibo-Setup-2.1.6.exe' -OutFile $setup
+          $expected = '12393D7E9B7F397495625074C63C59621D9C2C60FB23119283BEFA1F45BDDED6'
+          if ((Get-FileHash -LiteralPath $setup).Hash -ne $expected) { throw 'Windows support installer SHA-256 mismatch.' }
+          $process = Start-Process -FilePath $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
+            '/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/NOICONS','/NORESTART',
+            '/MERGETASKS="!desktopicon,!editordesktopicon,!startupicon,!localmodel"',('/DIR="'+$support+'"')
+          )
+          if ($process.ExitCode) { throw "Support installer exited $($process.ExitCode)." }
+      - name: Build and test installer upgrades
+        shell: powershell
+        run: |
+          ant jar
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\installer\test-upgrade.ps1 -Launch4j (Join-Path $env:RUNNER_TEMP 'launch4j\launch4jc.exe') -SupportDir (Join-Path $env:RUNNER_TEMP 'koaibo-support')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer-logs
+          path: dist/upgrade-check-*/*.log
+          if-no-files-found: ignore

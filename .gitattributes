@@ -3,3 +3,5 @@
 *.bat.example text eol=crlf
 
 installer/koaibo-linux.sh text eol=lf
+
+installer/test-linux-launch.sh text eol=lf

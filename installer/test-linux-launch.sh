@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run under Xvfb. Wayland session mode exercises the fallback, not a Wayland compositor.
+set -euo pipefail
+
+archive="$(realpath "$1")"
+workspace="$(mktemp -d)"
+wm_pid=
+compositor_pid=
+app_pid=
+editor_pid=
+
+cleanup() {
+    local status=$?
+    trap - EXIT
+    for pid in "$editor_pid" "$app_pid" "$compositor_pid" "$wm_pid"; do
+        if [[ -n "$pid" ]]; then
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+        fi
+    done
+    if (( status != 0 )); then
+        for log in "$workspace"/*.log; do
+            [[ -f "$log" ]] || continue
+            printf '\n--- %s ---\n' "$(basename "$log")"
+            tail -80 "$log"
+        done
+    fi
+    rm -rf -- "$workspace"
+    exit "$status"
+}
+trap cleanup EXIT
+
+openbox --sm-disable >"$workspace/window-manager.log" 2>&1 &
+wm_pid=$!
+xcompmgr -n >"$workspace/compositor.log" 2>&1 &
+compositor_pid=$!
+
+wait_for_window() {
+    local pid="$1" pattern="$2"
+    for (( attempt=0; attempt<60; attempt++ )); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "Process $pid exited before showing $pattern" >&2
+            return 1
+        fi
+        if xdotool search --all --onlyvisible --pid "$pid" --name "$pattern" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    echo "Timed out waiting for $pattern (PID $pid)" >&2
+    return 1
+}
+
+wait_for_mascot() {
+    local pid="$1" log="$2" window
+    for (( attempt=0; attempt<40; attempt++ )); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo 'Koaibo exited before drawing a mascot' >&2
+            return 1
+        fi
+        if grep -q 'Created a mascot' "$log"; then
+            while read -r window; do
+                if xwininfo -id "$window" 2>/dev/null | grep -q 'Width: 128'; then
+                    return 0
+                fi
+            done < <(xdotool search --onlyvisible --pid "$pid" 2>/dev/null)
+        fi
+        sleep 0.5
+    done
+    echo 'Timed out waiting for a visible mascot window' >&2
+    return 1
+}
+
+for session in x11 wayland; do
+    runtime="$workspace/$session"
+    mkdir -p "$runtime/home"
+    tar -xzf "$archive" -C "$runtime"
+    (
+        cd "$runtime/koaibo"
+        printf '\nAlwaysShowShimejiChooser=false\nAlwaysShowInformationScreen=false\nInformationDismissed=koaibo\nAiEnabled=false\nWhisperVoiceEnabled=false\nScaling=1.0\n' >>conf/settings.properties
+        export XDG_SESSION_TYPE="$session"
+        if [[ "$session" == wayland ]]; then
+            export WAYLAND_DISPLAY=wayland-test
+        else
+            unset WAYLAND_DISPLAY
+        fi
+        export JAVA_TOOL_OPTIONS="-Duser.home=$runtime/home"
+        exec ./koaibo
+    ) >"$workspace/koaibo-$session.log" 2>&1 &
+    app_pid=$!
+    wait_for_window "$app_pid" '^(koaibo|Koaibo|Shimeji-ee)$'
+    wait_for_mascot "$app_pid" "$workspace/koaibo-$session.log"
+    kill "$app_pid"
+    wait "$app_pid" 2>/dev/null || true
+    app_pid=
+    echo "PASS Application and mascot window in $session session mode under Xvfb"
+done
+
+(
+    cd "$workspace/x11/koaibo"
+    export JAVA_TOOL_OPTIONS="-Duser.home=$workspace/x11/home"
+    exec ./koaibo --editor
+) >"$workspace/editor.log" 2>&1 &
+editor_pid=$!
+wait_for_window "$editor_pid" 'Mascot Editor'
+echo 'PASS Mascot Editor window under Xvfb'

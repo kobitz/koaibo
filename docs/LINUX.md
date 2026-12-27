@@ -26,6 +26,27 @@ The preview uses Java desktop windows with the same mascot engine, XML packs, di
 
 Build both JARs with ant jar using JDK 17 or newer. From the checkout, run python3 installer/build-linux.py. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
 
+## Automated desktop checks
+
+The Desktop checks workflow builds the archive on Ubuntu 24.04 and opens it under Xvfb. It checks for the app controls, a visible mascot, and the editor. The second launch exercises the GNOME Wayland session settings over X11. These checks complement testing in an actual GNOME Wayland session.
+
+To run the Linux smoke test after building the archive, install xvfb, xauth, openbox, xcompmgr, xdotool, and x11-utils, then run:
+
+    xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
+
+The Windows job runs the existing installer regression with a disposable copy of the helper binaries from the pinned Windows release.
+
+## Cross-platform parity
+
+The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, Ubuntu GNOME Wayland, and X11:
+
+- Mascots, dice, collisions, animations, the editor, saved instances, and upgrades.
+- Desktop window placement and interactions, global input, and click-through status and effect overlays.
+- Screen capture and ambient lighting, local AI, microphone and system audio, and available hardware telemetry.
+- Native packaging and updates for the running platform.
+
+GNOME Wayland and X11 need different desktop integrations. Keep shared behavior in the app, with capabilities and platform-specific implementations in their desktop backends. Where a feature depends on a compositor, driver, or device, test that combination and document the dependency.
+
 ## Ubuntu desktop verification
 
 Test on a GNOME Wayland session with XWayland and again in an Xorg session. Check that the control window or tray opens, a mascot draws with transparent edges, right-click menus work, dragging and dice rolls work, mascot collision works, the editor launches and saves to a disposable pack, and settings and mascots restore after Quit. Also check a multi-monitor layout and confirm that Windows-only features are not offered as Linux update installers.
