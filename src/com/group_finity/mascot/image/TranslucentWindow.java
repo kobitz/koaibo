@@ -16,6 +16,9 @@ public interface TranslucentWindow
 
     public void updateImage( );
 
+    /** True only if the current native shape and pixels can be reused while moving. */
+    default boolean showingImage(NativeImage image) { return false; }
+
     /**
      * Present a bitmap with its screen bounds. Windows submits both in one
      * native update. The default uses the component's normal repaint path.

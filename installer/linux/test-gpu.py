@@ -23,3 +23,25 @@ with TemporaryDirectory() as folder:
     (chip / "temp1_input").write_text("N/A")
     assert sample(device) == (-1, -1, -1, -1)
 print("PASS AMD and Intel GPU fixtures")
+
+from gpu import adapters, nvidia_row, report
+
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    for index, vendor in enumerate(["0x1002", "0x8086"]):
+        card = root / f"card{index}/device"
+        card.mkdir(parents=True)
+        (card / "vendor").write_text(vendor)
+        (card / "boot_vga").write_text(str(index))
+        (card / "gpu_busy_percent").write_text(str(40 + index))
+    key, values = nvidia_row("0,55,78,3000,8000,N/A,68.5")
+    assert values == (55, 78, 3000, 8000, -1, 68.5)
+    assert nvidia_row("No devices were found") is None
+    assert nvidia_row("1,NaN,101,N/A,N/A,200,-1")[1] == (-1,) * 6
+    nv = {key: (10, values)}
+    rows = report(adapters(root), {}, nv, 11, "").split(";")
+    assert rows[0].startswith("nvidia:0,55.0,78.0") and len(rows) == 3
+    assert report(adapters(root), {}, nv, 11, "card0").startswith("card0 AMD,-1,40,")
+    assert report(adapters(root), {}, nv, 14, "").startswith("card1 Intel,-1,41,")
+    assert "nvidia" not in report(adapters(root), {}, nv, 14, "")
+print("PASS mixed adapter selection and stale NVIDIA readings")

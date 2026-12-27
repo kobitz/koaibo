@@ -2204,7 +2204,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     else
                     {
                         lastQueuedTintSource = null;
-                        getWindow( ).updateImage( displayImage.getImage( ), bounds );
+                        // A pure translation preserves the X Shape mask and the existing pixels.
+                        if (com.sun.jna.Platform.isLinux() && visible && displayImage == lastAppliedImage
+                                && lastTintOpacity == 0f && lastAppliedBounds != null
+                                && bounds.width == lastAppliedBounds.width && bounds.height == lastAppliedBounds.height
+                                && getWindow().showingImage(displayImage.getImage()))
+                            getWindow().asComponent().setLocation(bounds.x, bounds.y);
+                        else
+                            getWindow( ).updateImage( displayImage.getImage( ), bounds );
                     }
 
                     // Remember what we composited. A tinted frame is never cached (it animates

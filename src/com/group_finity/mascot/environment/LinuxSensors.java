@@ -60,6 +60,36 @@ final class LinuxSensors {
         return hottest;
     }
 
+    /** Keep fan RPM, fan duty, temperature and power units distinct. */
+    String hardware() {
+        var rows = new ArrayList<String>();
+        for (Path chip : entries(classes.resolve("hwmon"), "hwmon*")) {
+            String driver = read(chip.resolve("name"));
+            if (driver.isBlank()) continue;
+            for (Path input : entries(chip, "*_input")) {
+                String key = input.getFileName().toString().replace("_input", "");
+                String value;
+                int raw = number(input);
+                if (key.matches("fan[0-9]+") && raw >= 0 && raw <= 100000)
+                    value = raw + " RPM";
+                else if (key.matches("temp[0-9]+") && raw > 0 && raw <= 150000)
+                    value = raw / 1000.0 + " °C";
+                else if (key.matches("power[0-9]+") && raw >= 0)
+                    value = String.format(java.util.Locale.ROOT, "%.1f W", raw / 1e6);
+                else continue;
+                String label = read(chip.resolve(key + "_label"));
+                rows.add(driver + "  " + (label.isBlank() ? key : label) + "   " + value);
+            }
+            for (Path input : entries(chip, "power*_average")) {
+                int raw = number(input);
+                if (raw >= 0) rows.add(driver + "  " + input.getFileName() + "   "
+                        + String.format(java.util.Locale.ROOT, "%.1f W", raw / 1e6));
+            }
+        }
+        java.util.Collections.sort(rows);
+        return String.join("\n", rows);
+    }
+
     private static double temperature(Path input) {
         int milliDegrees = number(input);
         return milliDegrees > 0 && milliDegrees <= 150000 ? milliDegrees / 1000.0 : -1;

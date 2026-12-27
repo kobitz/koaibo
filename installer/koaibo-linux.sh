@@ -35,4 +35,11 @@ else
     set -- -Dawt.robot.screenshotMethod=x11 -jar "$jar" "$@"
 fi
 # The legacy X11 renderer reads the AWT visual ID to select an ARGB configuration.
+case "${KOAIBO_RENDERER:-auto}" in
+    opengl) set -- -Dsun.java2d.opengl=true "$@" ;;
+    xrender) set -- -Dsun.java2d.xrender=true -Dsun.java2d.opengl=false "$@" ;;
+    software) set -- -Dsun.java2d.xrender=false -Dsun.java2d.opengl=false "$@" ;;
+    auto) ;;
+    *) echo "KOAIBO_RENDERER must be auto, xrender, opengl or software" >&2; exit 1 ;;
+esac
 exec "$java" --add-exports=java.desktop/sun.awt=ALL-UNNAMED "$@"

@@ -149,16 +149,19 @@ public final class FieldPainter
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         int frameWidth = Math.max(1, sprite.getWidth() / fx.frames());
+        var before = g.getTransform();
         boolean drew = layoutTerrainEffect(width, height, millis, fx, sprite.getWidth(), sprite.getHeight(), anchors,
             (frame, x, y, scaleX, scaleY, shear, alpha, bottom) ->
             {
                 g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) alpha));
-                java.awt.geom.AffineTransform before = g.getTransform();
                 g.translate(x, y);
                 if (shear != 0) g.shear(shear, 0);
                 g.scale(scaleX, scaleY);
-                g.drawImage(sprite.getSubimage(frame * frameWidth, 0, frameWidth, sprite.getHeight()),
-                    -frameWidth / 2, bottom ? -sprite.getHeight() : -sprite.getHeight() / 2, null);
+                // Keep the sprite sheet cacheable across particles instead of creating subimages.
+                int dx = -frameWidth / 2, dy = bottom ? -sprite.getHeight() : -sprite.getHeight() / 2;
+                int sx = frame * frameWidth;
+                g.drawImage(sprite, dx, dy, dx + frameWidth, dy + sprite.getHeight(),
+                    sx, 0, sx + frameWidth, sprite.getHeight(), null);
                 g.setTransform(before);
             });
         g.setComposite(AlphaComposite.SrcOver);

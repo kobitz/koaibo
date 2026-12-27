@@ -53,7 +53,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 	private void init() {
 		System.setProperty("sun.java2d.noddraw", "true");
-		System.setProperty("sun.java2d.opengl", "true");
+		if (!com.sun.jna.Platform.isLinux()) System.setProperty("sun.java2d.opengl", "true");
 	}
 
 	@Override
@@ -99,6 +99,10 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	public void setImage(final NativeImage image) {
 		this.image = (GenericNativeImage)image;
 	}
+
+    @Override public boolean showingImage(NativeImage candidate) {
+        return candidate != null && candidate == image;
+    }
 
 	public void updateImage() {
 		WindowUtils.setWindowMask(this, this.getImage().getIcon());

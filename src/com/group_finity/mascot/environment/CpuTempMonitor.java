@@ -239,17 +239,54 @@ public class CpuTempMonitor
         return null;
     }
 
-    // Fall back to DRM when nvidia-smi is installed without a working NVIDIA device.
-    private boolean useDrm;
+    private volatile String gpuDetails = "";
+    private volatile String sensors = "";
+
+    public String hardwareDetails() { return gpuDetails + "\n" + sensors; }
+
+    static String formatGpu(String[] fields) {
+        StringBuilder details = new StringBuilder(fields[0]);
+        String[] units = {" °C", "% busy", " MiB free", " MiB total", "% fan", " W"};
+        for (int i = 1; i <= units.length; i++) {
+            try {
+                double v = Double.parseDouble(fields[i]);
+                if (Double.isFinite(v) && v >= 0)
+                    details.append("  ").append(String.format(java.util.Locale.ROOT, "%.1f", v)).append(units[i-1]);
+            } catch (NumberFormatException ignored) { }
+        }
+        return details.toString();
+    }
+
+    private void linuxGpu(String line) {
+        StringBuilder rows = new StringBuilder();
+        boolean selected = false;
+        for (String row : line.split(";")) {
+            String[] fields = row.split(",");
+            if (fields.length != 7) continue;
+            if (!selected) {
+                gpuTemp = parseDouble(fields[1]);
+                gpuLoad = parseDouble(fields[2]);
+                gpuMemFree = parseDouble(fields[3]);
+                gpuMemTotal = parseDouble(fields[4]);
+                selected = true;
+                rows.append("* ");
+            }
+            rows.append(formatGpu(fields)).append('\n');
+        }
+        if (!selected) gpuTemp = gpuLoad = gpuMemFree = gpuMemTotal = -1;
+        gpuDetails = rows.toString();
+    }
+
     private void runGpuStream( ) throws Exception
     {
-        final java.io.File smi = useDrm ? null : findNvidiaSmi( );
+        final java.io.File smi = findNvidiaSmi( );
         ProcessBuilder pb;
-        if (linux != null && smi == null) {
+        if (linux != null) {
             var jar = java.nio.file.Path.of(CpuTempMonitor.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             var reader = jar.resolveSibling("gpu.py");
             if (!java.nio.file.Files.isRegularFile(reader)) throw new java.io.IOException("Missing Linux GPU reader");
             pb = new ProcessBuilder("/usr/bin/python3", "-I", reader.toString());
+            if (smi != null) pb.command().add(smi.getAbsolutePath());
         } else {
             if (smi == null) throw new java.io.IOException("nvidia-smi not found");
             pb = new ProcessBuilder(smi.getAbsolutePath(),
@@ -259,7 +296,7 @@ public class CpuTempMonitor
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process process = pb.start( );
         gpuProcess = process;
-        boolean received = false;
+
 
         try( BufferedReader reader = new BufferedReader(
                 new InputStreamReader( process.getInputStream( ) ) ) )
@@ -267,10 +304,10 @@ public class CpuTempMonitor
             String line;
             while( ( line = reader.readLine( ) ) != null )
             {
+                if (linux != null) { linuxGpu(line); continue; }
                 String[] parts = line.trim( ).split( "\\s*,\\s*" );
                 if( parts.length >= 4 )
                 {
-                    received = true;
                     gpuTemp     = parseDouble( parts[0] );
                     gpuLoad     = parseDouble( parts[1] );
                     gpuMemFree  = parseDouble( parts[2] );
@@ -283,10 +320,7 @@ public class CpuTempMonitor
             gpuProcess = null;
             process.destroy( );
         }
-        if (linux != null && smi != null && !received) useDrm = true;
-        if (smi == null && !received && process.waitFor() == 0) {
-            throw new java.io.IOException("No supported DRM adapter");
-        }
+        if (linux != null) linuxGpu("");
     }
 
     private void readBattery( )
@@ -315,6 +349,7 @@ public class CpuTempMonitor
             {
                 if (linux != null) {
                     cpuTemp = linux.cpuTemperature();
+                    sensors = linux.hardware();
                     try { Thread.sleep(FAST_POLL_MS); }
                     catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
                     continue;

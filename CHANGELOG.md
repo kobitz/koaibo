@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux Preview 9
+
+- Add reusable accelerated surfaces for weather and terrain on X11 and GNOME Wayland through XWayland. Add renderer selection and direct painting fallback.
+- Reuse unchanged mascot window masks during movement and draw particles directly from the sprite sheet.
+- Show per-GPU statistics, fan speeds, temperature and power readings in Reveal Statistics. Select a monitored adapter with KOAIBO_GPU.
+
 ## v2.1.6 Linux Preview 8
 
 - Bundle the llama.cpp b13408 CPU and Vulkan runtime and enable local GGUF chat, vision projector and embedding controls.

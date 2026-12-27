@@ -1331,6 +1331,10 @@ public class SettingsWindow extends javax.swing.JFrame
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
 
         addRow( page, settingsSection( "Battle overlays" ), 12 );
+        if (com.sun.jna.Platform.isLinux()) {
+            addRow(page, option(properties, "GpuWeather", true, "Accelerate weather effects"), 4);
+            addRow(page, option(properties, "GpuTerrain", true, "Accelerate terrain particles"), 4);
+        }
         addRow( page, option( properties, com.group_finity.mascot.effect.StatusBadge.SHOW_SETTING,
                 true, "Show health and status above mascots" ), 4 );
         addRow( page, wrappingNote( "Overlays begin fading after 20 seconds without a change and disappear after 30." ), 4 );

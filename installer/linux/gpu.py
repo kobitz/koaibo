@@ -1,5 +1,7 @@
-"""Read a single DRM adapter. Output the same units as Koaibo's NVIDIA reader."""
+"""Read available adapters without mixing readings across GPUs."""
 import json
+import sys
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -14,7 +16,7 @@ def number(path):
         return -1
 
 
-def adapter(root):
+def adapters(root):
     devices = []
     for card in root.glob("card[0-9]*"):
         if not card.name[4:].isdigit():
@@ -22,7 +24,11 @@ def adapter(root):
         device = card / "device"
         if number(device / "vendor") in (0x1002, 0x8086):
             devices.append(card)
-    return max(devices, key=lambda c: (number(c / "device/boot_vga"), -int(c.name[4:])), default=None)
+    return sorted(devices, key=lambda c: (-number(c / "device/boot_vga"), int(c.name[4:])))
+
+
+def adapter(root):
+    return next(iter(adapters(root)), None)
 
 
 def sample(device, intel_busy=-1):
@@ -73,31 +79,90 @@ class IntelCounters:
             buffer = buffer[end:]
 
 
+def metric(value, maximum):
+    try:
+        value = float(value)
+        return value if math.isfinite(value) and 0 <= value <= maximum else -1
+    except ValueError:
+        return -1
+
+
+def nvidia_row(line):
+    parts = line.strip().split(",")
+    if len(parts) != 7 or not parts[0].strip().isdigit():
+        return None
+    key = "nvidia:" + parts[0].strip()
+    values = tuple(metric(item, limit) for item, limit in
+                   zip(parts[1:], (150, 100, 1 << 24, 1 << 24, 100, 5000)))
+    return key, values
+
+
+def read_nvidia(stream, readings):
+    for line in stream:
+        row = nvidia_row(line)
+        if row:
+            readings[row[0]] = time.monotonic(), row[1]
+
+
+def report(cards, intel, nvidia, now, preferred):
+    rows = [(key, *values) for key, (stamp, values) in sorted(nvidia.copy().items()) if now - stamp < 3]
+    for card in cards:
+        device = card / "device"
+        vendor = number(device / "vendor")
+        if vendor not in (0x1002, 0x8086):
+            continue
+        timestamp, busy = intel[card].latest if card in intel else (0, -1)
+        values = sample(device, busy if now - timestamp < 3 else -1)
+        label = "AMD" if vendor == 0x1002 else "Intel"
+        rows.append((card.name + " " + label, *values, -1, -1))
+    if preferred:
+        rows.sort(key=lambda row: row[0].split()[0] != preferred)
+    return ";".join(",".join(map(str, row)) for row in rows)
+
+
 def main():
-    card = adapter(Path("/sys/class/drm"))
-    if card is None:
-        return
-    device = card / "device"
-    counter = IntelCounters()
-    process = None
+    root = Path("/sys/class/drm")
+    preferred = os.getenv("KOAIBO_GPU", "")
+    intel, nvidia, children = {}, {}, {}
     tool = "/usr/bin/intel_gpu_top"
-    if number(device / "vendor") == 0x8086 and os.access(tool, os.X_OK):
-        try:
-            process = subprocess.Popen([tool, "-d", "drm:/dev/dri/" + card.name, "-J", "-s", "1000"],
-                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-            threading.Thread(target=counter.read, args=(process.stdout,), daemon=True).start()
-        except OSError:
-            pass
+    smi = sys.argv[1] if len(sys.argv) == 2 else ""
+    retry = {}
     try:
         while True:
-            timestamp, busy = counter.latest
-            values = sample(device, busy if time.monotonic() - timestamp < 3 else -1)
-            print(*values, sep=",", flush=True)
+            cards = adapters(root)
+            for key, child in list(children.items()):
+                if child.poll() is not None:
+                    del children[key]
+                    retry[key] = time.monotonic() + 60
+                    if key in intel:
+                        del intel[key]
+            if smi and "nvidia" not in children and time.monotonic() >= retry.get("nvidia", 0):
+                try:
+                    child = subprocess.Popen([smi, "--query-gpu=index,temperature.gpu,utilization.gpu,memory.free,memory.total,fan.speed,power.draw",
+                                              "--format=csv,noheader,nounits", "-l", "1"],
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                    children["nvidia"] = child
+                    threading.Thread(target=read_nvidia, args=(child.stdout, nvidia), daemon=True).start()
+                except OSError:
+                    retry["nvidia"] = time.monotonic() + 60
+            for card in cards:
+                if card in intel or time.monotonic() < retry.get(card, 0) or number(card / "device/vendor") != 0x8086 or not os.access(tool, os.X_OK):
+                    continue
+                counter = intel[card] = IntelCounters()
+                try:
+                    child = subprocess.Popen([tool, "-d", "drm:/dev/dri/" + card.name, "-J", "-s", "1000"],
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                    children[card] = child
+                    threading.Thread(target=counter.read, args=(child.stdout,), daemon=True).start()
+                except OSError:
+                    del intel[card]
+                    retry[card] = time.monotonic() + 60
+            print(report(cards, intel, nvidia, time.monotonic(), preferred), flush=True)
             time.sleep(1)
     finally:
-        if process is not None:
-            process.terminate()
-            process.wait()
+        for child in children.values():
+            child.terminate()
+            child.wait()
 
 
 if __name__ == "__main__":

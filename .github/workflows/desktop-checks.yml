@@ -23,7 +23,7 @@ jobs:
       - name: Install test desktop
         run: |
           sudo apt-get update
-          sudo apt-get install -y gnome-keyring libsecret-tools libvulkan1 espeak-ng pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
+          sudo apt-get install -y libgl1-mesa-dri libgl1 gnome-keyring libsecret-tools libvulkan1 espeak-ng pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
       - name: Build and package
         run: |
           ant jar

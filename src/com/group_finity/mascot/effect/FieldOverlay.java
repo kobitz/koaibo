@@ -37,6 +37,11 @@ public final class FieldOverlay
     private static final class Surface
     {
         JDialog window;
+        final LinuxEffectLayer layer = new LinuxEffectLayer();
+        void dispose() {
+            layer.release();
+            window.dispose();
+        }
         Rectangle bounds;
         FieldBook.Field field;
         boolean weather, fullscreen;
@@ -201,7 +206,7 @@ public final class FieldOverlay
                 SMOOTH_CENTRES.clear();
                 if (!surfaces.isEmpty())
                 {
-                    for (Surface s : surfaces.values()) s.window.dispose();
+                    for (Surface s : surfaces.values()) s.dispose();
                     surfaces.clear();
                 }
                 if (weather == null && timer != null)
@@ -276,7 +281,7 @@ public final class FieldOverlay
                 var entry = it.next();
                 if (!wanted.containsKey(entry.getKey()) || wantedField.get(entry.getKey()) != entry.getValue().field)
                 {
-                    entry.getValue().window.dispose();
+                    entry.getValue().dispose();
                     it.remove();
                 }
             }
@@ -301,14 +306,14 @@ public final class FieldOverlay
             {
                 Surface s = entry.getValue();
                 boolean full = fullscreen.getOrDefault(entry.getKey(), false);
-                Pointer hwnd = Native.getComponentPointer(s.window);
-                if (s.effect)
+                Pointer hwnd = com.sun.jna.Platform.isWindows() ? Native.getComponentPointer(s.window) : null;
+                if (s.effect && !centres.isEmpty())
                 {
                     List<Point> mine = new ArrayList<>();
                     for (Point p : centres)
                         if (s.bounds.contains(p)) mine.add(new Point(p.x - s.bounds.x, p.y - s.bounds.y));
                     s.anchors = mine;
-                }
+                } else s.anchors = List.of();
                 if (s.weather)
                 {
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
@@ -331,7 +336,7 @@ public final class FieldOverlay
             if (timer != null) timer.stop();
             GpuWeather.clear();
             GpuTerrain.clear();
-            for (Surface s : surfaces.values()) s.window.dispose();
+            for (Surface s : surfaces.values()) s.dispose();
             surfaces.clear();
         }
     }
@@ -357,6 +362,20 @@ public final class FieldOverlay
                 try
                 {
                     long millis = System.nanoTime() / 1_000_000L;
+                    if (com.sun.jna.Platform.isLinux() && weather) {
+                        var settings = com.group_finity.mascot.Main.getInstance().getProperties();
+                        boolean enabled = Boolean.parseBoolean(settings.getProperty(effect ? "GpuTerrain" : "GpuWeather", "true"));
+                        if (!enabled) surface.layer.release();
+                        else if (surface.layer.paint(g, getGraphicsConfiguration(), getWidth(), getHeight(),
+                                target -> render(target, millis))) return;
+                    }
+                    render(g, millis);
+                }
+                finally { g.dispose(); }
+            }
+
+            private void render(Graphics2D g, long millis) {
+
                     if (effect) surface.blank = !FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.effect(), com.group_finity.mascot.BattleData.icon(field.effect().sprite()), surface.anchors);
                     else if (weather)
                     {
@@ -364,8 +383,6 @@ public final class FieldOverlay
                         FieldPainter.paintWash(g, getWidth(), getHeight(), field.tint(), field.screen());
                     }
                     else FieldPainter.paintTerrain(g, getWidth(), getHeight(), millis, field.color());
-                }
-                finally { g.dispose(); }
             }
         };
         canvas.setOpaque(false);

@@ -84,6 +84,7 @@ def main():
     settings = settings.replace(b"AiProvider=embedded", b"AiProvider=ollama")
     settings = settings.replace(b"# Default local inference runs inside Koaibo. Model files are downloaded separately.",
                                 b"# Linux uses the local Ollama service when enabled.")
+    settings = settings.replace(b"GpuWeather=false", b"GpuWeather=true").replace(b"GpuTerrain=false", b"GpuTerrain=true")
     settings += b"\nAiEnabled=false\nWhisperVoiceEnabled=false\nLinuxSystemAudio=false\n"
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)

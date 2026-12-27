@@ -6,10 +6,10 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-preview-8"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.8.tar.gz" -C "$HOME/koaibo-linux-preview-8"
-    cd "$HOME/koaibo-linux-preview-8/koaibo"
+    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
+    mkdir -p "$HOME/koaibo-linux-preview-9"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.9.tar.gz" -C "$HOME/koaibo-linux-preview-9"
+    cd "$HOME/koaibo-linux-preview-9/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -22,7 +22,7 @@ Use a separate writable folder for each test installation. Keep conf, img, and b
 
 ## Preview scope
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Windows GPU effects, hardware controls and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Hardware write controls and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
 
 ## Keyboard shortcuts
 
@@ -97,11 +97,26 @@ Volume and mute use pactl on the default output. Playback, next and previous use
 
 Status badges, beams, weather and terrain use transparent X11 windows with empty input regions. On GNOME Wayland the extension uses non-interactive compositor actors for matching XWayland overlays. The Java app still needs XWayland. Check that clicks pass through and that overlays follow the mascot at your usual display scale. Real GNOME behavior needs verification.
 
+## Rendering
+
+Preview 9 uses reusable translucent Java2D surfaces for weather and terrain on both desktops. New installs request acceleration by default. In Settings → Battle overlays you can turn off each effect’s acceleration independently. Koaibo uses direct painting when an accelerated surface is unavailable. Reveal Statistics → Hardware shows the last effect surface. A Java2D pipeline name does not guarantee physical GPU acceleration.
+
+Run one of the following from the extracted folder to compare rendering. Quit before switching modes.
+
+    ./koaibo
+    KOAIBO_RENDERER=xrender ./koaibo
+    KOAIBO_RENDERER=opengl ./koaibo
+    KOAIBO_RENDERER=software ./koaibo
+
+Check rain, sun, sand, snow, terrain particles, transparent edges and click-through. Drag moving mascots across monitors and check animated faces, scaling and tint. If you see flicker, try the software option and disable both acceleration switches.
+
 ## Sensor support
 
 Koaibo can read Intel coretemp and AMD k10temp or zenpower temperatures, with CPU thermal zones as a fallback. Battery percentage averages the available system batteries and excludes devices such as wireless mice. Missing or unreadable sensors report -1. These readings use the standard Linux sysfs files and require no helper installation.
 
-GPU monitoring uses nvidia-smi when installed. Otherwise Koaibo selects the boot AMD or Intel DRM adapter, falling back to the lowest card number. It reads temperature, busy percentage and dedicated memory from the driver when available. For Intel utilization, install intel-gpu-tools with sudo apt install intel-gpu-tools. When permitted, the busiest engine supplies the reading if the driver lacks a busy percentage. Shared memory and missing sensors report unavailable. Run Koaibo as your normal desktop user.
+Open Reveal Statistics → Hardware for the per-adapter list, available temperature sensors, fan RPM and power. NVIDIA fan percent is distinct from RPM. These readings are read-only. No fan speed controls or elevated permissions are needed.
+
+An asterisk marks the GPU used for mascot reactions and AI load thresholds. Koaibo uses the first reporting NVIDIA adapter from nvidia-smi, then the boot AMD or Intel DRM adapter, then the lowest card number. To select a different available adapter for one run, use KOAIBO_GPU=card1 ./koaibo or KOAIBO_GPU=nvidia:1 ./koaibo with the ID shown in Hardware. This selects monitoring only. It reads temperature, busy percentage and dedicated memory from the driver when available. For Intel utilization, install intel-gpu-tools with sudo apt install intel-gpu-tools. When permitted, the busiest engine supplies the reading if the driver lacks a busy percentage. Shared memory and missing sensors report unavailable. Run Koaibo as your normal desktop user.
 
 ## Build from source
 
