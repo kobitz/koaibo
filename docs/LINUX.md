@@ -6,10 +6,10 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils
-    mkdir -p "$HOME/koaibo-linux-preview-6"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.6.tar.gz" -C "$HOME/koaibo-linux-preview-6"
-    cd "$HOME/koaibo-linux-preview-6/koaibo"
+    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl
+    mkdir -p "$HOME/koaibo-linux-preview-7"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.7.tar.gz" -C "$HOME/koaibo-linux-preview-7"
+    cd "$HOME/koaibo-linux-preview-7/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -30,7 +30,13 @@ Edit conf/hotkeys.properties in the extracted app folder, or img/<set>/conf/hotk
 
     ctrl+shift+j=koaibo:ManualJump
 
-On X11, focus another application and press Ctrl+Shift+J. On Wayland, approve the binding if your desktop offers the Global Shortcuts portal. The desktop can reassign conflicting shortcuts. Portal press and release events support held actions. Mouse buttons and modifier-only bindings require X11.
+On X11, focus another application and press Ctrl+Shift+J. On Wayland, approve the binding if your desktop offers the Global Shortcuts portal. The desktop can reassign conflicting shortcuts. Portal press and release events support held actions. X11 uses the native input hook for keyboard, mouse and modifier bindings.
+
+For GNOME Wayland, install or update the Preview 7 extension below. An optional file named gestures.txt in the installed extension folder enables explicitly listed mouse and modifier combinations. For example, add ctrl+mouse1=koaibo:ManualJump to conf/hotkeys.properties. Before signing out, run this command to allow that combination.
+
+    echo 'ctrl+mouse1' >> "$HOME/.local/share/gnome-shell/extensions/windows@koaibo.github.io/gestures.txt"
+
+Use one lowercase combination per line, with modifiers in ctrl, shift, alt, meta order. Mouse buttons 1–3 and modifier-only combos such as ctrl+shift are supported. These combinations also reach the foreground app. Very short presses may be missed. The extension shares the active allowlisted combinations with session bus clients while unlocked. Remove the file and sign out to disable them. Normal keyboard bindings continue to use the portal.
 
 On GNOME versions without that portal, open Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts. Add Ctrl+Shift+J and paste the command printed by the following line from your extracted koaibo directory.
 
@@ -73,9 +79,15 @@ Sign out and back in, then run the following command.
 
     gnome-extensions enable windows@koaibo.github.io
 
-The extension exposes app frame positions, sizes, stacking order and numeric identifiers to clients on your session bus. While enabled, session bus clients can also request moves of visible, movable normal windows on your active workspace. It omits titles and contents. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
+Replace the extension from older previews and sign out and back in. Install this optional extension only if you trust other applications on your session bus. They can query geometry, stacking order, application class, process and window IDs, focus and minimize state, and request focus, movement, resizing, minimization, maximization or restoration of normal windows on your current workspace. Window titles and contents stay out of the response. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
 
-Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. Try a mascot with a window carrying action and throwing enabled. Use a disposable, unmaximized app window. The window manager may constrain placement. Automatic minimizing is unsupported.
+Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. Try a mascot with a window carrying action and throwing enabled. Use a disposable, unmaximized app window. The window manager may constrain placement. Try Restore Windows after a mascot minimizes a window. It only restores windows minimized by Koaibo on the current workspace during this helper session. Switch workspaces during a carry and check that the old window stays behind.
+
+## Desktop actions
+
+With Assistant Actions enabled, try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Closing applications and typing into them are unavailable through this Linux backend.
+
+Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows need the updated extension. Without it only XWayland windows are available.
 
 Status badges, beams, weather and terrain use transparent X11 windows with empty input regions. On GNOME Wayland the extension uses non-interactive compositor actors for matching XWayland overlays. The Java app still needs XWayland. Check that clicks pass through and that overlays follow the mascot at your usual display scale. Real GNOME behavior needs verification.
 
@@ -93,7 +105,7 @@ Build both JARs with ant jar using JDK 17 or newer. From the checkout, run pytho
 
 The Desktop checks workflow builds the archive on Ubuntu 24.04 and opens it under Xvfb. It checks for the app controls, a visible mascot, and the editor. The second launch exercises the GNOME Wayland session settings over X11. These checks complement testing in an actual GNOME Wayland session.
 
-To run the Linux smoke test after building the archive, install xvfb, xauth, openbox, xcompmgr, xdotool, x11-apps, and x11-utils, then run:
+To run the Linux smoke test after building the archive, install pulseaudio, pulseaudio-utils, python3-venv, xvfb, xauth, openbox, xcompmgr, xdotool, x11-apps, and x11-utils, then run:
 
     xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
 

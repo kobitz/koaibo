@@ -32,6 +32,10 @@ public class AudioProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        if (!System.getenv("PULSE_SERVER").endsWith("/runtime/sock")) throw new AssertionError("Private server required");
+        var system = SystemControl.get();
+        check(system.volume(98) && system.press(SystemControl.Key.VOLUME_UP)
+                && system.press(SystemControl.Key.MUTE) && system.press(SystemControl.Key.MUTE), "virtual sink controls");
         var props = Main.getInstance().getProperties();
         try (var in = Files.newInputStream(Path.of("conf/settings.properties"))) { props.load(in); }
         check(!AssistantShared.aiEnabled() && !AssistantShared.whisperVoiceEnabled()

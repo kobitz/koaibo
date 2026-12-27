@@ -1,6 +1,8 @@
 package com.group_finity.mascot.generic;
 
 import java.awt.Rectangle;
+import com.group_finity.mascot.assistant.WindowControl;
+import com.group_finity.mascot.assistant.AgentLayout;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,12 +11,65 @@ import java.util.List;
 
 /** One background reader for all mascots. Freeze its latest frame at the tick boundary. */
 public final class LinuxWindows {
-    record Frame(long id, Rectangle bounds) {}
-    record Snapshot(List<Frame> frames, List<Rectangle> covers) {}
-    private static final Snapshot EMPTY = new Snapshot(List.of(), List.of());
+    record Frame(long id, Rectangle bounds, long owner, int flags, String app) {
+        WindowControl.Info info() {
+            return new WindowControl.Info(id, app, new Rectangle(bounds), (flags & 1) != 0, (flags & 2) != 0);
+        }
+    }
+    record Snapshot(String workspace, List<Frame> frames, List<Rectangle> covers, List<Frame> all) {
+        Frame find(long id) {
+            for (Frame frame : all) if (frame.id == id) return frame;
+            return null;
+        }
+    }
+    private static final Snapshot EMPTY = new Snapshot("", List.of(), List.of(), List.of());
     private static volatile Snapshot latest = EMPTY;
     private static volatile long received;
     static volatile Snapshot current = EMPTY;
+    public static final WindowControl CONTROL = new WindowControl() {
+        public List<Info> list() { return current.all.stream().map(Frame::info).toList(); }
+        public Info current(long id) {
+            Frame f = current.find(id);
+            return f == null ? null : f.info();
+        }
+        public Info focusedWindow() {
+            for (Frame frame : current.all) if ((frame.flags & 4) != 0) return frame.info();
+            return null;
+        }
+        public long identity(long id) {
+            Frame f = current.find(id);
+            return f == null ? 0 : f.owner;
+        }
+        public List<Rectangle> monitors() {
+            var result = new ArrayList<Rectangle>();
+            for (var device : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+                var config = device.getDefaultConfiguration();
+                var r = config.getBounds();
+                var in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config);
+                result.add(new Rectangle(r.x + in.left, r.y + in.top,
+                        r.width - in.left - in.right, r.height - in.top - in.bottom));
+            }
+            result.sort(java.util.Comparator.comparingInt(r -> r.x));
+            return result;
+        }
+        private boolean send(Info info, String op, Rectangle bounds) {
+            Snapshot snapshot = current;
+            Frame frame = snapshot.find(info.handle);
+            return frame != null && frame.app.equals(info.title) && queue(snapshot, info.handle, op, bounds);
+        }
+        public boolean moveTo(Info info, int x, int y) {
+            return send(info, "MOVE", new Rectangle(x, y, 0, 0));
+        }
+        public boolean place(Info info, Rectangle r) { return send(info, "PLACE", r); }
+        public boolean apply(Info info, Op op) {
+            return switch (op) {
+                case LEFT, RIGHT, TOP, BOTTOM, CENTER ->
+                    place(info, AgentLayout.target(AgentLayout.screenFor(monitors(), info.bounds, info.bounds), op));
+                default -> send(info, op.name(), new Rectangle());
+            };
+        }
+    };
+
     private static boolean started;
     private static volatile String rules;
 
@@ -35,22 +90,42 @@ public final class LinuxWindows {
         }
         return rules;
     }
-    private static final java.util.concurrent.ConcurrentMap<Long, java.awt.Point> moves =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    // Coalesce movement, never overwrite discrete operations such as restore.
+    private static final java.util.Map<Long,String> moves = new java.util.LinkedHashMap<>();
+    private static final List<String> actions = new ArrayList<>();
+
+    private static synchronized boolean queue(Snapshot snapshot, long id, String op, Rectangle bounds) {
+        Frame frame = snapshot.find(id);
+        if (snapshot == EMPTY || snapshot != current || (frame == null && id != 0)) return false;
+        String message = snapshot.workspace + "," + id + "," + (frame == null ? 0 : frame.owner)
+                + "," + op + "," + bounds.x + "," + bounds.y + "," + bounds.width + "," + bounds.height;
+        if ("MOVE".equals(op)) moves.put(id, message);
+        else {
+            if (actions.size() >= 64) return false;
+            moves.remove(id);
+            actions.add(message);
+        }
+        return true;
+    }
 
     static void move(long id, java.awt.Point point) {
-        moves.put(id, new java.awt.Point(point));
+        queue(current, id, "MOVE", new Rectangle(point.x, point.y, 0, 0));
+    }
+    static void minimize(long id) { queue(current, id, "MINIMIZE", new Rectangle()); }
+    static void restore() { queue(current, 0, "UNDO", new Rectangle()); }
+
+    private static synchronized String drain() {
+        actions.addAll(moves.values());
+        String result = String.join(";", actions);
+        moves.clear();
+        actions.clear();
+        return result;
     }
 
     private static void respond(java.io.BufferedWriter out) throws IOException {
         out.write(windowRules());
         out.write('|');
-        for (var entry : moves.entrySet()) {
-            var point = entry.getValue();
-            if (moves.remove(entry.getKey(), point)) {
-                out.write(entry.getKey() + "," + point.x + "," + point.y + ";");
-            }
-        }
+        out.write(drain());
         out.newLine();
         out.flush();
     }
@@ -68,19 +143,28 @@ public final class LinuxWindows {
     }
 
     static Snapshot parse(String line) {
-        if (line.isEmpty()) return EMPTY;
+        int separator = line.indexOf('|');
+        String workspace = separator < 0 ? "test" : line.substring(0, separator);
+        line = line.substring(separator + 1);
+        List<Frame> all = new ArrayList<>();
         List<Frame> frames = new ArrayList<>();
         List<Rectangle> covers = new ArrayList<>();
-        for (String row : line.split(";")) {
+        if (!line.isEmpty()) for (String row : line.split(";")) {
             String[] fields = row.split(",");
-            if (fields.length != 5) throw new IllegalArgumentException("Invalid frame");
+            if (fields.length != 5 && fields.length != 8) throw new IllegalArgumentException("Invalid frame");
             Rectangle bounds = new Rectangle(Integer.parseInt(fields[1]), Integer.parseInt(fields[2]),
                     Integer.parseInt(fields[3]), Integer.parseInt(fields[4]));
             if (bounds.width < 2 || bounds.height < 2) continue;
-            frames.add(new Frame(Long.parseLong(fields[0]), bounds));
+            long id = Long.parseLong(fields[0]);
+            Frame frame = fields.length == 5 ? new Frame(id, bounds, id, 0, "Window")
+                    : new Frame(id, bounds, Long.parseLong(fields[5]), Integer.parseInt(fields[6]),
+                        new String(java.util.Base64.getDecoder().decode(fields[7]), java.nio.charset.StandardCharsets.UTF_8));
+            all.add(frame);
+            if ((frame.flags & 1) != 0) continue;
+            frames.add(frame);
             covers.add(bounds);
         }
-        return new Snapshot(List.copyOf(frames), List.copyOf(covers));
+        return new Snapshot(workspace, List.copyOf(frames), List.copyOf(covers), List.copyOf(all));
     }
 
     private static void scan(boolean wayland) {
@@ -103,7 +187,8 @@ public final class LinuxWindows {
                     latest = EMPTY;
                     child.destroy();
                 }
-                if (child.waitFor() != 0) return;
+                child.waitFor();
+                drain();
                 Thread.sleep(3000);
             }
         } catch (InterruptedException interrupted) {

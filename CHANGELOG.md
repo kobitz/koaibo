@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux Preview 7
+
+- Route scanning, input selection and assistant desktop controls through shared desktop services.
+- Add active-workspace window actions, selective restore, focus, snapping, volume and MPRIS controls on Linux.
+- Update the optional GNOME extension for native window actions and explicitly allowed mouse and modifier shortcuts.
+
 ## v2.1.6 Linux Preview 6
 
 - Capture the default microphone for local Whisper commands on X11 and GNOME Wayland. Run ./setup-voice.sh to set up recognition.

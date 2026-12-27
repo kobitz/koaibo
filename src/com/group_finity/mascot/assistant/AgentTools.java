@@ -321,6 +321,10 @@ public final class AgentTools
             case "volume_set":
             {
                 final int pct = Math.max( 0, Math.min( 100, n ) );
+                if (system.absoluteVolume()) {
+                    reporter.say(system.volume(pct) ? "Volume set to " + pct + "%." : "Volume control unavailable.");
+                    break;
+                }
                 press( SystemControl.Key.VOLUME_DOWN, 50 );                       // floor first: the real level isn't readable
                 if( pct > 0 ) press( SystemControl.Key.VOLUME_UP, ( pct + STEP_PERCENT / 2 ) / STEP_PERCENT );
                 reporter.say( "Volume set to about " + pct + "%." );
@@ -360,7 +364,7 @@ public final class AgentTools
         for( int i = 0; i < times; i++ )
         {
             if( !enabled() ) return;
-            system.press( k );
+            if (!system.press(k)) throw new IllegalStateException("Desktop control unavailable.");
             if( keyPauseMs > 0 ) Thread.sleep( keyPauseMs );
         }
     }
@@ -628,7 +632,7 @@ public final class AgentTools
                 if( runWindowErrand( m.match.handle, new WindowErrandPlan.Goal( null, null, region ) ) ) return;
             }
         }
-        if( !windows.apply( m.match, op ) ) reporter.say( "Windows wouldn't let me do that." );
+        if( !windows.apply( m.match, op ) ) reporter.say( "The desktop wouldn't let me do that." );
     }
 
     /**
@@ -695,6 +699,16 @@ public final class AgentTools
                 return;
             }
             window = windows.current(match.match.handle);
+        }
+        if (operation == Operation.RESTORE && window != null && window.minimized
+                && com.sun.jna.Platform.isLinux()) {
+            // No visible caption for a mascot to approach.
+            if (!windows.apply(window, WindowControl.Op.RESTORE)) reporter.say("I couldn't restore that window.");
+            return;
+        }
+        if (operation == Operation.CLOSE && com.sun.jna.Platform.isLinux()) {
+            reporter.say("Closing applications is unavailable on this desktop.");
+            return;
         }
         if (operation == Operation.MONITOR && window != null)
         {
@@ -770,7 +784,7 @@ public final class AgentTools
         if( idx < 0 ) { reporter.say( "There's no screen " + which + " of that one." ); if( wasMax ) windows.apply( w, WindowControl.Op.MAXIMIZE ); return; }
         if( idx == cur ) { reporter.say( "It's already on that screen." ); if( wasMax ) windows.apply( w, WindowControl.Op.MAXIMIZE ); return; }
         final java.awt.Rectangle t = AgentLayout.toMonitor( w.bounds, mons.get( cur ), mons.get( idx ) );
-        if( !windows.place( w, t ) ) { reporter.say( "Windows wouldn't let me do that." ); return; }
+        if( !windows.place( w, t ) ) { reporter.say( "The desktop wouldn't let me do that." ); return; }
         if( wasMax ) windows.apply( windows.current( w.handle ) == null ? w : windows.current( w.handle ), WindowControl.Op.MAXIMIZE );
         reporter.say( "There you go." );
     }

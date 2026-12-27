@@ -116,6 +116,23 @@ class Shortcuts:
         invocation.return_value(None)
 
 
+def gestures(bus, shortcuts, configured):
+    # Only poll when a matching binding exists. Release held actions on extension loss.
+    try:
+        result = bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
+                               "Gestures", None, GLib.VariantType.new("(as)"),
+                               Gio.DBusCallFlags.NONE, 250, None)
+        active = set(result.unpack()[0])
+        delay = 32
+    except GLib.Error:
+        active = set()
+        delay = 3000
+    for combo in configured:
+        shortcuts.emit(combo, combo in active)
+    GLib.timeout_add(delay, gestures, bus, shortcuts, configured)
+    return False
+
+
 def main():
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     if len(sys.argv) == 2:
@@ -124,7 +141,11 @@ def main():
         return
     combos = sys.stdin.readline().strip().split(",")
     shortcuts = Shortcuts(bus, combos)
-    if not shortcuts.keys:
+    extra = {combo for combo in combos if re.fullmatch(
+        r"(?:(?:ctrl|alt|meta|shift)\+)*(?:mouse[123]|ctrl|shift|alt|meta)", combo)}
+    if extra:
+        gestures(bus, shortcuts, extra)
+    if not shortcuts.keys and not extra:
         return
     xml = f'<node><interface name="{LOCAL}"><method name="Tap"><arg type="s" direction="in"/></method></interface></node>'
     info = Gio.DBusNodeInfo.new_for_xml(xml)

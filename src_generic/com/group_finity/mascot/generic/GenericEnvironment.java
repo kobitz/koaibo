@@ -16,6 +16,7 @@ import com.group_finity.mascot.environment.WindowSurface;
 class GenericEnvironment extends Environment {
     private final Area missingWindow = new Area();
     private Area active = missingWindow;
+    private String workspace = "";
     private Long carried;
     private Point requested;
     private final Map<Long, WindowSurface> windows = new HashMap<>();
@@ -33,6 +34,12 @@ class GenericEnvironment extends Environment {
         contacts.clear();
         var snapshot = LinuxWindows.current;
         for (WindowSurface area : windows.values()) area.setVisible(false);
+        if (!workspace.equals(snapshot.workspace())) {
+            workspace = snapshot.workspace();
+            windows.clear();
+            unlockActiveIE();
+            active = missingWindow;
+        }
         int index = 0;
         for (var frame : snapshot.frames()) {
             WindowSurface area = windows.computeIfAbsent(frame.id(), unused -> new WindowSurface());
@@ -74,8 +81,15 @@ class GenericEnvironment extends Environment {
         return contact == null ? missingWindow : contact;
     }
 
-    @Override public String getActiveIETitle() { return null; }
-    @Override public void minimizeActiveIE() { }
+    @Override public String getActiveIETitle() {
+        Long id = activeId();
+        var frame = id == null ? null : LinuxWindows.current.find(id);
+        return frame == null ? null : frame.app();
+    }
+    @Override public void minimizeActiveIE() {
+        Long id = activeId();
+        if (id != null && active.isVisible()) LinuxWindows.minimize(id);
+    }
     @Override public void lockActiveIE() {
         if (carried == null) carried = activeId();
     }
@@ -98,7 +112,7 @@ class GenericEnvironment extends Environment {
         if (carried != null) requested = new Point(point);
         LinuxWindows.move(id, point);
     }
-    @Override public void restoreIE() { }
+    @Override public void restoreIE() { LinuxWindows.restore(); }
     @Override public void refreshCache() { LinuxWindows.refreshRules(); }
     @Override public void dispose() { }
 }

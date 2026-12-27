@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from windows import gnome_reader
+from windows import gnome_reader, shell_desktop, Actions
 
 source = Path(__file__).with_name("gnome").joinpath("extension.js").read_text()
 source = source.replace("import Clutter from 'gi://Clutter';",
@@ -11,14 +11,26 @@ source = source.replace("import Meta from 'gi://Meta';",
                         "const Meta = {WindowType: {NORMAL: 0, DIALOG: 1, MODAL_DIALOG: 2}};")
 source = source.replace("import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';",
                         "class Extension {}")
+source = source.replace("import * as Main from 'resource:///org/gnome/shell/ui/main.js';",
+                        "const Main = {sessionMode: {isLocked: false}};")
 source += """
-import GLib from 'gi://GLib';
 let moved = -45;
 function fixture(id, minimized = false) {
     return {
         get_pid: () => -1,
         get_title: () => "Test " + id,
         allows_move: () => true,
+        can_minimize: () => true,
+        minimize() { this.minimized = true; },
+        unminimize() { this.minimized = false; },
+        can_maximize: () => true,
+        maximize() { this.maximized = true; },
+        unmaximize() { this.maximized = false; },
+        is_maximized() { return this.maximized; },
+        activate() { this.focused = true; },
+        has_focus() { return this.focused; },
+        allows_resize: () => true,
+        move_resize_frame: (_, x) => { moved = x; },
         move_frame: (_, x) => { moved = x; },
         get_work_area_current_monitor: () => ({x: 0, y: 0, width: 1000, height: 800}),
         get_frame_rect: () => ({x: moved, y: 10, width: 300, height: 200}),
@@ -35,16 +47,25 @@ const overlay = {
     visible: true, opacity: 255, x: 0, y: 0,
     connect: () => 1, disconnect() {},
 };
+const clients = [fixture(1), fixture(2, true), fixture(3)];
 const global = {
+    get_current_time: () => 1,
     get_window_actors: () => [overlay],
     window_group: {add_child() {}},
     workspace_manager: {get_active_workspace: () => ({
-        list_windows: () => [fixture(1), fixture(2, true), fixture(3)],
+        index: () => 4, list_windows: () => clients,
     })},
-    display: {sort_windows_by_stacking: windows => windows},
+    display: {get_n_monitors: () => 0, sort_windows_by_stacking: windows => windows},
 };
 const extension = new WindowEdges();
 extension.enable();
+Clutter.ModifierType = {CONTROL_MASK: 4, BUTTON1_MASK: 256};
+global.get_pointer = () => [0, 0, 260];
+extension.gestures.add("ctrl+mouse1");
+if (extension.Gestures().join() !== "ctrl+mouse1") throw new Error("gesture");
+Main.sessionMode.isLocked = true;
+if (extension.Gestures().length) throw new Error("lock screen");
+Main.sessionMode.isLocked = false;
 extension.syncOverlays(42);
 if (overlay.opacity !== 0) throw new Error("Overlay not attached");
 extension.removeOverlay(overlay);
@@ -67,6 +88,25 @@ with tempfile.TemporaryDirectory() as directory:
             assert read("ALL", [], ["Test 3"]) == [frames[1]]
             move(3, 125, 20)
             assert read()[0][1] == 125
+            snapshot, act = shell_desktop()
+            read_all = lambda: snapshot("ALL", [], [])[1]
+            dispatch = Actions()
+            def action(op, workspace=4):
+                dispatch.dispatch("g", 4, read_all(), f"g{workspace},-3,-1,{op},220,100,320,200", act)
+            action("MINIMIZE", 3)
+            assert len(read()) == 2
+            action("MINIMIZE")
+            assert len(read()) == 1
+            action("UNDO")
+            assert len(read()) == 2 and read_all()[1][6] == 1
+            action("MAXIMIZE")
+            assert read_all()[0][6] == 2
+            action("RESTORE")
+            action("FOCUS")
+            assert read_all()[0][6] == 4
+            action("PLACE")
+            assert read_all()[0][1] == 220
+            print("PASS GNOME gestures, workspace guard, minimize, selective restore, focus and placement")
             print("PASS GNOME D-Bus geometry, stacking and minimized window filtering")
         finally:
             process.terminate()

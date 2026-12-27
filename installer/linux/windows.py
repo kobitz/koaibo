@@ -25,18 +25,23 @@ def x11_reader():
     allowed = {atom("_NET_WM_WINDOW_TYPE_NORMAL"), atom("_NET_WM_WINDOW_TYPE_DIALOG")}
     hidden = atom("_NET_WM_STATE_HIDDEN")
 
+    def workspace():
+        return values(root, "_NET_CURRENT_DESKTOP", [0])[0]
+
     def frames(mode="ALL", allowed_titles=(), ignored_titles=()):
-        desktop = values(root, "_NET_CURRENT_DESKTOP", [0])[0]
+        desktop = workspace()
+        active = values(root, "_NET_ACTIVE_WINDOW", [0])[0]
         for xid in reversed(values(root, "_NET_CLIENT_LIST_STACKING")):
             window = connection.create_resource_object("window", xid)
             try:
-                if window.get_attributes().map_state != X.IsViewable:
+                states = values(window, "_NET_WM_STATE")
+                minimized = hidden in states
+                if not minimized and window.get_attributes().map_state != X.IsViewable:
                     continue
-                if values(window, "_NET_WM_PID", [0])[0] == os.getppid():
+                pid = values(window, "_NET_WM_PID", [0])[0]
+                if pid == os.getppid():
                     continue
                 if values(window, "_NET_WM_DESKTOP", [desktop])[0] not in (desktop, 0xffffffff):
-                    continue
-                if hidden in values(window, "_NET_WM_STATE"):
                     continue
                 types = values(window, "_NET_WM_WINDOW_TYPE")
                 if len(types) and types[0] not in allowed:
@@ -53,23 +58,58 @@ def x11_reader():
                 size = window.get_geometry()
                 origin = root.translate_coords(window, 0, 0)
                 left, right, top, bottom = values(window, "_NET_FRAME_EXTENTS", [0]*4)
-                yield (xid, origin.x-left, origin.y-top, size.width+left+right, size.height+top+bottom)
+                maximized = atom("_NET_WM_STATE_MAXIMIZED_VERT") in states and atom("_NET_WM_STATE_MAXIMIZED_HORZ") in states
+                flags = int(minimized) + 2 * maximized + 4 * (active == xid)
+                app = (window.get_wm_class() or ("Window",))[-1] or "Window"
+                yield (xid, origin.x-left, origin.y-top, size.width+left+right,
+                       size.height+top+bottom, pid or xid, flags, app)
             except (error.BadWindow, error.BadDrawable, ValueError):
                 continue
 
-    def move(xid, x, y):
+    def act(desktop, frame, op, x, y, width, height):
         from Xlib.protocol import event
+        xid = frame[0]
         window = connection.create_resource_object("window", xid)
-        message = event.ClientMessage(window=window, client_type=atom("_NET_MOVERESIZE_WINDOW"),
-                                      data=(32, [0x1301, x & 0xffffffff, y & 0xffffffff, 0, 0]))
-        root.send_event(message, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
-        connection.flush()
+        def send(name, *args):
+            message = event.ClientMessage(window=window, client_type=atom(name),
+                                          data=(32, list(args) + [0]*(5-len(args))))
+            root.send_event(message, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
 
-    def screen_size():
-        geometry = root.get_geometry()
-        return geometry.width, geometry.height
+        try:
+            if desktop != workspace() or values(window, "_NET_WM_DESKTOP", [desktop])[0] not in (desktop, 0xffffffff):
+                return False
+            if (values(window, "_NET_WM_PID", [0])[0] or xid) != frame[5]:
+                return False
+            if op == "MINIMIZE":
+                if frame[6] & 1:
+                    return False
+                send("WM_CHANGE_STATE", 3)
+            elif op == "FOCUS":
+                send("_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
+            elif op in ("RESTORE", "UNDO", "MAXIMIZE", "MOVE", "PLACE"):
+                if op != "MOVE" and frame[6] & 1:
+                    window.map()
+                if op in ("MAXIMIZE", "RESTORE", "PLACE"):
+                    send("_NET_WM_STATE", int(op == "MAXIMIZE"), atom("_NET_WM_STATE_MAXIMIZED_VERT"),
+                         atom("_NET_WM_STATE_MAXIMIZED_HORZ"), 1)
+                if op in ("MOVE", "PLACE"):
+                    screen = root.get_geometry()
+                    resize = op == "PLACE"
+                    x = max(48 - (width if resize else frame[3]), min(screen.width - 48, x))
+                    y = max(0, min(screen.height - 32, y))
+                    if resize:
+                        left, right, top, bottom = values(window, "_NET_FRAME_EXTENTS", [0]*4)
+                        width, height = max(1, width-left-right), max(1, height-top-bottom)
+                    send("_NET_MOVERESIZE_WINDOW", 0x1f01 if resize else 0x1301,
+                         x & 0xffffffff, y & 0xffffffff, width, height)
+            else:
+                return False
+            connection.flush()
+            return True
+        except (error.BadWindow, error.BadDrawable):
+            return False
 
-    return frames, move, screen_size
+    return lambda *filters: (workspace(), list(frames(*filters))), act
 
 
 def gnome_reader():
@@ -91,47 +131,77 @@ def gnome_reader():
     return frames, move
 
 
-if __name__ == "__main__":
-    # Exit when the JVM closes the snapshot pipe during shutdown.
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    reader, xmove, connection_size = x11_reader()
-    native = None
-    retry = 0
-    response = sys.stdin.readline()
-    while response:
-        config = response.partition("|")[0]
-        mode, *encoded = config.split(":")
-        filters = [mode, *[base64.b64decode(value).decode().split("/") if value else [] for value in encoded]]
-        frames = None
-        if sys.argv[1] == "wayland" and time.monotonic() >= retry:
-            try:
-                native = native or gnome_reader()
-                # Separate GNOME identifiers from XIDs when the extension changes state.
-                frames = [(-identifier, *rect) for identifier, *rect in native[0](*filters)]
-            except Exception:
-                retry = time.monotonic() + 5
-        if frames is None:
-            frames = list(reader(*filters))
-        print(";".join(",".join(map(str, frame)) for frame in frames), flush=True)
-        response = sys.stdin.readline()
-        if not response:
-            break
-        visible = {frame[0] for frame in frames}
-        commands = response.strip().partition("|")[2]
+def shell_desktop():
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+    def call(method, signature, values):
+        return bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
+                             method, GLib.Variant(signature, values), None,
+                             Gio.DBusCallFlags.NONE, 500, None).unpack()
+
+    def read(mode, allowed, ignored):
+        desktop, rows = call("Desktop", "(isasas)", (os.getppid(), mode, allowed, ignored))
+        return desktop, [(-wid, *fields) for wid, *fields in rows]
+
+    def act(desktop, frame, op, x, y, width, height):
+        return call("Action", "(iiisiiii)", (desktop, -frame[0], frame[5], op, x, y, width, height))[0]
+
+    return read, act
+
+
+class Actions:
+    def __init__(self):
+        self.hidden = set()
+
+    def dispatch(self, backend, desktop, frames, commands, act):
+        workspace = backend + str(desktop)
+        current = {row[0]: row for row in frames}
+        self.hidden = {key for key in self.hidden if key[0] != workspace or
+                       (key[1] in current and current[key[1]][5] == key[2] and current[key[1]][6] & 1)}
         for command in commands.split(";"):
             if not command:
                 continue
-            identifier, x, y = map(int, command.split(","))
-            if identifier not in visible:
+            target, wid, owner, op, *coords = command.split(",")
+            if target != workspace:
                 continue
-            if identifier < 0:
-                try:
-                    native[1](-identifier, x, y)
-                except Exception:
-                    retry = time.monotonic() + 5
-            else:
-                frame = next(f for f in frames if f[0] == identifier)
-                screen = connection_size()
-                xmove(identifier, max(48 - frame[3], min(screen[0] - 48, x)),
-                      max(0, min(screen[1] - 32, y)))
+            if op == "UNDO":
+                for key in list(self.hidden):
+                    if key[0] == workspace and act(desktop, current[key[1]], op, 0, 0, 0, 0):
+                        self.hidden.remove(key)
+                continue
+            frame = current.get(int(wid))
+            if frame is None or frame[5] != int(owner):
+                continue
+            if act(desktop, frame, op, *map(int, coords)) and op == "MINIMIZE":
+                self.hidden.add((workspace, frame[0], frame[5]))
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    x11 = x11_reader()
+    native = None
+    retry = 0
+    actions = Actions()
+    for response in sys.stdin:
+        config, _, commands = response.strip().partition("|")
+        mode, *encoded = config.split(":")
+        filters = [mode, *[base64.b64decode(value).decode().split("/") if value else [] for value in encoded]]
+        backend = "x"
+        if sys.argv[1] == "wayland" and time.monotonic() >= retry:
+            try:
+                native = native or shell_desktop()
+                desktop, frames = native[0](*filters)
+                backend = "g"
+            except Exception:
+                retry = time.monotonic() + 5
+        if backend == "x":
+            desktop, frames = x11[0](*filters)
+        try:
+            actions.dispatch(backend, desktop, frames, commands, (native if backend == "g" else x11)[1])
+        except Exception as error:
+            print("Desktop action unavailable:", error, file=sys.stderr)
+        rows = [",".join(map(str, row[:-1])) + "," + base64.b64encode(row[-1].encode()).decode()
+                for row in frames]
+        print(backend + str(desktop) + "|" + ";".join(rows), flush=True)
         time.sleep(0.025 if commands else 0.05)

@@ -277,10 +277,7 @@ public class Manager {
 			// The EnumWindows scan now runs on its own WindowScanner daemon (decoupled
 			// June 2026) — a slow scan under load can't stall the tick. We just ensure it's
 			// running (idempotent) and read its published snapshot below; envScan ~0 now.
-			if (com.sun.jna.Platform.isWindows())
-				com.group_finity.mascot.win.WindowsEnvironment.ensureScanner();
-            else if (com.sun.jna.Platform.isLinux())
-                com.group_finity.mascot.generic.LinuxWindows.beginTick(DesktopSession.isWayland());
+			DesktopServices.CURRENT.beginTick();
 			envScanNs = System.nanoTime() - envStartNs;
 
 			// ── Flush add/remove queues ───────────────────────────────────────

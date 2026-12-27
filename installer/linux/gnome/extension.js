@@ -1,5 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -16,11 +18,37 @@ const xml = `<node><interface name="org.koaibo.Windows">
         <arg type="i" direction="in"/>
         <arg type="i" direction="in"/>
     </method>
+    <method name="Desktop">
+        <arg type="i" direction="in"/><arg type="s" direction="in"/>
+        <arg type="as" direction="in"/><arg type="as" direction="in"/>
+        <arg type="i" direction="out"/><arg type="a(iiiiiiis)" direction="out"/>
+    </method>
+    <method name="Action">
+        <arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="i" direction="in"/><arg type="s" direction="in"/>
+        <arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="b" direction="out"/>
+    </method>
+    <method name="Gestures"><arg type="as" direction="out"/></method>
 </interface></node>`;
 
 export default class WindowEdges extends Extension {
     enable() {
         this.overlays = new Map();
+        this.gestures = new Set();
+        // Explicit desktop-side allowlist. Never accept input subscriptions from bus clients.
+        if (this.path) {
+            const file = Gio.File.new_for_path(this.path + '/gestures.txt');
+            if (file.query_exists(null)) {
+                const [, data] = file.load_contents(null);
+                for (const line of new TextDecoder().decode(data).split('\n')) {
+                    const combo = line.trim().toLowerCase();
+                    if (/^(?:(?:ctrl|shift|alt|meta)\+)*(?:mouse[123]|ctrl|shift|alt|meta)$/.test(combo))
+                        this.gestures.add(combo);
+                }
+            }
+        }
         this.service = Gio.DBusExportedObject.wrapJSObject(xml, this);
         this.service.export(Gio.DBus.session, '/org/koaibo/Windows');
     }
@@ -76,6 +104,85 @@ export default class WindowEdges extends Extension {
         }
     }
 
+    Gestures() {
+        if (!this.gestures.size || Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
+            return [];
+        const state = global.get_pointer()[2];
+        const masks = Clutter.ModifierType;
+        const active = [];
+        for (const [key, mask] of [['ctrl', masks.CONTROL_MASK], ['shift', masks.SHIFT_MASK],
+            ['alt', masks.MOD1_MASK], ['meta', masks.MOD4_MASK | masks.SUPER_MASK]])
+            if (state & mask) active.push(key);
+        const result = [];
+        for (let n = 1; n <= 3; n++) {
+            if (state & masks['BUTTON' + n + '_MASK']) {
+                const combo = [...active, 'mouse' + n].join('+');
+                if (this.gestures.has(combo)) result.push(combo);
+            }
+        }
+        const modifiers = active.join('+');
+        if (this.gestures.has(modifiers)) result.push(modifiers);
+        return result;
+    }
+
+    Action(desktop, id, pid, op, x, y, width, height) {
+        const workspace = global.workspace_manager.get_active_workspace();
+        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || workspace.index() !== desktop)
+            return false;
+        const window = workspace.list_windows().find(w => w.get_stable_sequence() === id);
+        if (!window || window.get_window_type() !== Meta.WindowType.NORMAL ||
+            window.get_pid() !== pid || (!window.minimized && !window.showing_on_its_workspace()))
+            return false;
+        const flags = Meta.MaximizeFlags?.BOTH;
+        const unmaximize = () => flags === undefined ? window.unmaximize() : window.unmaximize(flags);
+        switch (op) {
+        case 'MINIMIZE':
+            if (window.minimized || !window.can_minimize()) return false;
+            window.minimize();
+            break;
+        case 'UNDO':
+            if (!window.minimized) return false;
+            window.unminimize();
+            break;
+        case 'RESTORE':
+            if (window.minimized) window.unminimize();
+            unmaximize();
+            break;
+        case 'MAXIMIZE':
+            if (!window.can_maximize()) return false;
+            if (window.minimized) window.unminimize();
+            if (flags === undefined) window.maximize();
+            else window.maximize(flags);
+            break;
+        case 'FOCUS':
+            window.activate(global.get_current_time());
+            break;
+        case 'PLACE': {
+            if (!window.allows_resize() || width < 1 || height < 1) return false;
+            if (window.minimized) window.unminimize();
+            unmaximize();
+            let area = window.get_work_area_current_monitor();
+            for (let i = 0; i < global.display.get_n_monitors(); i++) {
+                const bounds = global.display.get_monitor_geometry(i);
+                if (x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width && y < bounds.y + bounds.height)
+                    area = workspace.get_work_area_for_monitor(i);
+            }
+            window.move_resize_frame(false,
+                Math.max(area.x, Math.min(x, area.x + area.width - 48)),
+                Math.max(area.y, Math.min(y, area.y + area.height - 32)),
+                Math.min(width, area.width), Math.min(height, area.height));
+            break;
+        }
+        case 'MOVE':
+            if (!window.allows_move()) return false;
+            this.Move(id, x, y);
+            break;
+        default:
+            return false;
+        }
+        return true;
+    }
+
     Move(id, x, y) {
         const workspace = global.workspace_manager.get_active_workspace();
         const window = workspace.list_windows().find(w => w.get_stable_sequence() === id);
@@ -90,12 +197,16 @@ export default class WindowEdges extends Extension {
     }
 
     Frames(pid, mode, allowed, ignored) {
+        return this.Desktop(pid, mode, allowed, ignored)[1].filter(row => !(row[6] & 1)).map(row => row.slice(0, 5));
+    }
+
+    Desktop(pid, mode, allowed, ignored) {
         this.syncOverlays(pid);
         const workspace = global.workspace_manager.get_active_workspace();
         const windows = global.display.sort_windows_by_stacking(workspace.list_windows());
         const frames = [];
         for (const window of windows.reverse()) {
-            if (!window.showing_on_its_workspace() || window.minimized || window.get_pid() === pid)
+            if ((!window.showing_on_its_workspace() && !window.minimized) || window.get_pid() === pid)
                 continue;
             if (![Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG]
                 .includes(window.get_window_type()))
@@ -105,8 +216,11 @@ export default class WindowEdges extends Extension {
                 (mode === 'LISTED' && !allowed.some(fragment => title.includes(fragment))))
                 continue;
             const {x, y, width, height} = window.get_frame_rect();
-            frames.push([window.get_stable_sequence(), x, y, width, height]);
+            const maximized = window.is_maximized?.() ?? (window.maximized_horizontally && window.maximized_vertically);
+            const flags = (window.minimized ? 1 : 0) | (maximized ? 2 : 0) | (window.has_focus?.() ? 4 : 0);
+            frames.push([window.get_stable_sequence(), x, y, width, height, window.get_pid(),
+                flags, window.get_wm_class?.() || 'Window']);
         }
-        return frames;
+        return [workspace.index(), frames];
     }
 }

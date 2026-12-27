@@ -143,7 +143,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     {
         this.manager = manager;
         loadAllBindings( );
-        if (DesktopSession.isWayland()) {
+        if (DesktopServices.CURRENT.portalInput()) {
             Set<String> combos = new LinkedHashSet<>(bindings.keySet());
             for (var map : perMascotBindings.values()) combos.addAll(map.keySet());
             combos.removeIf(combo -> !combo.matches("[a-z0-9+]+"));
@@ -205,8 +205,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
             if (portalPresses.containsKey(combo)) return;
             Press press = new Press(combo);
             portalPresses.put(combo, press);
-            steeringModifiers = (combo.contains("shift+") ? NativeKeyEvent.SHIFT_MASK : 0)
-                    | (combo.contains("ctrl+") ? NativeKeyEvent.CTRL_MASK : 0);
+            updatePortalModifiers();
             firePress(press);
         } else {
             Press press = portalPresses.remove(combo);
@@ -214,13 +213,22 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
             press.held = false;
             heldCombos.remove(combo);
             cancelHeldForCombo(combo);
+            updatePortalModifiers();
+        }
+    }
+
+    private void updatePortalModifiers() {
+        steeringModifiers = 0;
+        for (String combo : portalPresses.keySet()) {
+            if ((combo + "+").contains("shift+")) steeringModifiers |= NativeKeyEvent.SHIFT_MASK;
+            if ((combo + "+").contains("ctrl+")) steeringModifiers |= NativeKeyEvent.CTRL_MASK;
         }
     }
 
     /** Registers JNativeHook once for the whole process. Returns false when the OS refuses. */
     public static synchronized boolean ensureHook( )
     {
-        if (hookUnavailable || DesktopSession.isWayland()) return false;
+        if (hookUnavailable || DesktopServices.CURRENT.portalInput()) return false;
         try
         {
             if (GlobalScreen.isNativeHookRegistered()) return true;
@@ -243,7 +251,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     {
         Process shortcuts = shortcutProcess;
         if (shortcuts != null) shortcuts.destroy();
-        if( !DesktopSession.isWayland() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
+        if( !DesktopServices.CURRENT.portalInput() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
         {
             try
             {
@@ -306,7 +314,27 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
                 mascot.steeringInput.selectMovement( movement );
         }
 
-        Press press = new Press(buildKeyCombo(e));
+        String combo = buildKeyCombo(e);
+        if (com.sun.jna.Platform.isLinux()) {
+            // Native modifier events include the pressed modifier in the mask.
+            String key = switch (keyCode) {
+                case NativeKeyEvent.VC_CONTROL -> "ctrl";
+                case NativeKeyEvent.VC_SHIFT -> "shift";
+                case NativeKeyEvent.VC_ALT -> "alt";
+                case NativeKeyEvent.VC_META -> "meta";
+                default -> null;
+            };
+            if (key != null) {
+                int mask = e.getModifiers();
+                var names = new java.util.ArrayList<String>();
+                if (key.equals("ctrl") || (mask & NativeKeyEvent.CTRL_MASK) != 0) names.add("ctrl");
+                if (key.equals("shift") || (mask & NativeKeyEvent.SHIFT_MASK) != 0) names.add("shift");
+                if (key.equals("alt") || (mask & NativeKeyEvent.ALT_MASK) != 0) names.add("alt");
+                if (key.equals("meta") || (mask & NativeKeyEvent.META_MASK) != 0) names.add("meta");
+                combo = String.join("+", names);
+            }
+        }
+        Press press = new Press(combo);
         pressedKeyCombos.put(keyCode, press);
         firePress(press);
     }

@@ -1,6 +1,7 @@
 package com.group_finity.mascot.generic;
 
 import java.awt.Point;
+import com.group_finity.mascot.assistant.WindowControl;
 import com.group_finity.mascot.environment.Area;
 
 /** Run against an extracted Linux package under Xvfb/Openbox. */
@@ -15,6 +16,15 @@ public final class WindowProbe {
             Thread.sleep(50);
         }
         throw new AssertionError("Missing desktop surface at x >= " + minimumX);
+    }
+
+    private static void until(java.util.function.BooleanSupplier condition, String label) throws Exception {
+        for (int i = 0; i < 80; i++) {
+            LinuxWindows.beginTick(false);
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(50);
+        }
+        throw new AssertionError(label + " " + LinuxWindows.current);
     }
 
     public static void main(String[] args) throws Exception {
@@ -56,6 +66,29 @@ public final class WindowProbe {
             environment.unlockActiveIE();
             if (await(environment, 450) != initial)
                 throw new AssertionError("Moved window lost identity");
+            WindowControl controls = WindowControl.get();
+            var info = controls.list().get(0);
+            long id = info.handle;
+            environment.tickForMascot(new Point(initial.getLeft() + 30, initial.getTop()), false);
+            environment.minimizeActiveIE();
+            until(() -> controls.current(id) != null && controls.current(id).minimized, "minimize");
+            environment.restoreIE();
+            until(() -> controls.current(id) != null && !controls.current(id).minimized, "restore");
+            controls.apply(info, WindowControl.Op.MAXIMIZE);
+            until(() -> controls.current(id).maximized, "maximize");
+            controls.apply(info, WindowControl.Op.RESTORE);
+            until(() -> !controls.current(id).maximized, "unmaximize");
+            controls.apply(info, WindowControl.Op.RIGHT);
+            until(() -> controls.current(id).bounds.x >= 600, "snap");
+            controls.apply(info, WindowControl.Op.FOCUS);
+            until(() -> controls.focusedWindow() != null, "focus");
+            if (new ProcessBuilder("xdotool", "set_desktop", "1").start().waitFor() != 0)
+                throw new AssertionError("desktop switch");
+            until(() -> controls.current(id) == null && LinuxWindows.current.workspace().equals("x1"), "workspace");
+            if (controls.apply(info, WindowControl.Op.MINIMIZE)) throw new AssertionError("stale window");
+            new ProcessBuilder("xdotool", "set_desktop", "0").start().waitFor();
+            until(() -> controls.current(id) != null && !controls.current(id).minimized, "return");
+            System.out.println("PASS X11 window actions and workspace isolation");
         } finally {
             client.destroy();
             client.waitFor();

@@ -85,7 +85,9 @@ public interface WindowControl
     }
 
     /** The backend for this platform, or null when there is none. */
-    static WindowControl get()
+    static WindowControl get() { return com.group_finity.mascot.DesktopServices.CURRENT.windows(); }
+
+    static WindowControl windowsBackend()
     {
         try
         {
