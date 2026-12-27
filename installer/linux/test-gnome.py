@@ -17,6 +17,7 @@ let moved = -45;
 function fixture(id, minimized = false) {
     return {
         get_pid: () => -1,
+        get_title: () => "Test " + id,
         allows_move: () => true,
         move_frame: (_, x) => { moved = x; },
         get_work_area_current_monitor: () => ({x: 0, y: 0, width: 1000, height: 800}),
@@ -61,6 +62,9 @@ with tempfile.TemporaryDirectory() as directory:
             read, move = gnome_reader()
             frames = read()
             assert frames == [(3, -45, 10, 300, 200), (1, -45, 10, 300, 200)], frames
+            assert read("NONE") == []
+            assert read("LISTED", ["Test 1"], []) == [frames[1]]
+            assert read("ALL", [], ["Test 3"]) == [frames[1]]
             move(3, 125, 20)
             assert read()[0][1] == 125
             print("PASS GNOME D-Bus geometry, stacking and minimized window filtering")

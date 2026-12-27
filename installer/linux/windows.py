@@ -1,4 +1,5 @@
 """Publish visible app frames front to back, without titles or window contents."""
+import base64
 import os
 import signal
 import sys
@@ -24,7 +25,7 @@ def x11_reader():
     allowed = {atom("_NET_WM_WINDOW_TYPE_NORMAL"), atom("_NET_WM_WINDOW_TYPE_DIALOG")}
     hidden = atom("_NET_WM_STATE_HIDDEN")
 
-    def frames():
+    def frames(mode="ALL", allowed_titles=(), ignored_titles=()):
         desktop = values(root, "_NET_CURRENT_DESKTOP", [0])[0]
         for xid in reversed(values(root, "_NET_CLIENT_LIST_STACKING")):
             window = connection.create_resource_object("window", xid)
@@ -40,6 +41,15 @@ def x11_reader():
                 types = values(window, "_NET_WM_WINDOW_TYPE")
                 if len(types) and types[0] not in allowed:
                     continue
+                if mode == "NONE":
+                    continue
+                if mode == "LISTED" or ignored_titles:
+                    raw = values(window, "_NET_WM_NAME")
+                    title = bytes(raw).decode("utf8", "replace") if len(raw) else window.get_wm_name() or ""
+                    if any(fragment in title for fragment in ignored_titles):
+                        continue
+                    if mode == "LISTED" and not any(fragment in title for fragment in allowed_titles):
+                        continue
                 size = window.get_geometry()
                 origin = root.translate_coords(window, 0, 0)
                 left, right, top, bottom = values(window, "_NET_FRAME_EXTENTS", [0]*4)
@@ -67,9 +77,9 @@ def gnome_reader():
 
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 
-    def frames():
+    def frames(mode="ALL", allowed_titles=(), ignored_titles=()):
         result = bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
-                               "Frames", GLib.Variant("(i)", (os.getppid(),)),
+                               "Frames", GLib.Variant("(isasas)", (os.getppid(), mode, allowed_titles, ignored_titles)),
                                GLib.VariantType.new("(a(iiiii))"), Gio.DBusCallFlags.NONE, 500, None)
         return result.unpack()[0]
 
@@ -87,23 +97,28 @@ if __name__ == "__main__":
     reader, xmove, connection_size = x11_reader()
     native = None
     retry = 0
-    while True:
+    response = sys.stdin.readline()
+    while response:
+        config = response.partition("|")[0]
+        mode, *encoded = config.split(":")
+        filters = [mode, *[base64.b64decode(value).decode().split("/") if value else [] for value in encoded]]
         frames = None
         if sys.argv[1] == "wayland" and time.monotonic() >= retry:
             try:
                 native = native or gnome_reader()
                 # Separate GNOME identifiers from XIDs when the extension changes state.
-                frames = [(-identifier, *rect) for identifier, *rect in native[0]()]
+                frames = [(-identifier, *rect) for identifier, *rect in native[0](*filters)]
             except Exception:
                 retry = time.monotonic() + 5
         if frames is None:
-            frames = list(reader())
+            frames = list(reader(*filters))
         print(";".join(",".join(map(str, frame)) for frame in frames), flush=True)
         response = sys.stdin.readline()
         if not response:
             break
         visible = {frame[0] for frame in frames}
-        for command in response.strip().split(";"):
+        commands = response.strip().partition("|")[2]
+        for command in commands.split(";"):
             if not command:
                 continue
             identifier, x, y = map(int, command.split(","))
@@ -119,4 +134,4 @@ if __name__ == "__main__":
                 screen = connection_size()
                 xmove(identifier, max(48 - frame[3], min(screen[0] - 48, x)),
                       max(0, min(screen[1] - 32, y)))
-        time.sleep(0.025 if response.strip() else 0.05)
+        time.sleep(0.025 if commands else 0.05)

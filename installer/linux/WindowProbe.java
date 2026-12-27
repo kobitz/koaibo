@@ -34,6 +34,9 @@ public final class WindowProbe {
                 window.dispose();
             }
         });
+        var settings = com.group_finity.mascot.Main.getInstance().getProperties();
+        settings.setProperty("WindowInteractionMode", "LISTED");
+        settings.setProperty("InteractiveWindows", "KoaiboFixture");
         GenericEnvironment environment = new GenericEnvironment();
         LinuxWindows.current = LinuxWindows.parse("9,50,50,100,100;8,0,100,300,200");
         environment.tickForMascot(new Point(200, 100), false);

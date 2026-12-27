@@ -195,7 +195,7 @@ public class CpuTempMonitor
         cpuLoad = ( load >= 0.0 ) ? load * 100.0 : -1;
     }
 
-    // --- GPU loop: one persistent nvidia-smi streaming a CSV line per second ---
+    // One persistent GPU reader supplies temperature, load and dedicated memory.
 
     private void gpuPollLoop( )
     {
@@ -239,11 +239,11 @@ public class CpuTempMonitor
         return null;
     }
 
-    // Spawns nvidia-smi in loop mode (-l 1) and reads one CSV line per second
-    // until the process exits.
+    // Fall back to DRM when nvidia-smi is installed without a working NVIDIA device.
+    private boolean useDrm;
     private void runGpuStream( ) throws Exception
     {
-        final java.io.File smi = findNvidiaSmi( );
+        final java.io.File smi = useDrm ? null : findNvidiaSmi( );
         ProcessBuilder pb;
         if (linux != null && smi == null) {
             var jar = java.nio.file.Path.of(CpuTempMonitor.class.getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -253,14 +253,13 @@ public class CpuTempMonitor
         } else {
             if (smi == null) throw new java.io.IOException("nvidia-smi not found");
             pb = new ProcessBuilder(smi.getAbsolutePath(),
-            "--query-gpu=temperature.gpu,utilization.gpu,memory.free,memory.total",
-            "--format=csv,noheader,nounits",
-            "-l", "1"
-        );
+                    "--query-gpu=temperature.gpu,utilization.gpu,memory.free,memory.total",
+                    "--format=csv,noheader,nounits", "-l", "1");
         }
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process process = pb.start( );
         gpuProcess = process;
+        boolean received = false;
 
         try( BufferedReader reader = new BufferedReader(
                 new InputStreamReader( process.getInputStream( ) ) ) )
@@ -271,6 +270,7 @@ public class CpuTempMonitor
                 String[] parts = line.trim( ).split( "\\s*,\\s*" );
                 if( parts.length >= 4 )
                 {
+                    received = true;
                     gpuTemp     = parseDouble( parts[0] );
                     gpuLoad     = parseDouble( parts[1] );
                     gpuMemFree  = parseDouble( parts[2] );
@@ -283,7 +283,8 @@ public class CpuTempMonitor
             gpuProcess = null;
             process.destroy( );
         }
-        if (smi == null && process.waitFor() == 0) {
+        if (linux != null && smi != null && !received) useDrm = true;
+        if (smi == null && !received && process.waitFor() == 0) {
             throw new java.io.IOException("No supported DRM adapter");
         }
     }

@@ -6,6 +6,9 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const xml = `<node><interface name="org.koaibo.Windows">
     <method name="Frames">
         <arg type="i" direction="in"/>
+        <arg type="s" direction="in"/>
+        <arg type="as" direction="in"/>
+        <arg type="as" direction="in"/>
         <arg type="a(iiiii)" direction="out"/>
     </method>
     <method name="Move">
@@ -86,7 +89,7 @@ export default class WindowEdges extends Extension {
             Math.max(area.y, Math.min(area.y + area.height - 32, y)));
     }
 
-    Frames(pid) {
+    Frames(pid, mode, allowed, ignored) {
         this.syncOverlays(pid);
         const workspace = global.workspace_manager.get_active_workspace();
         const windows = global.display.sort_windows_by_stacking(workspace.list_windows());
@@ -96,6 +99,10 @@ export default class WindowEdges extends Extension {
                 continue;
             if (![Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG]
                 .includes(window.get_window_type()))
+                continue;
+            const title = window.get_title() ?? '';
+            if (mode === 'NONE' || ignored.some(fragment => title.includes(fragment)) ||
+                (mode === 'LISTED' && !allowed.some(fragment => title.includes(fragment))))
                 continue;
             const {x, y, width, height} = window.get_frame_rect();
             frames.push([window.get_stable_sequence(), x, y, width, height]);

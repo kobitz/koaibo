@@ -16,6 +16,25 @@ public final class LinuxWindows {
     private static volatile long received;
     static volatile Snapshot current = EMPTY;
     private static boolean started;
+    private static volatile String rules;
+
+    static synchronized void refreshRules() {
+        rules = null;
+    }
+
+    private static String encode(List<String> fragments) {
+        return java.util.Base64.getEncoder().encodeToString(
+                String.join("/", fragments).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static synchronized String windowRules() {
+        if (rules == null) {
+            var settings = com.group_finity.mascot.Main.getInstance().getProperties();
+            var filters = com.group_finity.mascot.config.WindowInteractionRules.read(settings);
+            rules = filters.mode().name() + ":" + encode(filters.allowed()) + ":" + encode(filters.ignored());
+        }
+        return rules;
+    }
     private static final java.util.concurrent.ConcurrentMap<Long, java.awt.Point> moves =
             new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -24,6 +43,8 @@ public final class LinuxWindows {
     }
 
     private static void respond(java.io.BufferedWriter out) throws IOException {
+        out.write(windowRules());
+        out.write('|');
         for (var entry : moves.entrySet()) {
             var point = entry.getValue();
             if (moves.remove(entry.getKey(), point)) {
@@ -71,6 +92,7 @@ public final class LinuxWindows {
                 Process child = new ProcessBuilder("/usr/bin/python3", "-I", script.toString(),
                         wayland ? "wayland" : "x11").redirectError(ProcessBuilder.Redirect.INHERIT).start();
                 try (var input = child.inputReader(); var output = child.outputWriter()) {
+                    respond(output);
                     String line;
                     while ((line = input.readLine()) != null) {
                         latest = parse(line);

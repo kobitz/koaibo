@@ -99,6 +99,6 @@ class GenericEnvironment extends Environment {
         LinuxWindows.move(id, point);
     }
     @Override public void restoreIE() { }
-    @Override public void refreshCache() { }
+    @Override public void refreshCache() { LinuxWindows.refreshRules(); }
     @Override public void dispose() { }
 }
