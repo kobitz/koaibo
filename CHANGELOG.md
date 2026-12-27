@@ -4,6 +4,12 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Unreleased
 
+## v2.1.6 Linux Preview 2 (Dec 2026)
+
+- Fix Java 17 mascot transparency on Ubuntu and keep CPU load polling active without Win32 battery calls.
+- Build and smoke-test the Linux package alongside the Windows installer regression in GitHub Actions.
+- Document Ubuntu dependencies and the desktop checks still needed for Linux parity.
+
 ## v2.1.6 (Dec 2026)
 
 - Add optional Hermes Agent conversations, local wake-word recognition, and Fish Audio and ElevenLabs replies.
