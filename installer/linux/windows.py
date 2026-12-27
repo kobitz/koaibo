@@ -1,5 +1,6 @@
 """Publish visible app frames front to back, without titles or window contents."""
 import os
+import signal
 import sys
 import time
 
@@ -64,6 +65,8 @@ def gnome_reader():
 
 
 if __name__ == "__main__":
+    # Exit when the JVM closes the snapshot pipe during shutdown.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     reader = x11_reader()
     native = None
     retry = 0
