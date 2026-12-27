@@ -22,4 +22,5 @@ if [ "$#" -gt 0 ] && [ "$1" = "--editor" ]; then
     jar=mascot-editor.jar
     shift
 fi
-exec "$java" -jar "$jar" "$@"
+# The legacy X11 renderer reads the AWT visual ID to select an ARGB configuration.
+exec "$java" --add-exports=java.desktop/sun.awt=ALL-UNNAMED -jar "$jar" "$@"

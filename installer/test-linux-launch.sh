@@ -55,18 +55,24 @@ wait_for_window() {
 }
 
 wait_for_mascot() {
-    local pid="$1" log="$2" window
+    local pid="$1" log="$2" window info
     for (( attempt=0; attempt<40; attempt++ )); do
         if ! kill -0 "$pid" 2>/dev/null; then
             echo 'Koaibo exited before drawing a mascot' >&2
             return 1
         fi
+        if grep -Eq 'java\.lang\.(IllegalAccessException|UnsatisfiedLinkError)' "$log"; then
+            echo 'The native X11 renderer failed during startup' >&2
+            return 1
+        fi
         if grep -q 'Created a mascot' "$log"; then
             while read -r window; do
-                if xwininfo -id "$window" 2>/dev/null | grep -q 'Width: 128'; then
+                if info="$(xwininfo -id "$window" 2>/dev/null)" &&
+                   grep -q 'Map State: IsViewable' <<<"$info" &&
+                   grep -q 'Depth: 32' <<<"$info"; then
                     return 0
                 fi
-            done < <(xdotool search --onlyvisible --pid "$pid" 2>/dev/null)
+            done < <(xdotool search --all --onlyvisible --class '^com-group_finity-mascot-Main$' --name '^win[0-9]+$' 2>/dev/null)
         fi
         sleep 0.5
     done
