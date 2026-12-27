@@ -6,7 +6,7 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-17-jre xwayland libx11-dev libxext-dev libxrender-dev
+    sudo apt install openjdk-17-jre xwayland python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev
     mkdir -p "$HOME/koaibo-linux-test"
     tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.tar.gz" -C "$HOME/koaibo-linux-test"
     cd "$HOME/koaibo-linux-test/koaibo"
@@ -22,7 +22,22 @@ Use a separate writable folder for each test installation. Keep conf, img, and b
 
 ## Preview scope
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Interaction with other apps' windows, global shortcuts across Wayland apps, Windows GPU effects and hardware controls, native overlay badges, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Global shortcuts across Wayland apps, Windows GPU effects and hardware controls, native overlay badges, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+
+## Desktop windows in development builds after Preview 2
+
+On X11 the packaged app automatically reads visible window frames through python3-xlib. On GNOME Wayland the default view covers XWayland clients. To include native Wayland apps on GNOME Shell 46–50, run these commands from the newly extracted koaibo directory.
+
+    mkdir -p "$HOME/.local/share/gnome-shell/extensions"
+    cp -R windows@koaibo.github.io "$HOME/.local/share/gnome-shell/extensions/"
+
+Sign out and back in, then run the following command.
+
+    gnome-extensions enable windows@koaibo.github.io
+
+The extension exposes app frame positions, sizes, stacking order and numeric identifiers to clients on your session bus. It omits titles and contents. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
+
+Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. This integration provides surfaces for mascots. Carrying or minimizing apps, fractional scaling and native GNOME behavior need further work or verification.
 
 ## Sensor support in development builds
 
@@ -36,7 +51,7 @@ Build both JARs with ant jar using JDK 17 or newer. From the checkout, run pytho
 
 The Desktop checks workflow builds the archive on Ubuntu 24.04 and opens it under Xvfb. It checks for the app controls, a visible mascot, and the editor. The second launch exercises the GNOME Wayland session settings over X11. These checks complement testing in an actual GNOME Wayland session.
 
-To run the Linux smoke test after building the archive, install xvfb, xauth, openbox, xcompmgr, xdotool, and x11-utils, then run:
+To run the Linux smoke test after building the archive, install xvfb, xauth, openbox, xcompmgr, xdotool, x11-apps, and x11-utils, then run:
 
     xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
 

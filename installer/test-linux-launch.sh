@@ -84,6 +84,12 @@ wait_for_mascot() {
     return 1
 }
 
+mkdir "$workspace/probe"
+tar -xzf "$archive" -C "$workspace/probe"
+probe_jar="$workspace/probe/koaibo/koaibo.jar"
+javac -cp "$probe_jar" -d "$workspace/probe" installer/linux/WindowProbe.java
+timeout 25s java -cp "$workspace/probe:$probe_jar" com.group_finity.mascot.generic.WindowProbe
+
 for session in x11 wayland; do
     runtime="$workspace/$session"
     mkdir -p "$runtime/home"

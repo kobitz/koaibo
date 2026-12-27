@@ -23,11 +23,13 @@ jobs:
       - name: Install test desktop
         run: |
           sudo apt-get update
-          sudo apt-get install -y ant xvfb xauth openbox xcompmgr xdotool x11-utils libx11-dev libxext-dev libxrender-dev libxtst6 libxi6
+          sudo apt-get install -y ant gjs dbus-daemon python3-xlib python3-gi xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6
       - name: Build and package
         run: |
           ant jar
           python3 installer/build-linux.py
+      - name: Check GNOME window bridge on a private bus
+        run: timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-gnome.py
       - name: Launch app and editor
         run: xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
       - uses: actions/upload-artifact@v6

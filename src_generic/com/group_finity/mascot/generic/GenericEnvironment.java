@@ -12,9 +12,11 @@ import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.environment.Environment;
 import com.group_finity.mascot.environment.WindowSurface;
 
-/** Desktop geometry and mascot collision surfaces without a native window scanner. */
+/** Desktop geometry and mascot collision surfaces with shared Linux window geometry. */
 class GenericEnvironment extends Environment {
     private final Area missingWindow = new Area();
+    private Area active = missingWindow;
+    private final Map<Long, WindowSurface> windows = new HashMap<>();
     private final Map<Integer, WindowSurface> surfaces = new HashMap<>();
     private final List<Area> contacts = new ArrayList<>();
     private final List<Area> contactView = Collections.unmodifiableList(contacts);
@@ -27,6 +29,15 @@ class GenericEnvironment extends Environment {
     public void tickForMascot(Point anchor, boolean lookRight) {
         super.tick();
         contacts.clear();
+        var snapshot = LinuxWindows.current;
+        for (WindowSurface area : windows.values()) area.setVisible(false);
+        int index = 0;
+        for (var frame : snapshot.frames()) {
+            WindowSurface area = windows.computeIfAbsent(frame.id(), unused -> new WindowSurface());
+            area.update(frame.bounds(), snapshot.covers(), index++);
+            contacts.add(area);
+        }
+        windows.values().removeIf(area -> !area.isVisible());
         for (WindowSurface area : surfaces.values()) area.setVisible(false);
         for (var entry : CollisionRegistry.all().entrySet()) {
             int id = entry.getKey();
@@ -36,12 +47,13 @@ class GenericEnvironment extends Environment {
             contacts.add(area);
         }
         surfaces.values().removeIf(area -> !area.isVisible());
+        active = getActiveIE(anchor, lookRight);
     }
 
     @Override public List<Area> getContactAreas() { return contactView; }
     @Override public List<Area> getAllIE() { return contactView; }
     @Override public Area getWorkArea() { return getScreen(); }
-    @Override public Area getActiveIE() { return missingWindow; }
+    @Override public Area getActiveIE() { return active; }
 
     @Override
     public Area getActiveIE(Point anchor, boolean lookRight) {

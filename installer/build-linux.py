@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = (
+    "installer/linux/windows.py",
     "LICENSE",
     "docs/HERMES.md",
     "docs/LINUX.md",
@@ -88,6 +89,8 @@ def main():
             for name in ("koaibo.jar", "mascot-editor.jar"):
                 add_output(bundle, ROOT / "target" / name, name)
             add_output(bundle, ROOT / "installer/koaibo-linux.sh", "koaibo", executable=True)
+            for name in ("metadata.json", "extension.js"):
+                add_output(bundle, ROOT / "installer/linux/gnome" / name, f"windows@koaibo.github.io/{name}")
             for name in SHIPPED:
                 add_output(bundle, ROOT / name, Path(name).name)
             for name in assets:
