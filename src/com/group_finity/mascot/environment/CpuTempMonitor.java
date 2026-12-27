@@ -146,7 +146,10 @@ public class CpuTempMonitor
             Process p = tempProcess;
             if( p != null ) p.destroy( );
             Process g = gpuProcess;
-            if( g != null ) g.destroy( );
+            if (g != null) {
+                if (linux != null) g.descendants().forEach(ProcessHandle::destroy);
+                g.destroy();
+            }
         } ) );
     }
 
@@ -205,7 +208,7 @@ public class CpuTempMonitor
             catch( java.io.IOException e )
             {
                 // nvidia-smi not on PATH — no NVIDIA GPU, don't retry
-                log.log( Level.FINE, "nvidia-smi unavailable, GPU sensors disabled", e );
+                log.log( Level.FINE, "GPU counters unavailable", e );
                 return;
             }
             catch( Exception e )
@@ -241,14 +244,21 @@ public class CpuTempMonitor
     private void runGpuStream( ) throws Exception
     {
         final java.io.File smi = findNvidiaSmi( );
-        if( smi == null ) throw new java.io.IOException( "nvidia-smi not found" );
-        ProcessBuilder pb = new ProcessBuilder(
-            smi.getAbsolutePath( ),
+        ProcessBuilder pb;
+        if (linux != null && smi == null) {
+            var jar = java.nio.file.Path.of(CpuTempMonitor.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            var reader = jar.resolveSibling("gpu.py");
+            if (!java.nio.file.Files.isRegularFile(reader)) throw new java.io.IOException("Missing Linux GPU reader");
+            pb = new ProcessBuilder("/usr/bin/python3", "-I", reader.toString());
+        } else {
+            if (smi == null) throw new java.io.IOException("nvidia-smi not found");
+            pb = new ProcessBuilder(smi.getAbsolutePath(),
             "--query-gpu=temperature.gpu,utilization.gpu,memory.free,memory.total",
             "--format=csv,noheader,nounits",
             "-l", "1"
         );
-        pb.redirectErrorStream( true );
+        }
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process process = pb.start( );
         gpuProcess = process;
 
@@ -272,6 +282,9 @@ public class CpuTempMonitor
         {
             gpuProcess = null;
             process.destroy( );
+        }
+        if (smi == null && process.waitFor() == 0) {
+            throw new java.io.IOException("No supported DRM adapter");
         }
     }
 

@@ -4,6 +4,12 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Unreleased
 
+## v2.1.6 Linux Preview 3
+
+- Add X11 window detection and carrying plus a GNOME Shell extension for Wayland windows.
+- Enable click-through status, beam and field overlays on Linux.
+- Read CPU temperature, laptop battery and available AMD and Intel GPU counters alongside NVIDIA support.
+
 ## v2.1.6 Linux Preview 2 (Dec 2026)
 
 - Fix Java 17 mascot transparency on Ubuntu and keep CPU load polling active without Win32 battery calls.

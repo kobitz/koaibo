@@ -16,6 +16,8 @@ import com.group_finity.mascot.environment.WindowSurface;
 class GenericEnvironment extends Environment {
     private final Area missingWindow = new Area();
     private Area active = missingWindow;
+    private Long carried;
+    private Point requested;
     private final Map<Long, WindowSurface> windows = new HashMap<>();
     private final Map<Integer, WindowSurface> surfaces = new HashMap<>();
     private final List<Area> contacts = new ArrayList<>();
@@ -34,7 +36,12 @@ class GenericEnvironment extends Environment {
         int index = 0;
         for (var frame : snapshot.frames()) {
             WindowSurface area = windows.computeIfAbsent(frame.id(), unused -> new WindowSurface());
-            area.update(frame.bounds(), snapshot.covers(), index++);
+            var bounds = frame.bounds();
+            if (carried != null && frame.id() == carried && requested != null) {
+                // The compositor may acknowledge a move several animation ticks later.
+                bounds = new java.awt.Rectangle(requested.x, requested.y, bounds.width, bounds.height);
+            }
+            area.update(bounds, snapshot.covers(), index++);
             contacts.add(area);
         }
         windows.values().removeIf(area -> !area.isVisible());
@@ -47,6 +54,11 @@ class GenericEnvironment extends Environment {
             contacts.add(area);
         }
         surfaces.values().removeIf(area -> !area.isVisible());
+        if (carried != null && !windows.containsKey(carried)) {
+            unlockActiveIE();
+            active = missingWindow;
+            return;
+        }
         active = getActiveIE(anchor, lookRight);
     }
 
@@ -57,13 +69,35 @@ class GenericEnvironment extends Environment {
 
     @Override
     public Area getActiveIE(Point anchor, boolean lookRight) {
+        if (carried != null) return active;
         Area contact = WindowSurface.findContact(contacts, anchor, lookRight);
         return contact == null ? missingWindow : contact;
     }
 
     @Override public String getActiveIETitle() { return null; }
     @Override public void minimizeActiveIE() { }
-    @Override public void moveActiveIE(Point point) { }
+    @Override public void lockActiveIE() {
+        if (carried == null) carried = activeId();
+    }
+
+    private Long activeId() {
+        for (var entry : windows.entrySet()) {
+            if (entry.getValue() == active) return entry.getKey();
+        }
+        return null;
+    }
+
+    @Override public void unlockActiveIE() {
+        carried = null;
+        requested = null;
+    }
+
+    @Override public void moveActiveIE(Point point) {
+        Long id = carried == null ? activeId() : carried;
+        if (id == null || !active.isVisible()) return;
+        if (carried != null) requested = new Point(point);
+        LinuxWindows.move(id, point);
+    }
     @Override public void restoreIE() { }
     @Override public void refreshCache() { }
     @Override public void dispose() { }

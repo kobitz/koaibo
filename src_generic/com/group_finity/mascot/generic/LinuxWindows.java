@@ -16,6 +16,23 @@ public final class LinuxWindows {
     private static volatile long received;
     static volatile Snapshot current = EMPTY;
     private static boolean started;
+    private static final java.util.concurrent.ConcurrentMap<Long, java.awt.Point> moves =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void move(long id, java.awt.Point point) {
+        moves.put(id, new java.awt.Point(point));
+    }
+
+    private static void respond(java.io.BufferedWriter out) throws IOException {
+        for (var entry : moves.entrySet()) {
+            var point = entry.getValue();
+            if (moves.remove(entry.getKey(), point)) {
+                out.write(entry.getKey() + "," + point.x + "," + point.y + ";");
+            }
+        }
+        out.newLine();
+        out.flush();
+    }
 
     private LinuxWindows() {}
 
@@ -53,11 +70,12 @@ public final class LinuxWindows {
             while (true) {
                 Process child = new ProcessBuilder("/usr/bin/python3", "-I", script.toString(),
                         wayland ? "wayland" : "x11").redirectError(ProcessBuilder.Redirect.INHERIT).start();
-                try (var input = child.inputReader()) {
+                try (var input = child.inputReader(); var output = child.outputWriter()) {
                     String line;
                     while ((line = input.readLine()) != null) {
                         latest = parse(line);
                         received = System.nanoTime();
+                        respond(output);
                     }
                 } finally {
                     latest = EMPTY;

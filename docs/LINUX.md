@@ -22,9 +22,9 @@ Use a separate writable folder for each test installation. Keep conf, img, and b
 
 ## Preview scope
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Global shortcuts across Wayland apps, Windows GPU effects and hardware controls, native overlay badges, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Global shortcuts across Wayland apps, Windows GPU effects and hardware controls, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
 
-## Desktop windows in development builds after Preview 2
+## Desktop windows and overlays in Preview 3
 
 On X11 the packaged app automatically reads visible window frames through python3-xlib. On GNOME Wayland the default view covers XWayland clients. To include native Wayland apps on GNOME Shell 46–50, run these commands from the newly extracted koaibo directory.
 
@@ -35,13 +35,17 @@ Sign out and back in, then run the following command.
 
     gnome-extensions enable windows@koaibo.github.io
 
-The extension exposes app frame positions, sizes, stacking order and numeric identifiers to clients on your session bus. It omits titles and contents. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
+The extension exposes app frame positions, sizes, stacking order and numeric identifiers to clients on your session bus. While enabled, session bus clients can also request moves of visible, movable normal windows on your active workspace. It omits titles and contents. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
 
-Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. This integration provides surfaces for mascots. Carrying or minimizing apps, fractional scaling and native GNOME behavior need further work or verification.
+Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. Try a mascot with a window carrying action and throwing enabled. Use a disposable, unmaximized app window. The window manager may constrain placement. Automatic minimizing is unsupported.
 
-## Sensor support in development builds
+Status badges, beams, weather and terrain use transparent X11 windows with empty input regions. On GNOME Wayland the extension uses non-interactive compositor actors for matching XWayland overlays. The Java app still needs XWayland. Check that clicks pass through and that overlays follow the mascot at your usual display scale. Real GNOME behavior needs verification.
 
-After Preview 2, Koaibo can read Intel coretemp and AMD k10temp or zenpower temperatures, with CPU thermal zones as a fallback. Battery percentage averages the available system batteries and excludes devices such as wireless mice. Missing or unreadable sensors report -1. These readings use the standard Linux sysfs files and require no helper installation.
+## Sensor support in Preview 3
+
+Koaibo can read Intel coretemp and AMD k10temp or zenpower temperatures, with CPU thermal zones as a fallback. Battery percentage averages the available system batteries and excludes devices such as wireless mice. Missing or unreadable sensors report -1. These readings use the standard Linux sysfs files and require no helper installation.
+
+GPU monitoring uses nvidia-smi when installed. Otherwise Koaibo selects the boot AMD or Intel DRM adapter, falling back to the lowest card number. It reads temperature, busy percentage and dedicated memory from the driver when available. For Intel utilization, install intel-gpu-tools with sudo apt install intel-gpu-tools. When permitted, the busiest engine supplies the reading if the driver lacks a busy percentage. Shared memory and missing sensors report unavailable. Run Koaibo as your normal desktop user.
 
 ## Build from source
 

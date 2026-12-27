@@ -1,6 +1,6 @@
 {
   "uuid": "windows@koaibo.github.io",
-  "name": "Koaibo Window Edges",
-  "description": "Expose visible app frame geometry to Koaibo for mascot interactions.",
+  "name": "Koaibo Desktop Integration",
+  "description": "Provide app frames, window movement and compositor overlays for Koaibo.",
   "shell-version": ["46", "47", "48", "49", "50"]
 }

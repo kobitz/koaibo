@@ -47,7 +47,19 @@ def x11_reader():
             except (error.BadWindow, error.BadDrawable, ValueError):
                 continue
 
-    return frames
+    def move(xid, x, y):
+        from Xlib.protocol import event
+        window = connection.create_resource_object("window", xid)
+        message = event.ClientMessage(window=window, client_type=atom("_NET_MOVERESIZE_WINDOW"),
+                                      data=(32, [0x1301, x & 0xffffffff, y & 0xffffffff, 0, 0]))
+        root.send_event(message, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+        connection.flush()
+
+    def screen_size():
+        geometry = root.get_geometry()
+        return geometry.width, geometry.height
+
+    return frames, move, screen_size
 
 
 def gnome_reader():
@@ -61,13 +73,18 @@ def gnome_reader():
                                GLib.VariantType.new("(a(iiiii))"), Gio.DBusCallFlags.NONE, 500, None)
         return result.unpack()[0]
 
-    return frames
+    def move(identifier, x, y):
+        bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
+                      "Move", GLib.Variant("(iii)", (identifier, x, y)), None,
+                      Gio.DBusCallFlags.NONE, 500, None)
+
+    return frames, move
 
 
 if __name__ == "__main__":
     # Exit when the JVM closes the snapshot pipe during shutdown.
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    reader = x11_reader()
+    reader, xmove, connection_size = x11_reader()
     native = None
     retry = 0
     while True:
@@ -75,10 +92,31 @@ if __name__ == "__main__":
         if sys.argv[1] == "wayland" and time.monotonic() >= retry:
             try:
                 native = native or gnome_reader()
-                frames = native()
+                # Separate GNOME identifiers from XIDs when the extension changes state.
+                frames = [(-identifier, *rect) for identifier, *rect in native[0]()]
             except Exception:
                 retry = time.monotonic() + 5
         if frames is None:
-            frames = reader()
+            frames = list(reader())
         print(";".join(",".join(map(str, frame)) for frame in frames), flush=True)
-        time.sleep(0.05)
+        response = sys.stdin.readline()
+        if not response:
+            break
+        visible = {frame[0] for frame in frames}
+        for command in response.strip().split(";"):
+            if not command:
+                continue
+            identifier, x, y = map(int, command.split(","))
+            if identifier not in visible:
+                continue
+            if identifier < 0:
+                try:
+                    native[1](-identifier, x, y)
+                except Exception:
+                    retry = time.monotonic() + 5
+            else:
+                frame = next(f for f in frames if f[0] == identifier)
+                screen = connection_size()
+                xmove(identifier, max(48 - frame[3], min(screen[0] - 48, x)),
+                      max(0, min(screen[1] - 32, y)))
+        time.sleep(0.025 if response.strip() else 0.05)

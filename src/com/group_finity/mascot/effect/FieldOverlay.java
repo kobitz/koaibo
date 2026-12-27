@@ -16,7 +16,7 @@ import com.group_finity.mascot.win.jna.User32;
 /**
  * Shows the current terrain as a thin line along the taskbar (at the screen edge under a fullscreen application)
  * and the current weather as particles directly behind the highest normal window on each monitor.
- * Windows only; elsewhere and when headless this does nothing. All windows are click-through and live on the EDT.
+ * Windows and Linux desktop effects. All windows are click-through and live on the EDT.
  */
 public final class FieldOverlay
 {
@@ -51,7 +51,7 @@ public final class FieldOverlay
     /** Starts watching the shared field state. Safe to call from any thread, any number of times. */
     public static void ensureStarted()
     {
-        if (!com.sun.jna.Platform.isWindows() || GraphicsEnvironment.isHeadless()) return;
+        if ((!com.sun.jna.Platform.isWindows() && !com.sun.jna.Platform.isLinux()) || GraphicsEnvironment.isHeadless()) return;
         EventQueue.invokeLater(() ->
         {
             if (timer != null) return;
@@ -230,7 +230,7 @@ public final class FieldOverlay
             for (int i = 0; i < list.size(); i++)
             {
                 Rectangle screen = list.get(i).getBounds();
-                boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                boolean full = com.sun.jna.Platform.isWindows() && com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
                 Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
                 if (terrain != null)
                 {
@@ -265,7 +265,7 @@ public final class FieldOverlay
                 for (int i = 0; i < list.size(); i++)
                 {
                     Rectangle screen = list.get(i).getBounds();
-                    boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                    boolean full = com.sun.jna.Platform.isWindows() && com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
                     Rectangle area = workArea(screen, Toolkit.getDefaultToolkit().getScreenInsets(list.get(i)));
                     wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
                     wantedField.put("e" + i, terrain.field());
@@ -312,7 +312,7 @@ public final class FieldOverlay
                 if (s.weather)
                 {
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
-                    boolean covered = order.keepBehindTop(hwnd) || full;
+                    boolean covered = (com.sun.jna.Platform.isWindows() && order.keepBehindTop(hwnd)) || full;
                     // The sun's glow barely moves, so it is redrawn less often to spare the GPU.
                     if (!covered && due(s, now)) s.window.getContentPane().repaint();
                 }
@@ -342,6 +342,7 @@ public final class FieldOverlay
         // An unowned dialog: JWindows without an owner all share one hidden owner, so restacking one moved the others.
         JDialog window = new JDialog((Window) null);
         window.setUndecorated(true);
+        if (com.sun.jna.Platform.isLinux()) window.setType(Window.Type.UTILITY);
         window.setFocusableWindowState(false);
         window.setAutoRequestFocus(false);
         window.setBackground(new Color(0, 0, 0, 0));
@@ -373,8 +374,8 @@ public final class FieldOverlay
         window.addNotify();
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
-        clickThrough(window);
-        excludeFromCapture(window);
+        if (!clickThrough(window)) { window.dispose(); return null; }
+        if (com.sun.jna.Platform.isWindows()) excludeFromCapture(window);
         surface.window = window;
         surface.bounds = bounds;
         surface.field = field;
@@ -397,6 +398,7 @@ public final class FieldOverlay
 
     private static boolean clickThrough(Window w)
     {
+        if (com.sun.jna.Platform.isLinux()) return LinuxOverlay.clickThrough(w);
         Pointer hwnd = Native.getComponentPointer(w);
         if (hwnd == null) return false;
         int mask = User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | NO_ACTIVATE;

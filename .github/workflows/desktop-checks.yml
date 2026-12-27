@@ -27,6 +27,7 @@ jobs:
       - name: Build and package
         run: |
           ant jar
+          python3 installer/linux/test-gpu.py
           python3 installer/build-linux.py
       - name: Check GNOME window bridge on a private bus
         run: timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-gnome.py

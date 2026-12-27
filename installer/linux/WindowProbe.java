@@ -18,6 +18,22 @@ public final class WindowProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        java.awt.EventQueue.invokeAndWait(() -> {
+            var window = new javax.swing.JWindow();
+            window.setBackground(new java.awt.Color(0, 0, 0, 0));
+            window.setBounds(20, 20, 64, 64);
+            window.addNotify();
+            try {
+                if (!com.group_finity.mascot.effect.LinuxOverlay.clickThrough(window))
+                    throw new AssertionError("Overlay input region before mapping");
+                window.setVisible(true);
+                if (!com.group_finity.mascot.effect.LinuxOverlay.clickThrough(window))
+                    throw new AssertionError("Overlay input region after mapping");
+                System.out.println("PASS transparent overlay with empty native input region");
+            } finally {
+                window.dispose();
+            }
+        });
         GenericEnvironment environment = new GenericEnvironment();
         LinuxWindows.current = LinuxWindows.parse("9,50,50,100,100;8,0,100,300,200");
         environment.tickForMascot(new Point(200, 100), false);
@@ -31,9 +47,11 @@ public final class WindowProbe {
             initial = await(environment, 50);
             Point edge = new Point(initial.getLeft() + 30, initial.getTop());
             if (environment.getActiveIE(edge, false) != initial) throw new AssertionError("Landing");
-            Process move = new ProcessBuilder("xdotool", "search", "--name", "^KoaiboFixture$",
-                    "windowmove", "500", "200").start();
-            if (move.waitFor() != 0 || await(environment, 450) != initial)
+            environment.tickForMascot(edge, false);
+            environment.lockActiveIE();
+            environment.moveActiveIE(new Point(500, 200));
+            environment.unlockActiveIE();
+            if (await(environment, 450) != initial)
                 throw new AssertionError("Moved window lost identity");
         } finally {
             client.destroy();
