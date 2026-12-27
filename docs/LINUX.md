@@ -14,7 +14,7 @@ Save the preview archive in Downloads. Open Terminal and run these commands. If 
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
 
-On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
+On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, Restore Windows, Assistant Actions and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
 
 To confirm what you are testing, run echo "$XDG_SESSION_TYPE". GNOME Wayland should report wayland. To test X11 separately, select an Xorg session at login if one is available.
 
@@ -70,7 +70,7 @@ Fresh installs start with AI, microphone and system audio off.
 
 ## Desktop windows and overlays
 
-On X11 the packaged app automatically reads visible window frames through python3-xlib. On GNOME Wayland the default view covers XWayland clients. To include native Wayland apps on GNOME Shell 46–50, run these commands from the newly extracted koaibo directory.
+On X11 the packaged app automatically reads visible window frames through python3-xlib. On GNOME Wayland the default view covers XWayland clients. To install or update the extension for native Wayland apps on GNOME Shell 46–50, run these commands from the newly extracted koaibo directory.
 
     mkdir -p "$HOME/.local/share/gnome-shell/extensions"
     cp -R windows@koaibo.github.io "$HOME/.local/share/gnome-shell/extensions/"
@@ -79,13 +79,13 @@ Sign out and back in, then run the following command.
 
     gnome-extensions enable windows@koaibo.github.io
 
-Replace the extension from older previews and sign out and back in. Install this optional extension only if you trust other applications on your session bus. They can query geometry, stacking order, application class, process and window IDs, focus and minimize state, and request focus, movement, resizing, minimization, maximization or restoration of normal windows on your current workspace. Window titles and contents stay out of the response. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
+Install this optional extension only if you trust other applications on your session bus. They can query geometry, stacking order, application class, process and window IDs, focus and minimize state, and request focus, movement, resizing, minimization, maximization or restoration of normal windows on your current workspace. Window titles and contents stay out of the response. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
 
 Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. Try a mascot with a window carrying action and throwing enabled. Use a disposable, unmaximized app window. The window manager may constrain placement. Try Restore Windows after a mascot minimizes a window. It only restores windows minimized by Koaibo on the current workspace during this helper session. Switch workspaces during a carry and check that the old window stays behind.
 
 ## Desktop actions
 
-With Assistant Actions enabled, try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Closing applications and typing into them are unavailable through this Linux backend.
+Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Closing applications and typing into them are unavailable through this Linux backend.
 
 Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows need the updated extension. Without it only XWayland windows are available.
 

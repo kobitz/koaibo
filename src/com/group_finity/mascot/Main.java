@@ -1409,7 +1409,21 @@ public class Main
             editor.addActionListener(event -> launchMascotEditor(frame));
             JButton quit = new JButton("Quit");
             quit.addActionListener(event -> exit());
-            for (JButton button : new JButton[]{library, settings, editor, quit}) panel.add(button);
+            for (JButton button : new JButton[]{library, settings, editor}) panel.add(button);
+            JButton restore = new JButton(getLanguageString("RestoreWindows", "Restore Windows"));
+            restore.addActionListener(event -> NativeFactory.getInstance().getEnvironment().restoreIE());
+            panel.add(restore);
+            var actions = new javax.swing.JCheckBox(getLanguageString("AgentTools", "Assistant Actions"),
+                    Boolean.parseBoolean(properties.getProperty("AgentEnabled", "false")));
+            actions.setToolTipText("Allow assistant desktop actions and file organization in approved folders.");
+            actions.addActionListener(event -> {
+                boolean on = actions.isSelected();
+                properties.setProperty("AgentEnabled", Boolean.toString(on));
+                if (on) com.group_finity.mascot.assistant.AgentPolicy.resume();
+                updateConfigFile();
+            });
+            panel.add(actions);
+            panel.add(quit);
             frame.setContentPane(panel);
             frame.pack();
             frame.setLocationByPlatform(true);

@@ -55,7 +55,7 @@ const global = {
     workspace_manager: {get_active_workspace: () => ({
         index: () => 4, list_windows: () => clients,
     })},
-    display: {get_n_monitors: () => 0, sort_windows_by_stacking: windows => windows},
+    display: {get_n_monitors: () => 0, sort_windows_by_stacking: windows => [...windows]},
 };
 const extension = new WindowEdges();
 extension.enable();
