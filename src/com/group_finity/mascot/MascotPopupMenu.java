@@ -906,8 +906,10 @@ final class MascotPopupMenu
             @Override public void nativeMouseReleased( NativeMouseEvent e ) { }
             @Override public void nativeMouseClicked( NativeMouseEvent e )  { }
         };
-        HotkeyManager.ensureHook( );
-        GlobalScreen.addNativeMouseListener( m.popupDismissListener );
+        if (HotkeyManager.ensureHook())
+            GlobalScreen.addNativeMouseListener(m.popupDismissListener);
+        else
+            m.popupDismissListener = null;
 
         final java.awt.Component invoker = m.getWindow().asComponent();
         final Point clicked = new Point( x, y );

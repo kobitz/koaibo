@@ -27,7 +27,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	/**
 	 * To view images.
 	 */
-	private GenericNativeImage image;
+	private volatile GenericNativeImage image;
 	
 	private JPanel panel;
 	private float alpha = 1.0f;
@@ -44,7 +44,8 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 			@Override
 			protected void paintComponent(final Graphics g) {
-				g.drawImage(getImage().getManagedImage(), 0, 0, null);
+				GenericNativeImage displayed = getImage();
+				if (displayed != null) g.drawImage(displayed.getManagedImage(), 0, 0, null);
 			}
 		};
 		this.setContentPane(this.panel);
@@ -74,6 +75,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 	public void setAlpha(final float alpha) {
 		WindowUtils.setWindowAlpha(this, alpha);
+		this.alpha = alpha;
 	}
 
 	public float getAlpha() {

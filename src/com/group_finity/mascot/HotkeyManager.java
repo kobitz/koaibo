@@ -131,6 +131,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     private int steeringModifiers;
     private Manager manager;
     private boolean hooked = false;
+    private static boolean hookUnavailable;
 
     private HotkeyManager( ) { }
 
@@ -162,10 +163,10 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     /** Registers JNativeHook once for the whole process. Returns false when the OS refuses. */
     public static synchronized boolean ensureHook( )
     {
-        if( GlobalScreen.isNativeHookRegistered( ) )
-            return true;
+        if (hookUnavailable || DesktopSession.isWayland()) return false;
         try
         {
+            if (GlobalScreen.isNativeHookRegistered()) return true;
             // Silence JNativeHook's very noisy logger
             Logger jnhLog = Logger.getLogger( GlobalScreen.class.getPackage( ).getName( ) );
             jnhLog.setLevel( Level.WARNING );
@@ -173,8 +174,9 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
             GlobalScreen.registerNativeHook( );
             return true;
         }
-        catch( NativeHookException e )
+        catch( NativeHookException | LinkageError e )
         {
+            if (com.sun.jna.Platform.isLinux()) hookUnavailable = true;
             log.log( Level.WARNING, "HotkeyManager: could not register global hook. Hotkeys and click-away menu dismissal will not work.", e );
             return false;
         }
@@ -182,7 +184,7 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
 
     public void shutdown( )
     {
-        if( hooked || GlobalScreen.isNativeHookRegistered( ) )
+        if( !DesktopSession.isWayland() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
         {
             try
             {

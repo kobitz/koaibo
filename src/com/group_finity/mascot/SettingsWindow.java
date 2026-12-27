@@ -411,7 +411,7 @@ public class SettingsWindow extends javax.swing.JFrame
         updateButton.setToolTipText("Check this fork’s stable releases on GitHub");
         updateButton.setEnabled(ReleaseUpdater.VERSION != null);
         updateButton.addActionListener(e -> ReleaseUpdater.checkFrom(updateButton));
-        pnlAboutButtons.add(updateButton, 0);
+        if (!com.sun.jna.Platform.isLinux()) pnlAboutButtons.add(updateButton, 0);
         btnDiscord.setText( "Shimeji-ee" );
         btnPatreon.setVisible( false );
         btnDone.setText( language.getString( "Done" ) );
