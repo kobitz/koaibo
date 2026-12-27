@@ -2,6 +2,8 @@
 
 Install the [latest Windows release](https://github.com/kobitz/koaibo/releases/latest) and launch **Koaibo**. For a portable build, extract the entire ZIP to a writable folder and launch `koaibo.exe`. Use **Settings → About → Check for updates** for future releases. The new integrations are off by default.
 
+On Ubuntu, follow [the Linux guide](LINUX.md) for installation. Use ./setup-voice.sh --wake instead of Setup.bat for optional wake detection. The Linux interpreter is voice-env/bin/python3. Local eSpeak NG works offline without a speech API key.
+
 ## Connect Hermes
 
 1. Configure your model and tool policies in [Hermes Agent](https://hermesagent.com/docs/user-guide/features/api-server). Use a gateway with the Runs API and pending controls. In the active Hermes profile's `.env`, set `API_SERVER_ENABLED=true` and set `API_SERVER_KEY` to a private random value. Keep the listener on loopback. On Windows the desktop installation typically stores this file under `%LOCALAPPDATA%\hermes`. Preserve the other entries.
@@ -31,7 +33,7 @@ Select **Fish Audio** or **ElevenLabs** and enter the provider's API key, model 
 
 Preview and speech requests may incur provider charges. Only the final response text or preview phrase is sent for synthesis. The visible reply remains available after a speech error. Speech is never used for approval prompts or background reactions.
 
-API keys entered into Settings are saved in plaintext in `%USERPROFILE%\.koaibo\integrations.properties`, outside the application. Protect this file. Environment variables `HERMES_API_KEY`, `FISH_API_KEY` and `ELEVENLABS_API_KEY` override saved values. Use trusted gateways and HTTPS outside loopback.
+New Linux integration credentials use Secret Service. On Windows, API keys entered into Settings are saved in plaintext in `%USERPROFILE%\.koaibo\integrations.properties`, outside the application. Protect this file. Environment variables `HERMES_API_KEY`, `FISH_API_KEY` and `ELEVENLABS_API_KEY` override saved values. Use trusted gateways and HTTPS outside loopback.
 
 ## Import JSON Shimeji packs
 

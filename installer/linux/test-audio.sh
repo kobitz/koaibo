@@ -15,6 +15,8 @@ done
 pactl load-module module-null-sink sink_name=output
 pactl load-module module-null-sink sink_name=micfeed
 pactl load-module module-remap-source master=micfeed.monitor source_name=testmic
+pactl load-module module-null-sink sink_name=initialfeed
+pactl load-module module-remap-source master=initialfeed.monitor source_name=initialmic
 pactl set-default-sink output
 pactl set-default-source testmic
 cd "$work/koaibo"
@@ -38,6 +40,7 @@ PY
 # The remapped microphone itself keeps an internal monitor stream open.
 baseline=$(pactl list short source-outputs | cut -f1)
 for session in x11 wayland; do
+    pactl set-default-source initialmic
     XDG_SESSION_TYPE=$session timeout 60s java -Duser.home="$HOME" -cp "$work:$work/koaibo/koaibo.jar" com.group_finity.mascot.assistant.AudioProbe
     sleep .3
     if [[ $(pactl list short source-outputs | cut -f1) != "$baseline" ]]; then

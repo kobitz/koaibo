@@ -3466,7 +3466,7 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "EmbeddedDesktopPacing", Boolean.toString( embeddedDesktopPacing ) );
                 properties.setProperty( "AiBaseUrl",    aiBaseUrl );
                 // The key is deliberately NOT written to settings.properties (tracked in
-                // git). AiSettings.storeApiKey writes conf/api.properties, which is ignored.
+                // git). Linux uses Secret Service, Windows uses conf/api.properties.
                 if (com.sun.jna.Platform.isLinux()) {
                     try {
                         com.group_finity.mascot.assistant.AiSettings.storeApiKey(aiApiKey);

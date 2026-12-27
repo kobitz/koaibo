@@ -19,7 +19,10 @@ public class AssistantProbe {
         }
         System.out.println("PASS offline voice synthesis");
         String value = java.util.UUID.randomUUID().toString();
+        AiSettings.storeApiKey("");
         AiSettings.storeApiKey(value);
+        AiSettings.loadKeyring();
+        if (!value.equals(AiSettings.storedApiKey())) throw new AssertionError("API key reload");
         if (!value.equals(LinuxSecrets.read(LinuxSecrets.API)) || Files.exists(Path.of("conf/api.properties")))
             throw new AssertionError("API key outside keyring");
         AiSettings.storeApiKey("");

@@ -49,6 +49,9 @@ public class AudioProbe {
         play("output");
         Thread.sleep(1500);
         check(!heard.isDone(), "output leaked into mic");
+        check(new ProcessBuilder("/usr/bin/pactl", "set-default-source", "testmic").start().waitFor() == 0,
+                "virtual microphone switch");
+        Thread.sleep(3600);
         play("micfeed");
         check(heard.get(15, TimeUnit.SECONDS).contains("jump"), "voice dispatch");
         listener.unregister("Koaibo");
