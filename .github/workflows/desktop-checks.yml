@@ -15,22 +15,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Install test desktop
         run: |
           sudo apt-get update
-          sudo apt-get install -y ant xvfb xauth openbox xcompmgr xdotool x11-utils libxrender1 libxtst6 libxi6
+          sudo apt-get install -y ant xvfb xauth openbox xcompmgr xdotool x11-utils libx11-dev libxext-dev libxrender-dev libxtst6 libxi6
       - name: Build and package
         run: |
           ant jar
           python3 installer/build-linux.py
       - name: Launch app and editor
         run: xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-preview
           path: dist/koaibo-*-linux-preview.tar.gz
@@ -41,8 +41,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -59,8 +59,18 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           $zip = Join-Path $env:RUNNER_TEMP 'launch4j-3.50.zip'
-          $ProgressPreference = 'SilentlyContinue'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://downloads.sourceforge.net/project/launch4j/launch4j-3/3.50/launch4j-3.50-win32.zip' -OutFile $zip
+          $expected = '93621E5007106A01AD3CBB84871886E8E8D6A6BECA7111842EAAF0CF85B57767'
+          $verified = $false
+          foreach ($mirror in 'netix', 'pilotfiber', 'phoenixnap') {
+            $url = "https://$mirror.dl.sourceforge.net/project/launch4j/launch4j-3/3.50/launch4j-3.50-win32.zip"
+            curl.exe --fail --location --silent --show-error --connect-timeout 15 --max-time 60 --output $zip $url
+            if ($LASTEXITCODE -eq 0 -and (Get-FileHash -LiteralPath $zip).Hash -eq $expected) {
+              $verified = $true
+              break
+            }
+            Write-Warning "Launch4j download from $mirror failed or did not match the pinned SHA-256."
+          }
+          if (!$verified) { throw 'Unable to download the verified Launch4j archive.' }
           Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
       - name: Stage reviewed helper binaries
         shell: powershell
@@ -82,7 +92,7 @@ jobs:
           ant jar
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & .\installer\test-upgrade.ps1 -Launch4j (Join-Path $env:RUNNER_TEMP 'launch4j\launch4jc.exe') -SupportDir (Join-Path $env:RUNNER_TEMP 'koaibo-support')
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: windows-installer-logs

@@ -6,11 +6,13 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-17-jre xwayland
+    sudo apt install openjdk-17-jre xwayland libx11-dev libxext-dev libxrender-dev
     mkdir -p "$HOME/koaibo-linux-test"
     tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.tar.gz" -C "$HOME/koaibo-linux-test"
     cd "$HOME/koaibo-linux-test/koaibo"
     ./koaibo
+
+The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
 
 On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
 

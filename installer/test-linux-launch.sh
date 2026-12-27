@@ -12,6 +12,9 @@ editor_pid=
 cleanup() {
     local status=$?
     trap - EXIT
+    if (( status != 0 )); then
+        xwininfo -root -tree || true
+    fi
     for pid in "$editor_pid" "$app_pid" "$compositor_pid" "$wm_pid"; do
         if [[ -n "$pid" ]]; then
             kill "$pid" 2>/dev/null || true
