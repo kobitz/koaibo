@@ -24,6 +24,10 @@ Use a separate writable folder for each test installation. Keep conf, img, and b
 
 The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Interaction with other apps' windows, global shortcuts across Wayland apps, Windows GPU effects and hardware controls, native overlay badges, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
 
+## Sensor support in development builds
+
+After Preview 2, Koaibo can read Intel coretemp and AMD k10temp or zenpower temperatures, with CPU thermal zones as a fallback. Battery percentage averages the available system batteries and excludes devices such as wireless mice. Missing or unreadable sensors report -1. These readings use the standard Linux sysfs files and require no helper installation.
+
 ## Build from source
 
 Build both JARs with ant jar using JDK 17 or newer. From the checkout, run python3 installer/build-linux.py. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.

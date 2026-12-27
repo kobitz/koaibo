@@ -17,7 +17,7 @@ import java.util.logging.Logger;
  *
  * Fast loop (1s):
  *   cpuLoad      - OperatingSystemMXBean.getSystemCpuLoad(), pure Java, instant
- *   batteryLevel - Win32 GetSystemPowerStatus via JNA, instant
+ *   batteryLevel - Win32 GetSystemPowerStatus or Linux power_supply
  *
  * Persistent process (1s stream):
  *   gpuTemp/Load/Mem - one "nvidia-smi --query-gpu=... -l 1" process streams a CSV
@@ -26,7 +26,7 @@ import java.util.logging.Logger;
  *                  memory.free/total also feed OllamaClient's GPU-fit heuristic.
  *
  * Persistent process (1s stream):
- *   cpuTemp      - TempSensor.exe kept alive; outputs one "cpuTemp=XX.X" line per
+ *   cpuTemp      - Linux hwmon or thermal zones. On Windows, TempSensor.exe kept alive; outputs one "cpuTemp=XX.X" line per
  *                  second. Driver loaded once at startup (~700ms), then each read
  *                  is instant. Requires admin/UAC. Built from SensorReader project:
  *                  cd SensorReader && dotnet publish
@@ -113,6 +113,8 @@ public class CpuTempMonitor
 
     private volatile Process tempProcess = null;
     private volatile Process gpuProcess  = null;
+
+    private final LinuxSensors linux = Platform.isLinux() ? new LinuxSensors(java.nio.file.Path.of("/sys/class")) : null;
 
     private CpuTempMonitor( ) { }
 
@@ -275,6 +277,7 @@ public class CpuTempMonitor
 
     private void readBattery( )
     {
+        if (linux != null) batteryLevel = linux.batteryPercent();
         if( !Platform.isWindows( ) ) return;
         try
         {
@@ -296,6 +299,12 @@ public class CpuTempMonitor
         {
             try
             {
+                if (linux != null) {
+                    cpuTemp = linux.cpuTemperature();
+                    try { Thread.sleep(FAST_POLL_MS); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                    continue;
+                }
                 runTempSensor( );
             }
             catch( java.io.IOException e )
