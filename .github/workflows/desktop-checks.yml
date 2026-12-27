@@ -23,12 +23,15 @@ jobs:
       - name: Install test desktop
         run: |
           sudo apt-get update
-          sudo apt-get install -y pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
+          sudo apt-get install -y gnome-keyring libsecret-tools libvulkan1 espeak-ng pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
       - name: Build and package
         run: |
           ant jar
+          bash native/build-llm-linux.sh
           python3 installer/linux/test-gpu.py
           python3 installer/build-linux.py
+      - name: Check native inference, offline voice and isolated desktop keyring
+        run: xvfb-run -a dbus-run-session -- bash installer/linux/test-assistant.sh dist/koaibo-*-linux-preview.tar.gz
       - name: Check global shortcut registration on a private bus
         run: timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-shortcuts.py
       - name: Check GNOME window bridge on a private bus

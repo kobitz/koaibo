@@ -518,10 +518,6 @@ public class SettingsWindow extends javax.swing.JFrame
         lblProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         final javax.swing.JComboBox<String> cmbProvider = new javax.swing.JComboBox<>(
             new String[]{ "Local Ollama", "OpenAI-compatible API", "Built-in llama.cpp" });
-        if (com.sun.jna.Platform.isLinux()) {
-            cmbProvider.removeItemAt(2);
-            if ("embedded".equalsIgnoreCase(aiProvider)) aiProvider = "ollama";
-        }
         cmbProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         cmbProvider.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
         cmbProvider.setSelectedIndex( "embedded".equalsIgnoreCase( aiProvider ) ? 2 : remoteInit ? 1 : 0 );
@@ -540,6 +536,7 @@ public class SettingsWindow extends javax.swing.JFrame
         txtApiKey.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
 
         final javax.swing.JLabel lblKeyHint = new javax.swing.JLabel(
+            com.sun.jna.Platform.isLinux() ? "Saved to your desktop keyring. SHIMEJI_AI_API_KEY overrides this field." :
             "<html>Stored in conf/api.properties (not committed). Set SHIMEJI_AI_API_KEY<br>"
             + "to keep the key entirely out of the install folder.</html>");
         lblKeyHint.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -3470,7 +3467,14 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "AiBaseUrl",    aiBaseUrl );
                 // The key is deliberately NOT written to settings.properties (tracked in
                 // git). AiSettings.storeApiKey writes conf/api.properties, which is ignored.
-                properties.remove( "AiApiKey" );
+                if (com.sun.jna.Platform.isLinux()) {
+                    try {
+                        com.group_finity.mascot.assistant.AiSettings.storeApiKey(aiApiKey);
+                        properties.remove("AiApiKey");
+                    } catch (java.io.IOException unavailable) {
+                        JOptionPane.showMessageDialog(this, "API key not saved. Install libsecret-tools and unlock your keyring.");
+                    }
+                } else properties.remove("AiApiKey");
                 properties.setProperty( "AiTextModel",  aiTextModel );
                 properties.setProperty( "AiVisionModel", aiVisionModel );
                 properties.setProperty( "AiEmbeddingModel", aiEmbeddingModel );
@@ -3491,7 +3495,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
             // Persist the API key separately in the gitignored conf/api.properties.
             // Keep a write failure from aborting the rest of the settings save.
-            try { com.group_finity.mascot.assistant.AiSettings.storeApiKey( aiApiKey ); }
+            if (!com.sun.jna.Platform.isLinux()) try { com.group_finity.mascot.assistant.AiSettings.storeApiKey( aiApiKey ); }
             catch( final Exception ignored ) {}
 
             // AI provider/credentials may have changed — drop cached clients so the

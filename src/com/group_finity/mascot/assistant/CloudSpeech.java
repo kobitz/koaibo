@@ -11,6 +11,7 @@ import static com.group_finity.mascot.assistant.IntegrationConfig.*;
 
 /** One interruptible playback channel. Never send prompts, screenshots or tool events. */
 final class CloudSpeech {
+    static final String LOCAL = "Local eSpeak NG";
     static final String FISH = "Fish Audio", ELEVEN = "ElevenLabs";
     private static volatile Thread current;
     private static volatile long mutedUntil = System.nanoTime();
@@ -33,7 +34,7 @@ final class CloudSpeech {
         Properties p = settings();
         if ("Off".equals(p.getProperty("SpeechProvider","Off")) ||
             (!voice && !Boolean.parseBoolean(p.getProperty("SpeakTyped")))) return;
-        try { play(p, keys(), character, text, s -> { if (!s.equals("Playback finished")) java.util.logging.Logger.getLogger("CloudSpeech").warning(s); }); }
+        try { play(p, LOCAL.equals(p.getProperty("SpeechProvider")) ? new Properties() : keys(), character, text, s -> { if (!s.equals("Playback finished")) java.util.logging.Logger.getLogger("CloudSpeech").warning(s); }); }
         catch (IOException e) { java.util.logging.Logger.getLogger("CloudSpeech").warning("Cannot read credentials"); }
     }
 
@@ -57,14 +58,37 @@ final class CloudSpeech {
         return b.POST(HttpRequest.BodyPublishers.ofString(body)).build();
     }
 
+    static byte[] localSpeech(String text) throws IOException, InterruptedException {
+        if (!com.sun.jna.Platform.isLinux()) throw new IOException("Local voice requires Linux");
+        Process p = new ProcessBuilder("/usr/bin/espeak-ng", "--stdin", "--stdout", "-b", "1")
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try {
+            var audio = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try { return p.getInputStream().readNBytes(16 * 1024 * 1024); }
+                catch (IOException error) { throw new UncheckedIOException(error); }
+            });
+            try (var input = p.getOutputStream()) {
+                input.write(text.substring(0, Math.min(2000, text.length())).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            if (!p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS) || p.exitValue() != 0)
+                throw new IOException("Local speech synthesis failed");
+            return audio.join();
+        } finally { if (p.isAlive()) p.destroyForcibly(); }
+    }
+
     static synchronized void play(Properties p, Properties secrets, String character, String text, Consumer<String> status) {
         stop();
         current = new Thread(() -> {
             try {
-                var r = HTTP.send(request(p, secrets, character, text), HttpResponse.BodyHandlers.ofByteArray());
-                byte[] audio = audioResponse(r.statusCode(),r.headers().firstValue("Content-Type").orElse(""),r.body());
+                boolean local = LOCAL.equals(p.getProperty("SpeechProvider"));
+                byte[] audio;
+                if (local) audio = localSpeech(text);
+                else {
+                    var r = HTTP.send(request(p, secrets, character, text), HttpResponse.BodyHandlers.ofByteArray());
+                    audio = audioResponse(r.statusCode(),r.headers().firstValue("Content-Type").orElse(""),r.body());
+                }
                 if (current != Thread.currentThread()) return;
-                playAudio(audio, FISH.equals(p.getProperty("SpeechProvider")),
+                playAudio(audio, local || FISH.equals(p.getProperty("SpeechProvider")),
                           Integer.parseInt(p.getProperty("SpeechVolume","80")));
                 if (current == Thread.currentThread()) status.accept("Playback finished");
             } catch (InterruptedException ignored) {

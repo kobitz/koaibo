@@ -261,6 +261,7 @@ public class Main
         {
         }
 
+        com.group_finity.mascot.assistant.AiSettings.loadKeyring();
         ScreenLight.setCaptureMode(properties.getProperty(ScreenLight.CAPTURE_KEY));
 
         // Use the same palette for modern windows and remaining standard dialogs.

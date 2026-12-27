@@ -6,10 +6,10 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl
-    mkdir -p "$HOME/koaibo-linux-preview-7"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.7.tar.gz" -C "$HOME/koaibo-linux-preview-7"
-    cd "$HOME/koaibo-linux-preview-7/koaibo"
+    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
+    mkdir -p "$HOME/koaibo-linux-preview-8"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.8.tar.gz" -C "$HOME/koaibo-linux-preview-8"
+    cd "$HOME/koaibo-linux-preview-8/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -52,7 +52,7 @@ Ambient lighting samples colors locally. Existing assistant vision settings gove
 
 ## Voice commands, system audio and AI
 
-On Ubuntu GNOME Wayland and X11, choose the input and output in Ubuntu Sound settings. Koaibo uses PulseAudio or PipeWire’s PulseAudio service. Run pactl info to check connectivity. Restart Koaibo after changing devices.
+On Ubuntu GNOME Wayland and X11, choose the input and output in Ubuntu Sound settings. Koaibo uses PulseAudio or PipeWire’s PulseAudio service. Run pactl info to check connectivity. The microphone checks for a changed default input every three seconds during capture. Restart Koaibo after changing output devices.
 
 For local speech recognition on Ubuntu 24.04, quit Koaibo and run these commands in the extracted koaibo folder.
 
@@ -64,9 +64,15 @@ Setup downloads Python packages and the tiny Whisper model into a local environm
 
 - In Settings → Voice & Audio, enable Whisper voice recognition to use your default microphone. Turn on Assistant Mode for the mascot and try saying its name followed by a command. Local commands can work with AI off.
 - Enable **Use system audio for Assistant Mode** separately to let active assistant mascots hear the default output. Leave this off if you only want microphone commands.
-- In Settings → Chat & AI, choose Local Ollama with a running Ollama service and an installed model, or configure an OpenAI-compatible endpoint. Enable AI and try a text chat first. Assistant Mode can include transcripts in requests to your selected provider. Use a local endpoint to keep requests on your computer.
+- In Settings → Chat & AI → Provider & Models, choose Built-in llama.cpp for in-process inference. Select a local GGUF or use the model download button. No model weights ship with the app. For screen analysis, select the matching vision projector. A separate pooled embedding model is optional. Start with GPU layers at 0 for CPU inference. Try -1 for automatic offload with a working Vulkan driver.
+- For a local speaking voice, choose Local eSpeak NG under Hermes & Voice and click Preview. The voice runs offline. For optional wake detection on Ubuntu 24.04, run ./setup-voice.sh --wake and enable openWakeWord in Hermes & Voice. This downloads extra dependencies and models. Leave it off for mascot-name activation.
+- Alternatively, choose Local Ollama with a running Ollama service and an installed model, or configure an OpenAI-compatible endpoint. Enable AI and try a text chat first. Assistant Mode can include transcripts in requests to your selected provider. Use a local endpoint to keep requests on your computer.
 
 Fresh installs start with AI, microphone and system audio off.
+
+## Desktop keyring
+
+New Linux saves of the API key, Hermes and cloud voice credentials and Twitch or YouTube refresh tokens use the desktop Secret Service through secret-tool. Unlock your login keyring before starting Koaibo. API keys are scoped to the installation path. Integration keys and chat logins are shared by the desktop user. Environment variable overrides still take priority. Earlier api.properties and integrations.properties files may still contain legacy keys. Back them up securely and remove obsolete copies after confirming keyring access. If the service is unavailable, Koaibo does not write new keys to plaintext as a fallback.
 
 ## Desktop windows and overlays
 
@@ -99,7 +105,7 @@ GPU monitoring uses nvidia-smi when installed. Otherwise Koaibo selects the boot
 
 ## Build from source
 
-Build both JARs with ant jar using JDK 17 or newer. From the checkout, run python3 installer/build-linux.py. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
+Build both JARs with ant jar using JDK 17 or newer. Run bash native/build-llm-linux.sh on Ubuntu x86-64 with curl, tar and a C compiler. Then run python3 installer/build-linux.py. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
 
 ## Automated desktop checks
 

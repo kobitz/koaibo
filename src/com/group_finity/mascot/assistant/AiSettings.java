@@ -1,5 +1,7 @@
 package com.group_finity.mascot.assistant;
 
+import com.group_finity.mascot.LinuxSecrets;
+
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.URI;
@@ -61,7 +63,7 @@ public final class AiSettings
     public static String provider( )
     {
         final String raw = property( "AiProvider", PROVIDER_OLLAMA ).trim( ).toLowerCase( Locale.ROOT );
-        if( raw.equals( PROVIDER_EMBEDDED ) && !com.sun.jna.Platform.isLinux() ) return PROVIDER_EMBEDDED;
+        if( raw.equals( PROVIDER_EMBEDDED ) ) return PROVIDER_EMBEDDED;
         if( raw.equals( PROVIDER_OPENAI ) || raw.equals( "openai-compatible" )
                 || raw.equals( "openai_compatible" ) || raw.equals( "api" ) || raw.equals( "remote" ) )
             return PROVIDER_OPENAI;
@@ -264,8 +266,20 @@ public final class AiSettings
      * settings.properties). Deliberately excludes environment variables so the
      * Settings UI does not copy an env-supplied secret into a file.
      */
+    private static volatile String linuxApi;
+    public static void loadKeyring() {
+        if (!com.sun.jna.Platform.isLinux()) return;
+        try {
+            if (LinuxSecrets.exists(LinuxSecrets.API)) linuxApi = LinuxSecrets.read(LinuxSecrets.API);
+        } catch (java.io.IOException e) {
+            linuxApi = "";
+            System.err.println("AI keyring locked. Unlock it and restart Koaibo.");
+        }
+    }
+
     public static String storedApiKey( )
     {
+        if (linuxApi != null) return linuxApi;
         return firstNonBlank( apiPropertiesKey( ), property( "AiApiKey", "" ) );
     }
 
@@ -276,6 +290,22 @@ public final class AiSettings
      */
     public static void storeApiKey( final String key ) throws java.io.IOException
     {
+        if (com.sun.jna.Platform.isLinux()) {
+            String value = key == null ? "" : key.trim();
+            if (value.equals(linuxApi) || (value.isEmpty() && storedApiKey().isEmpty())) return;
+            LinuxSecrets.save(LinuxSecrets.API, value);
+            // A cleared key must not reappear from an older portable install.
+            if (value.isEmpty() && !apiPropertiesKey().isEmpty()) {
+                Path legacy = Paths.get("conf", "api.properties");
+                Properties old = new Properties();
+                try (var in = java.nio.file.Files.newInputStream(legacy)) { old.load(in); }
+                old.remove("apiKey");
+                old.remove("AiApiKey");
+                try (var out = java.nio.file.Files.newOutputStream(legacy)) { old.store(out, null); }
+            }
+            linuxApi = value;
+            return;
+        }
         final Path dir = Paths.get( ".", "conf" );
         if( !java.nio.file.Files.exists( dir ) )
             java.nio.file.Files.createDirectories( dir );

@@ -12,6 +12,7 @@
 #include <windows.h>
 #define EXPORT __declspec(dllexport)
 #else
+#include <unistd.h>
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
@@ -31,6 +32,8 @@ static void yield_to_desktop(struct llama_context *ctx) {
     llama_synchronize(ctx);
 #ifdef _WIN32
     Sleep(2);
+#else
+    usleep(2000);
 #endif
 }
 

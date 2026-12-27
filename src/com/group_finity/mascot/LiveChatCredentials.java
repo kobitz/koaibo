@@ -15,14 +15,16 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.logging.Logger;
 
-/** Keeps provider refresh tokens outside the installation, protected by the Windows user profile. */
+/** Keeps provider refresh tokens outside the installation, protected by DPAPI or Secret Service. */
 final class LiveChatCredentials {
     private static final Logger LOG = Logger.getLogger(LiveChatCredentials.class.getName());
     private static final int UI_FORBIDDEN = 1;
     private final Path file;
+    private String linuxKey;
     private boolean forgotten;
 
     LiveChatCredentials(String key) {
+        if (Platform.isLinux() && !key.isBlank()) linuxKey = "chat-" + key;
         String localAppData = System.getenv("LOCALAPPDATA");
         file = Platform.isWindows() && localAppData != null && !localAppData.isBlank()
             && key.matches("[a-zA-Z0-9._-]+")
@@ -31,10 +33,11 @@ final class LiveChatCredentials {
 
     LiveChatCredentials(Path file) { this.file = file; }
 
-    boolean exists() { return file != null && Files.isRegularFile(file); }
+    boolean exists() { return linuxKey != null ? LinuxSecrets.exists(linuxKey) : file != null && Files.isRegularFile(file); }
 
     synchronized String read() throws IOException {
         if (forgotten || !exists()) throw new IOException("No saved chat sign-in was found.");
+        if (linuxKey != null) return LinuxSecrets.read(linuxKey);
         byte[] plain = protect(Files.readAllBytes(file), false);
         try {
             return new String(plain, StandardCharsets.UTF_8);
@@ -44,7 +47,13 @@ final class LiveChatCredentials {
     }
 
     synchronized void save(String token) {
-        if (forgotten || file == null || token.isBlank()) return;
+        if (forgotten || token.isBlank()) return;
+        if (linuxKey != null) {
+            try { LinuxSecrets.save(linuxKey, token); }
+            catch (IOException e) { LOG.warning("Chat sign-in could not be saved to the desktop keyring."); }
+            return;
+        }
+        if (file == null) return;
         byte[] plain = token.getBytes(StandardCharsets.UTF_8);
         Path temporary = null;
         try {
@@ -70,6 +79,7 @@ final class LiveChatCredentials {
 
     synchronized void forget() throws IOException {
         forgotten = true;
+        if (linuxKey != null) LinuxSecrets.save(linuxKey, "");
         if (file != null) Files.deleteIfExists(file);
     }
 

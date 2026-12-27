@@ -46,9 +46,13 @@ final class LinuxMicrophone implements AutoCloseable {
                         "--channels=1", "--latency-msec=50", "--client-name=Koaibo", "--device=" + device)
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
                 recorder = process;
+                boolean switching = false;
                 try (var input = process.getInputStream()) {
+                    int chunks = 0;
                     while (!closed && input.readNBytes(chunk, 0, chunk.length) == chunk.length) {
                         if (closed) return;
+                        // Follow input changes without ever substituting an output monitor.
+                        if (++chunks % 30 == 0 && !source().equals(device)) { switching = true; break; }
                         accept.accept(chunk, chunk.length);
                         warned = false;
                     }
@@ -56,7 +60,7 @@ final class LinuxMicrophone implements AutoCloseable {
                     process.destroy();
                     recorder = null;
                 }
-                if (!closed) throw new IOException("Audio stream disconnected");
+                if (!closed && !switching) throw new IOException("Audio stream disconnected");
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 return;

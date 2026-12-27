@@ -92,6 +92,15 @@ def main():
         temporary_path = Path(temporary.name)
     try:
         with tarfile.open(temporary_path, "w:gz", format=tarfile.PAX_FORMAT) as bundle:
+            llm = ROOT / "target/llm"
+            for name in ("libkoaibo_llm.so", "libggml-base.so.1", "libggml.so.1", "libllama.so.1",
+                         "libmtmd.so.1", "libggml-vulkan.so", "LICENSE-llama.cpp.txt"):
+                add_output(bundle, llm / name, "llm/" + name)
+            cpus = sorted(llm.glob("libggml-cpu-*.so"))
+            if not cpus:
+                raise ValueError("Run bash native/build-llm-linux.sh before packaging")
+            for cpu in cpus:
+                add_output(bundle, cpu, "llm/" + cpu.name)
             for name in ("koaibo.jar", "mascot-editor.jar"):
                 add_output(bundle, ROOT / "target" / name, name)
             add_output(bundle, ROOT / "installer/koaibo-linux.sh", "koaibo", executable=True)

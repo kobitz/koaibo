@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux Preview 8
+
+- Bundle the llama.cpp b13408 CPU and Vulkan runtime and enable local GGUF chat, vision projector and embedding controls.
+- Add offline eSpeak NG, optional wake word setup and default microphone switching.
+- Use the desktop keyring for new AI and integration credentials and live chat refresh tokens on Linux.
+
 ## v2.1.6 Linux Preview 7
 
 - Route scanning, input selection and assistant desktop controls through shared desktop services.
