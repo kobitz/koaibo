@@ -55,7 +55,7 @@ wait_for_window() {
 }
 
 wait_for_mascot() {
-    local pid="$1" log="$2" window info
+    local pid="$1" log="$2" window info candidate=
     for (( attempt=0; attempt<40; attempt++ )); do
         if ! kill -0 "$pid" 2>/dev/null; then
             echo 'Koaibo exited before drawing a mascot' >&2
@@ -66,16 +66,21 @@ wait_for_mascot() {
             return 1
         fi
         while read -r window; do
-            if info="$(xwininfo -id "$window" 2>/dev/null)" &&
+            if info="$(xwininfo -id "$window" -shape 2>/dev/null)" &&
                grep -q 'Map State: IsViewable' <<<"$info" &&
-               grep -q 'Depth: 32' <<<"$info" &&
                grep -q 'Width: 128$' <<<"$info"; then
-                return 0
+                candidate="$info"
+                if grep -qE 'Window shape extents: +[1-9][0-9]*x[1-9]' <<<"$info"; then
+                    return 0
+                fi
             fi
-        done < <(xdotool search --all --onlyvisible --class '^com-group_finity-mascot-Main$' --name '^win[0-9]+$' 2>/dev/null)
+        done < <(xwininfo -root -tree | awk '/"win[0-9]+": \("com-group_finity-mascot-Main" / { print $1 }')
         sleep 0.5
     done
-    echo 'Timed out waiting for a visible mascot window' >&2
+    if [[ -n "$candidate" ]]; then
+        printf '%s\n' "$candidate" >&2
+    fi
+    echo 'Timed out waiting for a visible mascot window with a sprite mask' >&2
     return 1
 }
 
