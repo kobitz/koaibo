@@ -2,6 +2,7 @@ package com.group_finity.mascot.environment;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;
+import com.sun.jna.Platform;
 import com.sun.jna.Structure;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -274,6 +275,7 @@ public class CpuTempMonitor
 
     private void readBattery( )
     {
+        if( !Platform.isWindows( ) ) return;
         try
         {
             SYSTEM_POWER_STATUS sps = new SYSTEM_POWER_STATUS( );

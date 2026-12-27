@@ -65,15 +65,14 @@ wait_for_mascot() {
             echo 'The native X11 renderer failed during startup' >&2
             return 1
         fi
-        if grep -q 'Created a mascot' "$log"; then
-            while read -r window; do
-                if info="$(xwininfo -id "$window" 2>/dev/null)" &&
-                   grep -q 'Map State: IsViewable' <<<"$info" &&
-                   grep -q 'Depth: 32' <<<"$info"; then
-                    return 0
-                fi
-            done < <(xdotool search --all --onlyvisible --class '^com-group_finity-mascot-Main$' --name '^win[0-9]+$' 2>/dev/null)
-        fi
+        while read -r window; do
+            if info="$(xwininfo -id "$window" 2>/dev/null)" &&
+               grep -q 'Map State: IsViewable' <<<"$info" &&
+               grep -q 'Depth: 32' <<<"$info" &&
+               grep -q 'Width: 128$' <<<"$info"; then
+                return 0
+            fi
+        done < <(xdotool search --all --onlyvisible --class '^com-group_finity-mascot-Main$' --name '^win[0-9]+$' 2>/dev/null)
         sleep 0.5
     done
     echo 'Timed out waiting for a visible mascot window' >&2
