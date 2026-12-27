@@ -81,6 +81,10 @@ def main():
 
     # Use the committed fresh-install settings, even when a developer has changed local defaults.
     settings = subprocess.check_output(["git", "show", "HEAD:conf/settings.properties"], cwd=ROOT)
+    settings = settings.replace(b"AiProvider=embedded", b"AiProvider=ollama")
+    settings = settings.replace(b"# Default local inference runs inside Koaibo. Model files are downloaded separately.",
+                                b"# Linux uses the local Ollama service when enabled.")
+    settings += b"\nAiEnabled=false\nWhisperVoiceEnabled=false\nLinuxSystemAudio=false\n"
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     destination = dist / f"koaibo-{version}-linux-preview.tar.gz"
@@ -91,6 +95,7 @@ def main():
             for name in ("koaibo.jar", "mascot-editor.jar"):
                 add_output(bundle, ROOT / "target" / name, name)
             add_output(bundle, ROOT / "installer/koaibo-linux.sh", "koaibo", executable=True)
+            add_output(bundle, ROOT / "installer/linux/setup-voice.sh", "setup-voice.sh", executable=True)
             for name in ("metadata.json", "extension.js"):
                 add_output(bundle, ROOT / "installer/linux/gnome" / name, f"windows@koaibo.github.io/{name}")
             for name in SHIPPED:

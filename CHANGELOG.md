@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux Preview 6
+
+- Capture the default microphone for local Whisper commands on X11 and GNOME Wayland. Run ./setup-voice.sh to set up recognition.
+- Choose system audio separately in Voice & Audio. Fresh Linux installations leave both inputs and AI disabled.
+- Default to the local Ollama provider on Linux and hide the Windows-only embedded engine.
+
 ## v2.1.6 Linux Preview 5 (combines Previews 1 to 5)
 
 - Run Koaibo and Mascot Editor on x86-64 Ubuntu, on X11 or GNOME Wayland through XWayland, with transparent mascots on Java 17 and newer.

@@ -61,7 +61,7 @@ public final class AiSettings
     public static String provider( )
     {
         final String raw = property( "AiProvider", PROVIDER_OLLAMA ).trim( ).toLowerCase( Locale.ROOT );
-        if( raw.equals( PROVIDER_EMBEDDED ) ) return PROVIDER_EMBEDDED;
+        if( raw.equals( PROVIDER_EMBEDDED ) && !com.sun.jna.Platform.isLinux() ) return PROVIDER_EMBEDDED;
         if( raw.equals( PROVIDER_OPENAI ) || raw.equals( "openai-compatible" )
                 || raw.equals( "openai_compatible" ) || raw.equals( "api" ) || raw.equals( "remote" ) )
             return PROVIDER_OPENAI;

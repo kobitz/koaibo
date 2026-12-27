@@ -11,16 +11,16 @@ import java.util.logging.Logger;
 /**
  * Continuously captures microphone input and watches for mascot name triggers.
  * When the mascot's name is detected in a transcription, the registered Runnable
- * is fired — it is responsible for pulling context from AudioTranscriptBuffer.
+ * is fired â€” it is responsible for pulling context from AudioTranscriptBuffer.
  *
- * Shared singleton — all mascots register their name + callback here.
+ * Shared singleton â€” all mascots register their name + callback here.
  * Uses a short rolling buffer (BUFFER_SECS) transcribed every POLL_MS.
  */
 public class VoiceCommandListener
 {
     private static final Logger log = Logger.getLogger( VoiceCommandListener.class.getName() );
 
-    // ── Audio format ──────────────────────────────────────────────────────────
+    // â”€â”€ Audio format â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private static final float SAMPLE_RATE  = 16_000f;
     private static final int   SAMPLE_BITS  = 16;
     private static final int   CHANNELS     = 1;
@@ -42,7 +42,7 @@ public class VoiceCommandListener
     };
 
 
-    // ── Singleton ─────────────────────────────────────────────────────────────
+    // â”€â”€ Singleton â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private static VoiceCommandListener instance = null;
     private static final Object INSTANCE_LOCK = new Object();
 
@@ -55,11 +55,12 @@ public class VoiceCommandListener
         }
     }
 
-    // ── State ─────────────────────────────────────────────────────────────────
+    // â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private final byte[]        ring     = new byte[ BUFFER_BYTES ];
     private volatile int        writePos = 0;
     private volatile int        filled   = 0;
 
+    private LinuxMicrophone linuxMic;
     private TargetDataLine      line     = null;
     private float               lineConvRatio    = 1.0f;
     private int                 lineConvChannels = 1;
@@ -76,7 +77,7 @@ public class VoiceCommandListener
     private final Map<String, java.util.function.Consumer<String>> callbacks = new ConcurrentHashMap<>();
 
     /** name (lowercase) -> overheard-speech reaction (receives the echo-stripped mic
-     *  transcript). Fired when the user is heard talking but no mascot name matched —
+     *  transcript). Fired when the user is heard talking but no mascot name matched â€”
      *  e.g. speaking on a voice call or reacting aloud to media. One random listener
      *  is picked per utterance; the mascot side applies its own cooldown. */
     private final Map<String, java.util.function.Consumer<String>> speechListeners = new ConcurrentHashMap<>();
@@ -86,13 +87,13 @@ public class VoiceCommandListener
     private final Map<String, Long> lastCommandTime = new ConcurrentHashMap<>();
     private static final long COOLDOWN_MS = 4_000;
 
-    /** Last transcript — avoid re-processing the same text */
+    /** Last transcript â€” avoid re-processing the same text */
     private String lastTranscript = "";
 
-    // ── Endpoint detection ────────────────────────────────────────────────────
+    // â”€â”€ Endpoint detection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // Monitors mic energy per chunk. On speech onset, records into a command
     // buffer. When silence persists for VoiceSilenceHoldMs after speech, the
-    // segment is immediately sent to Whisper — no poll wait, no video bleed.
+    // segment is immediately sent to Whisper â€” no poll wait, no video bleed.
 
     /** Quiet needed to end an utterance. Default 1500 ms so a pause between words does not cut a command
      *  off; {@code VoiceSilenceHoldMs} (300-3000) overrides it. Read live, so no restart needed. */
@@ -159,7 +160,7 @@ public class VoiceCommandListener
 
     private VoiceCommandListener() {}
 
-    // ── Public API ────────────────────────────────────────────────────────────
+    // â”€â”€ Public API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /**
      * Register a mascot name and its name-trigger callback.
@@ -211,7 +212,7 @@ public class VoiceCommandListener
         return snapshot();
     }
 
-    // ── Private ───────────────────────────────────────────────────────────────
+    // â”€â”€ Private â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** Stops the microphone without forgetting the registered mascots. */
     public void suspend() { stop(); }
@@ -224,11 +225,24 @@ public class VoiceCommandListener
         if( running.get() ) return;
         if( !AssistantShared.whisperVoiceEnabled() ) return;
 
+        if (com.sun.jna.Platform.isLinux()) {
+            if (!LinuxMicrophone.installed()) {
+                log.warning("[Voice] Install pulseaudio-utils for microphone capture.");
+                return;
+            }
+            linuxMic = new LinuxMicrophone();
+        } else if (!openJavaMicrophone()) {
+            return;
+        }
+        startWorkers();
+    }
+
+    private boolean openJavaMicrophone() {
         line = findMicLine();
         if( line == null )
         {
             log.warning( "[Voice] No microphone found." );
-            return;
+            return false;
         }
 
         boolean opened = false;
@@ -263,10 +277,13 @@ public class VoiceCommandListener
         if( !opened )
         {
             log.warning( "[Voice] Could not open mic line at any format." );
-            return;
+            return false;
         }
         line.start();
+        return true;
+    }
 
+    private void startWorkers() {
         running.set( true );
 
         int pollMs = POLL_MS;
@@ -303,14 +320,16 @@ public class VoiceCommandListener
                 worker.execute( this::poll );
         }, pollMsFinal, pollMsFinal,
                                           TimeUnit.MILLISECONDS );
-        captureThread = new Thread( this::captureLoop, "voice-capture" );
+        LinuxMicrophone input = linuxMic;
+        captureThread = new Thread(input == null ? this::captureLoop : () -> input.capture(this::linuxChunk),
+                "voice-capture");
         captureThread.setDaemon( true );
         captureThread.start();
         // Startup info, not events -- FINE keeps them out of the INFO-level log file
         // (still captured by ConsoleTap/Debug.bat at Level.ALL).
         log.fine( "[Voice] Poll interval: " + pollMsFinal + " ms" );
 
-        log.fine( "[Voice] Capture started on: " + line.getLineInfo() );
+        if (line != null) log.fine( "[Voice] Capture started on: " + line.getLineInfo() );
     }
 
     private synchronized void stop()
@@ -327,6 +346,7 @@ public class VoiceCommandListener
 
         if( pollExecutor != null ) { pollExecutor.shutdownNow(); pollExecutor = null; }
         if( transcriptionExecutor != null ) { transcriptionExecutor.shutdownNow(); transcriptionExecutor = null; }
+        if (linuxMic != null) { linuxMic.close(); linuxMic = null; }
         if( captureThread != null ) { captureThread.interrupt(); captureThread = null; }
         if( line != null ) { line.stop(); line.close(); line = null; }
         lineConvRatio = 1.0f; lineConvChannels = 1;
@@ -355,27 +375,35 @@ public class VoiceCommandListener
                 pcm = downmixResample16( chunk, n, lineConvChannels, lineConvRatio );
                 pcmLen = pcm.length;
             }
-            WakeWorker detector = wake;
-            if (detector != null) { detector.feed(pcm, pcmLen); continue; }
-            if (WakeWorker.enabled()) continue;
-            if (CloudSpeech.muted()) {
-                synchronized (ring) { writePos = 0; filled = 0; }
-                inSpeech = false;
-                cmdBuf = null;
-                cmdLen = 0;
-                continue;
-            }
-            synchronized( ring )
-            {
-                for( int i = 0; i < pcmLen; i++ )
-                {
-                    ring[ writePos ] = pcm[ i ];
-                    writePos = ( writePos + 1 ) % BUFFER_BYTES;
-                }
-                filled = Math.min( filled + pcmLen, BUFFER_BYTES );
-            }
-            handleEndpoint( pcm, pcmLen );
+            acceptPcm(pcm, pcmLen);
         }
+    }
+
+    private synchronized void linuxChunk(byte[] pcm, int length) {
+        if (running.get() && Thread.currentThread() == captureThread) acceptPcm(pcm, length);
+    }
+
+    private void acceptPcm(byte[] pcm, int pcmLen) {
+        WakeWorker detector = wake;
+        if (detector != null) { detector.feed(pcm, pcmLen); return; }
+        if (WakeWorker.enabled()) return;
+        if (CloudSpeech.muted()) {
+            synchronized (ring) { writePos = 0; filled = 0; }
+            inSpeech = false;
+            cmdBuf = null;
+            cmdLen = 0;
+            return;
+        }
+        synchronized( ring )
+        {
+            for( int i = 0; i < pcmLen; i++ )
+            {
+                ring[ writePos ] = pcm[ i ];
+                writePos = ( writePos + 1 ) % BUFFER_BYTES;
+            }
+            filled = Math.min( filled + pcmLen, BUFFER_BYTES );
+        }
+        handleEndpoint( pcm, pcmLen );
     }
 
     private void handleEndpoint( final byte[] pcm, final int len )
@@ -387,7 +415,7 @@ public class VoiceCommandListener
 
         // Relative silence: if RMS drops well below the utterance peak, treat it as
         // silence even when still above the global threshold. A constant noise floor
-        // (fan, AC) raises the absolute floor — the drop back to that floor after
+        // (fan, AC) raises the absolute floor â€” the drop back to that floor after
         // speech is the actual silence signal.  Guard requires the peak to be clearly
         // above threshold so a fan just barely over the threshold doesn't trigger this.
         final boolean relSilent = inSpeech
@@ -462,7 +490,7 @@ public class VoiceCommandListener
     private void appendCmd( final byte[] pcm, final int len )
     {
         if( cmdBuf == null ) return;
-        // Use a tighter cap while speakers are active — the echo keeps inSpeech=true
+        // Use a tighter cap while speakers are active â€” the echo keeps inSpeech=true
         // permanently, so the cap is the only flush trigger. A 3 s window is small
         // enough that the user's name stands out against the background.
         final int capBytes = AudioTranscriptBuffer.currentSysRms > AUDIO_PLAYING_SYS_RMS
@@ -493,7 +521,7 @@ public class VoiceCommandListener
         if( segment.length < MIN_SPEECH_BYTES ) return;
 
         // Full-cap flush with no silence = potentially sustained background noise.
-        // If energy was flat (low max/min variance ratio) it is pure noise — discard
+        // If energy was flat (low max/min variance ratio) it is pure noise â€” discard
         // and update ambient so the threshold rises above the noise floor next time.
         // If energy varied significantly (speech mixed with noise), send to Whisper.
         if( noSilence && segment.length >= MAX_CMD_BYTES - 8192
@@ -505,12 +533,12 @@ public class VoiceCommandListener
             {
                 final int segRms = rms16( segment, segment.length );
                 ambientRms = ambientRms * 0.5f + segRms * 0.5f;
-                log.warning( "[Voice] Sustained noise — ambient=" + (int)ambientRms
+                log.warning( "[Voice] Sustained noise â€” ambient=" + (int)ambientRms
                     + " threshold=" + (int)( ambientRms * SPEECH_MULT ) );
                 return;
             }
             log.warning( "[Voice] Noisy cap-flush but has speech variance (max/min="
-                + snapMax + "/" + snapMin + ") — sending to Whisper." );
+                + snapMax + "/" + snapMin + ") â€” sending to Whisper." );
         }
 
         log.fine( "[Voice] Endpoint flush: " + segment.length + " bytes, ambient="
@@ -563,7 +591,7 @@ public class VoiceCommandListener
         final boolean nameSeen = checkForCommands( toCheck, sysHint, true );
         // No name anywhere in the utterance: this is the user talking to something
         // or someone else. Offer it as an overheard-speech reaction. Only the
-        // echo-stripped text qualifies — if stripping blanked it, the mic heard
+        // echo-stripped text qualifies â€” if stripping blanked it, the mic heard
         // nothing but speaker bleed.
         final String cleanMic = ( sysHint != null ) ? stripped : transcript;
         if( !nameSeen && cleanMic != null && !cleanMic.isBlank() )
@@ -640,7 +668,7 @@ public class VoiceCommandListener
         final String stripped = ( sysHint != null )
             ? AudioTranscriptBuffer.stripOverlap( sysHint, transcript )
             : transcript;
-        // Fall back to full transcript if stripping removed too much — the name is
+        // Fall back to full transcript if stripping removed too much â€” the name is
         // still likely present even in a mixed transcript.
         final String toCheck  = ( stripped != null && !stripped.isBlank() )
             ? stripped : transcript;
@@ -654,7 +682,7 @@ public class VoiceCommandListener
     /**
      * Scans the transcript for registered mascot names and fires the first
      * eligible trigger. Returns true if ANY registered name appeared in the
-     * transcript — even when suppressed by echo or cooldown — so callers don't
+     * transcript â€” even when suppressed by echo or cooldown â€” so callers don't
      * route name-trigger territory to the overheard-speech reaction.
      */
     private boolean checkForCommands( final String transcriptIn, final String sysHint, final boolean allowHold )
@@ -683,7 +711,7 @@ public class VoiceCommandListener
             if( !containsWholeName( lower, name ) ) continue;
             nameSeen = true;
 
-            // Name also appears in system audio — almost certainly echo, not a user call.
+            // Name also appears in system audio â€” almost certainly echo, not a user call.
             if( !sysLower.isEmpty() && containsWholeName( sysLower, name ) ) continue;
 
             // The periodic poll re-hears audio the endpoint path already holds: leave it to that path.
@@ -747,7 +775,7 @@ public class VoiceCommandListener
                 | java.util.regex.Pattern.UNICODE_CASE ).matcher( transcript ).find();
     }
 
-    // ── Name-then-command grace ──────────────────────────────────────────────
+    // â”€â”€ Name-then-command grace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static final class PendingCall
     {
@@ -804,7 +832,7 @@ public class VoiceCommandListener
 
     /**
      * Picks one random registered speech listener and hands it the overheard
-     * mic transcript. Runs on the voice-poll thread — the mascot side gates
+     * mic transcript. Runs on the voice-poll thread â€” the mascot side gates
      * with its own global cooldown and does the heavy work off-thread.
      */
     private void fireSpeechReaction( final String micText )

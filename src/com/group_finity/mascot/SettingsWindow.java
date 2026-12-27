@@ -518,6 +518,10 @@ public class SettingsWindow extends javax.swing.JFrame
         lblProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         final javax.swing.JComboBox<String> cmbProvider = new javax.swing.JComboBox<>(
             new String[]{ "Local Ollama", "OpenAI-compatible API", "Built-in llama.cpp" });
+        if (com.sun.jna.Platform.isLinux()) {
+            cmbProvider.removeItemAt(2);
+            if ("embedded".equalsIgnoreCase(aiProvider)) aiProvider = "ollama";
+        }
         cmbProvider.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
         cmbProvider.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
         cmbProvider.setSelectedIndex( "embedded".equalsIgnoreCase( aiProvider ) ? 2 : remoteInit ? 1 : 0 );
@@ -850,6 +854,12 @@ public class SettingsWindow extends javax.swing.JFrame
         chkWhisperVoice.setToolTipText( "Listen for commands addressed to a mascot in Assistant Mode, even when AI replies are disabled." );
         chkWhisperVoice.addActionListener( e -> whisperVoiceEnabled = chkWhisperVoice.isSelected() );
         voiceControls.add( chkWhisperVoice, 3 );
+        if (com.sun.jna.Platform.isLinux()) {
+            voiceControls.add(option(properties, "LinuxSystemAudio", false,
+                    "Use system audio for Assistant Mode"), 4);
+            voiceControls.add(wrappingNote("Run ./setup-voice.sh in the Koaibo folder for local transcription. "
+                    + "Voice recognition uses your default microphone. System audio uses the default output monitor."), 5);
+        }
         integrations = new com.group_finity.mascot.assistant.IntegrationPanel(properties);
         chatGroups.addTab("Hermes & Voice", columnScroll(integrations));
         installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );

@@ -7,9 +7,9 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils
-    mkdir -p "$HOME/koaibo-linux-preview-5"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.5.tar.gz" -C "$HOME/koaibo-linux-preview-5"
-    cd "$HOME/koaibo-linux-preview-5/koaibo"
+    mkdir -p "$HOME/koaibo-linux-preview-6"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.6.tar.gz" -C "$HOME/koaibo-linux-preview-6"
+    cd "$HOME/koaibo-linux-preview-6/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -44,17 +44,23 @@ Enable Ambient Lighting and switch between brightly colored windows on the displ
 
 Ambient lighting samples colors locally. Existing assistant vision settings govern when the assistant can use a screenshot. If you decline the dialog, choose Retry screen sharing in the lighting settings to allow the next request. X11 uses direct desktop capture. Verify real GNOME screen selection, permission denial and mixed display scales during desktop testing.
 
-## System audio and voice
+## Voice commands, system audio and AI
 
-In assistant mode Koaibo records what the default output is playing with parec from pulseaudio-utils, which works with PulseAudio and PipeWire. Without it, mascots cannot hear system audio. If you switch output devices and reactions stop following the sound, restart Koaibo.
+On Ubuntu GNOME Wayland and X11, choose the input and output in Ubuntu Sound settings. Koaibo uses PulseAudio or PipeWire’s PulseAudio service. Run pactl info to check connectivity. Restart Koaibo after changing devices.
 
-Transcription needs a Python environment named voice-env in the extracted app folder.
+For local speech recognition on Ubuntu 24.04, quit Koaibo and run these commands in the extracted koaibo folder.
 
     sudo apt install python3-venv
-    python3 -m venv voice-env
-    voice-env/bin/pip install faster-whisper==1.2.1 noisereduce "numpy<2"
+    ./setup-voice.sh
+    ./koaibo
 
-The first run downloads the speech model. A WhisperPython absolute path in settings takes precedence.
+Setup downloads Python packages and the tiny Whisper model into a local environment and model cache. A configured absolute WhisperPython path overrides this environment.
+
+- In Settings → Voice & Audio, enable Whisper voice recognition to use your default microphone. Turn on Assistant Mode for the mascot and try saying its name followed by a command. Local commands can work with AI off.
+- Enable **Use system audio for Assistant Mode** separately to let active assistant mascots hear the default output. Leave this off if you only want microphone commands.
+- In Settings → Chat & AI, choose Local Ollama with a running Ollama service and an installed model, or configure an OpenAI-compatible endpoint. Enable AI and try a text chat first. Assistant Mode can include transcripts in requests to your selected provider. Use a local endpoint to keep requests on your computer.
+
+Fresh installs start with AI, microphone and system audio off.
 
 ## Desktop windows and overlays
 

@@ -90,6 +90,7 @@ probe_jar="$workspace/probe/koaibo/koaibo.jar"
 javac -cp "$probe_jar" -d "$workspace/probe" installer/linux/WindowProbe.java installer/linux/CaptureProbe.java
 XDG_SESSION_TYPE=x11 timeout 25s java -cp "$workspace/probe:$probe_jar" com.group_finity.mascot.CaptureProbe
 timeout 25s java -cp "$workspace/probe:$probe_jar" com.group_finity.mascot.generic.WindowProbe
+bash installer/linux/test-audio.sh "$workspace/probe"
 
 for session in x11 wayland; do
     runtime="$workspace/$session"

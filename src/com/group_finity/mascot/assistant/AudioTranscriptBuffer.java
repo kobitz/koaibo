@@ -69,7 +69,7 @@ public class AudioTranscriptBuffer
         if( running.get() ) return true;
 
         if( com.sun.jna.Platform.isLinux() )
-            return startMonitor( LinuxMonitorCapture.open() ) || startDeviceScan();
+            return startMonitor( LinuxMonitorCapture.open() );
 
         // WASAPI is COM-based: initialize, read and release the interfaces on
         // the SAME thread. Opening on the caller and closing from the menu's
@@ -234,7 +234,7 @@ public class AudioTranscriptBuffer
     public TranscriptResult transcribeWithSource()
     {
         // Sample sources now — apps may stop playing by the time Whisper finishes
-        final String source = AudioSessionUtil.getActiveAudioSources();
+        final String source = com.sun.jna.Platform.isLinux() ? null : AudioSessionUtil.getActiveAudioSources();
 
         final String sysTranscript = transcribe();
         if( sysTranscript == null ) return null;
