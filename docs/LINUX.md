@@ -7,9 +7,9 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils
-    mkdir -p "$HOME/koaibo-linux-preview-4"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.4.tar.gz" -C "$HOME/koaibo-linux-preview-4"
-    cd "$HOME/koaibo-linux-preview-4/koaibo"
+    mkdir -p "$HOME/koaibo-linux-preview-5"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.5.tar.gz" -C "$HOME/koaibo-linux-preview-5"
+    cd "$HOME/koaibo-linux-preview-5/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.

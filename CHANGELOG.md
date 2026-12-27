@@ -2,7 +2,7 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Unreleased
+## v2.1.6 Linux Preview 5
 
 - Linux: assistant mascots can hear system audio through the default output monitor (needs pulseaudio-utils).
 - Linux: voice recognition uses a voice-env placed beside the app.
