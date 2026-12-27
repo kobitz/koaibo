@@ -2,28 +2,16 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## v2.1.6 Linux Preview 5
+## v2.1.6 Linux Preview 5 (combines Previews 1 to 5)
 
-- Linux: assistant mascots can hear system audio through the default output monitor (needs pulseaudio-utils).
-- Linux: voice recognition uses a voice-env placed beside the app.
-
-## v2.1.6 Linux Preview 4
-
-- Request configured keyboard shortcuts through the Wayland desktop portal and provide a GNOME custom shortcut command.
-- Use OpenJDK 21 screen sharing for Wayland ambient lighting and assistant capture. Allow retry after permission denial.
-- Check X11 shortcut press and release, color sampling and screenshot output in a virtual desktop.
-
-## v2.1.6 Linux Preview 3
-
-- Add X11 window detection and carrying plus a GNOME Shell extension for Wayland windows.
-- Enable click-through status, beam and field overlays on Linux.
-- Read CPU temperature, laptop battery and available AMD and Intel GPU counters alongside NVIDIA support.
-
-## v2.1.6 Linux Preview 2 (Dec 2026)
-
-- Fix Java 17 mascot transparency on Ubuntu and keep CPU load polling active without Win32 battery calls.
-- Build and smoke-test the Linux package alongside the Windows installer regression in GitHub Actions.
-- Document Ubuntu dependencies and the desktop checks still needed for Linux parity.
+- Run Koaibo and Mascot Editor on x86-64 Ubuntu, on X11 or GNOME Wayland through XWayland, with transparent mascots on Java 17 and newer.
+- Land on exposed app edges and carry movable windows when the pack supports it. A GNOME Shell extension adds native Wayland windows.
+- Show click-through status badges, beams, weather and terrain.
+- Configure keyboard shortcuts through X11 or the Wayland desktop portal, with a GNOME custom shortcut fallback.
+- Sample the screen for ambient lighting and assistant capture, using OpenJDK 21 screen sharing on Wayland.
+- Assistant mascots hear system audio through the default output monitor (needs pulseaudio-utils). Voice recognition uses a voice-env placed beside the app.
+- Read CPU temperature, laptop battery and available NVIDIA, AMD and Intel GPU counters.
+- Build and launch-check the Linux package in GitHub Actions alongside the Windows installer regression.
 
 ## v2.1.6 (Dec 2026)
 
