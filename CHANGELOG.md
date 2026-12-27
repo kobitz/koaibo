@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux Preview 10
+
+- Add an Ubuntu amd64 package with desktop launchers and dependency resolution, plus a Type 2 AppImage and standalone tarball.
+- Add first-run setup, optional local speech setup and opt-in automatic Linux preview updates with digest checks and deferred activation.
+- Keep installed app data in a persistent per-user profile, separate from portable copies.
+
 ## v2.1.6 Linux Preview 9
 
 - Add reusable accelerated surfaces for weather and terrain on X11 and GNOME Wayland through XWayland. Add renderer selection and direct painting fallback.

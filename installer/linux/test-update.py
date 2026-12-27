@@ -1,0 +1,75 @@
+"""Local fixture only. No network and no real desktop profile."""
+import hashlib
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+from unittest.mock import patch
+import manage as u
+
+manager = Path(sys.argv[1])
+assert (u.ROOT / "configured").exists() and str(u.ROOT).startswith("/tmp/")
+current = u.version(u.CURRENT)
+next_version = current.rsplit(".", 1)[0] + "." + str(u.number(current)[-1] + 1)
+name = "koaibo-" + next_version + ".tar.gz"
+url = u.BASE + "v" + next_version + "/" + name
+settings = u.PROFILE / "conf/settings.properties"
+original = settings.read_bytes()
+custom = u.PROFILE / "img/koaibo/shime1.png"
+custom.write_bytes(b"custom sprite")
+memory = u.PROFILE / "memory.json"
+memory.write_bytes(b"personal")
+archive = io.BytesIO()
+with tarfile.open(fileobj=archive, mode="w:gz") as tar:
+    for path in sorted(u.REQUIRED | {"conf/addition.txt"}):
+        data = next_version.encode() if path == "preview-version" else b"new"
+        info = tarfile.TarInfo("koaibo/" + path)
+        info.mode = 0o755
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+body = archive.getvalue()
+sha = hashlib.sha256(body).hexdigest()
+asset = dict(name=name, browser_download_url=url, size=len(body), digest="sha256:" + sha, state="uploaded")
+release = dict(tag_name="v" + next_version, prerelease=True, draft=False, assets=[asset])
+for skip in (dict(release, prerelease=False), dict(release, draft=True),
+             dict(release, tag_name="v3.0.0"), dict(release, assets=[dict(asset, browser_download_url="https://example.org")])):
+    assert u.candidate([skip], current) is None
+item = u.candidate([release], current)
+assert item and not u.candidate([release], next_version)
+try:
+    u.stage(item, io.BytesIO(body[:-1] + b"X"))
+    raise AssertionError("Accepted damaged file")
+except ValueError:
+    assert not list(u.ROOT.glob("*.pending"))
+bad = io.BytesIO()
+with tarfile.open(fileobj=bad, mode="w:gz") as tar:
+    tar.addfile(tarfile.TarInfo("koaibo/../escape"))
+with tempfile.TemporaryDirectory() as folder:
+    file = Path(folder) / "bad.tar.gz"
+    file.write_bytes(bad.getvalue())
+    try:
+        u.unpack(file, Path(folder) / "files", next_version)
+        raise AssertionError("Unsafe archive")
+    except ValueError:
+        assert not (Path(folder) / "escape").exists()
+with patch.object(u, "fetch", side_effect=lambda link: io.BytesIO(
+        u.json.dumps([release]).encode() if link == u.API else body)) as fetch:
+    u.check(True)
+    assert fetch.call_count == 0
+    u.MODE.touch()
+    u.check(True)
+    u.check(True)
+    assert fetch.call_count == 2
+assert u.version(u.CURRENT) == current
+def launch():
+    return subprocess.check_output([sys.executable, "-I", manager, "--version"], text=True).strip()
+with (u.ROOT / "session.lock").open("a") as lock:
+    u.fcntl.flock(lock, u.fcntl.LOCK_SH)
+    assert launch() == current
+assert launch() == next_version
+assert launch() == next_version
+assert settings.read_bytes() == original and custom.read_bytes() == b"custom sprite"
+assert memory.read_bytes() == b"personal" and (u.PROFILE / "conf/addition.txt").read_bytes() == b"new"
+print("PASS update filtering, checksum, safe extraction, daily opt-in, deferred activation and preserved data")

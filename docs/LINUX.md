@@ -2,14 +2,45 @@
 
 This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the same package in an Xorg session. This preview requires a graphical X11 display exposed as DISPLAY and a desktop Java runtime. Use OpenJDK 21 for Wayland capture and lighting.
 
-## Install on Ubuntu
+## Install on Ubuntu 24.04 x86-64
+
+Download **koaibo-2.1.6-linux-preview.10-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+
+    cd ~/Downloads
+    sudo apt install ./koaibo-2.1.6-linux-preview.10-amd64.deb
+
+Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
+
+### First launch and updates
+
+On first launch, choose whether to download Linux preview updates automatically and whether to set up local Whisper speech recognition. Both choices are optional. Skip keeps automatic updates off on a fresh installation. Voice setup downloads Python packages and a speech model in the background. It does not enable the microphone. AI, system audio and microphone access have separate settings.
+
+Reopen these options from Settings → About → Linux setup or run koaibo --configure. Choose **Check and download update** there for a manual check. Automatic checks happen on app launch at most once a day. Downloads come from this repository’s published Linux preview releases. Koaibo checks the archive size and SHA-256 against GitHub’s asset metadata, then activates the download on a subsequent launch after Koaibo and the editor have quit. The Windows release channel is separate. A network failure leaves the current app usable.
+
+The .deb and AppImage share the same per-user installation. Updates replace the active user runtime, without changing the installed system package or AppImage. Keep the launcher installed. Use apt for system dependency updates. Run koaibo --version to see the active preview. To remove the Debian launcher run sudo apt remove koaibo-preview. Removing the launcher keeps your profile and downloaded runtimes.
+
+The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/koaibo-preview/profile. Run the commands below from that folder when using a managed installation. Existing portable copies keep their own data. Quit both versions before copying personal packs or settings and keep a backup. New default files are added on upgrade and edited assets and settings are preserved.
+
+### AppImage alternative
+
+Download **koaibo-2.1.6-linux-preview.10-x86_64.AppImage** and run it from Downloads.
+
+    cd ~/Downloads
+    chmod +x koaibo-2.1.6-linux-preview.10-x86_64.AppImage
+    ./koaibo-2.1.6-linux-preview.10-x86_64.AppImage
+
+The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
+
+### Standalone portable archive
+
+The tar.gz version remains a separate manual installation with manual updates. Use this option to test in an isolated folder.
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-preview-9"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.9.tar.gz" -C "$HOME/koaibo-linux-preview-9"
-    cd "$HOME/koaibo-linux-preview-9/koaibo"
+    mkdir -p "$HOME/koaibo-linux-preview-10"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.10.tar.gz" -C "$HOME/koaibo-linux-preview-10"
+    cd "$HOME/koaibo-linux-preview-10/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -18,7 +49,7 @@ On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot E
 
 To confirm what you are testing, run echo "$XDG_SESSION_TYPE". GNOME Wayland should report wayland. To test X11 separately, select an Xorg session at login if one is available.
 
-Use a separate writable folder for each test installation. Keep conf, img, and both JARs together. The app saves settings and mascot state in that folder.
+For portable installations use a separate writable folder for each test installation. Keep conf, img, and both JARs together. The app saves settings and mascot state in that folder.
 
 ## Preview scope
 
@@ -120,7 +151,7 @@ An asterisk marks the GPU used for mascot reactions and AI load thresholds. Koai
 
 ## Build from source
 
-Build both JARs with ant jar using JDK 17 or newer. Run bash native/build-llm-linux.sh on Ubuntu x86-64 with curl, tar and a C compiler. Then run python3 installer/build-linux.py. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
+Build both JARs with ant jar using JDK 17 or newer. Run bash native/build-llm-linux.sh on Ubuntu x86-64 with curl, tar and a C compiler. Then run python3 installer/build-linux.py. Run python3 installer/linux/package.py dist/koaibo-*-linux-preview.tar.gz with squashfs-tools, desktop-file-utils and dpkg-deb to create both installers. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
 
 ## Automated desktop checks
 

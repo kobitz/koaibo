@@ -205,6 +205,14 @@ public class Main
     {
         final Path directory = Paths.get( "" ).toAbsolutePath( );
         final boolean linux = com.sun.jna.Platform.isLinux();
+        if (linux && "1".equals(System.getenv("KOAIBO_MANAGED"))) {
+            try {
+                new ProcessBuilder("/usr/bin/python3", "-I", "manage.py", "--editor").directory(directory.toFile()).start();
+            } catch (IOException error) {
+                JOptionPane.showMessageDialog(parent, "Could not open the installed Mascot Editor.");
+            }
+            return;
+        }
         final Path editor = directory.resolve(linux ? "mascot-editor.jar" : "Mascot Editor.exe");
         final ProcessBuilder launch = linux
             ? new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),

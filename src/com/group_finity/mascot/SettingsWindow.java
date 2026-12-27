@@ -45,6 +45,14 @@ import java.nio.file.Path;
  */
 public class SettingsWindow extends javax.swing.JFrame
 {
+    private void linuxSetup(String action) {
+        try {
+            new ProcessBuilder("/usr/bin/python3", "-I", "manage.py", action).inheritIO().start();
+        } catch (java.io.IOException unavailable) {
+            JOptionPane.showMessageDialog(this, "Could not open Linux setup.");
+        }
+    }
+
     private final Path configPath = Paths.get( ".", "conf", "settings.properties" );	// Config file name
     private final ArrayList<String> listData = new ArrayList<String>( );
     private final ArrayList<String> blacklistData = new ArrayList<String>( );
@@ -412,6 +420,17 @@ public class SettingsWindow extends javax.swing.JFrame
         updateButton.setEnabled(ReleaseUpdater.VERSION != null);
         updateButton.addActionListener(e -> ReleaseUpdater.checkFrom(updateButton));
         if (!com.sun.jna.Platform.isLinux()) pnlAboutButtons.add(updateButton, 0);
+        else if ("1".equals(System.getenv("KOAIBO_MANAGED"))) {
+            for (var listener : updateButton.getActionListeners()) updateButton.removeActionListener(listener);
+            updateButton.setEnabled(true);
+            updateButton.setToolTipText("Check GitHub for a newer Linux preview and stage it for next launch");
+            updateButton.setText("Check and download update");
+            updateButton.addActionListener(e -> linuxSetup("--check-updates"));
+            pnlAboutButtons.add(updateButton, 0);
+            var setup = new javax.swing.JButton("Linux setup");
+            setup.addActionListener(e -> linuxSetup("--configure"));
+            pnlAboutButtons.add(setup, 0);
+        }
         btnDiscord.setText( "Shimeji-ee" );
         btnPatreon.setVisible( false );
         btnDone.setText( language.getString( "Done" ) );
