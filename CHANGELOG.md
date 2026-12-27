@@ -4,6 +4,12 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Unreleased
 
+## v2.1.6 Linux Preview 4
+
+- Request configured keyboard shortcuts through the Wayland desktop portal and provide a GNOME custom shortcut command.
+- Use OpenJDK 21 screen sharing for Wayland ambient lighting and assistant capture. Allow retry after permission denial.
+- Check X11 shortcut press and release, color sampling and screenshot output in a virtual desktop.
+
 ## v2.1.6 Linux Preview 3
 
 - Add X11 window detection and carrying plus a GNOME Shell extension for Wayland windows.

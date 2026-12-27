@@ -19,7 +19,7 @@ elif [ -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java ]; then
     java=/usr/lib/jvm/java-21-openjdk-amd64/bin/java
 fi
 if ! command -v "$java" >/dev/null 2>&1; then
-    printf '%s\n' 'Install a Java 17 or newer desktop runtime (openjdk-17-jre on Ubuntu).' >&2
+    printf '%s\n' 'Install OpenJDK 21 (openjdk-21-jre on Ubuntu).' >&2
     exit 1
 fi
 

@@ -1,15 +1,15 @@
 # Koaibo Linux preview
 
-This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the same package in an Xorg session. This preview requires a graphical X11 display exposed as DISPLAY and a Java 17 or newer desktop runtime.
+This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the same package in an Xorg session. This preview requires a graphical X11 display exposed as DISPLAY and a desktop Java runtime. Use OpenJDK 21 for Wayland capture and lighting.
 
 ## Install on Ubuntu
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-17-jre xwayland python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev
-    mkdir -p "$HOME/koaibo-linux-test"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.tar.gz" -C "$HOME/koaibo-linux-test"
-    cd "$HOME/koaibo-linux-test/koaibo"
+    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev
+    mkdir -p "$HOME/koaibo-linux-preview-4"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.4.tar.gz" -C "$HOME/koaibo-linux-preview-4"
+    cd "$HOME/koaibo-linux-preview-4/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -22,9 +22,29 @@ Use a separate writable folder for each test installation. Keep conf, img, and b
 
 ## Preview scope
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Global shortcuts across Wayland apps, Windows GPU effects and hardware controls, and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Windows GPU effects, hardware controls and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
 
-## Desktop windows and overlays in Preview 3
+## Keyboard shortcuts
+
+Edit conf/hotkeys.properties in the extracted app folder, or img/<set>/conf/hotkeys.properties for one mascot pack. For example, add the following line and restart Koaibo with the koaibo mascot active.
+
+    ctrl+shift+j=koaibo:ManualJump
+
+On X11, focus another application and press Ctrl+Shift+J. On Wayland, approve the binding if your desktop offers the Global Shortcuts portal. The desktop can reassign conflicting shortcuts. Portal press and release events support held actions. Mouse buttons and modifier-only bindings require X11.
+
+On GNOME versions without that portal, open Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts. Add Ctrl+Shift+J and paste the command printed by the following line from your extracted koaibo directory.
+
+    printf '"%s/koaibo" --shortcut ctrl+shift+j\n' "$PWD"
+
+This fallback sends a single tap to the running app. Use a matching configured keyboard combo. Remove the custom shortcut when you stop using the preview.
+
+## Screen capture and ambient lighting
+
+Enable Ambient Lighting and switch between brightly colored windows on the display with the mascot. On Wayland, select the monitor in the screen sharing dialog. Select all relevant monitors if you move mascots between them. Koaibo uses OpenJDK 21's ScreenCast portal through PipeWire. The launcher honors JAVA_HOME first. A Java 17 override prevents Wayland capture.
+
+Ambient lighting samples colors locally. Existing assistant vision settings govern when the assistant can use a screenshot. If you decline the dialog, choose Retry screen sharing in the lighting settings to allow the next request. X11 uses direct desktop capture. Verify real GNOME screen selection, permission denial and mixed display scales during desktop testing.
+
+## Desktop windows and overlays
 
 On X11 the packaged app automatically reads visible window frames through python3-xlib. On GNOME Wayland the default view covers XWayland clients. To include native Wayland apps on GNOME Shell 46–50, run these commands from the newly extracted koaibo directory.
 
@@ -41,7 +61,7 @@ Test with two overlapping app windows. Check exposed top and side edges, then dr
 
 Status badges, beams, weather and terrain use transparent X11 windows with empty input regions. On GNOME Wayland the extension uses non-interactive compositor actors for matching XWayland overlays. The Java app still needs XWayland. Check that clicks pass through and that overlays follow the mascot at your usual display scale. Real GNOME behavior needs verification.
 
-## Sensor support in Preview 3
+## Sensor support
 
 Koaibo can read Intel coretemp and AMD k10temp or zenpower temperatures, with CPU thermal zones as a fallback. Battery percentage averages the available system batteries and excludes devices such as wireless mice. Missing or unreadable sensors report -1. These readings use the standard Linux sysfs files and require no helper installation.
 
