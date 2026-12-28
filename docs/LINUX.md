@@ -1,13 +1,15 @@
-# Koaibo Linux preview
+# Koaibo Linux Release Candidate 1
+
+**Upgrading from Preview 10** Quit Koaibo and the editor. Install the new .deb below or switch to the new AppImage once, because the old launcher only recognizes preview tags. Both formats reuse the managed profile. RC1 recognizes subsequent RC updates. On GNOME Wayland, repeat the extension installation below and sign out and back in to load the new bridge.
 
 This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the same package in an Xorg session. This preview requires a graphical X11 display exposed as DISPLAY and a desktop Java runtime. Use OpenJDK 21 for Wayland capture and lighting.
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-preview.10-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.1.6-linux-rc.1-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-preview.10-amd64.deb
+    sudo apt install ./koaibo-2.1.6-linux-rc.1-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
@@ -23,11 +25,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-preview.10-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.1.6-linux-rc.1-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-preview.10-x86_64.AppImage
-    ./koaibo-2.1.6-linux-preview.10-x86_64.AppImage
+    chmod +x koaibo-2.1.6-linux-rc.1-x86_64.AppImage
+    ./koaibo-2.1.6-linux-rc.1-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -38,14 +40,14 @@ The tar.gz version remains a separate manual installation with manual updates. U
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-preview-10"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-preview.10.tar.gz" -C "$HOME/koaibo-linux-preview-10"
-    cd "$HOME/koaibo-linux-preview-10/koaibo"
+    mkdir -p "$HOME/koaibo-linux-rc-1"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.1.tar.gz" -C "$HOME/koaibo-linux-rc-1"
+    cd "$HOME/koaibo-linux-rc-1/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
 
-On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, Restore Windows, Assistant Actions and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
+On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, Restore Windows, Companion controls and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
 
 To confirm what you are testing, run echo "$XDG_SESSION_TYPE". GNOME Wayland should report wayland. To test X11 separately, select an Xorg session at login if one is available.
 
@@ -83,7 +85,7 @@ Ambient lighting samples colors locally. Existing assistant vision settings gove
 
 ## Voice commands, system audio and AI
 
-On Ubuntu GNOME Wayland and X11, choose the input and output in Ubuntu Sound settings. Koaibo uses PulseAudio or PipeWire’s PulseAudio service. Run pactl info to check connectivity. The microphone checks for a changed default input every three seconds during capture. Restart Koaibo after changing output devices.
+On Ubuntu GNOME Wayland and X11, choose the input and output in Ubuntu Sound settings. Koaibo uses PulseAudio or PipeWire’s PulseAudio service. Run pactl info to check connectivity. The microphone checks for a changed default input every three seconds during capture. System audio follows the default output automatically. Allow a few seconds for reconnection.
 
 For local speech recognition on Ubuntu 24.04, quit Koaibo and run these commands in the extracted koaibo folder.
 
@@ -122,7 +124,7 @@ Test with two overlapping app windows. Check exposed top and side edges, then dr
 
 ## Desktop actions
 
-Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Closing applications and typing into them are unavailable through this Linux backend.
+Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Explicit close requests require confirmation and a cooperative application. Scheduled typing offers an editable draft for manual copying because the bridge cannot verify the destination field.
 
 Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows need the updated extension. Without it only XWayland windows are available.
 
@@ -164,6 +166,8 @@ To run the Linux smoke test after building the archive, install pulseaudio, puls
 The Windows job runs the existing installer regression with a disposable copy of the helper binaries from the pinned Windows release.
 
 ## Cross-platform parity
+
+RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Insets depend on the desktop information available to Java. Linux monitoring is read-only and Windows fan boost is unavailable.
 
 The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, Ubuntu GNOME Wayland, and X11:
 

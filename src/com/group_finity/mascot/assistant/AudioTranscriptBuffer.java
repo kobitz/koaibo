@@ -69,7 +69,15 @@ public class AudioTranscriptBuffer
         if( running.get() ) return true;
 
         if( com.sun.jna.Platform.isLinux() )
-            return startMonitor( LinuxMonitorCapture.open() );
+        {
+            if (!new File("/usr/bin/parec").canExecute()) return false;
+            running.set(true);
+            activeInstance = this;
+            thread = new Thread(this::followOutput, "LinuxOutputMonitor");
+            thread.setDaemon(true);
+            thread.start();
+            return true;
+        }
 
         // WASAPI is COM-based: initialize, read and release the interfaces on
         // the SAME thread. Opening on the caller and closing from the menu's
@@ -188,7 +196,8 @@ public class AudioTranscriptBuffer
         currentSysRms = 0;
         if( thread != null ) { thread.interrupt(); thread = null; }
         if( line   != null ) { line.stop(); line.close(); line = null; }
-        if( monitor != null ) { monitor.destroy(); monitor = null; }
+        Process previous = monitor;
+        if (previous != null) previous.toHandle().destroy();
         if( activeInstance == this ) activeInstance = null;
         log.info( "[Audio] Capture stopped." );
     }
@@ -287,7 +296,48 @@ public class AudioTranscriptBuffer
         }
     }
 
-    private void captureLoopMonitor( final Process process )
+    private void followOutput() {
+        try {
+            while (running.get()) {
+                String sink = LinuxMonitorCapture.defaultSink();
+                if (!running.get()) return;
+                Process process = LinuxMonitorCapture.open();
+                if (process == null) { Thread.sleep(3000); continue; }
+                monitor = process;
+                try {
+                    if (!running.get()) return;
+                    Thread reader = new Thread(() -> readMonitor(process), "LinuxOutputPCM");
+                    reader.setDaemon(true);
+                    reader.start();
+                    while (running.get() && reader.isAlive()) {
+                        reader.join(2000);
+                        if (!running.get() || !sink.equals(LinuxMonitorCapture.defaultSink())) break;
+                    }
+                    process.toHandle().destroy();
+                    reader.join();
+                    synchronized (ring) { writePos = filled = 0; }
+                    if (activeInstance == this) currentSysRms = 0;
+                } finally {
+                    process.toHandle().destroy();
+                    monitor = null;
+                }
+                if (running.get()) Thread.sleep(250);
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void captureLoopMonitor(final Process process) {
+        try { readMonitor(process); }
+        finally {
+            running.set(false);
+            currentSysRms = 0;
+            process.destroy();
+        }
+    }
+
+    private void readMonitor( final Process process )
     {
         final byte[] chunk = new byte[ 3200 ]; // 100 ms, always whole samples
         try( InputStream in = process.getInputStream() )
@@ -300,13 +350,7 @@ public class AudioTranscriptBuffer
             }
         }
         catch( IOException e ) { log.log( Level.FINE, "[Audio] Monitor read ended", e ); }
-        finally
-        {
-            if( running.getAndSet( false ) )
-                log.warning( "[Audio] Output monitor capture ended unexpectedly." );
-            currentSysRms = 0;
-            process.destroy();
-        }
+
     }
 
     private void captureLoopLine()

@@ -230,7 +230,12 @@ public final class ConsoleReadout
      *  only once. No-op if the HWND isn't available yet. */
     private void applyClickThrough()
     {
-        if( clickThroughApplied ) return;
+        if (clickThroughApplied) return;
+        if (com.sun.jna.Platform.isLinux()) {
+            clickThroughApplied = com.group_finity.mascot.effect.LinuxOverlay.clickThrough(window);
+            if (!clickThroughApplied) window.setVisible(false);
+            return;
+        }
         try
         {
             final com.sun.jna.Pointer hWnd = com.sun.jna.Native.getComponentPointer( window );

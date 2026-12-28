@@ -60,6 +60,26 @@ public final class LinuxWindows {
         public boolean moveTo(Info info, int x, int y) {
             return send(info, "MOVE", new Rectangle(x, y, 0, 0));
         }
+        public boolean close(Info info) {
+            Frame original = current.find(info.handle);
+            if (original == null || original.id == 0 || !original.app.equals(info.title)) return false;
+            // Wayland confirmation belongs to the compositor, so a bus caller cannot skip it.
+            if (info.handle > 0) {
+                var allowed = new java.util.concurrent.atomic.AtomicBoolean();
+                Runnable confirm = () -> allowed.set(javax.swing.JOptionPane.showConfirmDialog(null,
+                        "Ask " + info.title + " to close this window?", "Koaibo window action",
+                        javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION);
+                try {
+                    if (javax.swing.SwingUtilities.isEventDispatchThread()) confirm.run();
+                    else javax.swing.SwingUtilities.invokeAndWait(confirm);
+                } catch (Exception cancelled) { return false; }
+                if (!allowed.get()) return false;
+            }
+            Snapshot now = current;
+            Frame target = now.find(info.handle);
+            return target != null && target.owner == original.owner && target.app.equals(original.app)
+                    && queue(now, info.handle, "CLOSE", new Rectangle());
+        }
         public boolean place(Info info, Rectangle r) { return send(info, "PLACE", r); }
         public boolean apply(Info info, Op op) {
             return switch (op) {
@@ -69,6 +89,47 @@ public final class LinuxWindows {
             };
         }
     };
+
+    record Display(Rectangle screen, Rectangle work) {}
+    private static volatile List<Display> screens = List.of();
+    private static long nextScan;
+
+    // Never call the AWT display server on the simulation thread.
+    private static void refreshScreens() {
+        long now = System.nanoTime();
+        if (now < nextScan) return;
+        nextScan = now + 1_000_000_000L;
+        var updated = new ArrayList<Display>();
+        for (var device : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            var config = device.getDefaultConfiguration();
+            var bounds = config.getBounds();
+            var in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(config);
+            var work = new Rectangle(bounds.x + in.left, bounds.y + in.top,
+                    bounds.width - in.left - in.right, bounds.height - in.top - in.bottom);
+            updated.add(new Display(bounds, work.isEmpty() ? bounds : work));
+        }
+        screens = List.copyOf(updated);
+    }
+
+    static Rectangle workArea(java.awt.Point anchor, Snapshot snapshot) {
+        return nearest(anchor, snapshot, screens);
+    }
+
+    static Rectangle nearest(java.awt.Point p, Snapshot snapshot, List<Display> displays) {
+        Display best = null;
+        double shortest = Double.POSITIVE_INFINITY;
+        for (Display display : displays) {
+            Rectangle r = display.screen;
+            double dx = Math.max(0, Math.max(r.x - p.x, p.x - r.getMaxX() + 1));
+            double dy = Math.max(0, Math.max(r.y - p.y, p.y - r.getMaxY() + 1));
+            double distance = dx * dx + dy * dy;
+            if (distance < shortest) { shortest = distance; best = display; }
+        }
+        if (best == null) return null;
+        for (Frame frame : snapshot.frames)
+            if ((frame.flags & 8) != 0 && frame.bounds.contains(best.screen)) return best.screen;
+        return best.work;
+    }
 
     private static boolean started;
     private static volatile String rules;
@@ -179,6 +240,7 @@ public final class LinuxWindows {
                     respond(output);
                     String line;
                     while ((line = input.readLine()) != null) {
+                        refreshScreens();
                         latest = parse(line);
                         received = System.nanoTime();
                         respond(output);

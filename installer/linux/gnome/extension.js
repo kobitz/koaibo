@@ -1,3 +1,5 @@
+import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -54,6 +56,8 @@ export default class WindowEdges extends Extension {
     }
 
     disable() {
+        this.closePrompt?.close();
+        this.closePrompt = null;
         for (const actor of [...this.overlays.keys()])
             this.removeOverlay(actor);
         this.service.unexport();
@@ -136,6 +140,37 @@ export default class WindowEdges extends Extension {
         const flags = Meta.MaximizeFlags?.BOTH;
         const unmaximize = () => flags === undefined ? window.unmaximize() : window.unmaximize(flags);
         switch (op) {
+        case 'CLOSE': {
+            if (this.closePrompt || window.minimized || !window.can_close())
+                return false;
+            const modal = new ModalDialog.ModalDialog();
+            this.closePrompt = modal;
+            const app = (window.get_wm_class?.() || 'application').replace(/[<>&]/g, '');
+            modal.contentLayout.add_child(new Dialog.MessageDialogContent({
+                title: 'Koaibo window request',
+                description: 'Close the selected ' + app + ' window? Unsaved changes may be lost.',
+            }));
+            modal.setButtons([
+                {label: 'Cancel', key: Clutter.KEY_Escape, default: true, action: () => modal.close()},
+                {label: 'Request close', action: () => {
+                    const pending = this.closePrompt === modal;
+                    modal.close();
+                    const active = global.workspace_manager.get_active_workspace();
+                    if (pending && !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter &&
+                        active.index() === desktop && active.list_windows().includes(window) &&
+                        window.get_pid() === pid && !window.minimized && window.showing_on_its_workspace() &&
+                        window.can_close())
+                        window.delete(global.get_current_time());
+                }},
+            ]);
+            modal.connect('closed', () => {
+                if (this.closePrompt === modal) this.closePrompt = null;
+            });
+            if (modal.open()) return true;
+            this.closePrompt = null;
+            modal.destroy();
+            return false;
+        }
         case 'MINIMIZE':
             if (window.minimized || !window.can_minimize()) return false;
             window.minimize();
@@ -217,7 +252,7 @@ export default class WindowEdges extends Extension {
                 continue;
             const {x, y, width, height} = window.get_frame_rect();
             const maximized = window.is_maximized?.() ?? (window.maximized_horizontally && window.maximized_vertically);
-            const flags = (window.minimized ? 1 : 0) | (maximized ? 2 : 0) | (window.has_focus?.() ? 4 : 0);
+            const flags = (window.minimized ? 1 : 0) | (maximized ? 2 : 0) | (window.has_focus?.() ? 4 : 0) | (window.is_fullscreen?.() ? 8 : 0);
             frames.push([window.get_stable_sequence(), x, y, width, height, window.get_pid(),
                 flags, window.get_wm_class?.() || 'Window']);
         }

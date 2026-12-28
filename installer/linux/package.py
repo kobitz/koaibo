@@ -52,7 +52,7 @@ def build(archive):
         payload(deb / "usr/share/koaibo-preview", archive)
         put(deb / "usr/bin/koaibo", '#!/bin/sh\nexec /usr/bin/python3 -I /usr/share/koaibo-preview/manage.py "$@"\n', 0o755)
         put(deb / "DEBIAN/control", f"""Package: koaibo-preview
-Version: {VERSION.replace('-linux-preview.', '~preview.')}
+Version: {VERSION.replace('-linux-preview.', '~preview.').replace('-linux-rc.', '~rc.')}
 Section: games
 Priority: optional
 Architecture: amd64

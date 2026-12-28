@@ -53,6 +53,7 @@ public class FanController
     /** Affordance present this tick. */
     public synchronized void triggerFanOn( )
     {
+        if (com.sun.jna.Platform.isLinux()) return;
         long now = System.currentTimeMillis( );
         if( !desiredOn )
         {
@@ -79,6 +80,7 @@ public class FanController
     /** Affordance absent this tick. */
     public synchronized void triggerFanOff( )
     {
+        if (com.sun.jna.Platform.isLinux()) return;
         long now = System.currentTimeMillis( );
         pendingOnSinceMs = 0;   // blue gone — cancel any in-progress turn-on debounce
         if( desiredOn )

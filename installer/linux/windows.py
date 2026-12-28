@@ -60,6 +60,8 @@ def x11_reader():
                 left, right, top, bottom = values(window, "_NET_FRAME_EXTENTS", [0]*4)
                 maximized = atom("_NET_WM_STATE_MAXIMIZED_VERT") in states and atom("_NET_WM_STATE_MAXIMIZED_HORZ") in states
                 flags = int(minimized) + 2 * maximized + 4 * (active == xid)
+                if atom("_NET_WM_STATE_FULLSCREEN") in states:
+                    flags |= 8
                 app = (window.get_wm_class() or ("Window",))[-1] or "Window"
                 yield (xid, origin.x-left, origin.y-top, size.width+left+right,
                        size.height+top+bottom, pid or xid, flags, app)
@@ -84,6 +86,10 @@ def x11_reader():
                 if frame[6] & 1:
                     return False
                 send("WM_CHANGE_STATE", 3)
+            elif op == "CLOSE":
+                if atom("WM_DELETE_WINDOW") not in (window.get_wm_protocols() or []):
+                    return False
+                send("_NET_CLOSE_WINDOW", X.CurrentTime, 1)
             elif op == "FOCUS":
                 send("_NET_ACTIVE_WINDOW", 2, X.CurrentTime, 0)
             elif op in ("RESTORE", "UNDO", "MAXIMIZE", "MOVE", "PLACE"):

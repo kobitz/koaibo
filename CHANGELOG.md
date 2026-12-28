@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC1
+
+- Added trayless companion controls, per-display work areas, foreground application context and confirmed window close requests.
+- Reconnect assistant audio after output changes and offer scheduled messages as editable drafts.
+- Accept release candidate updates and retain the managed Linux profile. Preview 10 requires a one-time manual launcher upgrade.
+
 ## v2.1.6 Linux Preview 10
 
 - Add an Ubuntu amd64 package with desktop launchers and dependency resolution, plus a Type 2 AppImage and standalone tarball.

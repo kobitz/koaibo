@@ -16,6 +16,18 @@ final class LinuxMonitorCapture
 
     private LinuxMonitorCapture() { }
 
+    static String defaultSink() throws InterruptedException {
+        try {
+            Process p = new ProcessBuilder("/usr/bin/pactl", "get-default-sink")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            try {
+                if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0)
+                    return new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+            } finally { p.destroyForcibly(); }
+        } catch (IOException unavailable) { }
+        return "";
+    }
+
     /** Starts 16 kHz mono signed 16-bit LE capture, or returns null if unavailable. */
     static Process open()
     {
@@ -31,9 +43,10 @@ final class LinuxMonitorCapture
 
     static Process open( final File parec )
     {
+        Process process = null;
         try
         {
-            final Process process = new ProcessBuilder( parec.getAbsolutePath(),
+            process = new ProcessBuilder( parec.getAbsolutePath(),
                     "--device=@DEFAULT_MONITOR@", "--rate=16000", "--channels=1",
                     "--format=s16le", "--latency-msec=100", "--client-name=koaibo" )
                 .redirectError( ProcessBuilder.Redirect.DISCARD )
@@ -50,7 +63,10 @@ final class LinuxMonitorCapture
         {
             log.log( Level.WARNING, "[Audio] Could not start parec", e );
         }
-        catch( InterruptedException e ) { Thread.currentThread().interrupt(); }
+        catch( InterruptedException e ) {
+            if (process != null) process.destroy();
+            Thread.currentThread().interrupt();
+        }
         return null;
     }
 }

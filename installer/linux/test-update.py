@@ -9,6 +9,8 @@ import tempfile
 from unittest.mock import patch
 import manage as u
 
+assert u.number("2.1.6-linux-preview.10") < u.number("2.1.6-linux-rc.1") < u.number("2.1.6-linux-rc.2")
+
 manager = Path(sys.argv[1])
 assert (u.ROOT / "configured").exists() and str(u.ROOT).startswith("/tmp/")
 current = u.version(u.CURRENT)

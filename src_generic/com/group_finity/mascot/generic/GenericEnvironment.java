@@ -15,6 +15,8 @@ import com.group_finity.mascot.environment.WindowSurface;
 /** Desktop geometry and mascot collision surfaces with shared Linux window geometry. */
 class GenericEnvironment extends Environment {
     private final Area missingWindow = new Area();
+    private final Area work = new Area();
+    private boolean workReady;
     private Area active = missingWindow;
     private String workspace = "";
     private Long carried;
@@ -33,6 +35,9 @@ class GenericEnvironment extends Environment {
         super.tick();
         contacts.clear();
         var snapshot = LinuxWindows.current;
+        var desktopBounds = LinuxWindows.workArea(anchor, snapshot);
+        workReady = desktopBounds != null;
+        if (workReady) work.set(desktopBounds);
         for (WindowSurface area : windows.values()) area.setVisible(false);
         if (!workspace.equals(snapshot.workspace())) {
             workspace = snapshot.workspace();
@@ -71,7 +76,11 @@ class GenericEnvironment extends Environment {
 
     @Override public List<Area> getContactAreas() { return contactView; }
     @Override public List<Area> getAllIE() { return contactView; }
-    @Override public Area getWorkArea() { return getScreen(); }
+    @Override public Area getWorkArea() { return workReady ? work : getScreen(); }
+    @Override public String getForegroundWindowTitle() {
+        var focused = LinuxWindows.CONTROL.focusedWindow();
+        return focused == null ? "" : focused.title;
+    }
     @Override public Area getActiveIE() { return active; }
 
     @Override

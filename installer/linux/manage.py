@@ -17,7 +17,7 @@ ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "
 PROFILE = ROOT / "profile"
 CURRENT = ROOT / "current"
 MODE = ROOT / "automatic"
-TAG = re.compile(r"(\d+)\.(\d+)\.(\d+)-linux-preview\.(\d+)")
+TAG = re.compile(r"(\d+)\.(\d+)\.(\d+)-linux-(preview|rc)\.(\d+)")
 API = "https://api.github.com/repos/kobitz/koaibo/releases?per_page=50"
 BASE = "https://github.com/kobitz/koaibo/releases/download/"
 LIMIT = 512 * 1024 * 1024
@@ -30,7 +30,8 @@ def number(version):
     match = TAG.fullmatch(version)
     if not match:
         raise ValueError("Invalid preview version")
-    return tuple(map(int, match.groups()))
+    major, minor, patch, channel, serial = match.groups()
+    return int(major), int(minor), int(patch), int(channel == "rc"), int(serial)
 
 
 def version(folder):

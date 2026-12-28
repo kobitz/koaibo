@@ -633,722 +633,7 @@ public class Main
                 {
                     if( event.isPopupTrigger( ) )
                     {
-                        // close the form if it's open
-                        if( form != null )
-                            form.dispose( );
-                        
-                        // create the form and border
-                        form = new JDialog( frame, false );
-                        form.setUndecorated( true );
-                        form.setResizable( false );
-                        final JDialog trayMenu = form;
-                        final JPanel panel = new JPanel( );
-                        panel.setBackground( SettingsLook.RAIL );
-                        panel.setBorder( MenuStyle.trayBorder() );
-                        form.getContentPane().setBackground( SettingsLook.RAIL );
-                        form.add( panel );
-                        // A context menu should disappear on outside clicks, just like a
-                        // native popup. Defer the focus check so the two nested menus can
-                        // temporarily hold the mouse without dismissing their parent.
-                        trayMenu.addWindowFocusListener( new WindowAdapter()
-                        {
-                            @Override public void windowLostFocus( final WindowEvent e )
-                            {
-                                final javax.swing.Timer dismiss = new javax.swing.Timer( 120, null );
-                                dismiss.addActionListener( timerEvent ->
-                                {
-                                    if( !trayMenu.isDisplayable() || trayMenu.isFocused() )
-                                    {
-                                        dismiss.stop();
-                                        return;
-                                    }
-                                    // A nested menu may have focus temporarily. Close
-                                    // once that menu finishes unless focus returned.
-                                    if( MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return;
-                                    dismiss.stop();
-                                    trayMenu.dispose();
-                                } );
-                                dismiss.setDelay( 250 );
-                                dismiss.start();
-                            }
-                        } );
-                        trayMenu.getRootPane().registerKeyboardAction( escapeEvent -> trayMenu.dispose(),
-                                KeyStroke.getKeyStroke( java.awt.event.KeyEvent.VK_ESCAPE, 0 ),
-                                JComponent.WHEN_IN_FOCUSED_WINDOW );
-        
-                        // buttons and action handling
-                        JButton btnCallShimeji = new JButton( languageBundle.getString( "CallShimeji" ) );
-                        btnCallShimeji.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                createMascot( );
-                                form.dispose( );
-                            }
-                        } );
-                        
-                        JButton btnReduceToOne = new JButton( languageBundle.getString( "ReduceToOne" ) );
-                        btnReduceToOne.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                getManager( ).remainOne( );
-                                form.dispose( );
-                            }
-                        } );
-                        
-                        // "Disable Breeding" menu item
-                        final JCheckBoxMenuItem breedingMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingCloning" ), Boolean.parseBoolean( properties.getProperty( "Breeding", "true" ) ) );
-                        breedingMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                breedingMenu.setState( toggleBooleanSetting( "Breeding", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-                        
-                        // "Disable Breeding Transient" menu item
-                        final JCheckBoxMenuItem transientMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingTransient" ), Boolean.parseBoolean( properties.getProperty( "Transients", "true" ) ) );
-                        transientMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                transientMenu.setState( toggleBooleanSetting( "Transients", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-                        
-                        // "Disable Transformations" menu item
-                        final JCheckBoxMenuItem transformationMenu = new JCheckBoxMenuItem( languageBundle.getString( "Transformation" ), Boolean.parseBoolean( properties.getProperty( "Transformation", "true" ) ) );
-                        transformationMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                transformationMenu.setState( toggleBooleanSetting( "Transformation", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Throwing Windows" menu item
-                        final JCheckBoxMenuItem throwingMenu = new JCheckBoxMenuItem( languageBundle.getString( "ThrowingWindows" ), Boolean.parseBoolean( properties.getProperty( "Throwing", "true" ) ) );
-                        throwingMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                throwingMenu.setState( toggleBooleanSetting( "Throwing", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Mute Sounds" menu item
-                        final JCheckBoxMenuItem soundsMenu = new JCheckBoxMenuItem( languageBundle.getString( "SoundEffects" ), Boolean.parseBoolean( properties.getProperty( "Sounds", "true" ) ) );
-                        soundsMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                boolean result = toggleBooleanSetting( "Sounds", true );
-                                soundsMenu.setState( result );
-                                Sounds.setMuted( !result );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Multiscreen" menu item
-                        final JCheckBoxMenuItem multiscreenMenu = new JCheckBoxMenuItem( languageBundle.getString( "Multiscreen" ), Boolean.parseBoolean( properties.getProperty( "Multiscreen", "true" ) ) );
-                        multiscreenMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                multiscreenMenu.setState( toggleBooleanSetting( "Multiscreen", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Screen Loop" menu item
-                        final JCheckBoxMenuItem screenLoopMenu = new JCheckBoxMenuItem( languageBundle.getString( "ScreenLoop" ), Boolean.parseBoolean( properties.getProperty( "ScreenLoop", "false" ) ) );
-                        screenLoopMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                screenLoopMenu.setState( toggleBooleanSetting( "ScreenLoop", false ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Floor Collision" menu item
-                        final JCheckBoxMenuItem floorCollisionMenu = new JCheckBoxMenuItem( "Floor Collision", Boolean.parseBoolean( properties.getProperty( "FloorCollision", "true" ) ) );
-                        floorCollisionMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                floorCollisionMenu.setState( toggleBooleanSetting( "FloorCollision", true ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        final JCheckBoxMenuItem itemZGravityMenu = new JCheckBoxMenuItem("Item Z Gravity",
-                            Boolean.parseBoolean(properties.getProperty(Mascot.ITEM_Z_GRAVITY, "false")));
-                        itemZGravityMenu.addItemListener(e -> {
-                            properties.setProperty(Mascot.ITEM_Z_GRAVITY, Boolean.toString(itemZGravityMenu.isSelected()));
-                            updateConfigFile();
-                        });
-
-                        // "Mascot Collision" menu item
-                        final JCheckBoxMenuItem collisionMenu = new JCheckBoxMenuItem( getLanguageString( "MascotCollision", "Mascot Collision" ), Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) );
-                        collisionMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                collisionMenu.setState( toggleBooleanSetting( "Collision", false ) );
-                                // "Toggle for all": drop per-image-set overrides so every mascot follows this
-                                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "Collision.imageset." ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Assistant Actions" menu item (off by default; takes effect immediately)
-                        final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Assistant Actions" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
-                        agentMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                final boolean on = toggleBooleanSetting( "AgentEnabled", false );
-                                agentMenu.setState( on );
-                                if( on ) com.group_finity.mascot.assistant.AgentPolicy.resume( );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Ambient Lighting": mascots are lit by the colour of the screen they stand on (off by default)
-                        final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( getLanguageString( "AmbientLighting", "Ambient Lighting" ), Boolean.parseBoolean( properties.getProperty( "AmbientLighting", "false" ) ) );
-                        lightingMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                lightingMenu.setState( toggleBooleanSetting( "AmbientLighting", false ) );
-                                // "Toggle for all": drop per-image-set overrides so every mascot follows this
-                                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "AmbientLighting.imageset." ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // "Weather (online)" menu item (off by default: it is the one feature that contacts outside services)
-                        final JCheckBoxMenuItem weatherMenu = new JCheckBoxMenuItem( getLanguageString( "WeatherOnline", "Weather (online)" ), Boolean.parseBoolean( properties.getProperty( "WeatherEnabled", "false" ) ) );
-                        weatherMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                weatherMenu.setState( toggleBooleanSetting( "WeatherEnabled", false ) );
-                                updateConfigFile( );
-                            }
-                        } );
-
-                        // These switches apply to every mascot.
-                        final JCheckBoxMenuItem onTopMenu = new JCheckBoxMenuItem( getLanguageString( "AlwaysOnTop", "Always On Top" ), Boolean.parseBoolean( properties.getProperty( "AlwaysOnTop", "true" ) ) );
-                        onTopMenu.addItemListener( new ItemListener( )
-                        {
-                            public void itemStateChanged( final ItemEvent e )
-                            {
-                                onTopMenu.setState( toggleBooleanSetting( "AlwaysOnTop", true ) );
-                                for( final Mascot mascot : getManager( ).getMascotList( ) )
-                                    mascot.applyAlwaysOnTop( );
-                                updateConfigFile( );
-                            }
-                        } );
-                        final JMenuItem restoreMenu = new JMenuItem( languageBundle.getString( "RestoreWindows" ) );
-                        restoreMenu.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                NativeFactory.getInstance( ).getEnvironment( ).restoreIE( );
-                                form.dispose( );
-                            }
-                        } );
-
-                        final JButton btnAppearance = trayGroupButton( panel, "Appearance & Sound",
-                                lightingMenu, onTopMenu, soundsMenu, null, trayFilterMenu( form ) );
-                        final JButton btnWindows = trayGroupButton( panel, "Windows & Interactions",
-                                throwingMenu, restoreMenu, null,
-                                breedingMenu, transientMenu, transformationMenu, null,
-                                multiscreenMenu, screenLoopMenu, floorCollisionMenu, collisionMenu, itemZGravityMenu, null,
-                                agentMenu, weatherMenu );
-
-                        final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
-                        btnLibrary.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                form.dispose( );
-                                if( focusSettingsOrChooser( ) )
-                                    return;
-                                MascotLibraryWindow.showLibrary( frame, false );
-                            }
-                        } );
-                        
-                        final JButton btnEditor = new JButton( "Mascot Editor..." );
-                        btnEditor.addActionListener( click -> {
-                            form.dispose( );
-                            launchMascotEditor( frame );
-                        } );
-
-                        final JButton btnSettings = new JButton( languageBundle.getString( "Settings" ) );
-                        btnSettings.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent event )
-                            {
-                                form.dispose( );
-                                openSettings( frame );
-                            }
-                        } );
-                        
-                        final JButton btnLanguage = new JButton( languageBundle.getString( "Language" ) );
-                        btnLanguage.addMouseListener( new MouseListener( )
-                        {
-                            @Override
-                            public void mouseClicked( MouseEvent e )
-                            {
-                            }
-
-                            @Override
-                            public void mousePressed( MouseEvent e )
-                            {
-                            }
-
-                            @Override
-                            public void mouseReleased( MouseEvent e )
-                            {
-                                btnLanguage.setEnabled( true );
-                            }
-
-                            @Override
-                            public void mouseEntered( MouseEvent e )
-                            {
-                            }
-
-                            @Override
-                            public void mouseExited( MouseEvent e )
-                            {
-                            }
-                        } );
-                        btnLanguage.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent e )
-                            {
-                                // English menu item
-                                final JMenuItem englishMenu = new JMenuItem( "English" );
-                                englishMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "en-GB" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Arabic menu item
-                                final JMenuItem arabicMenu = new JMenuItem( "\u0639\u0631\u0628\u064A" );
-                                arabicMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ar-SA" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Catalan menu item
-                                final JMenuItem catalanMenu = new JMenuItem( "Catal\u00E0" );
-                                catalanMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ca-ES" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // German menu item
-                                final JMenuItem germanMenu = new JMenuItem( "Deutsch" );
-                                germanMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "de-DE" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Spanish menu item
-                                final JMenuItem spanishMenu = new JMenuItem( "Espa\u00F1ol" );
-                                spanishMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "es-ES" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // French menu item
-                                final JMenuItem frenchMenu = new JMenuItem( "Fran\u00E7ais" );
-                                frenchMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "fr-FR" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Croatian menu item
-                                final JMenuItem croatianMenu = new JMenuItem( "Hrvatski" );
-                                croatianMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "hr-HR" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Italian menu item
-                                final JMenuItem italianMenu = new JMenuItem( "Italiano" );
-                                italianMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "it-IT" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Dutch menu item
-                                final JMenuItem dutchMenu = new JMenuItem( "Nederlands" );
-                                dutchMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "nl-NL" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Polish menu item
-                                final JMenuItem polishMenu = new JMenuItem( "Polski" );
-                                polishMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "pl-PL" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Brazilian Portuguese menu item
-                                final JMenuItem brazilianPortugueseMenu = new JMenuItem( "Portugu\u00eas Brasileiro" );
-                                brazilianPortugueseMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "pt-BR" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Portuguese menu item
-                                final JMenuItem portugueseMenu = new JMenuItem( "Portugu\u00eas" );
-                                portugueseMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "pt-PT" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Russian menu item
-                                final JMenuItem russianMenu = new JMenuItem( "\u0440\u0443\u0301\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u0301\u043a" );
-                                russianMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ru-RU" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Romanian menu item
-                                final JMenuItem romanianMenu = new JMenuItem( "Rom\u00e2n\u0103" );
-                                romanianMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ro-RO" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Srpski menu item
-                                final JMenuItem serbianMenu = new JMenuItem( "Srpski" );
-                                serbianMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "sr-RS" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Finnish menu item
-                                final JMenuItem finnishMenu = new JMenuItem( "Suomi" );
-                                finnishMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "fi-FI" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Vietnamese menu item
-                                final JMenuItem vietnameseMenu = new JMenuItem( "ti\u1ebfng Vi\u1ec7t" );
-                                vietnameseMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "vi-VN" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Chinese menu item
-                                final JMenuItem chineseMenu = new JMenuItem( "\u7b80\u4f53\u4e2d\u6587" );
-                                chineseMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "zh-CN" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Chinese (Traditional) menu item
-                                final JMenuItem chineseTraditionalMenu = new JMenuItem( "\u7E41\u9AD4\u4E2D\u6587" );
-                                chineseTraditionalMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "zh-TW" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Korean menu item
-                                final JMenuItem koreanMenu = new JMenuItem( "\ud55c\uad6d\uc5b4" );
-                                koreanMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ko-KR" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-
-                                // Japanese menu item
-                                final JMenuItem japaneseMenu = new JMenuItem( "\u65E5\u672C\u8A9E" );
-                                japaneseMenu.addActionListener( new ActionListener( )
-                                {
-                                    public void actionPerformed( final ActionEvent e )
-                                    {
-                                        form.dispose( );
-                                        updateLanguage( "ja-JP" );
-                                        updateConfigFile( );
-                                    }
-                                } );
-                                
-                                JPopupMenu languagePopup = new JPopupMenu( );
-                                languagePopup.add( englishMenu );
-                                languagePopup.addSeparator( );
-                                languagePopup.add( arabicMenu );
-                                languagePopup.add( catalanMenu );
-                                languagePopup.add( germanMenu );
-                                languagePopup.add( spanishMenu );
-                                languagePopup.add( frenchMenu );
-                                languagePopup.add( croatianMenu );
-                                languagePopup.add( italianMenu );
-                                languagePopup.add( dutchMenu );
-                                languagePopup.add( polishMenu );
-                                languagePopup.add( portugueseMenu );
-                                languagePopup.add( brazilianPortugueseMenu );
-                                languagePopup.add( russianMenu );
-                                languagePopup.add( romanianMenu );
-                                languagePopup.add( serbianMenu );
-                                languagePopup.add( finnishMenu );
-                                languagePopup.add( vietnameseMenu );
-                                languagePopup.add( chineseMenu );
-                                languagePopup.add( chineseTraditionalMenu );
-                                languagePopup.add( koreanMenu );
-                                languagePopup.add( japaneseMenu );
-                                languagePopup.addPopupMenuListener( new PopupMenuListener( )
-                                {
-                                    @Override
-                                    public void popupMenuWillBecomeVisible( PopupMenuEvent e )
-                                    {
-                                    }
-
-                                    @Override
-                                    public void popupMenuWillBecomeInvisible( PopupMenuEvent e )
-                                    {
-                                        if( panel.getMousePosition( ) != null )
-                                        {
-                                            btnLanguage.setEnabled( !( panel.getMousePosition( ).x > btnLanguage.getX( ) && 
-                                                panel.getMousePosition( ).x < btnLanguage.getX( ) + btnLanguage.getWidth( ) &&
-                                                panel.getMousePosition( ).y > btnLanguage.getY( ) && 
-                                                panel.getMousePosition( ).y < btnLanguage.getY( ) + btnLanguage.getHeight( ) ) );
-                                        }
-                                        else
-                                        {
-                                            btnLanguage.setEnabled( true );
-                                        }
-                                    }
-
-                                    @Override
-                                    public void popupMenuCanceled( PopupMenuEvent e )
-                                    {
-                                    }
-                                } );
-                                MenuStyle.popup( languagePopup );
-                                languagePopup.show( btnLanguage, 0, btnLanguage.getHeight( ) );
-                                btnLanguage.requestFocusInWindow( );
-                            }
-                        } );
-                        
-                        JButton btnPauseAll = new JButton( getManager( ).isPaused( ) ? languageBundle.getString( "ResumeAnimations" ) : languageBundle.getString( "PauseAnimations" ) );
-                        btnPauseAll.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent e )
-                            {
-                                form.dispose( );
-                                getManager( ).togglePauseAll( );
-                            }
-                        } );
-                        
-                        JButton btnDismissAll = new JButton( languageBundle.getString( "DismissAll" ) );
-                        btnDismissAll.addActionListener( new ActionListener( )
-                        {
-                            public void actionPerformed( final ActionEvent e )
-                            {
-                                exit( );
-                            }
-                        } );
-
-                        for( final JButton button : new JButton[]{ btnCallShimeji,
-                                btnReduceToOne,
-                                btnAppearance, btnWindows, btnLibrary, btnEditor,
-                                btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
-                            SettingsLook.styleButton( button, false );
-
-                        // layout
-                        float scaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;
-                        panel.setLayout( new java.awt.GridBagLayout( ) );
-                        GridBagConstraints gridBag = new GridBagConstraints( );
-                        gridBag.fill = GridBagConstraints.HORIZONTAL;
-                        gridBag.gridx = 0;
-                        gridBag.gridy = 0;
-                        gridBag.weightx = 1;
-                        panel.add( MenuStyle.header( "koaibo", "COMPANION CONTROL", 38 ), gridBag );
-                        gridBag.gridy++;
-                        panel.add( btnCallShimeji, gridBag );
-                        gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
-                        // null marks a divider between groups
-                        for( final JButton button : new JButton[]{ null, btnAppearance, btnWindows,
-                                null, btnLibrary, btnEditor, btnSettings, btnLanguage,
-                                null, btnPauseAll,
-                                null, btnReduceToOne, btnDismissAll } )
-                        {
-                            gridBag.gridy++;
-                            if( button != null )
-                                panel.add( button, gridBag );
-                            else
-                            {
-                                final javax.swing.JSeparator divider = new javax.swing.JSeparator( );
-                                divider.setForeground( SettingsLook.OUTLINE );
-                                divider.setBackground( SettingsLook.RAIL );
-                                panel.add( divider, gridBag );
-                            }
-                        }
-
-                        form.setIconImage( icon.getImage( ) );
-                        form.setTitle( icon.getToolTip( ) );
-                        form.setDefaultCloseOperation( javax.swing.WindowConstants.DISPOSE_ON_CLOSE );
-                        form.setAlwaysOnTop( true );
-                        
-                        // set the form dimensions
-                        java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
-                        int width = metrics.stringWidth( btnCallShimeji.getText( ) );
-                        width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnWindows.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnAppearance.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnLibrary.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnSettings.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnPauseAll.getText( ) ), width );
-                        width = Math.max( metrics.stringWidth( btnDismissAll.getText( ) ), width );
-                        // Derive height from the actual styled buttons. The
-                        // legacy fixed formula clipped taller controls.
-                        // Never force the tray narrower than GridBagLayout's natural width:
-                        // otherwise it switches to minimum row sizes and vertically centers
-                        // the commands in an oversized dialog (and clips the header subtitle).
-                        final Dimension naturalTraySize = panel.getPreferredSize();
-                        panel.setPreferredSize( new Dimension( Math.max( width + 74, naturalTraySize.width ),
-                                naturalTraySize.height ) );
-                        form.pack( );
-                        try
-                        {
-                            form.setShape( MenuStyle.roundedWindowShape( form.getWidth(), form.getHeight() ) );
-                        }
-                        catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
-                        {
-                            // The rounded painted border remains if window shaping is unavailable.
-                        }
-                        
-                        // setting location of the form
-                        form.setLocation( event.getPoint( ).x - form.getWidth( ), event.getPoint( ).y - form.getHeight( ) );
-                        
-                        // make sure that it is on the screen if people are using exotic taskbar locations
-                        Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
-                        if( form.getX( ) < screen.getX( ) )
-                        {
-                            form.setLocation( event.getPoint( ).x, form.getY( ) );
-                        }
-                        if( form.getY( ) < screen.getY( ) )
-                        {
-                            form.setLocation( form.getX( ), event.getPoint( ).y );
-                        }
-                        form.setVisible( true );
-                        form.requestFocus();
-                        form.setMinimumSize( form.getSize( ) );
+                        showCompanionMenu(event.getPoint(), icon.getImage(), icon.getToolTip());
                     }
                     else if( event.getButton( ) == MouseEvent.BUTTON1 )
                     {
@@ -1400,6 +685,733 @@ public class Main
         }
     }
 
+    private void showCompanionMenu(Point location, java.awt.Image menuImage, String caption)
+    {
+        // close the form if it's open
+        if( form != null )
+            form.dispose( );
+
+        // create the form and border
+        form = new JDialog( frame, false );
+        form.setUndecorated( true );
+        form.setResizable( false );
+        final JDialog trayMenu = form;
+        final JPanel panel = new JPanel( );
+        panel.setBackground( SettingsLook.RAIL );
+        panel.setBorder( MenuStyle.trayBorder() );
+        form.getContentPane().setBackground( SettingsLook.RAIL );
+        form.add( panel );
+        // A context menu should disappear on outside clicks, just like a
+        // native popup. Defer the focus check so the two nested menus can
+        // temporarily hold the mouse without dismissing their parent.
+        trayMenu.addWindowFocusListener( new WindowAdapter()
+        {
+            @Override public void windowLostFocus( final WindowEvent e )
+            {
+                final javax.swing.Timer dismiss = new javax.swing.Timer( 120, null );
+                dismiss.addActionListener( timerEvent ->
+                {
+                    if( !trayMenu.isDisplayable() || trayMenu.isFocused() )
+                    {
+                        dismiss.stop();
+                        return;
+                    }
+                    // A nested menu may have focus temporarily. Close
+                    // once that menu finishes unless focus returned.
+                    if( MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return;
+                    dismiss.stop();
+                    trayMenu.dispose();
+                } );
+                dismiss.setDelay( 250 );
+                dismiss.start();
+            }
+        } );
+        trayMenu.getRootPane().registerKeyboardAction( escapeEvent -> trayMenu.dispose(),
+                KeyStroke.getKeyStroke( java.awt.event.KeyEvent.VK_ESCAPE, 0 ),
+                JComponent.WHEN_IN_FOCUSED_WINDOW );
+
+        // buttons and action handling
+        JButton btnCallShimeji = new JButton( languageBundle.getString( "CallShimeji" ) );
+        btnCallShimeji.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent event )
+            {
+                createMascot( );
+                form.dispose( );
+            }
+        } );
+
+        JButton btnReduceToOne = new JButton( languageBundle.getString( "ReduceToOne" ) );
+        btnReduceToOne.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent event )
+            {
+                getManager( ).remainOne( );
+                form.dispose( );
+            }
+        } );
+
+        // "Disable Breeding" menu item
+        final JCheckBoxMenuItem breedingMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingCloning" ), Boolean.parseBoolean( properties.getProperty( "Breeding", "true" ) ) );
+        breedingMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                breedingMenu.setState( toggleBooleanSetting( "Breeding", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Disable Breeding Transient" menu item
+        final JCheckBoxMenuItem transientMenu = new JCheckBoxMenuItem( languageBundle.getString( "BreedingTransient" ), Boolean.parseBoolean( properties.getProperty( "Transients", "true" ) ) );
+        transientMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                transientMenu.setState( toggleBooleanSetting( "Transients", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Disable Transformations" menu item
+        final JCheckBoxMenuItem transformationMenu = new JCheckBoxMenuItem( languageBundle.getString( "Transformation" ), Boolean.parseBoolean( properties.getProperty( "Transformation", "true" ) ) );
+        transformationMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                transformationMenu.setState( toggleBooleanSetting( "Transformation", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Throwing Windows" menu item
+        final JCheckBoxMenuItem throwingMenu = new JCheckBoxMenuItem( languageBundle.getString( "ThrowingWindows" ), Boolean.parseBoolean( properties.getProperty( "Throwing", "true" ) ) );
+        throwingMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                throwingMenu.setState( toggleBooleanSetting( "Throwing", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Mute Sounds" menu item
+        final JCheckBoxMenuItem soundsMenu = new JCheckBoxMenuItem( languageBundle.getString( "SoundEffects" ), Boolean.parseBoolean( properties.getProperty( "Sounds", "true" ) ) );
+        soundsMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                boolean result = toggleBooleanSetting( "Sounds", true );
+                soundsMenu.setState( result );
+                Sounds.setMuted( !result );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Multiscreen" menu item
+        final JCheckBoxMenuItem multiscreenMenu = new JCheckBoxMenuItem( languageBundle.getString( "Multiscreen" ), Boolean.parseBoolean( properties.getProperty( "Multiscreen", "true" ) ) );
+        multiscreenMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                multiscreenMenu.setState( toggleBooleanSetting( "Multiscreen", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Screen Loop" menu item
+        final JCheckBoxMenuItem screenLoopMenu = new JCheckBoxMenuItem( languageBundle.getString( "ScreenLoop" ), Boolean.parseBoolean( properties.getProperty( "ScreenLoop", "false" ) ) );
+        screenLoopMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                screenLoopMenu.setState( toggleBooleanSetting( "ScreenLoop", false ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Floor Collision" menu item
+        final JCheckBoxMenuItem floorCollisionMenu = new JCheckBoxMenuItem( "Floor Collision", Boolean.parseBoolean( properties.getProperty( "FloorCollision", "true" ) ) );
+        floorCollisionMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                floorCollisionMenu.setState( toggleBooleanSetting( "FloorCollision", true ) );
+                updateConfigFile( );
+            }
+        } );
+
+        final JCheckBoxMenuItem itemZGravityMenu = new JCheckBoxMenuItem("Item Z Gravity",
+            Boolean.parseBoolean(properties.getProperty(Mascot.ITEM_Z_GRAVITY, "false")));
+        itemZGravityMenu.addItemListener(e -> {
+            properties.setProperty(Mascot.ITEM_Z_GRAVITY, Boolean.toString(itemZGravityMenu.isSelected()));
+            updateConfigFile();
+        });
+
+        // "Mascot Collision" menu item
+        final JCheckBoxMenuItem collisionMenu = new JCheckBoxMenuItem( getLanguageString( "MascotCollision", "Mascot Collision" ), Boolean.parseBoolean( properties.getProperty( "Collision", "false" ) ) );
+        collisionMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                collisionMenu.setState( toggleBooleanSetting( "Collision", false ) );
+                // "Toggle for all": drop per-image-set overrides so every mascot follows this
+                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "Collision.imageset." ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Assistant Actions" menu item (off by default; takes effect immediately)
+        final JCheckBoxMenuItem agentMenu = new JCheckBoxMenuItem( getLanguageString( "AgentTools", "Assistant Actions" ), Boolean.parseBoolean( properties.getProperty( "AgentEnabled", "false" ) ) );
+        agentMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                final boolean on = toggleBooleanSetting( "AgentEnabled", false );
+                agentMenu.setState( on );
+                if( on ) com.group_finity.mascot.assistant.AgentPolicy.resume( );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Ambient Lighting": mascots are lit by the colour of the screen they stand on (off by default)
+        final JCheckBoxMenuItem lightingMenu = new JCheckBoxMenuItem( getLanguageString( "AmbientLighting", "Ambient Lighting" ), Boolean.parseBoolean( properties.getProperty( "AmbientLighting", "false" ) ) );
+        lightingMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                lightingMenu.setState( toggleBooleanSetting( "AmbientLighting", false ) );
+                // "Toggle for all": drop per-image-set overrides so every mascot follows this
+                properties.keySet( ).removeIf( k -> String.valueOf( k ).startsWith( "AmbientLighting.imageset." ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // "Weather (online)" menu item (off by default: it is the one feature that contacts outside services)
+        final JCheckBoxMenuItem weatherMenu = new JCheckBoxMenuItem( getLanguageString( "WeatherOnline", "Weather (online)" ), Boolean.parseBoolean( properties.getProperty( "WeatherEnabled", "false" ) ) );
+        weatherMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                weatherMenu.setState( toggleBooleanSetting( "WeatherEnabled", false ) );
+                updateConfigFile( );
+            }
+        } );
+
+        // These switches apply to every mascot.
+        final JCheckBoxMenuItem onTopMenu = new JCheckBoxMenuItem( getLanguageString( "AlwaysOnTop", "Always On Top" ), Boolean.parseBoolean( properties.getProperty( "AlwaysOnTop", "true" ) ) );
+        onTopMenu.addItemListener( new ItemListener( )
+        {
+            public void itemStateChanged( final ItemEvent e )
+            {
+                onTopMenu.setState( toggleBooleanSetting( "AlwaysOnTop", true ) );
+                for( final Mascot mascot : getManager( ).getMascotList( ) )
+                    mascot.applyAlwaysOnTop( );
+                updateConfigFile( );
+            }
+        } );
+        final JMenuItem restoreMenu = new JMenuItem( languageBundle.getString( "RestoreWindows" ) );
+        restoreMenu.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent event )
+            {
+                NativeFactory.getInstance( ).getEnvironment( ).restoreIE( );
+                form.dispose( );
+            }
+        } );
+
+        final JButton btnAppearance = trayGroupButton( panel, "Appearance & Sound",
+                lightingMenu, onTopMenu, soundsMenu, null, trayFilterMenu( form ) );
+        final JButton btnWindows = trayGroupButton( panel, "Windows & Interactions",
+                throwingMenu, restoreMenu, null,
+                breedingMenu, transientMenu, transformationMenu, null,
+                multiscreenMenu, screenLoopMenu, floorCollisionMenu, collisionMenu, itemZGravityMenu, null,
+                agentMenu, weatherMenu );
+
+        final JButton btnLibrary = new JButton( getLanguageString( "MascotLibrary", "Mascot Library..." ) );
+        btnLibrary.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent event )
+            {
+                form.dispose( );
+                if( focusSettingsOrChooser( ) )
+                    return;
+                MascotLibraryWindow.showLibrary( frame, false );
+            }
+        } );
+
+        final JButton btnEditor = new JButton( "Mascot Editor..." );
+        btnEditor.addActionListener( click -> {
+            form.dispose( );
+            launchMascotEditor( frame );
+        } );
+
+        final JButton btnSettings = new JButton( languageBundle.getString( "Settings" ) );
+        btnSettings.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent event )
+            {
+                form.dispose( );
+                openSettings( frame );
+            }
+        } );
+
+        final JButton btnLanguage = new JButton( languageBundle.getString( "Language" ) );
+        btnLanguage.addMouseListener( new MouseListener( )
+        {
+            @Override
+            public void mouseClicked( MouseEvent e )
+            {
+            }
+
+            @Override
+            public void mousePressed( MouseEvent e )
+            {
+            }
+
+            @Override
+            public void mouseReleased( MouseEvent e )
+            {
+                btnLanguage.setEnabled( true );
+            }
+
+            @Override
+            public void mouseEntered( MouseEvent e )
+            {
+            }
+
+            @Override
+            public void mouseExited( MouseEvent e )
+            {
+            }
+        } );
+        btnLanguage.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent e )
+            {
+                // English menu item
+                final JMenuItem englishMenu = new JMenuItem( "English" );
+                englishMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "en-GB" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Arabic menu item
+                final JMenuItem arabicMenu = new JMenuItem( "\u0639\u0631\u0628\u064A" );
+                arabicMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ar-SA" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Catalan menu item
+                final JMenuItem catalanMenu = new JMenuItem( "Catal\u00E0" );
+                catalanMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ca-ES" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // German menu item
+                final JMenuItem germanMenu = new JMenuItem( "Deutsch" );
+                germanMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "de-DE" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Spanish menu item
+                final JMenuItem spanishMenu = new JMenuItem( "Espa\u00F1ol" );
+                spanishMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "es-ES" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // French menu item
+                final JMenuItem frenchMenu = new JMenuItem( "Fran\u00E7ais" );
+                frenchMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "fr-FR" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Croatian menu item
+                final JMenuItem croatianMenu = new JMenuItem( "Hrvatski" );
+                croatianMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "hr-HR" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Italian menu item
+                final JMenuItem italianMenu = new JMenuItem( "Italiano" );
+                italianMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "it-IT" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Dutch menu item
+                final JMenuItem dutchMenu = new JMenuItem( "Nederlands" );
+                dutchMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "nl-NL" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Polish menu item
+                final JMenuItem polishMenu = new JMenuItem( "Polski" );
+                polishMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "pl-PL" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Brazilian Portuguese menu item
+                final JMenuItem brazilianPortugueseMenu = new JMenuItem( "Portugu\u00eas Brasileiro" );
+                brazilianPortugueseMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "pt-BR" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Portuguese menu item
+                final JMenuItem portugueseMenu = new JMenuItem( "Portugu\u00eas" );
+                portugueseMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "pt-PT" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Russian menu item
+                final JMenuItem russianMenu = new JMenuItem( "\u0440\u0443\u0301\u0441\u0441\u043a\u0438\u0439 \u044f\u0437\u044b\u0301\u043a" );
+                russianMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ru-RU" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Romanian menu item
+                final JMenuItem romanianMenu = new JMenuItem( "Rom\u00e2n\u0103" );
+                romanianMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ro-RO" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Srpski menu item
+                final JMenuItem serbianMenu = new JMenuItem( "Srpski" );
+                serbianMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "sr-RS" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Finnish menu item
+                final JMenuItem finnishMenu = new JMenuItem( "Suomi" );
+                finnishMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "fi-FI" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Vietnamese menu item
+                final JMenuItem vietnameseMenu = new JMenuItem( "ti\u1ebfng Vi\u1ec7t" );
+                vietnameseMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "vi-VN" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Chinese menu item
+                final JMenuItem chineseMenu = new JMenuItem( "\u7b80\u4f53\u4e2d\u6587" );
+                chineseMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "zh-CN" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Chinese (Traditional) menu item
+                final JMenuItem chineseTraditionalMenu = new JMenuItem( "\u7E41\u9AD4\u4E2D\u6587" );
+                chineseTraditionalMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "zh-TW" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Korean menu item
+                final JMenuItem koreanMenu = new JMenuItem( "\ud55c\uad6d\uc5b4" );
+                koreanMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ko-KR" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                // Japanese menu item
+                final JMenuItem japaneseMenu = new JMenuItem( "\u65E5\u672C\u8A9E" );
+                japaneseMenu.addActionListener( new ActionListener( )
+                {
+                    public void actionPerformed( final ActionEvent e )
+                    {
+                        form.dispose( );
+                        updateLanguage( "ja-JP" );
+                        updateConfigFile( );
+                    }
+                } );
+
+                JPopupMenu languagePopup = new JPopupMenu( );
+                languagePopup.add( englishMenu );
+                languagePopup.addSeparator( );
+                languagePopup.add( arabicMenu );
+                languagePopup.add( catalanMenu );
+                languagePopup.add( germanMenu );
+                languagePopup.add( spanishMenu );
+                languagePopup.add( frenchMenu );
+                languagePopup.add( croatianMenu );
+                languagePopup.add( italianMenu );
+                languagePopup.add( dutchMenu );
+                languagePopup.add( polishMenu );
+                languagePopup.add( portugueseMenu );
+                languagePopup.add( brazilianPortugueseMenu );
+                languagePopup.add( russianMenu );
+                languagePopup.add( romanianMenu );
+                languagePopup.add( serbianMenu );
+                languagePopup.add( finnishMenu );
+                languagePopup.add( vietnameseMenu );
+                languagePopup.add( chineseMenu );
+                languagePopup.add( chineseTraditionalMenu );
+                languagePopup.add( koreanMenu );
+                languagePopup.add( japaneseMenu );
+                languagePopup.addPopupMenuListener( new PopupMenuListener( )
+                {
+                    @Override
+                    public void popupMenuWillBecomeVisible( PopupMenuEvent e )
+                    {
+                    }
+
+                    @Override
+                    public void popupMenuWillBecomeInvisible( PopupMenuEvent e )
+                    {
+                        if( panel.getMousePosition( ) != null )
+                        {
+                            btnLanguage.setEnabled( !( panel.getMousePosition( ).x > btnLanguage.getX( ) &&
+                                panel.getMousePosition( ).x < btnLanguage.getX( ) + btnLanguage.getWidth( ) &&
+                                panel.getMousePosition( ).y > btnLanguage.getY( ) &&
+                                panel.getMousePosition( ).y < btnLanguage.getY( ) + btnLanguage.getHeight( ) ) );
+                        }
+                        else
+                        {
+                            btnLanguage.setEnabled( true );
+                        }
+                    }
+
+                    @Override
+                    public void popupMenuCanceled( PopupMenuEvent e )
+                    {
+                    }
+                } );
+                MenuStyle.popup( languagePopup );
+                languagePopup.show( btnLanguage, 0, btnLanguage.getHeight( ) );
+                btnLanguage.requestFocusInWindow( );
+            }
+        } );
+
+        JButton btnPauseAll = new JButton( getManager( ).isPaused( ) ? languageBundle.getString( "ResumeAnimations" ) : languageBundle.getString( "PauseAnimations" ) );
+        btnPauseAll.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent e )
+            {
+                form.dispose( );
+                getManager( ).togglePauseAll( );
+            }
+        } );
+
+        JButton btnDismissAll = new JButton( languageBundle.getString( "DismissAll" ) );
+        btnDismissAll.addActionListener( new ActionListener( )
+        {
+            public void actionPerformed( final ActionEvent e )
+            {
+                exit( );
+            }
+        } );
+
+        for( final JButton button : new JButton[]{ btnCallShimeji,
+                btnReduceToOne,
+                btnAppearance, btnWindows, btnLibrary, btnEditor,
+                btnSettings, btnLanguage, btnPauseAll, btnDismissAll } )
+            SettingsLook.styleButton( button, false );
+
+        // layout
+        float scaling = Float.parseFloat( properties.getProperty( "MenuDPI", "96" ) ) / 96;
+        panel.setLayout( new java.awt.GridBagLayout( ) );
+        GridBagConstraints gridBag = new GridBagConstraints( );
+        gridBag.fill = GridBagConstraints.HORIZONTAL;
+        gridBag.gridx = 0;
+        gridBag.gridy = 0;
+        gridBag.weightx = 1;
+        panel.add( MenuStyle.header( "koaibo", "COMPANION CONTROL", 38 ), gridBag );
+        gridBag.gridy++;
+        panel.add( btnCallShimeji, gridBag );
+        gridBag.insets = new Insets( (int)( 5 * scaling ), 0, 0, 0 );
+        // null marks a divider between groups
+        for( final JButton button : new JButton[]{ null, btnAppearance, btnWindows,
+                null, btnLibrary, btnEditor, btnSettings, btnLanguage,
+                null, btnPauseAll,
+                null, btnReduceToOne, btnDismissAll } )
+        {
+            gridBag.gridy++;
+            if( button != null )
+                panel.add( button, gridBag );
+            else
+            {
+                final javax.swing.JSeparator divider = new javax.swing.JSeparator( );
+                divider.setForeground( SettingsLook.OUTLINE );
+                divider.setBackground( SettingsLook.RAIL );
+                panel.add( divider, gridBag );
+            }
+        }
+
+        form.setIconImage( menuImage );
+        form.setTitle( caption );
+        form.setDefaultCloseOperation( javax.swing.WindowConstants.DISPOSE_ON_CLOSE );
+        form.setAlwaysOnTop( true );
+
+        // set the form dimensions
+        java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
+        int width = metrics.stringWidth( btnCallShimeji.getText( ) );
+        width = Math.max( metrics.stringWidth( btnReduceToOne.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnWindows.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnAppearance.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnLibrary.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnSettings.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnLanguage.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnPauseAll.getText( ) ), width );
+        width = Math.max( metrics.stringWidth( btnDismissAll.getText( ) ), width );
+        // Derive height from the actual styled buttons. The
+        // legacy fixed formula clipped taller controls.
+        // Never force the tray narrower than GridBagLayout's natural width:
+        // otherwise it switches to minimum row sizes and vertically centers
+        // the commands in an oversized dialog (and clips the header subtitle).
+        final Dimension naturalTraySize = panel.getPreferredSize();
+        panel.setPreferredSize( new Dimension( Math.max( width + 74, naturalTraySize.width ),
+                naturalTraySize.height ) );
+        form.pack( );
+        try
+        {
+            form.setShape( MenuStyle.roundedWindowShape( form.getWidth(), form.getHeight() ) );
+        }
+        catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
+        {
+            // The rounded painted border remains if window shaping is unavailable.
+        }
+
+        // setting location of the form
+        form.setLocation( location.x - form.getWidth( ), location.y - form.getHeight( ) );
+
+        // make sure that it is on the screen if people are using exotic taskbar locations
+        Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
+        if (com.sun.jna.Platform.isLinux()) {
+            for (var bounds : DesktopServices.CURRENT.windows().monitors()) {
+                if (bounds.contains(location)) { screen = bounds; break; }
+            }
+            form.setLocation(Math.max(screen.x, Math.min(location.x, screen.x + screen.width - form.getWidth())),
+                    Math.max(screen.y, Math.min(location.y, screen.y + screen.height - form.getHeight())));
+        }
+        if( form.getX( ) < screen.getX( ) )
+        {
+            form.setLocation( location.x, form.getY( ) );
+        }
+        if( form.getY( ) < screen.getY( ) )
+        {
+            form.setLocation( form.getX( ), location.y );
+        }
+        form.setVisible( true );
+        form.requestFocus();
+        form.setMinimumSize( form.getSize( ) );
+    }
+
     private void createDesktopControls()
     {
         getManager().setExitOnLastRemoved(false);
@@ -1409,7 +1421,8 @@ public class Main
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override public void windowClosing(java.awt.event.WindowEvent event) { exit(); }
             });
-            JPanel panel = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 12, 12));
+            JPanel panel = new JPanel(new java.awt.GridLayout(0, 3, 8, 8));
+            panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
             JButton library = new JButton("Mascot Library");
             library.addActionListener(event -> MascotLibraryWindow.showLibrary(frame, false));
             JButton settings = new JButton("Settings");
@@ -1418,21 +1431,18 @@ public class Main
             editor.addActionListener(event -> launchMascotEditor(frame));
             JButton quit = new JButton("Quit");
             quit.addActionListener(event -> exit());
-            for (JButton button : new JButton[]{library, settings, editor}) panel.add(button);
             JButton restore = new JButton(getLanguageString("RestoreWindows", "Restore Windows"));
             restore.addActionListener(event -> NativeFactory.getInstance().getEnvironment().restoreIE());
-            panel.add(restore);
-            var actions = new javax.swing.JCheckBox(getLanguageString("AgentTools", "Assistant Actions"),
-                    Boolean.parseBoolean(properties.getProperty("AgentEnabled", "false")));
-            actions.setToolTipText("Allow assistant desktop actions and file organization in approved folders.");
-            actions.addActionListener(event -> {
-                boolean on = actions.isSelected();
-                properties.setProperty("AgentEnabled", Boolean.toString(on));
-                if (on) com.group_finity.mascot.assistant.AgentPolicy.resume();
-                updateConfigFile();
+            JButton controls = new JButton("Companion controls");
+            controls.addActionListener(event -> {
+                Point location = controls.getLocationOnScreen();
+                location.translate(0, controls.getHeight());
+                showCompanionMenu(location, frame.getIconImage(), "Koaibo controls");
             });
-            panel.add(actions);
-            panel.add(quit);
+            for (JButton button : new JButton[]{library, settings, editor, controls, restore, quit}) {
+                SettingsLook.styleButton(button, false);
+                panel.add(button);
+            }
             frame.setContentPane(panel);
             frame.pack();
             frame.setLocationByPlatform(true);

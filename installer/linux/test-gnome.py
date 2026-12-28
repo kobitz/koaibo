@@ -13,6 +13,18 @@ source = source.replace("import {Extension} from 'resource:///org/gnome/shell/ex
                         "class Extension {}")
 source = source.replace("import * as Main from 'resource:///org/gnome/shell/ui/main.js';",
                         "const Main = {sessionMode: {isLocked: false}};")
+source = source.replace("""import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';""", """
+let prompt = null;
+const Dialog = {MessageDialogContent: class {}};
+const ModalDialog = {ModalDialog: class {
+    constructor() { this.contentLayout = {add_child() {}}; }
+    setButtons(buttons) { this.buttons = buttons; }
+    connect(signal, cb) { this.onclose = cb; }
+    open() { prompt = this; return true; }
+    close() { this.onclose(); }
+}};
+""")
 source += """
 let moved = -45;
 function fixture(id, minimized = false) {
@@ -59,6 +71,17 @@ const global = {
 };
 const extension = new WindowEdges();
 extension.enable();
+let closes = 0;
+clients[2].can_close = () => true;
+clients[2].delete = () => closes++;
+for (const choice of ['cancel', 'locked', 'approve']) {
+    if (!extension.Action(4, 3, -1, 'CLOSE', 0, 0, 0, 0) || closes)
+        throw new Error('unexpected close');
+    Main.sessionMode.isLocked = choice === 'locked';
+    prompt.buttons[choice === 'cancel' ? 0 : 1].action();
+    Main.sessionMode.isLocked = false;
+}
+if (closes !== 1) throw new Error('close confirmation');
 Clutter.ModifierType = {CONTROL_MASK: 4, BUTTON1_MASK: 256};
 global.get_pointer = () => [0, 0, 260];
 extension.gestures.add("ctrl+mouse1");

@@ -28,6 +28,16 @@ public final class WindowProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        var left = new java.awt.Rectangle(-800, 0, 800, 600);
+        var right = new java.awt.Rectangle(0, 0, 800, 600);
+        var displays = java.util.List.of(new LinuxWindows.Display(left, left),
+                new LinuxWindows.Display(right, new java.awt.Rectangle(0, 30, 800, 570)));
+        var normal = LinuxWindows.parse("x0|");
+        var full = LinuxWindows.parse("x0|9,0,0,800,600,1,8,VGVzdA==");
+        if (LinuxWindows.nearest(new Point(-1, 50), normal, displays).x != -800
+                || LinuxWindows.nearest(new Point(0, 50), normal, displays).y != 30
+                || LinuxWindows.nearest(new Point(0, 50), full, displays).y != 0)
+            throw new AssertionError("monitor work areas");
         java.awt.EventQueue.invokeAndWait(() -> {
             var window = new javax.swing.JWindow();
             window.setBackground(new java.awt.Color(0, 0, 0, 0));

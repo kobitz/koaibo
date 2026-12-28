@@ -486,6 +486,23 @@ public final class AgentTools
             reporter.say( m.ambiguous != null && !m.ambiguous.isEmpty() ? "More than one window matches " + t.a + ", so I didn't type anything." : "I couldn't find " + t.a + " to send your message." );
             return;
         }
+        if (com.sun.jna.Platform.isLinux()) {
+            // The desktop does not identify the destination text field. Let the user send it.
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (!typeEnabled()) return;
+                var draft = new javax.swing.JTextArea(AgentTyper.sanitize(t.b), 4, 42);
+                draft.setLineWrap(true);
+                draft.setWrapStyleWord(true);
+                Object[] choices = {"Copy draft", "Cancel"};
+                int answer = javax.swing.JOptionPane.showOptionDialog(null, new javax.swing.JScrollPane(draft),
+                        "Scheduled draft for " + m.match.title, javax.swing.JOptionPane.DEFAULT_OPTION,
+                        javax.swing.JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]);
+                if (answer == 0 && typeEnabled())
+                    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                            new java.awt.datatransfer.StringSelection(draft.getText()), null);
+            });
+            return;
+        }
         if( !windows.foreground( m.match ) ) { reporter.say( "I couldn't bring " + m.match.title + " to the front, so I didn't type." ); return; }
         try { Thread.sleep( 600 ); } catch( final InterruptedException e ) { return; }
         final String front = windows.foregroundTitle();
@@ -704,10 +721,6 @@ public final class AgentTools
                 && com.sun.jna.Platform.isLinux()) {
             // No visible caption for a mascot to approach.
             if (!windows.apply(window, WindowControl.Op.RESTORE)) reporter.say("I couldn't restore that window.");
-            return;
-        }
-        if (operation == Operation.CLOSE && com.sun.jna.Platform.isLinux()) {
-            reporter.say("Closing applications is unavailable on this desktop.");
             return;
         }
         if (operation == Operation.MONITOR && window != null)

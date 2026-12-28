@@ -65,7 +65,16 @@ public class AudioProbe {
         check(AudioTranscriptBuffer.currentSysRms < 100, "mic leaked into output");
         play("output");
         check(AudioTranscriptBuffer.currentSysRms > 100, "output signal");
+        check(new ProcessBuilder("/usr/bin/pactl", "set-default-sink", "initialfeed").start().waitFor() == 0,
+                "switch output");
+        Thread.sleep(3400);
+        play("output");
+        check(AudioTranscriptBuffer.currentSysRms < 100, "old output retained");
+        play("initialfeed");
+        check(AudioTranscriptBuffer.currentSysRms > 100, "new output unavailable");
         AssistantShared.setMascotActive(1, false);
+        check(new ProcessBuilder("/usr/bin/pactl", "set-default-sink", "output").start().waitFor() == 0,
+                "reset output");
 
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
