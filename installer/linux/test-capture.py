@@ -1,5 +1,7 @@
 """Private synthetic screen only. No connection to the desktop portal."""
 from capture import Gst, Stream, choose
+import gi
+gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
 
 streams = [(4, {"position": (-800, 0), "size": (800, 600)}),
@@ -15,13 +17,13 @@ assert Gst.ElementFactory.find("pipewiresrc")
 stream = Stream("videotestsrc is-live=true pattern=green", 192, 120)
 try:
     for _ in range(2):
-        loader = GdkPixbuf.PixbufLoader.new_with_type("jpeg")
+        loader = GdkPixbuf.PixbufLoader.new_with_type("png")
         loader.write(stream.frame())
         loader.close()
         image = loader.get_pixbuf()
         assert (image.get_width(), image.get_height()) == (192, 120)
         r, g, b = image.get_pixels()[:3]
-        assert g > 240 and max(r, b) < 15, (r, g, b)
+        assert (r, g, b) == (0, 255, 0), (r, g, b)
 finally:
     stream.close()
 print("PASS GStreamer frame delivery and shared monitor selection")

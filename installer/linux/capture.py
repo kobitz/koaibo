@@ -70,8 +70,8 @@ class Stream:
         height = max(2, min(height, 1536))
         self.pipe = Gst.parse_launch(
             f"{source} ! queue max-size-buffers=1 leaky=downstream ! videorate drop-only=true max-rate=12 "
-            f"! videoconvert ! videoscale ! video/x-raw,width={width},height={height},pixel-aspect-ratio=1/1 "
-            "! jpegenc quality=90 ! appsink name=frames sync=false max-buffers=1 drop=true")
+            f"! videoconvert ! videoscale ! video/x-raw,format=RGB,width={width},height={height},pixel-aspect-ratio=1/1 "
+            "! pngenc compression-level=1 ! appsink name=frames sync=false max-buffers=1 drop=true")
         self.sink = self.pipe.get_by_name("frames")
         self.pipe.set_state(Gst.State.PLAYING)
 
