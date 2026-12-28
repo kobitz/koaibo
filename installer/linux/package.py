@@ -9,7 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 VERSION = (HERE / "preview-version").read_text().strip()
-DEPS = """openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0
+DEPS = """openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0
 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev
 pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools
 gnome-keyring espeak-ng python3-venv zenity""".split()

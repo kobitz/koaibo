@@ -137,7 +137,7 @@ public abstract class Environment
     private static Point readCursorNow( )
     {
         if (Boolean.getBoolean("koaibo.wl")) {
-            Point p = surfacePoint;
+            Point p = desktopTime > surfaceTime ? desktopPoint : surfacePoint;
             return p == null ? new Point() : p;
         }
         final java.awt.PointerInfo info = MouseInfo.getPointerInfo( );
@@ -164,6 +164,14 @@ public abstract class Environment
         }
     };
 
+    private static volatile Point desktopPoint;
+    private static volatile long desktopTime;
+
+    public static void desktopPointer(Point point) {
+        desktopPoint = new Point(point);
+        desktopTime = System.nanoTime();
+    }
+
     private static volatile Point surfacePoint;
     private static volatile long surfaceTime;
 
@@ -175,7 +183,10 @@ public abstract class Environment
     private static Point getCursorPos( )
     {
         Point nativePoint = surfacePoint;
-        if (nativePoint != null && System.nanoTime() - surfaceTime < 150_000_000L) return nativePoint;
+        long now = System.nanoTime();
+        if (nativePoint != null && now - surfaceTime < 60_000_000L) return nativePoint;
+        Point global = desktopPoint;
+        if (global != null && now - desktopTime < 350_000_000L) return global;
         if( !cursorPolled )
         {
             // First call only: read synchronously so tick 1 has a real position, then hand over.

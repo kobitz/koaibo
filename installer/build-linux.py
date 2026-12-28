@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = (
     "installer/linux/windows.py",
     "installer/linux/kwin.js",
+    "installer/linux/capture.py",
     "installer/linux/insert.py",
     "installer/linux/surface.py",
     "installer/linux/manage.py",

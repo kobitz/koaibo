@@ -66,8 +66,10 @@ const global = {
     window_group: {add_child() {}},
     workspace_manager: {get_active_workspace: () => ({
         index: () => 4, list_windows: () => clients,
+        get_work_area_for_monitor: i => ({x: i ? 0 : -1000, y: 20, width: 1000, height: 780}),
     })},
-    display: {get_n_monitors: () => 0, sort_windows_by_stacking: windows => [...windows]},
+    display: {get_n_monitors: () => 2,
+        get_monitor_geometry: i => ({x: i ? 0 : -1000, y: 0, width: 1000, height: 800}), sort_windows_by_stacking: windows => [...windows]},
 };
 Meta.WindowClientType = {WAYLAND: 1};
 const extension = new WindowEdges();
@@ -94,11 +96,11 @@ for (const choice of ['cancel', 'locked', 'approve']) {
 }
 if (closes !== 1) throw new Error('close confirmation');
 Clutter.ModifierType = {CONTROL_MASK: 4, BUTTON1_MASK: 256};
-global.get_pointer = () => [0, 0, 260];
+global.get_pointer = () => [-420, 90, 260];
 extension.gestures.add("ctrl+mouse1");
 if (extension.Gestures().join() !== "ctrl+mouse1") throw new Error("gesture");
 Main.sessionMode.isLocked = true;
-if (extension.Gestures().length) throw new Error("lock screen");
+if (extension.Layout().length || extension.Gestures().length) throw new Error("lock screen");
 Main.sessionMode.isLocked = false;
 extension.syncOverlays(42);
 if (overlay.opacity !== 0) throw new Error("Overlay not attached");
@@ -124,6 +126,11 @@ with tempfile.TemporaryDirectory() as directory:
             assert read()[0][1] == 125
             snapshot, act = shell_desktop()
             read_all = lambda: snapshot("ALL", [], [])[1]
+            read_all()
+            assert snapshot.layout == [[-420, 90], [-1000, 0, 1000, 800, -1000, 20, 1000, 780],
+                                       [0, 0, 1000, 800, 0, 20, 1000, 780]], snapshot.layout
+            assert act(4, read_all()[0], "MOVE", -650, 80, 0, 0)
+            assert read_all()[0][1] == -650
             dispatch = Actions()
             def action(op, workspace=4):
                 dispatch.dispatch("g", 4, read_all(), f"g{workspace},-3,-1,{op},220,100,320,200", act)

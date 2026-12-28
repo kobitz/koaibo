@@ -32,6 +32,11 @@ public final class WindowProbe {
         var right = new java.awt.Rectangle(0, 0, 800, 600);
         var displays = java.util.List.of(new LinuxWindows.Display(left, left),
                 new LinuxWindows.Display(right, new java.awt.Rectangle(0, 30, 800, 570)));
+        var nativeScreen = LinuxWindows.parse("k4@-777,60;-800,0,800,600,-800,24,800,576;0,0,800,600,0,0,800,580|");
+        if (!nativeScreen.pointer().equals(new Point(-777,60)) || !nativeScreen.workspace().equals("k4")
+                || LinuxWindows.workArea(new Point(-1, 300), nativeScreen).y != 24
+                || LinuxWindows.workArea(new Point(10, 300), nativeScreen).height != 580)
+            throw new AssertionError("native monitor layout");
         var normal = LinuxWindows.parse("x0|");
         var full = LinuxWindows.parse("x0|9,0,0,800,600,1,8,VGVzdA==");
         if (LinuxWindows.nearest(new Point(-1, 50), normal, displays).x != -800
@@ -63,6 +68,14 @@ public final class WindowProbe {
         Area behind = environment.getContactAreas().get(1);
         if (environment.getActiveIE() != behind || behind.getTopBorder().isOn(new Point(80,100)))
             throw new AssertionError("Covered edge was available for contact");
+        environment.lockActiveIE();
+        environment.moveActiveIE(new Point(45, 150));
+        environment.tickForMascot(new Point(200, 100), false);
+        if (behind.getLeft() != 45) throw new AssertionError("no prediction");
+        Thread.sleep(300);
+        environment.tickForMascot(new Point(200, 100), false);
+        if (behind.getLeft() != 0) throw new AssertionError("stale move");
+        environment.unlockActiveIE();
         Process client = new ProcessBuilder("xmessage", "-title", "KoaiboFixture", "-geometry",
                 "300x150+100+200", "Window detection fixture").start();
         Area initial;

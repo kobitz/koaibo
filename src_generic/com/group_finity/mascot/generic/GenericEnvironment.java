@@ -21,6 +21,8 @@ class GenericEnvironment extends Environment {
     private String workspace = "";
     private Long carried;
     private Point requested;
+    private long carryOwner, lastProgress;
+    private java.awt.Rectangle confirmed;
     private final Map<Long, WindowSurface> windows = new HashMap<>();
     private final Map<Integer, WindowSurface> surfaces = new HashMap<>();
     private final List<Area> contacts = new ArrayList<>();
@@ -49,7 +51,17 @@ class GenericEnvironment extends Environment {
         for (var frame : snapshot.frames()) {
             WindowSurface area = windows.computeIfAbsent(frame.id(), unused -> new WindowSurface());
             var bounds = frame.bounds();
-            if (carried != null && frame.id() == carried && requested != null) {
+            if (carried != null && frame.id() == carried) {
+                if (frame.owner() != carryOwner || (frame.flags() & 11) != 0) {
+                    unlockActiveIE();
+                    active = missingWindow;
+                } else if (!bounds.equals(confirmed)) {
+                    confirmed = bounds;
+                    lastProgress = System.nanoTime();
+                }
+            }
+            if (carried != null && frame.id() == carried && requested != null
+                    && System.nanoTime() - lastProgress < 250_000_000L) {
                 // The compositor may acknowledge a move several animation ticks later.
                 bounds = new java.awt.Rectangle(requested.x, requested.y, bounds.width, bounds.height);
             }
@@ -100,7 +112,14 @@ class GenericEnvironment extends Environment {
         if (id != null && active.isVisible()) LinuxWindows.minimize(id);
     }
     @Override public void lockActiveIE() {
-        if (carried == null) carried = activeId();
+        if (carried != null) return;
+        Long id = activeId();
+        var frame = id == null ? null : LinuxWindows.current.find(id);
+        if (frame == null || (frame.flags() & 11) != 0) return;
+        carried = id;
+        carryOwner = frame.owner();
+        confirmed = frame.bounds();
+        lastProgress = System.nanoTime();
     }
 
     private Long activeId() {
@@ -113,13 +132,19 @@ class GenericEnvironment extends Environment {
     @Override public void unlockActiveIE() {
         carried = null;
         requested = null;
+        confirmed = null;
     }
 
     @Override public void moveActiveIE(Point point) {
         Long id = carried == null ? activeId() : carried;
         if (id == null || !active.isVisible()) return;
-        if (carried != null) requested = new Point(point);
-        LinuxWindows.move(id, point);
+        var frame = LinuxWindows.current.find(id);
+        if (frame == null || (carried != null && frame.owner() != carryOwner)) return;
+        Point target = new Point(point);
+        if (LinuxWindows.move(id, target) && carried != null) {
+            if (requested == null || confirmed.getLocation().equals(requested)) lastProgress = System.nanoTime();
+            requested = target;
+        }
     }
     @Override public void restoreIE() { LinuxWindows.restore(); }
     @Override public void refreshCache() { LinuxWindows.refreshRules(); }

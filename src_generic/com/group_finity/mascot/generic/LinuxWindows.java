@@ -16,13 +16,14 @@ public final class LinuxWindows {
             return new WindowControl.Info(id, app, new Rectangle(bounds), (flags & 1) != 0, (flags & 2) != 0);
         }
     }
-    record Snapshot(String workspace, List<Frame> frames, List<Rectangle> covers, List<Frame> all) {
+    record Snapshot(String workspace, List<Frame> frames, List<Rectangle> covers, List<Frame> all,
+                    java.awt.Point pointer, List<Display> displays) {
         Frame find(long id) {
             for (Frame frame : all) if (frame.id == id) return frame;
             return null;
         }
     }
-    private static final Snapshot EMPTY = new Snapshot("", List.of(), List.of(), List.of());
+    private static final Snapshot EMPTY = new Snapshot("", List.of(), List.of(), List.of(), null, List.of());
     private static volatile Snapshot latest = EMPTY;
     private static volatile long received;
     static volatile Snapshot current = EMPTY;
@@ -41,6 +42,9 @@ public final class LinuxWindows {
             return f == null ? 0 : f.owner;
         }
         public List<Rectangle> monitors() {
+            var layout = current.displays;
+            if (!layout.isEmpty()) return layout.stream().map(d -> new Rectangle(d.work))
+                    .sorted(java.util.Comparator.comparingInt(r -> r.x)).toList();
             var result = new ArrayList<Rectangle>();
             for (var device : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
                 var config = device.getDefaultConfiguration();
@@ -112,7 +116,7 @@ public final class LinuxWindows {
     }
 
     static Rectangle workArea(java.awt.Point anchor, Snapshot snapshot) {
-        return nearest(anchor, snapshot, screens);
+        return nearest(anchor, snapshot, snapshot.displays.isEmpty() ? screens : snapshot.displays);
     }
 
     static Rectangle nearest(java.awt.Point p, Snapshot snapshot, List<Display> displays) {
@@ -169,8 +173,17 @@ public final class LinuxWindows {
         return true;
     }
 
-    static void move(long id, java.awt.Point point) {
-        queue(current, id, "MOVE", new Rectangle(point.x, point.y, 0, 0));
+    static boolean move(long id, java.awt.Point point) {
+        Snapshot snapshot = current;
+        Frame frame = snapshot.find(id);
+        if (frame == null || (frame.flags & 11) != 0) return false;
+        int width = frame.bounds.width;
+        if (!snapshot.displays.isEmpty()) {
+            Rectangle area = workArea(new java.awt.Point(point.x + width / 2, point.y), snapshot);
+            point.x = Math.max(area.x - width + 48, Math.min(area.x + area.width - 48, point.x));
+            point.y = Math.max(area.y, Math.min(area.y + area.height - 32, point.y));
+        }
+        return queue(snapshot, id, "MOVE", new Rectangle(point.x, point.y, 0, 0));
     }
     static void minimize(long id) { queue(current, id, "MINIMIZE", new Rectangle()); }
     static void restore() { queue(current, 0, "UNDO", new Rectangle()); }
@@ -206,6 +219,22 @@ public final class LinuxWindows {
     static Snapshot parse(String line) {
         int separator = line.indexOf('|');
         String workspace = separator < 0 ? "test" : line.substring(0, separator);
+        java.awt.Point pointer = null;
+        List<Display> displays = new ArrayList<>();
+        int at = workspace.indexOf('@');
+        if (at >= 0) {
+            String[] rows = workspace.substring(at + 1).split(";");
+            workspace = workspace.substring(0, at);
+            for (int i = 0; i < rows.length; i++) {
+                int[] v = java.util.Arrays.stream(rows[i].split(",")).mapToInt(Integer::parseInt).toArray();
+                if (i == 0 && v.length == 2) pointer = new java.awt.Point(v[0], v[1]);
+                if (i > 0 && v.length == 8 && v[2] > 0 && v[3] > 0) {
+                    Rectangle screen = new Rectangle(v[0], v[1], v[2], v[3]);
+                    Rectangle work = screen.intersection(new Rectangle(v[4], v[5], v[6], v[7]));
+                    displays.add(new Display(screen, work.isEmpty() ? screen : work));
+                }
+            }
+        }
         line = line.substring(separator + 1);
         List<Frame> all = new ArrayList<>();
         List<Frame> frames = new ArrayList<>();
@@ -225,7 +254,7 @@ public final class LinuxWindows {
             frames.add(frame);
             covers.add(bounds);
         }
-        return new Snapshot(workspace, List.copyOf(frames), List.copyOf(covers), List.copyOf(all));
+        return new Snapshot(workspace, List.copyOf(frames), List.copyOf(covers), List.copyOf(all), pointer, List.copyOf(displays));
     }
 
     private static void scan(boolean wayland) {
@@ -242,6 +271,8 @@ public final class LinuxWindows {
                     while ((line = input.readLine()) != null) {
                         refreshScreens();
                         latest = parse(line);
+                        if (wayland && latest.pointer != null)
+                            com.group_finity.mascot.environment.Environment.desktopPointer(latest.pointer);
                         received = System.nanoTime();
                         respond(output);
                     }

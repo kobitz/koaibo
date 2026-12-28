@@ -148,6 +148,10 @@ def shell_desktop():
 
     def read(mode, allowed, ignored):
         desktop, rows = call("Desktop", "(isasas)", (os.getppid(), mode, allowed, ignored))
+        try:
+            read.layout = call("Layout", "()", ())[0]
+        except GLib.Error:
+            read.layout = []  # RC4 extension still loaded
         return desktop, [(-wid, *fields) for wid, *fields in rows]
 
     def act(desktop, frame, op, x, y, width, height):
@@ -222,7 +226,7 @@ class Plasma:
         invocation.return_value(self.variant("(s)", (self.json.dumps([filters, self.actions]),)))
         self.actions = []
         self.wait()
-        workspace, rows = self.json.loads(self.pending[1])
+        workspace, rows, self.layout = self.json.loads(self.pending[1])
         if workspace != self.workspace:
             self.serial += 1
             self.workspace = workspace
@@ -288,6 +292,7 @@ if __name__ == "__main__":
         config, _, commands = response.strip().partition("|")
         mode, *encoded = config.split(":")
         filters = [mode, *[base64.b64decode(value).decode().split("/") if value else [] for value in encoded]]
+        layout = []
         backend = "x"
         if sys.argv[1] == "wayland" and time.monotonic() >= retry:
             try:
@@ -297,6 +302,7 @@ if __name__ == "__main__":
                 else:
                     native = native or shell_desktop()
                 desktop, frames = native[0](*filters)
+                layout = plasma.layout if kde else native[0].layout
                 backend = "k" if kde else "g"
             except Exception:
                 if plasma:
@@ -322,5 +328,6 @@ if __name__ == "__main__":
             print("Desktop action unavailable:", error, file=sys.stderr)
         rows = [",".join(map(str, row[:-1])) + "," + base64.b64encode(row[-1].encode()).decode()
                 for row in frames]
-        print(backend + str(desktop) + "|" + ";".join(rows), flush=True)
+        suffix = "@" + ";".join(",".join(map(str, row)) for row in layout) if layout else ""
+        print(backend + str(desktop) + suffix + "|" + ";".join(rows), flush=True)
         time.sleep(0.025 if commands else 0.05)

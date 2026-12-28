@@ -8,6 +8,7 @@ import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const xml = `<node><interface name="org.koaibo.Windows">
+    <method name="Layout"><arg type="aai" direction="out"/></method>
     <method name="Surface">
         <arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
         <arg type="b" direction="out"/>
@@ -222,14 +223,37 @@ export default class WindowEdges extends Extension {
         return true;
     }
 
+    Layout() {
+        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter) return [];
+        const workspace = global.workspace_manager.get_active_workspace();
+        const [x, y] = global.get_pointer();
+        const rows = [[x, y]];
+        for (let i = 0; i < global.display.get_n_monitors(); i++) {
+            const b = global.display.get_monitor_geometry(i);
+            const r = workspace.get_work_area_for_monitor(i);
+            rows.push([b.x, b.y, b.width, b.height, r.x, r.y, r.width, r.height]);
+        }
+        return rows;
+    }
+
     Move(id, x, y) {
+        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter) return;
         const workspace = global.workspace_manager.get_active_workspace();
         const window = workspace.list_windows().find(w => w.get_stable_sequence() === id);
         if (!window || !window.showing_on_its_workspace() || window.minimized ||
             window.get_window_type() !== Meta.WindowType.NORMAL || !window.allows_move())
             return;
-        const area = window.get_work_area_current_monitor();
+        if (window.is_fullscreen?.()) return;
+        let area = window.get_work_area_current_monitor();
         const width = window.get_frame_rect().width;
+        const center = x + width / 2;
+        for (let i = 0; i < global.display.get_n_monitors(); i++) {
+            const b = global.display.get_monitor_geometry(i);
+            if (center >= b.x && center < b.x + b.width && y >= b.y && y < b.y + b.height) {
+                area = workspace.get_work_area_for_monitor(i);
+                break;
+            }
+        }
         window.move_frame(false,
             Math.max(area.x - width + 48, Math.min(area.x + area.width - 48, x)),
             Math.max(area.y, Math.min(area.y + area.height - 32, y)));

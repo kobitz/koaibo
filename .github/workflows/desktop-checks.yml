@@ -23,7 +23,7 @@ jobs:
       - name: Install test desktop
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools desktop-file-utils zenity libgl1-mesa-dri libgl1 gnome-keyring libsecret-tools libvulkan1 espeak-ng pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core weston sway gir1.2-gtklayershell-0.1 xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
+          sudo apt-get install -y squashfs-tools desktop-file-utils zenity libgl1-mesa-dri libgl1 gnome-keyring libsecret-tools libvulkan1 espeak-ng pulseaudio pulseaudio-utils python3-venv ant gjs dbus-daemon python3-xlib python3-gi gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good python3-gi-cairo gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core weston sway gir1.2-gtklayershell-0.1 xvfb xauth openbox xcompmgr xdotool x11-utils x11-apps libx11-dev libxext-dev libxrender-dev libxtst6 libxi6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 libxt6t64
       - name: Check Wayland frames and accessible text insertion
         working-directory: installer/linux
         run: |
@@ -49,6 +49,7 @@ jobs:
           bash installer/linux/runtime.sh
           bash native/build-llm-linux.sh
           python3 installer/linux/test-gpu.py
+          timeout 20s /usr/bin/python3 installer/linux/test-capture.py
           python3 installer/build-linux.py
           python3 installer/linux/package.py dist/koaibo-*-linux-preview.tar.gz
       - name: Launch app and editor without XWayland

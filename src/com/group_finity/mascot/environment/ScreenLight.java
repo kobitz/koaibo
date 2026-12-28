@@ -272,7 +272,7 @@ public final class ScreenLight
             }
             if (now < monitor.retryCpuAt) continue;
             Robot robot = robots.get(monitor.device);
-            if (robot == null)
+            if (robot == null && !com.group_finity.mascot.DesktopSession.isWayland())
             {
                 robot = new Robot(monitor.device);
                 robots.put(monitor.device, robot);

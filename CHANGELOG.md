@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC5
+
+- Read global pointer positions and per-monitor work areas from GNOME Shell and Plasma 6.
+- Allow carrying across displays, reject stale window owners and reconcile blocked movement after 250 ms.
+- Share a consent-based ScreenCast portal session between ambient lighting and assistant vision. Keep X11 capture unchanged.
+
 ## v2.1.6 Linux RC4
 
 - Bundle JetBrains Runtime for native Wayland controls and editor. Remove the mandatory XWayland package.

@@ -43,6 +43,21 @@ function apply(w, action) {
     }
 }
 
+function layout() {
+    const p = workspace.cursorPos;
+    if (!p) return [];
+    const result = [[Math.round(p.x), Math.round(p.y)]];
+    for (const screen of workspace.screens || []) {
+        const b = screen.geometry;
+        if (!b) continue;
+        let r = b;
+        try { r = workspace.clientArea(KWin.MaximizeArea, screen, workspace.currentDesktop) || b; }
+        catch (_) { /* older Plasma */ }
+        result.push([b.x, b.y, b.width, b.height, r.x, r.y, r.width, r.height].map(Math.round));
+    }
+    return result;
+}
+
 function scan() {
     const desktop = String(workspace.currentDesktop.id) + "/" + String(workspace.currentActivity);
     const targets = new Map();
@@ -63,7 +78,7 @@ function scan() {
     }
     for (const key of ids.keys()) if (!seen.has(key)) ids.delete(key);
     callDBus(endpoint, "/Koaibo", "org.koaibo.Plasma", "Exchange",
-        JSON.stringify([desktop, rows]), function(reply) {
+        JSON.stringify([desktop, rows, layout()]), function(reply) {
             if (!reply) return;
             const [next, actions] = JSON.parse(reply);
             filters = next;

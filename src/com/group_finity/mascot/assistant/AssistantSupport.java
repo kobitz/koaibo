@@ -101,10 +101,13 @@ public final class AssistantSupport
         me.setPriority( Thread.MIN_PRIORITY );
         try
         {
-            final java.awt.Rectangle screen = new java.awt.Rectangle(
-                java.awt.Toolkit.getDefaultToolkit().getScreenSize() );
+            boolean portal = com.group_finity.mascot.DesktopSession.isWayland();
+            final java.awt.Rectangle screen = portal
+                ? java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
+                        .getDefaultConfiguration().getBounds()
+                : new java.awt.Rectangle(java.awt.Toolkit.getDefaultToolkit().getScreenSize());
             final java.awt.image.BufferedImage full =
-                com.group_finity.mascot.DesktopSession.capture(new java.awt.Robot(), screen);
+                com.group_finity.mascot.DesktopSession.capture(portal ? null : new java.awt.Robot(), screen);
 
             // 768-wide cap (was 1024): fewer vision tokens => less model preprocessing
             // and inference (the part that pegs the CPU) plus a smaller/faster encode.
