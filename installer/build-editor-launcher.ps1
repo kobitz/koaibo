@@ -25,19 +25,45 @@ $config = [xml]@"
   </jre>
 </launch4jConfig>
 "@
-$outfile = Join-Path $directoryPath 'Mascot Editor.exe'
+# Launch4j may remove its output on failure. Never give it the live launcher.
+$destination = Join-Path $directoryPath 'Mascot Editor.exe'
+$prefix = Join-Path $directoryPath ('launch4j-editor-' + [guid]::NewGuid().ToString('N'))
+$outfile = "$prefix.exe"
 $config.launch4jConfig.SelectSingleNode('jar').InnerText = $editorJar
 $config.launch4jConfig.SelectSingleNode('outfile').InnerText = $outfile
 $config.launch4jConfig.SelectSingleNode('icon').InnerText = Join-Path $repo 'img\icon-editor.ico'
-$xml = Join-Path $directoryPath 'launch4j-editor.xml'
+$xml = "$prefix.xml"
 try {
     $config.Save($xml)
     & $compiler $xml
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath $outfile -PathType Leaf)) {
         throw 'Launch4j failed to build Mascot Editor.exe.'
     }
+
+    # Publish in one same-volume operation. Retry short file locks, never kill the editor.
+    $installed = $false
+    for ($attempt = 0; ; $attempt++) {
+        try {
+            if ([IO.File]::Exists($destination)) {
+                [IO.File]::Replace($outfile, $destination, "$prefix.bak")
+            } else {
+                [IO.File]::Move($outfile, $destination)
+            }
+            $installed = $true
+            break
+        } catch [IO.IOException], [UnauthorizedAccessException] {
+            if ($attempt -ge 8) {
+                throw "Cannot install Mascot Editor.exe. Save your work, close the editor and retry. $($_.Exception.Message)"
+            }
+            Start-Sleep -Milliseconds 250
+        }
+    }
 } finally {
-    if (Test-Path -LiteralPath $xml -PathType Leaf) {
-        Remove-Item -LiteralPath $xml
+    $cleanup = @($xml, $outfile)
+    if ($installed) { $cleanup += "$prefix.bak" }
+    foreach ($file in $cleanup) {
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            try { Remove-Item -LiteralPath $file } catch { Write-Warning $_.Exception.Message }
+        }
     }
 }

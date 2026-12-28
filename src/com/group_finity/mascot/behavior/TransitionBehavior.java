@@ -91,6 +91,7 @@ public class TransitionBehavior implements Behavior
         }
         catch( final LostGroundException e )
         {
+            mascot.resetKnockback();
             // The tween lost its footing (e.g. surface vanished) — fall, like UserBehavior.
             try
             {

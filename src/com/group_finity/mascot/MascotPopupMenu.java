@@ -314,7 +314,7 @@ final class MascotPopupMenu
                 }
                 if( !config.isBehaviorHidden( command ) )
                 {
-                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) )
+                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) && config.canStartBehavior(command, m) )
                     {
                         item = new JMenuItem( languageBundle.containsKey( behaviorName ) ? 
                                               languageBundle.getString( behaviorName ) : 
@@ -326,7 +326,7 @@ final class MascotPopupMenu
                             {
                                 try
                                 {	
-                                    if( m.isCurrentActionInterruptable( ) )
+                                    if( m.isCurrentActionInterruptable( ) && config.canStartBehavior(command, m) )
                                         m.setBehavior( config.buildBehavior( command ) );
                                 }
                                 catch( Exception err )
@@ -906,8 +906,10 @@ final class MascotPopupMenu
             @Override public void nativeMouseReleased( NativeMouseEvent e ) { }
             @Override public void nativeMouseClicked( NativeMouseEvent e )  { }
         };
-        HotkeyManager.ensureHook( );
-        GlobalScreen.addNativeMouseListener( m.popupDismissListener );
+        if (HotkeyManager.ensureHook())
+            GlobalScreen.addNativeMouseListener(m.popupDismissListener);
+        else
+            m.popupDismissListener = null;
 
         final java.awt.Component invoker = m.getWindow().asComponent();
         final Point clicked = new Point( x, y );

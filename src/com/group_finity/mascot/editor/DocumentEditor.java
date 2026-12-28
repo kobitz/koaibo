@@ -185,9 +185,10 @@ final class DocumentEditor extends JPanel {
                 for (Component component : fields.getComponents()) {
                     if (component instanceof JComponent field && key.equals(field.getName())) {
                         field.scrollRectToVisible(new Rectangle(field.getSize()));
-                        if (field instanceof JTextField text)
+                        Component input = field instanceof JScrollPane pane ? pane.getViewport().getView() : field;
+                        if (input instanceof JTextComponent text)
                             text.selectAll();
-                        field.requestFocusInWindow();
+                        input.requestFocusInWindow();
                         return true;
                     }
                 }
@@ -219,7 +220,8 @@ final class DocumentEditor extends JPanel {
         String name = previous == null ? "" : pack.get(previous, "Name");
         int propertySection = section.getSelectedIndex();
         Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-        JTextField focusedField = focus instanceof JTextField field && field.getParent() == fields ? field : null;
+        JTextComponent focusedField = focus instanceof JTextComponent field
+                && SwingUtilities.isDescendingFrom(field, fields) ? field : null;
         String fieldKey = focusedField == null ? null : focusedField.getName();
         int caret = focusedField == null ? 0 : focusedField.getCaretPosition();
         if (redo)
@@ -234,7 +236,8 @@ final class DocumentEditor extends JPanel {
             section.setSelectedIndex(propertySection);
         if (fieldKey != null && shownEntry == pick) {
             for (Component component : fields.getComponents()) {
-                if (component instanceof JTextField field && fieldKey.equals(field.getName())) {
+                Component input = component instanceof JScrollPane pane ? pane.getViewport().getView() : component;
+                if (input instanceof JTextComponent field && fieldKey.equals(field.getName())) {
                     field.setCaretPosition(Math.min(caret, field.getDocument().getLength()));
                     field.requestFocusInWindow();
                     break;
@@ -271,11 +274,9 @@ final class DocumentEditor extends JPanel {
         search.setText(selection.filter());
         Element entry = pack.entries().stream().filter(node -> selection.name().equals(pack.get(node, "Name")))
                 .findFirst().orElse(null);
-        if (entry != null) {
-            refreshList(entry);
-            if (selection.section() >= 0 && selection.section() < section.getItemCount())
-                section.setSelectedIndex(selection.section());
-        }
+        refreshList(entry);
+        if (entry != null && selection.section() >= 0 && selection.section() < section.getItemCount())
+            section.setSelectedIndex(selection.section());
     }
 
     EditorSession.Preview previewSession() {
@@ -379,7 +380,28 @@ final class DocumentEditor extends JPanel {
                     addAvoidForcedZonesToggle(item.element(), key, i, Boolean.parseBoolean(value));
                     continue;
                 }
-                JTextField input = new JTextField(value);
+                JTextComponent input;
+                JComponent field;
+                if (key.equals(pack.alias("Condition")) || value.length() > 72
+                        || value.startsWith("${") || value.startsWith("#{")) {
+                    JTextArea wrapped = new JTextArea(value, 3, 14);
+                    wrapped.setLineWrap(true);
+                    wrapped.setWrapStyleWord(true);
+                    wrapped.setFont(UIManager.getFont("TextField.font"));
+                    wrapped.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
+                            KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                                    .getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
+                    wrapped.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
+                            KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                                    .getDefaultFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS));
+                    field = new JScrollPane(wrapped, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+                    input = wrapped;
+                } else {
+                    field = new JTextField(value);
+                    input = (JTextField) field;
+                }
+                field.setName(key);
                 input.setName(key);
                 Object typing = new Object();
                 input.addFocusListener(new FocusAdapter() {
@@ -395,7 +417,7 @@ final class DocumentEditor extends JPanel {
                 constraints.gridx = 1;
                 constraints.weightx = 1;
                 constraints.fill = GridBagConstraints.HORIZONTAL;
-                fields.add(input, constraints);
+                fields.add(field, constraints);
                 onTextChange(input, text -> {
                     if (!history.setAttribute(item.element(), key, text, typing))
                         return;
@@ -583,7 +605,7 @@ final class DocumentEditor extends JPanel {
         return undo;
     }
 
-    static void onTextChange(JTextField field, Consumer<String> handler) {
+    static void onTextChange(JTextComponent field, Consumer<String> handler) {
         field.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent event) { handler.accept(field.getText()); }
             @Override public void removeUpdate(DocumentEvent event) { handler.accept(field.getText()); }

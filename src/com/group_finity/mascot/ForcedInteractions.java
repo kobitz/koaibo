@@ -40,6 +40,12 @@ public final class ForcedInteractions
         private final boolean area;
         private final boolean sweep;
         private HitBox hitBox;
+        private double throwVX, throwVY;
+
+        public void setThrowVelocity(double vx, double vy) {
+            throwVX = vx;
+            throwVY = vy;
+        }
         private String actorBehavior = "";
         private boolean actorReactionPending;
         private final String behavior, imageSet;
@@ -310,7 +316,7 @@ public final class ForcedInteractions
         {
             for (Mascot mascot : mascots)
                 if (mascot.getBehavior() instanceof ForcedMotion held && held.carriedBy(actor))
-                    held.release();
+                    held.dropAtTick(contact.action(), trigger.throwVX, trigger.throwVY);
             return;
         }
 
@@ -505,7 +511,10 @@ public final class ForcedInteractions
         throws CantBeAliveException
     {
         int away = knockDirection(target, actor);
-        target.setBattleReaction(reaction, () -> damageAfterHop(target, away, target::takeDamage));
+        target.setBattleReaction(reaction, () -> damageAfterHop(target, away, () -> {
+            target.takeDamage();
+            target.knockback.add(1);
+        }));
     }
 
     private static void damageAfterHop(Mascot target, int away, Runnable impact)
@@ -600,7 +609,11 @@ public final class ForcedInteractions
                 applyDamage(caster, Math.max(1, caster.battleHealth().maximum() * theirs.retaliate() / 100), menuCast);
         }
         applyEffects(actor, recipient, move.effects(), true, damageDealt);
-        if (damageDealt > 0 && !recipient.isSubstituteDoll()) recipient.reactToHit(actor);
+        if (damageDealt > 0 && !recipient.isSubstituteDoll()) {
+            recipient.reactToHit(actor);
+            // The current hit uses the pre-impact bonus, including a deferred hop.
+            if (caster != recipient) recipient.knockback.add(damageDealt);
+        }
         if (!recipient.isSubstituteDoll()) recipient.checkItemUse();
         if (damageDealt > 0 && !recipient.isSubstituteDoll()) abilityOnHit(caster, recipient, move);
     }
@@ -675,6 +688,7 @@ public final class ForcedInteractions
     private static ForcedMotion knockMotion(Mascot target, int away, boolean hop)
     {
         double scale = Math.max(.5, Math.min(2, target.statScale()));
+        scale *= target.knockback.multiplier();
         double speed = (hop ? 15 : 8) * scale;
         double lift = (hop ? -15 : -6) * scale;
         return new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift);
@@ -732,7 +746,11 @@ public final class ForcedInteractions
                     if (dx != 0) actor.setLookRight(dx > 0);
                     target.setBehavior(new ForcedMotion(target, actor, action, carryX, carryY, 0, 0, 0));
                 }
-                case Hop, Stumble -> knock(target, actor, effect == Effect.Hop);
+                case Hop, Stumble -> {
+                    boolean hop = effect == Effect.Hop;
+                    knock(target, actor, hop);
+                    target.knockback.add(hop ? 5 : 3);
+                }
             }
             return true;
         }

@@ -1,63 +1,58 @@
 package com.group_finity.mascot.generic;
 
 import java.awt.Point;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import com.group_finity.mascot.environment.Area;
+import com.group_finity.mascot.environment.CollisionRegistry;
 import com.group_finity.mascot.environment.Environment;
+import com.group_finity.mascot.environment.WindowSurface;
 
-/**
- * Java Environmental information is difficult to get used to get in the JNI.
- *
- * Original Author: Yuki Yamada of Group Finity (http://www.group-finity.com/Shimeji/)
- * Currently developed by Shimeji-ee Group.
- */
+/** Desktop geometry and mascot collision surfaces without a native window scanner. */
 class GenericEnvironment extends Environment {
+    private final Area missingWindow = new Area();
+    private final Map<Integer, WindowSurface> surfaces = new HashMap<>();
+    private final List<Area> contacts = new ArrayList<>();
+    private final List<Area> contactView = Collections.unmodifiableList(contacts);
 
-	private Area activeIE = new Area();
-
-	@Override
-	public void tick() {
-		super.tick();
-		this.activeIE.setVisible(false);
-	}
-
-    @Override
-    public void dispose( )
-    {
-    }
-
-	@Override
-	public void minimizeActiveIE( ) {
-	}
-
-	@Override
-	public void moveActiveIE(final Point point) {
-	}
-
-	@Override
-	public void restoreIE() {
-
-	}
-
-	@Override
-	public Area getWorkArea() {
-		return getScreen();
-	}
-
-	@Override
-	public Area getActiveIE() {
-		return this.activeIE;
-	}
-        
-    @Override
-    public String getActiveIETitle( )
-    {
-        return null;
+    GenericEnvironment() {
+        missingWindow.setVisible(false);
     }
 
     @Override
-    public void refreshCache()
-    {
-        // I feel so refreshed
+    public void tickForMascot(Point anchor, boolean lookRight) {
+        super.tick();
+        contacts.clear();
+        for (WindowSurface area : surfaces.values()) area.setVisible(false);
+        for (var entry : CollisionRegistry.all().entrySet()) {
+            int id = entry.getKey();
+            if (!CollisionRegistry.canCollide(ownerId, id)) continue;
+            WindowSurface area = surfaces.computeIfAbsent(id, unused -> new WindowSurface());
+            area.updateMascot(entry.getValue());
+            contacts.add(area);
+        }
+        surfaces.values().removeIf(area -> !area.isVisible());
     }
+
+    @Override public List<Area> getContactAreas() { return contactView; }
+    @Override public List<Area> getAllIE() { return contactView; }
+    @Override public Area getWorkArea() { return getScreen(); }
+    @Override public Area getActiveIE() { return missingWindow; }
+
+    @Override
+    public Area getActiveIE(Point anchor, boolean lookRight) {
+        Area contact = WindowSurface.findContact(contacts, anchor, lookRight);
+        return contact == null ? missingWindow : contact;
+    }
+
+    @Override public String getActiveIETitle() { return null; }
+    @Override public void minimizeActiveIE() { }
+    @Override public void moveActiveIE(Point point) { }
+    @Override public void restoreIE() { }
+    @Override public void refreshCache() { }
+    @Override public void dispose() { }
 }

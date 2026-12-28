@@ -20,7 +20,9 @@ A project site lives under `/koaibo/`, so a `docs/robots.txt` would publish at `
 
 ## Maintenance
 
-- Download links use GitHub's `releases/latest` URL so ordinary version updates require no website edit. Update these if you change release channels.
+- Keep download buttons on GitHub's `releases/latest` URL.
+- For each stable release, update the version shown next to the homepage download and in the What's New heading. Refresh the highlights from CHANGELOG.md and point the release notes link at the matching tag. Review feature copy and setup links for changes users need to know about.
+- Commit the homepage changes with the app release. After publishing, verify the live homepage shows the released version and its release notes and download buttons work.
 - Edit `docs/index.html` for product features, `docs/creators.html` for the introductory creator guide, and `docs/assets/site.css` for styles.
 - The artwork in `docs/assets` is drawn from the supplied koaibo mascot sprite pack. The hop preview uses the pack's actual walk frames, not a capture of the running app. The expression poses are labeled as artwork examples. Replace or supplement these with approved real app captures later; don't publish private desktop screenshots, logs, or memory files.
 - The website is static, contains no tracking scripts, and loads all assets locally. If the site URL changes, update canonical URLs, Open Graph URLs, structured data, and sitemap URLs.

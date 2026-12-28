@@ -802,7 +802,8 @@ public class Configuration
             {
                 try
                 {
-                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot ) )
+                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot )
+                        && canStartBehavior(behaviorFactory, mascot) )
                     {
                         candidates.add( behaviorFactory );
                         totalFrequency += behaviorFactory.getFrequency( );
@@ -833,7 +834,8 @@ public class Configuration
             {
                 try
                 {
-                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot ) )
+                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot )
+                        && canStartBehavior(behaviorFactory, mascot) )
                     {
                         candidates.add( behaviorFactory );
                         totalFrequency += behaviorFactory.getFrequency( );
@@ -861,17 +863,20 @@ public class Configuration
         }
 
         if( totalFrequency == 0 )
-{
-        if( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Multiscreen", "true" ) ) )
+        {
+            if( previousName != null )
             {
-                mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getScreen( ).getRight( ) - mascot.getEnvironment( ).getScreen( ).getLeft( ) ) ) + mascot.getEnvironment( ).getScreen( ).getLeft( ),
-                                             mascot.getEnvironment( ).getScreen( ).getTop( ) - 256 ) );
+                var environment = mascot.getEnvironment();
+                Point anchor = mascot.getAnchor();
+                var screen = environment.isMultiscreen() ? environment.getScreen() : environment.getWorkArea();
+                // A ground-only behavior can finish after a moving surface has left.
+                // Start the pack's Fall here instead of using the fresh-spawn position.
+                if( anchor.y >= screen.getTop() && anchor.y < screen.getBottom()
+                    && screen.horizontalExit(mascot.getBounds(), anchor) == 0
+                    && !environment.getFloor().isOn(anchor) && !environment.getWall().isOn(anchor) )
+                    return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
             }
-            else
-            {
-                mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getWorkArea( ).getRight( ) - mascot.getEnvironment( ).getWorkArea( ).getLeft( ) ) ) + mascot.getEnvironment( ).getWorkArea( ).getLeft( ),
-                                             mascot.getEnvironment( ).getWorkArea( ).getTop( ) - 256 ) );
-            }
+            mascot.resetAboveScreen();
             return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
         }
 
@@ -917,16 +922,7 @@ public class Configuration
                     if( savedBehavior != null && behaviorBuilders.containsKey( savedBehavior ) )
                         return buildBehavior( savedBehavior );
                 }
-                else if( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Multiscreen", "true" ) ) )
-                {
-                    mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getScreen( ).getRight( ) - mascot.getEnvironment( ).getScreen( ).getLeft( ) ) ) + mascot.getEnvironment( ).getScreen( ).getLeft( ),
-                                                 mascot.getEnvironment( ).getScreen( ).getTop( ) - 256 ) );
-                }
-                else
-                {
-                    mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getWorkArea( ).getRight( ) - mascot.getEnvironment( ).getWorkArea( ).getLeft( ) ) ) + mascot.getEnvironment( ).getWorkArea( ).getLeft( ),
-                                                 mascot.getEnvironment( ).getWorkArea( ).getTop( ) - 256 ) );
-                }
+                else mascot.resetAboveScreen();
                 return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
             }
         }
@@ -945,6 +941,19 @@ public class Configuration
     public boolean hasBehavior( final String name )
     {
         return behaviorBuilders.containsKey( name );
+    }
+
+    private boolean canStartBehavior(BehaviorBuilder builder, Mascot mascot)
+    {
+        ActionBuilder action = getActionBuilderFor(builder.actionName());
+        return action == null || !action.requiresMovableWindow()
+            || !mascot.getEnvironment().hasSyntheticTarget();
+    }
+
+    public boolean canStartBehavior(String name, Mascot mascot)
+    {
+        BehaviorBuilder builder = behaviorBuilders.get(name);
+        return builder != null && canStartBehavior(builder, mascot);
     }
 
     public boolean isBehaviorEnabled( final BehaviorBuilder builder, final Mascot mascot )

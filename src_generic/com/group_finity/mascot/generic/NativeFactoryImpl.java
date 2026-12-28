@@ -13,12 +13,11 @@ import com.group_finity.mascot.image.TranslucentWindow;
  */
 public class NativeFactoryImpl extends NativeFactory
 {
-    private Environment environment = new GenericEnvironment( );
         
     @Override
     public Environment getEnvironment( )
     {
-            return this.environment;
+            return new GenericEnvironment();
     }
     
     @Override

@@ -27,13 +27,14 @@ final class ForcedMotion implements Behavior
     private final Configuration configuration;
     private final Behavior previous;
     private final String imageSet;
-    private final Mascot carrier;
-    private final Action carryAction;
+    private Mascot carrier;
+    private Action carryAction;
     private final int carryX, carryY;
-    private final int duration;
+    private int duration;
     private Mascot target;
     private Animation animation;
     private int ticks;
+    private boolean canExit;
     private double vx, vy;
 
     ForcedMotion(Mascot target, Mascot carrier, Action carryAction, int carryX, int carryY,
@@ -47,6 +48,7 @@ final class ForcedMotion implements Behavior
         this.carryX = carryX;
         this.carryY = carryY;
         this.duration = duration;
+        canExit = carrier == null && target.getKnockbackPercent() > 0;
         this.vx = vx;
         this.vy = vy;
     }
@@ -76,6 +78,26 @@ final class ForcedMotion implements Behavior
 
     boolean carriedBy(Mascot mascot) { return carrier == mascot; }
 
+    /** Only an explicit release from the action that picked us up can launch us. */
+    void dropAtTick(Action action, double forward, double vertical)
+    {
+        if (carrier == null || carryAction != action || target.isDisposed() || target.getBehavior() != this) return;
+        double scale = carrier.statScale();
+        vx = target.knockback.velocity(forward, scale) * (carrier.isLookRight() ? 1 : -1);
+        vy = target.knockback.velocity(vertical, scale);
+        if (vx == 0 && vy == 0) {
+            release();
+            return;
+        }
+        // Keep the original fallback behavior and fall art. The next tick starts flight.
+        canExit = true;
+        carrier = null;
+        carryAction = null;
+        ticks = 0;
+        duration = 40 + (int) Math.max(0, -vy / 2);
+        target.knockback.add(10);
+    }
+
     @Override public void next()
     {
         if (!imageSet.equals(target.getImageSet()))
@@ -98,9 +120,17 @@ final class ForcedMotion implements Behavior
             target.setAnchorXY(clamp(x, area.getLeft(), area.getRight()),
                 clamp(y, area.getTop(), area.getBottom()));
         }
-        else if (advanceHop() || ticks >= duration)
+        else if (advanceHop() || ticks >= duration || outsideScreen())
         {
+            boolean reset = outsideScreen();
             target.resolveBattleReaction();
+            if (reset) target.resetAboveScreen();
+            else if (canExit) {
+                // A weak launch may stall with the sprite still partly visible.
+                var area = target.getEnvironment().getWorkArea();
+                var p = target.getAnchor();
+                target.setAnchorXY(clamp(p.x, area.getLeft(), area.getRight()), p.y);
+            }
             if (!target.isFainted()) release();
             return;
         }
@@ -109,12 +139,28 @@ final class ForcedMotion implements Behavior
         ticks++;
     }
 
+    private boolean outsideScreen()
+    {
+        var env = target.getEnvironment();
+        var screen = env.getScreen();
+        var p = target.getAnchor();
+        if (p.y >= screen.getBottom() && target.getBounds().y >= screen.getBottom()) return true;
+        return canExit && !target.isScreenLoop() && (p.x < screen.getLeft() || p.x > screen.getRight())
+            && screen.horizontalExit(target.getBounds(), p) != 0;
+    }
+
     private boolean advanceHop()
     {
         var environment = target.getEnvironment();
         var area = environment.getWorkArea();
         int startX = target.getAnchor().x, startY = target.getAnchor().y;
-        int endX = clamp(startX + (int) Math.round(vx), area.getLeft(), area.getRight());
+        // A launch can clear an outside edge, never a window or an interior monitor barrier.
+        var screen = environment.getScreen();
+        boolean exitLeft = canExit && !target.isScreenLoop() && area.getLeft() <= screen.getLeft();
+        boolean exitRight = canExit && !target.isScreenLoop() && area.getRight() >= screen.getRight();
+        int endX = startX + (int) Math.round(vx);
+        if (!exitLeft) endX = Math.max(endX, area.getLeft());
+        if (!exitRight) endX = Math.min(endX, area.getRight());
         int endY = Math.max(area.getTop(), startY + (int) Math.round(vy));
         if (target.isFloorEnabled()) endY = Math.min(area.getBottom(), endY);
         if (endX != startX) target.setLookRight(endX > startX);
@@ -124,12 +170,16 @@ final class ForcedMotion implements Behavior
         {
             target.setAnchorXY(startX + dx * i / steps, startY + dy * i / steps);
             if (vy >= 0 && environment.getFloor(true).isOn(target.getAnchor())) return true;
-            if (dx != 0 && environment.getWall(true).isOn(target.getAnchor()))
-            {
-                vx = 0;
-                break;
+            if (dx != 0) {
+                var wall = environment.getWall(true);
+                if ((exitLeft && wall == area.getLeftBorder()) || (exitRight && wall == area.getRightBorder())) continue;
+                if (wall.isOn(target.getAnchor())) {
+                    vx = 0;
+                    break;
+                }
             }
         }
+        if (vy < 0 && target.getAnchor().y == area.getTop()) vy = 0;
         vx *= .9;
         vy = Math.min(24, vy + 2);
         return false;

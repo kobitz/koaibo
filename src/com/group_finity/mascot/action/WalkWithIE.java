@@ -44,16 +44,12 @@ public class WalkWithIE extends Move
             getEnvironment( ).unlockActiveIE( );
             return false;
         }
-        boolean next = super.hasNext( );
-        if( !next ) getEnvironment( ).unlockActiveIE( );
-        return next;
+        return windowActionHasNext(super.hasNext());
     }
 
     @Override
     protected void tick( ) throws LostGroundException, VariableException
     {
-        // Lock so tickForMascot() doesn't switch windows while we're carrying one
-        getEnvironment( ).lockActiveIE( );
         final Area activeIE = getEnvironment( ).getActiveIE( );
         if( !activeIE.isVisible( ) )
         {

@@ -110,6 +110,16 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     String imageSet = "";
     private final MascotHealth health;
+    final Knockback knockback = new Knockback();
+    public int getKnockbackPercent() { return knockback.percent(); }
+    public void resetKnockback() { knockback.reset(); }
+
+    /** Re-enter through the same top edge as the pack's out-of-bounds fallback. */
+    public void resetAboveScreen() {
+        resetKnockback();
+        var area = environment.isMultiscreen() ? environment.getScreen() : environment.getWorkArea();
+        setAnchorXY(area.getLeft() + (int) (Math.random() * area.getWidth()), area.getTop() - 256);
+    }
     /** Longest a fainting mascot may play its pack's faint behavior before it is removed anyway. */
     private static final int FAINT_MAX_TICKS = 750;
     private volatile boolean fainted;
@@ -635,6 +645,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private String persistentInstanceId = com.group_finity.mascot.config.SavedMascotData.newId();
     private volatile DiceRollGroup diceRoll;
     private volatile boolean diceRollCopy;
+    private volatile com.group_finity.mascot.effect.StatusBadge diceResultBadge;
+    private volatile com.group_finity.mascot.effect.StatusBadge.Model lastDiceResult;
 
     /**
      * Increases with each tick of the timer.
@@ -730,7 +742,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             String slots = saved.get("battleMoves");
             if (slots != null) setBattleBuild(saved.get("battleAbility"), saved.get("battleItem"), java.util.Arrays.asList(slots.split("\\n", -1)),
                 savedPoints(saved.get("battlePoints")));
-            if (!isItemMascot()) health.restoreDamage(saved.get("damage"));
+            if (!isItemMascot()) {
+                health.restoreDamage(saved.get("damage"));
+                knockback.restore(saved.get("knockback"));
+            }
         }
         refreshScaleRenderMode( );
 
@@ -2212,6 +2227,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastAppliedImage  = displayImage;
                     lastTintRgb       = tintRgbNow;
                     lastTintOpacity   = tintOpNow;
+                    var resultBadge = diceResultBadge;
+                    if (resultBadge != null && !bounds.equals(lastAppliedBounds))
+                        resultBadge.moveTo(getAnchor().x - bounds.width / 2, bounds.y, bounds.width, bounds.height);
                     lastAppliedBounds = bounds;
                     final int beamBaseW = displaySource.getSize().width;
                     final int beamBaseH = displaySource.getSize().height;
@@ -2547,6 +2565,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private final BattleStatus battleStatus = new BattleStatus();
     private long badgeChangedAt;
     private MascotHealth.Snapshot lastBadgeHealth;
+    private int lastBadgeKnockback;
     private BattleStatus.Snapshot lastBadgeStatus;
     private com.group_finity.mascot.effect.StatusBadge.Model badgeModel;
     private final com.group_finity.mascot.effect.StatusBadge statusBadge = new com.group_finity.mascot.effect.StatusBadge();
@@ -2705,13 +2724,15 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             lastBadgeHealth = null;
             lastBadgeStatus = null;
             badgeModel = null;
-        } else if (!hp.equals(lastBadgeHealth) || !snapshot.equals(lastBadgeStatus)) {
+        } else if (!hp.equals(lastBadgeHealth) || !snapshot.equals(lastBadgeStatus)
+                || lastBadgeKnockback != knockback.percent()) {
+            lastBadgeKnockback = knockback.percent();
             boolean healthChanged = lastBadgeHealth != null && !hp.equals(lastBadgeHealth);
             lastBadgeHealth = hp;
             lastBadgeStatus = snapshot;
             boolean showHealth = healthChanged || hp.damage() > 0;
-            badgeModel = snapshot.empty() && !showHealth ? null
-                : battleBadge(snapshot, showHealth ? healthPercent(hp) : -1);
+            badgeModel = snapshot.empty() && !showHealth && lastBadgeKnockback == 0 ? null
+                : battleBadge(snapshot, showHealth ? healthPercent(hp) : -1).withKnockback(lastBadgeKnockback);
             badgeChangedAt = now;
         }
         if (activeDialog != null || activePopupBounds != null || badgeModel == null
@@ -2823,6 +2844,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private void recoverFromMoveFaint()
     {
         health.restoreFull();
+        knockback.reset();
         battleStatus.clear();
         wakeFromMoveFaint = false;
         moveFaintUntil = 0;
@@ -2897,6 +2919,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** A failed live behavior costs a hit. Resume through the pack's normal fallback. */
     void recoverFromFatalBehavior()
     {
+        resetKnockback();
         if (takeDamage()) return;
         var config = Main.getInstance().getConfiguration(getImageSet());
         try
@@ -2929,6 +2952,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (roll != null) roll.keep(roll.original());
         if (capsule != null) capsule.interruptTransfer();
         clearSubstitute();
+        hideDiceRollResult();
         log.log( Level.INFO, "destroy mascot ({0})", this );
         statusBadge.clear();
         if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
@@ -3471,6 +3495,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (next.getAction() instanceof Dragged drag) drag.holdRollingItem(previous.getAction(), this);
             if (previous.getAction() instanceof Dragged drag) drag.releaseRollingItem(next.getAction());
         }
+        // Dragging or replacing a carry can bypass the final hasNext() cleanup.
+        if (this.behavior != null && this.behavior != behavior) environment.unlockActiveIE();
         this.behavior = behavior;
         this.behavior.init( this );
     }
@@ -3523,6 +3549,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             original.pinnedKey = null;
             original.pinnedLocation = false;
             original.diceRollCopy = true;
+            lastDiceResult = original.lastDiceResult;
             var props = Main.getInstance().getProperties();
             for (String key : new String[] {"Breeding", "Transients", "Transformation", "Throwing", "Sounds",
                 "Multiscreen", "ScreenLoop", "AmbientLighting"}) {
@@ -3538,6 +3565,29 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (roll == null) return diceRollCopy || isDisposed();
         roll.record(this, face);
         return true;
+    }
+
+    public synchronized void showDiceRollResult(String text) {
+        if (isDisposed()) return;
+        lastDiceResult = com.group_finity.mascot.effect.StatusBadge.Model.message(text);
+        offerDiceTooltip(lastDiceResult);
+    }
+
+    synchronized void showDiceRollNotice(String text) {
+        if (!isDisposed()) offerDiceTooltip(com.group_finity.mascot.effect.StatusBadge.Model.message(text));
+    }
+
+    private synchronized void resetDiceRollResultFade() {
+        if (!isDisposed() && lastDiceResult != null) offerDiceTooltip(lastDiceResult);
+    }
+
+    private void offerDiceTooltip(com.group_finity.mascot.effect.StatusBadge.Model result) {
+        if (diceResultBadge == null) diceResultBadge = new com.group_finity.mascot.effect.StatusBadge();
+        diceResultBadge.offer(result, anchoredBounds(), System.nanoTime());
+    }
+
+    private synchronized void hideDiceRollResult() {
+        if (diceResultBadge != null) diceResultBadge.clear();
     }
 
     public void clearDiceRollResult() {
@@ -3914,6 +3964,8 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         settings.put("assistant",Boolean.toString(assistantMode));
         if (!attackCrest.isEmpty()) settings.put("attackCrest", attackCrest);
         if (!isItemMascot()) settings.put("damage",Integer.toString(isMoveFainted() ? 0 : health.snapshot().damage()));
+        if (!isItemMascot() && !isMoveFainted() && knockback.percent() > 0)
+            settings.put("knockback", Integer.toString(knockback.percent()));
         var build = battleBuild;
         if (!isItemMascot() && build != null) {
             settings.put("battleAbility", build.ability());
@@ -4110,11 +4162,10 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         var moves = availableMoves();
         var listed = BattleData.roster().find(battleImageSet);
         var text = new StringBuilder();
-        text.append("# Battle profile of ").append(battleImageSet).append(": its species data and default build.\n")
-            .append("# A line starting with # is off and shows the value in use when this file was written.\n")
-            .append("# Remove the # to set it; a set line wins over roster.txt and the pack XML. Use Respawn in the Mascot Library to apply edits.\n")
-            .append("# With Save data on, Apply in the Build window rewrites Ability, HeldItem and the stat points. Move slots are saved with each instance.\n")
-            .append("# Delete this file to have it written again.\n\n# --- Species data ---\n");
+        text.append("# Battle profile for ").append(battleImageSet).append('\n')
+            .append("# Uncomment a setting to override the pack or roster, then respawn the mascot.\n")
+            .append("# Build saves ability, item and stat points here. Move slots are saved per instance.\n\n")
+            .append("# Species\n");
         line(text, "Type", stats.type());
         line(text, "SecondType", stats.secondaryType());
         line(text, "Abilities", String.join(", ", abilities));
@@ -4124,15 +4175,13 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         line(text, "SpecialAttack", stats.specialAttack());
         line(text, "SpecialDefense", stats.specialDefense());
         line(text, "Speed", stats.speed());
-        text.append("\n# --- Stat points added to the stats above (the Build window spends these; the roster sets the budget) ---\n");
+        text.append("\n# Stat points\n");
         for (String stat : new String[] { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" })
             line(text, stat + "Change", 0);
-        text.append("\n# --- Default build ---\n");
+        text.append("\n# Default build\n");
         line(text, "Ability", abilities.isEmpty() ? "" : abilities.get(0));
         line(text, "HeldItem", listed == null ? "" : listed.item());
         line(text, "Moves", String.join(", ", moves.subList(0, Math.min(moveSlotCount(), moves.size()))));
-        text.append("\n# --- Learnset. Set it to limit or choose which moves this mascot can learn ---\n");
-        line(text, "Learnset", String.join(", ", moves));
         return text.toString();
     }
 
@@ -4165,7 +4214,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         changes.put("HeldItem", build.item());
         String[] stats = { "HP", "Attack", "Defense", "SpecialAttack", "SpecialDefense", "Speed" };
         for (int i = 0; i < stats.length; i++) changes.put(stats[i] + "Change", Integer.toString(build.points().get(i)));
-        BattleProfile.write(battleImageSet, BattleProfile.update(text, changes));
+        BattleProfile.write(battleImageSet, BattleProfile.update(BattleProfile.removeGeneratedLearnset(text), changes));
     }
     private static final java.util.Set<String> MOVE_HELPERS = java.util.Set.of("Fall", "Dragged", "Thrown");
 
@@ -4876,7 +4925,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
 
     public void setDragging( final boolean isDragging )
     {
+        boolean pickedUp = isDragging && !dragging;
         dragging = isDragging;
+        if (pickedUp && lastDiceResult != null) resetDiceRollResultFade();
         for( final var bubble : activeBubbles ) bubble.setFadeHeld( isDragging );
     }
 
@@ -4922,6 +4973,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             final var hp = health.snapshot();
             out.put("HP", hp.remaining() + "/" + hp.maximum());
             out.put("Damage", hp.damage());
+            out.put("Knockback", knockback.percent() + "%");
             var stats = battleStats();
             out.put("BattleType", stats.secondaryType().isEmpty() ? stats.type() : stats.type() + "/" + stats.secondaryType());
             out.put("BattleAbility", stats.ability());

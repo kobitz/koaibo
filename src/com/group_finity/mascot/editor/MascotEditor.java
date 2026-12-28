@@ -18,7 +18,10 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -35,6 +38,14 @@ public final class MascotEditor extends JFrame {
     private final DefaultListModel<PackValidator.Issue> validationIssues = new DefaultListModel<>();
     private final JList<PackValidator.Issue> validationList = new JList<>(validationIssues);
     private final JPanel toolbar = new JPanel(new BorderLayout());
+    private final JTabbedPane workspaceTabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+    private final List<EditorSession.Workspace> workspaces = new ArrayList<>();
+    private final Map<Path, OpenPack> openPacks = new LinkedHashMap<>();
+    private int activeWorkspace = -1;
+    private boolean updatingWorkspaces;
+
+    private record OpenPack(DocumentEditor actions, DocumentEditor behaviors, Component actionsView,
+                            Component behaviorsView) {}
     private final JButton undoButton = iconButton(TransportIcon.UNDO, "Undo", "Undo (Ctrl+Z)", this::undo);
     private final JButton redoButton = iconButton(TransportIcon.REDO, "Redo", "Redo (Ctrl+Y)", this::redo);
     private final JButton packsButton = button("Mascot Packs", () -> setPacksVisible(false));
@@ -62,8 +73,9 @@ public final class MascotEditor extends JFrame {
 
     private MascotEditor(Path folder, boolean light) {
         super("Mascot Editor");
-        EditorSession session = EditorSession.load();
-        previewViewport = new AnimationEditor.Viewport(session.preview());
+        EditorSession.Workspaces saved = EditorSession.Workspaces.load();
+        workspaces.addAll(saved.entries());
+        previewViewport = new AnimationEditor.Viewport(EditorSession.Preview.DEFAULT);
         setIconImages(WindowSupport.icons("icon-editor.png"));
         lightMode = light;
         tabs.putClientProperty(SettingsLook.FlatTabsUI.COMPACT, Boolean.TRUE);
@@ -100,7 +112,8 @@ public final class MascotEditor extends JFrame {
         updateHistoryButtons();
         JButton settings = menuButton(this::appearanceMenu, true);
         TransportIcon.set(settings, TransportIcon.SETTINGS, "Editor settings", "Editor settings");
-        toolbar.add(fileTools);
+        toolbar.add(fileTools, BorderLayout.WEST);
+        toolbar.add(workspaceBar(), BorderLayout.CENTER);
         toolbar.add(settings, BorderLayout.EAST);
         add(toolbar, BorderLayout.NORTH);
         getRootPane().registerKeyboardAction(event -> save(),
@@ -157,16 +170,120 @@ public final class MascotEditor extends JFrame {
         add(footer, BorderLayout.SOUTH);
         updateThemeSurfaces();
         configureWindow();
-        Path start = folder == null ? session.folder() : folder.toAbsolutePath().normalize();
-        if (folder == null && (start == null || !Files.isDirectory(start)))
-            start = Path.of("img").toAbsolutePath().normalize();
-        if (Files.isDirectory(start)) {
-            boolean sameFolder = start.equals(session.folder());
-            openFolder(start, sameFolder ? session.pack() : "");
-            if (sameFolder && selected != null && selected.getFileName().toString().equals(session.pack()))
+        int initial = saved.active();
+        if (folder != null) {
+            Path explicit = folder.toAbsolutePath().normalize();
+            if (!explicit.equals(workspaces.get(initial).session().folder())) {
+                int match = 0;
+                while (match < workspaces.size() && !explicit.equals(workspaces.get(match).session().folder()))
+                    match++;
+                if (match == workspaces.size())
+                    workspaces.add(new EditorSession.Workspace(nextWorkspaceName(), EditorSession.blank(explicit, "")));
+                initial = match;
+            }
+        }
+        showWorkspace(initial);
+        refreshWorkspaceTabs();
+    }
+
+    private JPanel workspaceBar() {
+        workspaceTabs.putClientProperty(SettingsLook.FlatTabsUI.COMPACT, Boolean.TRUE);
+        workspaceTabs.updateUI();
+        workspaceTabs.getAccessibleContext().setAccessibleName("Animation workspaces");
+        workspaceTabs.setPreferredSize(new Dimension(0, 28));
+        workspaceTabs.addChangeListener(event -> {
+            int index = workspaceTabs.getSelectedIndex();
+            if (!updatingWorkspaces && index >= 0 && index != activeWorkspace) {
+                captureWorkspace();
+                showWorkspace(index);
+                saveSession();
+            }
+        });
+        var add = iconButton(TransportIcon.ZOOM_IN, "New workspace", "New workspace", this::newWorkspace);
+        add.setPreferredSize(new Dimension(28, 26));
+        var bar = new JPanel(new BorderLayout(3, 0));
+        bar.setOpaque(false);
+        bar.add(workspaceTabs);
+        bar.add(add, BorderLayout.EAST);
+        return bar;
+    }
+
+    private void refreshWorkspaceTabs() {
+        updatingWorkspaces = true;
+        try {
+            workspaceTabs.removeAll();
+            for (EditorSession.Workspace workspace : workspaces)
+                workspaceTabs.addTab(workspace.name(), new JPanel());
+            workspaceTabs.setSelectedIndex(activeWorkspace);
+        } finally {
+            updatingWorkspaces = false;
+        }
+    }
+
+    private String nextWorkspaceName() {
+        int number = 1;
+        var names = workspaces.stream().map(EditorSession.Workspace::name).toList();
+        while (names.contains("Workspace " + number))
+            number++;
+        return "Workspace " + number;
+    }
+
+    private void newWorkspace() {
+        captureWorkspace();
+        String pack = selected == null ? "" : selected.getFileName().toString();
+        workspaces.add(new EditorSession.Workspace(nextWorkspaceName(), EditorSession.blank(img, pack)));
+        showWorkspace(workspaces.size() - 1);
+        refreshWorkspaceTabs();
+        saveSession();
+    }
+
+    private void renameWorkspace() {
+        var current = workspaces.get(activeWorkspace);
+        String name = JOptionPane.showInputDialog(this, "Workspace name", current.name());
+        if (name == null || name.isBlank())
+            return;
+        if (name.strip().length() > 40) {
+            error(new IOException("Use a workspace name of 40 characters or fewer."));
+            return;
+        }
+        workspaces.set(activeWorkspace, new EditorSession.Workspace(name.strip(), current.session()));
+        workspaceTabs.setTitleAt(activeWorkspace, name.strip());
+        saveSession();
+    }
+
+    private void closeWorkspace() {
+        if (workspaces.size() <= 1)
+            return;
+        String name = workspaces.get(activeWorkspace).name();
+        if (JOptionPane.showConfirmDialog(this, "Remove the saved animation setup for " + name + "?",
+                "Close workspace", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION)
+            return;
+        workspaces.remove(activeWorkspace);
+        showWorkspace(Math.min(activeWorkspace, workspaces.size() - 1));
+        refreshWorkspaceTabs();
+        saveSession();
+    }
+
+    private void showWorkspace(int index) {
+        activeWorkspace = index;
+        EditorSession session = workspaces.get(index).session();
+        Path folder = session.folder();
+        if (folder == null) {
+            Path local = Path.of("img").toAbsolutePath().normalize();
+            if (Files.isDirectory(local))
+                folder = local;
+        }
+        if (folder != null && Files.isDirectory(folder)) {
+            Path wanted = folder.resolve(session.pack());
+            if (!folder.equals(img) || !wanted.equals(selected))
+                openFolder(folder, session.pack());
+            if (folder.equals(img) && (session.pack().isEmpty() || wanted.equals(selected)))
                 restoreSession(session);
         } else {
-            status("Choose the img folder for a Koaibo or Shimeji-ee installation.");
+            img = folder;
+            populateLibrary(List.of(), null);
+            status(folder == null ? "Choose the img folder for a Koaibo or Shimeji-ee installation."
+                    : "Workspace img folder is unavailable: " + folder);
         }
     }
 
@@ -223,20 +340,28 @@ public final class MascotEditor extends JFrame {
         }
         if (behaviors != null)
             behaviors.restoreSelection(session.behaviors());
-        if (session.behaviorsTab()) {
-            int index = tabs.indexOfTab("Behaviors");
-            if (index >= 0)
-                tabs.setSelectedIndex(index);
-        }
+        Component requested = session.behaviorsTab() ? behaviors : actions;
+        if (requested != null)
+            tabs.setSelectedComponent(requested);
     }
 
-    private void saveSession() {
+    private void captureWorkspace() {
+        if (activeWorkspace < 0 || (img != null && !Files.isDirectory(img)))
+            return;
+        if (actions != null)
+            actions.finishEditing();
         int activeTab = tabs.getSelectedIndex();
-        new EditorSession(img, selected == null ? "" : selected.getFileName().toString(),
+        var session = new EditorSession(img, selected == null ? "" : selected.getFileName().toString(),
                 activeTab >= 0 && tabs.getTitleAt(activeTab).startsWith("Behaviors"),
                 actions == null ? EditorSession.Selection.EMPTY : actions.selection(),
                 behaviors == null ? EditorSession.Selection.EMPTY : behaviors.selection(),
-                actions == null ? previewViewport.session(-1, 0, true) : actions.previewSession()).save();
+                actions == null ? EditorSession.Preview.DEFAULT : actions.previewSession());
+        workspaces.set(activeWorkspace, new EditorSession.Workspace(workspaces.get(activeWorkspace).name(), session));
+    }
+
+    private void saveSession() {
+        captureWorkspace();
+        new EditorSession.Workspaces(workspaces, activeWorkspace).save();
     }
 
     EditorLayout workspaceLayout() {
@@ -278,6 +403,16 @@ public final class MascotEditor extends JFrame {
         JPopupMenu menu = new JPopupMenu();
         menu.add(menuItem("Set img directory\u2026", this::chooseFolder));
         menu.add(menuItem("New mascot\u2026", this::newPack));
+        menu.addSeparator();
+        menu.add(menuItem("New workspace", this::newWorkspace));
+        menu.add(menuItem("Rename workspace\u2026", this::renameWorkspace));
+        menu.add(menuItem("Save workspace", () -> {
+            saveSession();
+            status("Saved workspace " + workspaces.get(activeWorkspace).name());
+        }));
+        JMenuItem close = menuItem("Close workspace\u2026", this::closeWorkspace);
+        close.setEnabled(workspaces.size() > 1);
+        menu.add(close);
         menu.addSeparator();
         JMenuItem validate = menuItem("Validate Pack", this::validatePack);
         validate.setEnabled(selected != null);
@@ -427,7 +562,7 @@ public final class MascotEditor extends JFrame {
         var chooser = img == null ? new JFileChooser() : new JFileChooser(img.toFile());
         chooser.setDialogTitle("Set img directory");
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && confirmLeave()) {
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             Path folder = chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
             Path nested = folder.resolve("img");
             openFolder(Files.isDirectory(nested) ? nested : folder, "");
@@ -469,27 +604,41 @@ public final class MascotEditor extends JFrame {
     private void selectPack(Path pack) {
         if (pack == null || pack.equals(selected))
             return;
-        if (confirmLeave()) {
-            loadPack(pack);
-        } else {
-            updatingLibrary = true;
-            library.setSelectedValue(selected, true);
-            updatingLibrary = false;
-        }
+        loadPack(pack);
     }
 
     private void loadPack(Path pack) {
         validationPanel.setVisible(false);
         validationIssues.clear();
-        closeEditors();
+        if (actions != null)
+            actions.finishEditing();
         selected = pack;
+        actions = null;
+        behaviors = null;
         updatingTabs = true;
         try {
             tabs.removeAll();
-            status.setText(img.toString());
+            status.setText(img == null ? " " : img.toString());
             if (pack != null) {
-                actions = openTab("Actions", Kind.ACTIONS);
-                behaviors = openTab("Behaviors", Kind.BEHAVIORS);
+                OpenPack cached = openPacks.get(pack);
+                if (cached != null && cached.actions() != null) {
+                    actions = cached.actions();
+                    tabs.addTab(actions.dirty() ? "Actions *" : "Actions", cached.actionsView());
+                } else {
+                    actions = openTab("Actions", Kind.ACTIONS);
+                }
+                if (cached != null && cached.behaviors() != null) {
+                    behaviors = cached.behaviors();
+                    tabs.addTab(behaviors.dirty() ? "Behaviors *" : "Behaviors", cached.behaviorsView());
+                } else {
+                    behaviors = openTab("Behaviors", Kind.BEHAVIORS);
+                }
+                openPacks.put(pack, new OpenPack(actions, behaviors, tabs.getComponentAt(0), tabs.getComponentAt(1)));
+                if (cached != null) {
+                    SwingUtilities.updateComponentTreeUI(tabs);
+                    if (actions != null)
+                        actions.refreshTheme();
+                }
             }
             documentTab = tabs.getSelectedComponent();
         } finally {
@@ -569,21 +718,36 @@ public final class MascotEditor extends JFrame {
     private boolean confirmLeave() {
         if (actions != null)
             actions.finishEditing();
-        boolean changed = (actions != null && actions.dirty()) || (behaviors != null && behaviors.dirty());
-        if (!changed)
+        var dirty = new ArrayList<DocumentEditor>();
+        for (OpenPack pack : openPacks.values()) {
+            if (pack.actions() != null && pack.actions().dirty())
+                dirty.add(pack.actions());
+            if (pack.behaviors() != null && pack.behaviors().dirty())
+                dirty.add(pack.behaviors());
+        }
+        if (dirty.isEmpty())
             return true;
         Object[] choices = {"Save changes", "Discard changes", "Keep editing"};
-        int response = JOptionPane.showOptionDialog(this, "Save your changes before leaving this pack?",
+        int response = JOptionPane.showOptionDialog(this, "Save changes to " + dirty.size()
+                        + (dirty.size() == 1 ? " modified document?" : " modified documents?"),
                 "Unsaved changes", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, choices, choices[0]);
-        return response == 1 || (response == 0
-                && (actions == null || save(actions)) && (behaviors == null || save(behaviors)));
+        if (response == 0) {
+            for (DocumentEditor editor : dirty)
+                if (!save(editor))
+                    return false;
+            return true;
+        }
+        return response == 1;
     }
 
     private void closeEditors() {
-        if (actions != null)
-            actions.close();
-        if (behaviors != null)
-            behaviors.close();
+        for (OpenPack pack : openPacks.values()) {
+            if (pack.actions() != null)
+                pack.actions().close();
+            if (pack.behaviors() != null)
+                pack.behaviors().close();
+        }
+        openPacks.clear();
         actions = null;
         behaviors = null;
     }
@@ -604,7 +768,7 @@ public final class MascotEditor extends JFrame {
             return;
         }
         var chooser = pngChooser("Choose the first sprite (PNG)");
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION || !confirmLeave())
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
             return;
         try {
             BufferedImage sprite = ImageIO.read(chooser.getSelectedFile());

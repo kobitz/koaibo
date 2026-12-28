@@ -136,7 +136,7 @@ public class ActionBuilder implements IActionBuilder {
                             return new AnimateWithLoop( schema, animations, variables );
 			} else if( this.type.equals( schema.getString( "Sequence" ) ) ) {
                             final List<Action> withTweens = spliceActionTransitions( actions );
-                            return new Sequence( schema, variables, withTweens.toArray(new Action[0]));
+                            return new Sequence(schema, variables, requiresMovableWindow(), withTweens.toArray(new Action[0]));
 			} else if( this.type.equals( schema.getString( "Select" ) ) ) {
                             return new Select( schema, variables, actions.toArray(new Action[0]));
 			} else {
@@ -268,6 +268,37 @@ public class ActionBuilder implements IActionBuilder {
 	 */
 	public List<IActionBuilder> getChildBuilders() {
 		return java.util.Collections.unmodifiableList( getActionRefs() );
+	}
+
+	private Boolean needsWindow;
+
+	// Resolve pack-specific names and inline actions once, after all XML files are loaded.
+	// A Select with a non-carry alternative must still be allowed to choose it.
+	boolean requiresMovableWindow() {
+		if (needsWindow != null) return needsWindow;
+		return classifyWindowAction(new java.util.HashSet<>());
+	}
+
+	private boolean classifyWindowAction(java.util.Set<ActionBuilder> visiting) {
+		if (needsWindow != null) return needsWindow;
+		if (!visiting.add(this)) return false;
+		if (schema.getString("Embedded").equals(type)) {
+			return needsWindow = switch (className == null ? "" : className) {
+				case "com.group_finity.mascot.action.FallWithIE", "com.group_finity.mascot.action.WalkWithIE",
+				     "com.group_finity.mascot.action.JumpWithIE", "com.group_finity.mascot.action.ThrowIE" -> true;
+				default -> false;
+			};
+		}
+		boolean select = schema.getString("Select").equals(type);
+		if (actionRefs.isEmpty() || (!select && !schema.getString("Sequence").equals(type)))
+			return needsWindow = false;
+		for (IActionBuilder ref : actionRefs) {
+			ActionBuilder child = ref instanceof ActionBuilder inline ? inline : configuration.getActionBuilderFor(refName(ref));
+			boolean required = child != null && child.classifyWindowAction(visiting);
+			if (select && !required) return needsWindow = false;
+			if (!select && required) return needsWindow = true;
+		}
+		return needsWindow = select;
 	}
 
 	private String getClassName() {

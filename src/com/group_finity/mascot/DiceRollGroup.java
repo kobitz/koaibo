@@ -54,7 +54,7 @@ final class DiceRollGroup {
             .toList();
         List<Point> positions = launchPositions(origin, work, die.diameter(), count, blockers, random);
         if (positions.size() != count) {
-            source.say("There isn't enough room to roll " + count + " dice here.");
+            source.showDiceRollNotice("Not enough room for " + count + " dice");
             return;
         }
         var members = new ArrayList<Mascot>(count);
@@ -129,7 +129,7 @@ final class DiceRollGroup {
             total += value;
         }
         reported = true;
-        original().say(Integer.toString(total));
+        original().showDiceRollResult("Total " + total);
     }
 
     void keep(Mascot survivor) {

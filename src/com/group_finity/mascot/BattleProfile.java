@@ -28,6 +28,10 @@ public final class BattleProfile
     private static final Logger log = Logger.getLogger(BattleProfile.class.getName());
     private static final Map<String, BattleProfile> LOADED = new ConcurrentHashMap<>();
 
+    private static final Pattern GENERATED_LEARNSET = Pattern.compile(
+        "(?m)^# --- Learnset\\. Set it to limit or choose which moves this mascot can learn ---\\R"
+            + "# Learnset = [^\\r\\n]*(?:\\R|$)");
+
     private final Map<String, String> values;
 
     private BattleProfile(Map<String, String> values) { this.values = values; }
@@ -105,6 +109,12 @@ public final class BattleProfile
             else text = text.substring(0, match.start()) + line + text.substring(match.end());
         }
         return text;
+    }
+
+    /** Removes the old generated example while preserving explicit learnsets and other comments. */
+    static String removeGeneratedLearnset(String text)
+    {
+        return GENERATED_LEARNSET.matcher(text).replaceAll("");
     }
 
     /** Writes the file through a temporary one and forgets the cached copy. */

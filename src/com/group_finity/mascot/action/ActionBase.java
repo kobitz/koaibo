@@ -128,6 +128,9 @@ public abstract class ActionBase implements Action
                 forceEndTick = eval("ForceEndTick", Number.class, Integer.MAX_VALUE).intValue();
                 forceDropTick = effect == ForcedInteractions.Effect.Carry
                     ? eval("ForceDropTick", Number.class, Integer.MAX_VALUE).intValue() : Integer.MAX_VALUE;
+                if (forceDropTick != Integer.MAX_VALUE)
+                    forceTrigger.setThrowVelocity(eval("ForceThrowVX", Number.class, 0).doubleValue(),
+                        eval("ForceThrowVY", Number.class, 0).doubleValue());
             }
         }
 
@@ -339,6 +342,19 @@ public abstract class ActionBase implements Action
         }
 
         return defaultValue;
+    }
+
+    // Sequence checks the next action before the next environment tick. Lock here,
+    // not on first movement, so the scanner cannot replace the window at a handoff.
+    protected final boolean windowActionHasNext(boolean next)
+    {
+        if (next && !getEnvironment().hasSyntheticTarget())
+        {
+            getEnvironment().lockActiveIE();
+            return true;
+        }
+        getEnvironment().unlockActiveIE();
+        return false;
     }
 
     protected MascotEnvironment getEnvironment( )

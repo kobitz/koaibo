@@ -277,7 +277,8 @@ public class Manager {
 			// The EnumWindows scan now runs on its own WindowScanner daemon (decoupled
 			// June 2026) — a slow scan under load can't stall the tick. We just ensure it's
 			// running (idempotent) and read its published snapshot below; envScan ~0 now.
-			com.group_finity.mascot.win.WindowsEnvironment.ensureScanner();
+			if (com.sun.jna.Platform.isWindows())
+				com.group_finity.mascot.win.WindowsEnvironment.ensureScanner();
 			envScanNs = System.nanoTime() - envStartNs;
 
 			// ── Flush add/remove queues ───────────────────────────────────────
@@ -566,7 +567,8 @@ public class Manager {
 				}
 			} catch (final Exception ignored) {}
 			final long envScanMs = envScanNs / 1_000_000L;
-			final long enumMs = com.group_finity.mascot.win.WindowsEnvironment.lastEnumWindowsNs / 1_000_000L;
+			final long enumMs = com.sun.jna.Platform.isWindows()
+				? com.group_finity.mascot.win.WindowsEnvironment.lastEnumWindowsNs / 1_000_000L : 0;
 			final long mascotsTotMs = mascotsTotalNs / 1_000_000L;
 			final long unattrMs = Math.max( 0, totalMs - envScanMs - mascotsTotMs );
 			final Runtime rt = Runtime.getRuntime();

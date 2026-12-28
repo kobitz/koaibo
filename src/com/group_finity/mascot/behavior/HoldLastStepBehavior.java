@@ -120,6 +120,7 @@ public class HoldLastStepBehavior implements Behavior
         }
         catch( final LostGroundException e )
         {
+            mascot.resetKnockback();
             log.log( Level.INFO, "HoldLastStepBehavior lost ground ({0},{1})", new Object[]{ mascot, name } );
             try
             {

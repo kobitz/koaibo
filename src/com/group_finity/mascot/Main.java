@@ -204,16 +204,22 @@ public class Main
     static void launchMascotEditor( final Component parent )
     {
         final Path directory = Paths.get( "" ).toAbsolutePath( );
-        final Path editor = directory.resolve( "Mascot Editor.exe" );
+        final boolean linux = com.sun.jna.Platform.isLinux();
+        final Path editor = directory.resolve(linux ? "mascot-editor.jar" : "Mascot Editor.exe");
+        final ProcessBuilder launch = linux
+            ? new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-jar", editor.toString())
+            : new ProcessBuilder(editor.toString());
         try
         {
-            new ProcessBuilder( editor.toString( ) ).directory( directory.toFile( ) ).start( );
+            if (!java.nio.file.Files.isRegularFile(editor)) throw new IOException("Missing " + editor.getFileName());
+            launch.directory(directory.toFile()).start();
         }
         catch( final IOException error )
         {
             log.log( Level.WARNING, "Could not launch " + editor, error );
             JOptionPane.showMessageDialog( parent,
-                    "Could not open Mascot Editor.exe. Check that it is in the Koaibo installation folder.",
+                    "Could not open " + editor.getFileName() + ". Check the Koaibo installation folder.",
                     "Mascot Editor", JOptionPane.ERROR_MESSAGE );
         }
     }
@@ -328,8 +334,10 @@ public class Main
         }
         while( imageSets.isEmpty( ) );
 
-        // Create the tray icon
-        createTrayIcon( );
+        if (com.sun.jna.Platform.isLinux() && (DesktopSession.isWayland() || !SystemTray.isSupported()))
+            createDesktopControls();
+        else
+            createTrayIcon();
         
         // Show pack information before restoring saved instances and default spawns.
         for( String imageSet : imageSets )
@@ -1371,10 +1379,42 @@ public class Main
         }
         catch( final AWTException e )
         {
+            if (com.sun.jna.Platform.isLinux())
+            {
+                log.log(Level.INFO, "Using the desktop controls because the tray is unavailable.", e);
+                createDesktopControls();
+                return;
+            }
             log.log( Level.SEVERE, "Failed to create tray icon", e );
             Main.showError( languageBundle.getString( "FailedDisplaySystemTrayErrorMessage" ) + "\n" + languageBundle.getString( "SeeLogForDetails" ) );
             exit( );
         }
+    }
+
+    private void createDesktopControls()
+    {
+        getManager().setExitOnLastRemoved(false);
+        SwingUtilities.invokeLater(() -> {
+            frame.setTitle(getLanguageString("ShimejiEE", "Koaibo"));
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowClosing(java.awt.event.WindowEvent event) { exit(); }
+            });
+            JPanel panel = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 12, 12));
+            JButton library = new JButton("Mascot Library");
+            library.addActionListener(event -> MascotLibraryWindow.showLibrary(frame, false));
+            JButton settings = new JButton("Settings");
+            settings.addActionListener(event -> openSettings(frame));
+            JButton editor = new JButton("Mascot Editor");
+            editor.addActionListener(event -> launchMascotEditor(frame));
+            JButton quit = new JButton("Quit");
+            quit.addActionListener(event -> exit());
+            for (JButton button : new JButton[]{library, settings, editor, quit}) panel.add(button);
+            frame.setContentPane(panel);
+            frame.pack();
+            frame.setLocationByPlatform(true);
+            frame.setVisible(true);
+        });
     }
 
     // Randomly creates a mascot

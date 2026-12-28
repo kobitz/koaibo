@@ -20,6 +20,14 @@ public abstract class ComplexAction extends ActionBase {
 	private final Action[] actions;
 
 	private int currentAction;
+	protected boolean requiresMovableWindow;
+
+	private boolean skipSyntheticTarget() {
+		if (!requiresMovableWindow || !getEnvironment().hasSyntheticTarget()) return false;
+		// Skip the entire pickup, including the approach jump and any looping steps.
+		currentAction = actions.length;
+		return true;
+	}
 
 	public ComplexAction( java.util.ResourceBundle schema, final VariableMap params, final Action... actions) {
 		super( schema, new ArrayList<Animation>(), params);
@@ -33,6 +41,7 @@ public abstract class ComplexAction extends ActionBase {
 	@Override
 	public void init(final Mascot mascot) throws VariableException {
 		super.init(mascot);
+		if (skipSyntheticTarget()) return;
 
 		if (super.hasNext()) {
 			setCurrentAction(0);
@@ -41,6 +50,7 @@ public abstract class ComplexAction extends ActionBase {
 	}
 
 	protected void seek() throws VariableException {
+		if (skipSyntheticTarget()) return;
 		if (super.hasNext()) {
 			while (getCurrentAction() < getActions().length) {
 				if (getAction().hasNext()) {
