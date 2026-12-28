@@ -2,7 +2,9 @@ name: Full desktop regressions
 
 on:
   push:
-    branches: ['rc*-validation']
+    branches: [main, linux-preview-ci, 'rc*-validation']
+  pull_request:
+    branches: [main, linux-preview-ci]
   workflow_dispatch:
 
 permissions:
