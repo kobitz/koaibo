@@ -20,6 +20,15 @@ public final class MoveCatalogTest
         assert MoveCatalog.orbStem(specs.get(0), colors).equals("orb_fire");
         assert MoveCatalog.orbStem(new MoveCatalog.Spec("X", "Mystery", "Special", 1, 100, "orb", Map.of()), colors).equals("orb_base");
 
+        for (String style : List.of("beam", "orb", "area", "contact")) {
+            var custom = MoveCatalog.parse("Test | Bug | Physical | 80 | 100 | " + style + " | kbx=2, kby=-30, kbdamage=17");
+            String xml = MoveCatalog.actionsXml(custom, colors);
+            String prefix = style.equals("beam") ? "BeamHit" : "Force";
+            assert xml.contains(prefix + "KnockbackX=\"2\"") && xml.contains(prefix + "KnockbackY=\"-30\"");
+            assert xml.contains(prefix + "KBDamage=\"17\"");
+        }
+        assert MoveCatalog.parse("Test | Bug | Physical | 80 | 100 | orb | kbx=NaN").isEmpty();
+        assert MoveCatalog.parse("Test | Bug | Physical | 80 | 100 | orb | kbdamage=-5").isEmpty();
         String actions = MoveCatalog.actionsXml(specs, colors);
         assert actions.contains("MoveProjectile") && (actions.contains("/orb_fire_2.png") || actions.contains("/fire3.png"));
         assert actions.contains("BeamAttack") && actions.contains("BeamColor=\"#112233\"") && actions.contains("BeamHitPower=\"90\"");

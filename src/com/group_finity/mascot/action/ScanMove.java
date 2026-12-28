@@ -70,6 +70,7 @@ public class ScanMove extends BorderedAction
         super.init( mascot );
         hitMove = new BattleMath.Move(eval("ScanPower", Number.class, 0).intValue(),
             eval("ScanType", String.class, ""), eval("ScanAccuracy", Number.class, 100).intValue());
+        hitMove = withKnockback(hitMove, "Scan", ForcedInteractions.Effect.Damage);
         pull = eval("ScanPull", String.class, "");
         hopAtImpact = eval("ScanHop", Boolean.class, false);
         aimed = hitMove.power() > 0 && mascot.getMenuMoveTarget() != null;
@@ -183,7 +184,7 @@ public class ScanMove extends BorderedAction
                     if (getTargetLook() && prey.isLookRight() == actor.isLookRight())
                         prey.setLookRight(!actor.isLookRight());
                     if (hitMove.power() > 0) ForcedInteractions.hitAfterReaction(actor, prey, hitMove, reaction, hopAtImpact);
-                    else if (hopAtImpact) ForcedInteractions.huntHopAfterReaction(actor, prey, reaction);
+                    else if (hopAtImpact) ForcedInteractions.huntHopAfterReaction(actor, prey, reaction, hitMove.knockback());
                     else prey.setBehavior(reaction);
                 }
                 if (eval("ScanCaptureReelTarget", Boolean.class, false))

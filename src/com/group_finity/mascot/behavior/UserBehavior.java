@@ -334,16 +334,7 @@ public class UserBehavior implements Behavior
                         }
                         else
                         {
-                            if( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Multiscreen", "true" ) ) )
-                            {
-                                getMascot( ).setAnchor( new Point( (int)( Math.random( ) * ( getEnvironment( ).getScreen( ).getRight( ) - getEnvironment( ).getScreen( ).getLeft( ) ) ) + getEnvironment( ).getScreen( ).getLeft( ),
-                                                                  getEnvironment( ).getScreen( ).getTop( ) - 256 ) );
-                            }
-                            else
-                            {
-                                getMascot( ).setAnchor( new Point( (int)( Math.random( ) * ( getEnvironment( ).getWorkArea( ).getRight( ) - getEnvironment( ).getWorkArea( ).getLeft( ) ) ) + getEnvironment( ).getWorkArea( ).getLeft( ),
-                                                                  getEnvironment( ).getWorkArea( ).getTop( ) - 256 ) );
-                            }
+                            getMascot().resetAboveScreen();
 
                             try
                             {

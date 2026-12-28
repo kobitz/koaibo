@@ -137,8 +137,12 @@ public class Configuration
             var info = com.group_finity.mascot.MoveInfo.from(like, shared.getMoveParams(like));
             var params = shared.getMoveParams(like);
             String effects = params.getOrDefault("ForceEffects", params.getOrDefault("BeamHitEffects", ""));
-            var stats = Map.of("Power", Integer.toString(info.power()), "Type", info.type(), "Category", info.category(),
-                "Accuracy", Integer.toString(info.accuracy()), "Effects", effects);
+            var stats = new HashMap<>(Map.of("Power", Integer.toString(info.power()), "Type", info.type(), "Category", info.category(),
+                "Accuracy", Integer.toString(info.accuracy()), "Effects", effects));
+            for (String key : List.of("KnockbackX", "KnockbackY", "KBDamage")) {
+                String value = params.getOrDefault("Force" + key, params.get("BeamHit" + key));
+                if (value != null) stats.put(key, value);
+            }
             var behavior = behaviorBuilders.get(personalMoves.get(move));
             var action = actionBuilders.get(behavior == null ? personalMoves.get(move) : behavior.actionName());
             if (action != null) action.overlayMove(stats, new java.util.HashSet<>());
@@ -773,6 +777,10 @@ public class Configuration
 
     public Behavior buildNextBehavior( final String previousName, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        // A made-up behavior has no pack entry: carry on as if from a fresh start.
+        final boolean invented = previousName != null
+            && previousName.startsWith( com.group_finity.mascot.invent.Inventor.PREFIX );
+        if( invented ) return buildNextBehavior( null, mascot );
         if (legacyPack != null) {
             if (previousName == null) return buildBehavior(com.group_finity.mascot.shop.LegacyPack.name(legacyPack.initial));
             if (mascot.getBehavior() instanceof UserBehavior user &&
@@ -802,7 +810,8 @@ public class Configuration
             {
                 try
                 {
-                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot ) )
+                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot )
+                        && canStartBehavior(behaviorFactory, mascot) )
                     {
                         candidates.add( behaviorFactory );
                         totalFrequency += behaviorFactory.getFrequency( );
@@ -833,7 +842,8 @@ public class Configuration
             {
                 try
                 {
-                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot ) )
+                    if( behaviorFactory.isEffective( context ) && isBehaviorEnabled( behaviorFactory, mascot )
+                        && canStartBehavior(behaviorFactory, mascot) )
                     {
                         candidates.add( behaviorFactory );
                         totalFrequency += behaviorFactory.getFrequency( );
@@ -861,17 +871,20 @@ public class Configuration
         }
 
         if( totalFrequency == 0 )
-{
-        if( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Multiscreen", "true" ) ) )
+        {
+            if( previousName != null )
             {
-                mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getScreen( ).getRight( ) - mascot.getEnvironment( ).getScreen( ).getLeft( ) ) ) + mascot.getEnvironment( ).getScreen( ).getLeft( ),
-                                             mascot.getEnvironment( ).getScreen( ).getTop( ) - 256 ) );
+                var environment = mascot.getEnvironment();
+                Point anchor = mascot.getAnchor();
+                var screen = environment.isMultiscreen() ? environment.getScreen() : environment.getWorkArea();
+                // A ground-only behavior can finish after a moving surface has left.
+                // Start the pack's Fall here instead of using the fresh-spawn position.
+                if( anchor.y >= screen.getTop() && anchor.y < screen.getBottom()
+                    && screen.horizontalExit(mascot.getBounds(), anchor) == 0
+                    && !environment.getFloor().isOn(anchor) && !environment.getWall().isOn(anchor) )
+                    return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
             }
-            else
-            {
-                mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getWorkArea( ).getRight( ) - mascot.getEnvironment( ).getWorkArea( ).getLeft( ) ) ) + mascot.getEnvironment( ).getWorkArea( ).getLeft( ),
-                                             mascot.getEnvironment( ).getWorkArea( ).getTop( ) - 256 ) );
-            }
+            mascot.resetAboveScreen();
             return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
         }
 
@@ -901,6 +914,9 @@ public class Configuration
 
     public Behavior buildBehavior( final String name, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        // A restored save can name an invention that no longer exists.
+        if( name != null && name.startsWith( com.group_finity.mascot.invent.Inventor.PREFIX ) )
+            return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
         if( behaviorBuilders.containsKey( name ) )
         {
             if( isBehaviorEnabled( name, mascot ) )
@@ -917,16 +933,7 @@ public class Configuration
                     if( savedBehavior != null && behaviorBuilders.containsKey( savedBehavior ) )
                         return buildBehavior( savedBehavior );
                 }
-                else if( Boolean.parseBoolean( Main.getInstance( ).getProperties( ).getProperty( "Multiscreen", "true" ) ) )
-                {
-                    mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getScreen( ).getRight( ) - mascot.getEnvironment( ).getScreen( ).getLeft( ) ) ) + mascot.getEnvironment( ).getScreen( ).getLeft( ),
-                                                 mascot.getEnvironment( ).getScreen( ).getTop( ) - 256 ) );
-                }
-                else
-                {
-                    mascot.setAnchor( new Point( (int)( Math.random( ) * ( mascot.getEnvironment( ).getWorkArea( ).getRight( ) - mascot.getEnvironment( ).getWorkArea( ).getLeft( ) ) ) + mascot.getEnvironment( ).getWorkArea( ).getLeft( ),
-                                                 mascot.getEnvironment( ).getWorkArea( ).getTop( ) - 256 ) );
-                }
+                else mascot.resetAboveScreen();
                 return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
             }
         }
@@ -945,6 +952,19 @@ public class Configuration
     public boolean hasBehavior( final String name )
     {
         return behaviorBuilders.containsKey( name );
+    }
+
+    private boolean canStartBehavior(BehaviorBuilder builder, Mascot mascot)
+    {
+        ActionBuilder action = getActionBuilderFor(builder.actionName());
+        return action == null || !action.requiresMovableWindow()
+            || !mascot.getEnvironment().hasSyntheticTarget();
+    }
+
+    public boolean canStartBehavior(String name, Mascot mascot)
+    {
+        BehaviorBuilder builder = behaviorBuilders.get(name);
+        return builder != null && canStartBehavior(builder, mascot);
     }
 
     public boolean isBehaviorEnabled( final BehaviorBuilder builder, final Mascot mascot )

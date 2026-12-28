@@ -364,7 +364,7 @@ public class RollingDie extends ActionBase {
         String text = Integer.toString(value);
         if (solid.sides == 20 && value == 20) text = "Natural 20!";
         else if (solid.sides == 20 && value == 1) text = "Natural 1...";
-        getMascot().say(text);
+        getMascot().showDiceRollResult(text);
     }
 
 }

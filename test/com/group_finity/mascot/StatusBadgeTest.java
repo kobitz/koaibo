@@ -99,6 +99,19 @@ public final class StatusBadgeTest
         StatusBadge.paintWithTail(tg, StatusBadge.Model.of("BURN", false, false, java.util.List.of(0, 0, 0, 0, 0, 0)), true, 42);
         tg.dispose();
         assert (withTail.getRGB(42, StatusBadge.SQUARE + StatusBadge.TAIL_H - 3) >>> 24) != 0 : "tail drawn below the content";
+        assert healthy.withKnockback(0) == healthy;
+        var launched = healthy.withKnockback(80);
+        assert launched.pills().get(0).text().equals("KB +80%");
+        assert StatusBadge.render(launched).getHeight() > StatusBadge.render(healthy).getHeight();
+        var roll = StatusBadge.Model.message("Total 42");
+        var rollSize = roll.size();
+        assert rollSize.width > StatusBadge.Model.message("4").size().width : "badges fit the result text";
+        var rollImage = new BufferedImage(rollSize.width, rollSize.height + StatusBadge.TAIL_H, BufferedImage.TYPE_INT_ARGB);
+        var rollGraphics = rollImage.createGraphics();
+        StatusBadge.paintWithTail(rollGraphics, roll, true, rollSize.width / 2);
+        rollGraphics.dispose();
+        assert (rollImage.getRGB(rollSize.width / 2, 2) >>> 24) > 0 : "result background is visible";
+        assert (rollImage.getRGB(rollSize.width / 2, rollSize.height + 2) >>> 24) == 0 : "result has no tail";
         System.out.println("StatusBadgeTest OK");
     }
 

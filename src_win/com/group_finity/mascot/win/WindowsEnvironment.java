@@ -550,24 +550,24 @@ public class WindowsEnvironment extends Environment
         }
     }
 
-    private static boolean moveIE( final Pointer ie, final Rectangle rect )
+    private static boolean moveIE(Pointer ie, Area held, Point target)
     {
-        if( ie == null ) return false;
-        final RECT out = new RECT( );
-        User32.INSTANCE.GetWindowRect( ie, out );
-        final RECT in = new RECT( );
-        if( getWindowRgnBox( ie, in ) == User32.ERROR )
+        final RECT out = new RECT();
+        if (User32.INSTANCE.GetWindowRect(ie, out) == 0) return false;
+        final RECT in = new RECT();
+        if (getWindowRgnBox(ie, in) == User32.ERROR)
         {
             in.left = 0; in.top = 0;
-            in.right  = out.right  - out.left;
-            in.bottom = out.bottom - out.top;
+            in.right = out.Width();
+            in.bottom = out.Height();
         }
-        User32.INSTANCE.MoveWindow( ie,
-            rect.x - in.left, rect.y - in.top,
-            rect.width  + out.Width()  - in.Width(),
-            rect.height + out.Height() - in.Height(),
-            1 );
-        return true;
+        // Reuse the geometry already needed for MoveWindow. If the user moved or
+        // resized the window since our last step, let go instead of pulling it back.
+        if (out.left + in.left != held.getLeft() || out.top + in.top != held.getTop()
+            || in.Width() != held.getWidth() || in.Height() != held.getHeight())
+            return false;
+        return User32.INSTANCE.MoveWindow(ie, target.x - in.left, target.y - in.top,
+            out.Width(), out.Height(), 1) != 0;
     }
 
     private static void restoreAllIEs( )
@@ -694,7 +694,8 @@ public class WindowsEnvironment extends Environment
                 || (carried && isCarriedByMe(hwnd))) continue;
             Object key = VIDEO_HANDLE.equals(hwnd) ? snap.videoIds.get(bounds) : hwnd;
             WindowSurface area = surfaces.computeIfAbsent(key, unused -> new WindowSurface());
-            area.update(bounds, covers, i);
+            if (VIDEO_HANDLE.equals(hwnd)) area.updateVideo(bounds, covers, i);
+            else area.update(bounds, covers, i);
             allIEAreas.add(area);
         }
         for (var collision : com.group_finity.mascot.environment.CollisionRegistry.all().entrySet())
@@ -757,27 +758,6 @@ public class WindowsEnvironment extends Environment
         return floor != null ? floor : nearest;
     }
 
-    /**
-     * The attached window's current IE-rect from the background snapshot — NO native call, so it
-     * can't block the tick on a hung/unresponsive window. (The per-mascot env-phase stall we saw:
-     * getIERect's GetWindowRect/GetWindowRgn on a frozen window — e.g. a browser tab mid-load —
-     * blocking ~1s on the manager thread, charged to whichever mascot was on that window.) The
-     * shared scan already publishes every visible window's IE-rect ~25Hz, so a lookup is exact and
-     * ≤~40ms stale, consistent with findNearestIEFromSnapshot. Returns null if the window is no
-     * longer in the snapshot (closed/minimized → mascot stops tracking it), matching getIERect's
-     * "window gone" semantics. Fresh Rectangle, so callers can't alias the snapshot's copy.
-     */
-    private static Rectangle rectFromSnapshot( final Pointer hwnd, final Snapshot snap )
-    {
-        if( hwnd == null ) return null;
-        final List<Pointer>   h    = snap.handles;
-        final List<Rectangle> r    = snap.rects;
-        for( int i = 0; i < h.size( ); i++ )
-            if( hwnd.equals( h.get( i ) ) )
-                return new Rectangle( r.get( i ) );
-        return null;
-    }
-
     private boolean isCarriedByMe( final Pointer h )
     {
         return com.group_finity.mascot.assistant.AgentCarry.isCarriedBy( Pointer.nativeValue( h ), ownerId );
@@ -797,13 +777,22 @@ public class WindowsEnvironment extends Environment
         final Snapshot snap = snapshot;
         if (activeIELocked)
         {
-            Rectangle bounds = isCollisionHandle(activeIEobject) ? collisionRect(activeIEobject)
-                : activeIEobject == null || VIDEO_HANDLE.equals(activeIEobject) || isCarriedByMe(activeIEobject)
-                    ? null : rectFromSnapshot(activeIEobject, snap);
-            if (bounds != null)
+            if (isCollisionHandle(activeIEobject))
             {
-                activeIE.setVisible(bounds.intersects(getScreen().toRectangle()));
-                activeIE.set(bounds);
+                Rectangle bounds = collisionRect(activeIEobject);
+                if (bounds != null)
+                {
+                    activeIE.setVisible(bounds.intersects(getScreen().toRectangle()));
+                    activeIE.set(bounds);
+                }
+            }
+            else if (activeIEobject != null && !VIDEO_HANDLE.equals(activeIEobject) && !isCarriedByMe(activeIEobject))
+            {
+                // The scan may predate several moves. Use it for availability only.
+                // moveIE checks the live bounds before every step of the carry or throw.
+                int index = snap.handles.indexOf(activeIEobject);
+                if (index < 0 || snap.viability.get(index) != IEResult.IE)
+                    activeIE.setVisible(false);
             }
             return;
         }
@@ -850,10 +839,14 @@ public class WindowsEnvironment extends Environment
     public void moveActiveIE( final Point point )
     {
         if( activeIEobject == null || isSyntheticHandle( activeIEobject ) ) return;
-        final int w = activeIE.getWidth( );
-        final int h = activeIE.getHeight( );
-        moveIE( activeIEobject, new Rectangle( point.x, point.y, w, h ) );
-        activeIE.set( new Rectangle( point.x, point.y, w, h ) );
+        if (!activeIE.isVisible() || !moveIE(activeIEobject, activeIE, point))
+        {
+            activeIE.setVisible(false);
+            return;
+        }
+        Rectangle moved = new Rectangle(point.x, point.y, activeIE.getWidth(), activeIE.getHeight());
+        activeIE.set(moved);
+        activeIE.setVisible(moved.intersects(getScreen().toRectangle()));
     }
 
     @Override public void restoreIE( )     { restoreAllIEs( );  }

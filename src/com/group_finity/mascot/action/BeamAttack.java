@@ -75,6 +75,7 @@ public final class BeamAttack extends Animate {
             "Special".equalsIgnoreCase(eval("BeamHitCategory",String.class,"")),
             com.group_finity.mascot.MoveEffect.parse(eval("BeamHitEffects",String.class,"")),
             "Status".equalsIgnoreCase(eval("BeamHitCategory",String.class,"")));
+        hitMove = withKnockback(hitMove, "BeamHit", hitEffect);
         hitImpactOnly="Impact".equalsIgnoreCase(eval("BeamHitZone",String.class,"Beam").trim());
         hitTargets=hitEffect == null ? null : new HashSet<>();
         // Latch the exact palette used by the last rendered face, including auto reactions.

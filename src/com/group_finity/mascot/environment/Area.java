@@ -55,6 +55,11 @@ public class Area {
 		return this.visible;
 	}
 
+	/** Collision geometry that cannot be picked up or thrown. */
+	public boolean isSyntheticSurface() {
+		return isMascotSurface();
+	}
+
 	/** Mascot collision surfaces translate independently of the desktop's windows. */
 	public boolean isMascotSurface() {
 		return false;

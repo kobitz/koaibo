@@ -4,11 +4,53 @@ import java.awt.Color;
 import java.awt.Rectangle;
 
 import com.group_finity.mascot.effect.BeamEffect;
+import com.group_finity.mascot.environment.Area;
 
 public final class ForcedInteractionsTest
 {
+    private static void monitorEdges()
+    {
+        var left = new Area();
+        var right = new Area();
+        var below = new Area();
+        var work = new Area();
+        left.set(new Rectangle(-1920, 0, 1920, 1080));
+        work.set(new Rectangle(-1920, 0, 1920, 1032));
+        right.set(new Rectangle(0, 180, 1920, 1080));
+        below.set(new Rectangle(0, 1260, 1920, 1080));
+        var screens = java.util.List.of(left, right, below);
+        assert ForcedMotion.connected(screens, work, 1, 0, 300);
+        assert ForcedMotion.connected(screens, right, -1, 0, 300);
+        assert !ForcedMotion.connected(screens, work, 1, 0, 100);
+        assert !ForcedMotion.connected(screens, work, 1, 0, 1080);
+        assert ForcedMotion.connected(screens, right, 0, 1, 450);
+        assert ForcedMotion.connected(screens, below, 0, -1, 450);
+        right.set(new Rectangle(10, 180, 1920, 1080));
+        assert !ForcedMotion.connected(screens, work, 1, 0, 300);
+    }
+
     public static void main(String[] args)
     {
+        monitorEdges();
+        var meter = new Knockback();
+        assert meter.percent() == 0 && meter.multiplier() == 1;
+        assert Knockback.Profile.HOP.equals(new Knockback.Profile(15, -15, 5));
+        assert new BattleMath.Move(50, "Bug", 100).knockback().equals(new Knockback.Profile(15, -15, 50));
+        var slashProfile = new BattleMath.Move(80, "Bug", 100).knockback();
+        assert slashProfile.equals(new Knockback.Profile(24, -24, 80));
+        meter.add(slashProfile.gain());
+        assert meter.percent() == 80 && Math.round(meter.velocity(24, 1)) == 43;
+        meter.add(20);
+        assert meter.velocity(-15, 1) == -30 && meter.velocity(15, .5) == 15;
+        meter.add(Integer.MAX_VALUE);
+        assert meter.velocity(15, 1) == 45 && meter.velocity(256, 100) == 256;
+        assert meter.velocity(Double.NaN, 1) == 0;
+        meter.restore("85");
+        assert meter.percent() == 85;
+        meter.reset();
+        assert meter.percent() == 0;
+        assert new BattleMath.Move(0, "Normal", 100, false, java.util.List.of(), true).knockback().equals(Knockback.Profile.NONE);
+
         Rectangle actor = new Rectangle(0, 0, 30, 30);
         assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(30, 20, 10, 10), 0) == 0;
         assert ForcedInteractions.distanceWithinRangeSquared(actor, new Rectangle(33, 34, 10, 10), 5) == 25;

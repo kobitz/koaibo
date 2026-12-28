@@ -314,7 +314,7 @@ final class MascotPopupMenu
                 }
                 if( !config.isBehaviorHidden( command ) )
                 {
-                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) )
+                    if( config.isBehaviorEnabled( command, m ) && !command.contains( "/" ) && config.canStartBehavior(command, m) )
                     {
                         item = new JMenuItem( languageBundle.containsKey( behaviorName ) ? 
                                               languageBundle.getString( behaviorName ) : 
@@ -326,7 +326,7 @@ final class MascotPopupMenu
                             {
                                 try
                                 {	
-                                    if( m.isCurrentActionInterruptable( ) )
+                                    if( m.isCurrentActionInterruptable( ) && config.canStartBehavior(command, m) )
                                         m.setBehavior( config.buildBehavior( command ) );
                                 }
                                 catch( Exception err )
@@ -684,6 +684,7 @@ final class MascotPopupMenu
             DiceThemeMenu.addTo(dice, m);
             popup.add(dice);
         }
+        popup.add(com.group_finity.mascot.invent.InventMenu.build(m));
         if (ManualMoves.hasMenu(m))
         {
             JMenu moves = new JMenu("Moves");

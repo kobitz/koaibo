@@ -90,6 +90,15 @@ public final class AssistantReactions
 
     public void fireSpontaneousComment( final String windowTitle )
     {
+        // Now and then, make something up instead of talking.
+        if( com.group_finity.mascot.invent.Inventor.enabled() && m.isOnFloor() && !m.isDragging()
+                && java.util.concurrent.ThreadLocalRandom.current().nextInt( 5 ) == 0 )
+        {
+            if( AssistantShared.ollamaClient == null ) AssistantShared.ollamaClient = AssistantSupport.createOllamaClient();
+            com.group_finity.mascot.invent.Inventor.invent( m, AssistantShared.ollamaClient,
+                "The user's active window is: \"" + windowTitle + "\".", true, name -> { } );
+            return;
+        }
         final com.group_finity.mascot.config.Configuration cfg =
             Main.getInstance( ).getConfiguration( m.getImageSet( ) );
         final String mascotName = ( cfg != null && cfg.getInformation( "Name" ) != null )
@@ -223,6 +232,8 @@ public final class AssistantReactions
                         @Override public void onResponse( final String raw )
                         {
                             new AssistantActions( m ).fireActionFromResponse( raw );
+                            // Queued after any action tag, so the magnifying glass wins.
+                            javax.swing.SwingUtilities.invokeLater( () -> com.group_finity.mascot.invent.Inventor.lookClosely( m ) );
                             final String text = trimToFirstSentence( new AssistantPrompts( m ).applyPersonaRewrites( polishUtterance( stripActionTag( raw ) ) ) );
                             if( isIncompleteUtterance( text ) )
                             {

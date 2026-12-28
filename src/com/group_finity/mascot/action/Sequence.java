@@ -19,7 +19,13 @@ public class Sequence extends ComplexAction
 
     public Sequence( java.util.ResourceBundle schema, final VariableMap params, final Action... actions )
     {
-        super( schema, params, actions );
+        this(schema, params, false, actions);
+    }
+
+    public Sequence(java.util.ResourceBundle schema, VariableMap params, boolean requiresWindow, Action... actions)
+    {
+        super(schema, params, actions);
+        requiresMovableWindow = requiresWindow;
     }
 
     @Override

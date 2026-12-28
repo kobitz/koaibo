@@ -184,6 +184,8 @@ The editor works with the shared Shimeji-ee and Koaibo XML format and preserves 
 - **`[1]` Release / `[2]` Test** — use your own Launch4j configs and install folder, set in a gitignored `Build.local.bat` (copy `Build.local.bat.example`).
 - **`[3]` Ant only** — the fat JAR in `target\`.
 
+For the Ubuntu GNOME and X11 preview, see [Linux build and desktop checks](docs/LINUX.md).
+
 ### Regression tests
 
 For routine local changes, use targeted checks for the affected code or assets. Run the full suite before pushing and during release verification.
@@ -194,11 +196,12 @@ Each suite gets its own working copy of conf/ and img/, temporary directory, hom
 
 ### Windows release procedure
 
-1. Run the regression command, review the diff and identify the exact source revision and toolchain. Align the version in the build, installer and CHANGELOG.md. Keep license notices and include only redistributable packs in installer/mascots.txt.
+1. Run the regression command, review the diff and identify the exact source revision and toolchain. Align the version in the build, installer and CHANGELOG.md. Update the homepage announcement and release notes link in docs/index.html. The stable installer build checks that both match its version. Keep license notices and include only redistributable packs in installer/mascots.txt.
 2. Run `.\installer\stage-binaries.ps1 -Launch4j <launch4jc.exe>` in PowerShell. It stages the tested JAR and builds both Windows launchers under dist/release-input. Use -Destination with a new directory for a subsequent stage. The installer sources its optional voice setup and recipient README from the checkout. Supply Admin.bat, Debug.bat, TempSensor.exe, whisper_prompt.txt and the six named runtime DLLs listed in build-installer.ps1 from a reviewed distribution. Keep these files in dist/release-support so they survive binary restaging. The packager also accepts explicit -SupportDir and gives support files in the binary stage precedence. Store referenced sounds under sound/ in the support directory or stage. Keep credentials, logs and personal packs outside both directories.
 3. The packager verifies the EXE/JAR pair before and after copying. It hashes the final JAR-length bytes of the **unsigned** Launch4j executable. Signing may append data and invalidate this layout. Verify the unsigned pair before signing and verify the resulting signature separately. Parity proves byte equality; record revision, tool versions and final artifact hashes separately for provenance.
 4. Run `.\installer\test-upgrade.ps1 -Launch4j <launch4jc.exe> -SupportDir <reviewed-support-directory>` with Inno Setup 6.3+ and network access for the verified Temurin runtime. It builds local test versions and exercises clean installation, upgrades and scoped uninstallation. Check native behavior separately in a disposable runtime.
 5. Build the installer with `installer\build-installer.bat <version>` or `installer\build-installer.ps1 -Version <version> -InstallDir <stage>` for a nondefault stage. The batch wrapper also accepts `test` after the version. For offline installs, supply jre/ and use -BundleJre. Inspect dist/bundle, warnings, installer digest and final contents. Commit only reviewed paths when authorized. Verify origin and branch before pushing. Tag the tested commit and attach the verified installer to the matching GitHub Release only on approval.
+6. Verify the live GitHub Pages homepage after publication. Check the What's New announcement, matching release notes and latest download destination. See [website maintenance](WEBSITE_SETUP.md#maintenance).
 
 The installed shipped.sha256 records distribution assets. Setup keeps existing settings and compares managed assets with prior shipped hashes. A customized mascot pack stays active as a unit. Its complete incoming replacement goes under koaibo-updates/<version>/ for manual reconciliation. Preserve the original pack and its memory when merging. Legacy installations without an inventory retain their existing packs. Unmodified retired assets are moved out of the active tree into the versioned review directory. A held pack retains its previous baseline until its files are reconciled. Independently customized configuration files and sounds retain their local contents. Purely additional packs, sounds and memory belong to the user.
 
@@ -253,3 +256,9 @@ In API mode, **semantic drive search is off** (it would send file and folder nam
 ## Lineage & license
 
 Fork of Shimeji-ee (Group Finity / Shimeji-ee Group / kilkakon), itself descended from Group Finity's original Shimeji. Full credit to the original authors - see [`CREDITS.md`](CREDITS.md) for everyone and everything this builds on. The original Shimeji-ee manual is preserved in the repo as `readme.txt` (detailed configuration and customization docs); original licenses are retained in `licence.txt`, `originallicence.txt`, and `originalreadme.txt`.
+
+## Inventions and the toolbag
+
+A mascot can make up short behaviors from the pack's own floor poses, walking, and toolbag props. Ask it to "invent a new dance", use right-click > Inventions, or let it happen now and then (one in five spontaneous comments). A screen glance also brings out the magnifying glass. Set `InventBehaviors=false` in `conf/settings.properties` to stop the automatic ones and typed requests.
+
+Inventions live in memory until **Keep** saves them to `conf/inventions/<imageset>/`. Props are text shape files: built-ins are in `invent/Toolbag.java`, and `conf/toolbag/*.prop` adds more or replaces a built-in of the same name (use this to move where one sits). Mascots can add new props but never overwrite one. Model output is parsed against a fixed list of steps and shapes; nothing in it is executed. Held props use click-through overlays on Windows, X11 and native Wayland.

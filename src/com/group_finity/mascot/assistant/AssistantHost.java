@@ -34,6 +34,18 @@ public interface AssistantHost
     /** Switch this mascot to the given behavior. */
     void setBehavior( Behavior behavior ) throws CantBeAliveException;
 
+    /** Feet position on screen. */
+    default int getAnchorX( ) { return getBounds( ).x + getBounds( ).width / 2; }
+
+    /** Limits a walk target to the desktop the mascot stands on. */
+    default int clampToWorkArea( int x ) { return x; }
+
+    /** True while standing on a floor or window top. */
+    default boolean isOnFloor( ) { return true; }
+
+    /** True while clinging to a wall or window side. */
+    default boolean isOnWall( ) { return false; }
+
     /** Start a pack-owned behavior using the window selected by the request. */
     default boolean setWindowBehavior(Behavior behavior, com.group_finity.mascot.environment.WindowActionTarget target)
         throws CantBeAliveException { return false; }

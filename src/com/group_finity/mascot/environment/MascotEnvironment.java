@@ -119,6 +119,15 @@ public class MascotEnvironment
         return beyond > 0 || (beyond >= -margin && dx * outward > 0);
     }
 
+    /** Contact can differ from the selected handle until a carry locks its target. */
+    public boolean hasSyntheticTarget()
+    {
+        Area selected = impl.getActiveIE();
+        if (selected != null && selected.isSyntheticSurface()) return true;
+        Area contact = impl.getActiveIE(mascot.getAnchor(), mascot.isLookRight());
+        return contact != null && contact.isSyntheticSurface();
+    }
+
     public void lockActiveIE( )
     {
         impl.lockActiveIE( );

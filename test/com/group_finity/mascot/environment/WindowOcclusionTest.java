@@ -9,6 +9,21 @@ public final class WindowOcclusionTest
 {
     public static void main(String[] args)
     {
+        WindowSurface strip = new WindowSurface();
+        Rectangle thin = new Rectangle(10, 20, 200, 2);
+        strip.updateVideo(thin, List.of(), 0);
+        assert strip.isSyntheticSurface() && !strip.isMascotSurface();
+        assert strip.getTopBorder().isOn(new Point(50, 20));
+        assert strip.getBottomBorder().isOn(new Point(50, 22));
+        strip.updateVideo(new Rectangle(10, 20, 2, 200), List.of(), 0);
+        assert strip.getLeftBorder().isOn(new Point(10, 50));
+        assert strip.getRightBorder().isOn(new Point(12, 50));
+        strip.updateMascot(thin);
+        assert strip.isSyntheticSurface() && strip.isMascotSurface();
+        assert strip.getTopBorder().isOn(new Point(50, 20));
+        strip.update(thin, List.of(), 0);
+        assert !strip.isSyntheticSurface() : "real windows may also be thin";
+
         Rectangle foreground = new Rectangle(60, 95, 80, 40);
         Rectangle background = new Rectangle(100, 40, 180, 180);
         WindowSurface front = new WindowSurface(), back = new WindowSurface();

@@ -87,7 +87,8 @@ wait_for_mascot() {
 mkdir "$workspace/probe"
 tar -xzf "$archive" -C "$workspace/probe"
 probe_jar="$workspace/probe/koaibo/koaibo.jar"
-javac -cp "$probe_jar" -d "$workspace/probe" installer/linux/EffectProbe.java installer/linux/HardwareProbe.java
+javac -cp "$probe_jar" -d "$workspace/probe" installer/linux/EffectProbe.java installer/linux/HardwareProbe.java installer/linux/OverlayProbe.java
+XDG_SESSION_TYPE=x11 timeout 20s java -cp "$workspace/probe:$probe_jar" com.group_finity.mascot.effect.OverlayProbe
 java -cp "$workspace/probe:$probe_jar" com.group_finity.mascot.environment.HardwareProbe "$workspace/sensors"
 for session in x11 wayland; do
     for pipeline in xrender opengl; do

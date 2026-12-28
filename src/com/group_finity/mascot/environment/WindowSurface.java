@@ -10,6 +10,7 @@ public final class WindowSurface extends Area
     private List<Rectangle> occluders = List.of();
     private int count;
     private boolean mascotSurface;
+    private boolean videoSurface;
     private SpriteOutline outline;
 
     public void update(Rectangle bounds, List<Rectangle> occluders, int count)
@@ -18,8 +19,21 @@ public final class WindowSurface extends Area
         this.occluders = occluders;
         this.count = count;
         mascotSurface = false;
+        videoSurface = false;
         outline = null;
         setVisible(true);
+    }
+
+    public void updateVideo(Rectangle bounds, List<Rectangle> occluders, int count)
+    {
+        update(bounds, occluders, count);
+        videoSurface = true;
+    }
+
+    @Override
+    public boolean isSyntheticSurface()
+    {
+        return videoSurface || mascotSurface;
     }
 
     public void updateMascot(Rectangle bounds)

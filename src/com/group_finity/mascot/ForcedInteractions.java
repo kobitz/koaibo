@@ -310,7 +310,7 @@ public final class ForcedInteractions
         {
             for (Mascot mascot : mascots)
                 if (mascot.getBehavior() instanceof ForcedMotion held && held.carriedBy(actor))
-                    held.release();
+                    held.dropAtTick(contact.action(), trigger.move.knockback());
             return;
         }
 
@@ -487,7 +487,7 @@ public final class ForcedInteractions
         else
         {
             int away = knockDirection(target, actor);
-            Runnable finish = hop ? () -> damageAfterHop(target, away, impact) : impact;
+            Runnable finish = hop ? () -> damageAfterHop(target, away, used.knockback(), impact) : impact;
             if (reaction == null) finish.run();
             else target.setBattleReaction(reaction, finish);
         }
@@ -501,19 +501,23 @@ public final class ForcedInteractions
 
     /** Keep a pack-authored hunt reaction and defer its usual one-point impact. */
     public static void huntHopAfterReaction(Mascot actor, Mascot target,
-                                             com.group_finity.mascot.behavior.Behavior reaction)
+                                             com.group_finity.mascot.behavior.Behavior reaction, Knockback.Profile launch)
         throws CantBeAliveException
     {
         int away = knockDirection(target, actor);
-        target.setBattleReaction(reaction, () -> damageAfterHop(target, away, target::takeDamage));
+        target.setBattleReaction(reaction, () -> damageAfterHop(target, away, launch, () -> {
+            target.takeDamage();
+            target.knockback.add(launch.gain());
+        }));
     }
 
-    private static void damageAfterHop(Mascot target, int away, Runnable impact)
+    private static void damageAfterHop(Mascot target, int away, Knockback.Profile launch, Runnable impact)
     {
         if (!canTarget(target, Effect.Hop)) return;
         try
         {
-            target.setBattleReaction(knockMotion(target, away, true), impact);
+            if (launch.launches()) target.setBattleReaction(knockMotion(target, away, launch), impact);
+            else impact.run();
         }
         catch (CantBeAliveException e)
         {
@@ -600,7 +604,11 @@ public final class ForcedInteractions
                 applyDamage(caster, Math.max(1, caster.battleHealth().maximum() * theirs.retaliate() / 100), menuCast);
         }
         applyEffects(actor, recipient, move.effects(), true, damageDealt);
-        if (damageDealt > 0 && !recipient.isSubstituteDoll()) recipient.reactToHit(actor);
+        if (!recipient.isSubstituteDoll() && (damageDealt > 0 || move.status() && !move.knockback().equals(Knockback.Profile.NONE))) {
+            if (damageDealt > 0 || move.knockback().launches()) recipient.reactToHit(actor, move.knockback());
+            // The current hit uses the pre-impact bonus, including a deferred hop.
+            if (caster != recipient) recipient.knockback.add(move.knockback().gain());
+        }
         if (!recipient.isSubstituteDoll()) recipient.checkItemUse();
         if (damageDealt > 0 && !recipient.isSubstituteDoll()) abilityOnHit(caster, recipient, move);
     }
@@ -660,10 +668,10 @@ public final class ForcedInteractions
         else target.takeHit(amount);
     }
 
-    /** Throws the target away from the actor: a hop (big) or a stumble (small). */
-    static void knock(Mascot target, Mascot from, boolean hop) throws CantBeAliveException
+    /** Positive horizontal speed pushes away from the actor. */
+    static void knock(Mascot target, Mascot from, Knockback.Profile launch) throws CantBeAliveException
     {
-        target.setBehavior(knockMotion(target, knockDirection(target, from), hop));
+        if (launch.launches()) target.setBehavior(knockMotion(target, knockDirection(target, from), launch));
     }
 
     private static int knockDirection(Mascot target, Mascot from)
@@ -672,12 +680,12 @@ public final class ForcedInteractions
         return away == 0 ? (from.isLookRight() ? 1 : -1) : away;
     }
 
-    private static ForcedMotion knockMotion(Mascot target, int away, boolean hop)
+    private static ForcedMotion knockMotion(Mascot target, int away, Knockback.Profile launch)
     {
         double scale = Math.max(.5, Math.min(2, target.statScale()));
-        double speed = (hop ? 15 : 8) * scale;
-        double lift = (hop ? -15 : -6) * scale;
-        return new ForcedMotion(target, null, null, 0, 0, 40, away * speed, lift);
+        double speed = target.knockback.velocity(launch.x(), scale);
+        double lift = target.knockback.velocity(launch.y(), scale);
+        return new ForcedMotion(target, null, null, 0, 0, Math.max(40, (int) -lift + 12), away * speed, lift);
     }
 
     /**
@@ -724,7 +732,12 @@ public final class ForcedInteractions
                 {
                     var config = Main.getInstance().getConfiguration(target.getImageSet());
                     if (config == null || behavior.isEmpty() || !config.isBehaviorEnabled(behavior, target)) return false;
-                    target.setBehavior(config.buildBehavior(behavior));
+                    var requested = config.buildBehavior(behavior);
+                    var launch = move.knockback();
+                    if (launch.launches())
+                        target.setBehavior(knockMotion(target, knockDirection(target, actor), launch).then(requested));
+                    else target.setBehavior(requested);
+                    target.knockback.add(launch.gain());
                 }
                 case Carry ->
                 {
@@ -732,7 +745,10 @@ public final class ForcedInteractions
                     if (dx != 0) actor.setLookRight(dx > 0);
                     target.setBehavior(new ForcedMotion(target, actor, action, carryX, carryY, 0, 0, 0));
                 }
-                case Hop, Stumble -> knock(target, actor, effect == Effect.Hop);
+                case Hop, Stumble -> {
+                    knock(target, actor, move.knockback());
+                    target.knockback.add(move.knockback().gain());
+                }
             }
             return true;
         }

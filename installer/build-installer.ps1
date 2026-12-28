@@ -15,6 +15,19 @@ $repo = Split-Path -Parent $here
 if (-not $ImgSource) { $ImgSource = Join-Path $repo "img" }
 if (-not (Test-Path $ImgSource)) { throw "Mascot source folder not found: $ImgSource" }
 
+# Keep the public homepage in sync with stable installers. Test and prerelease
+# packages can be built without changing the public release announcement.
+if (!$Test -and $Version -match '^\d+\.\d+\.\d+$') {
+    $homepage = Get-Content -LiteralPath (Join-Path $repo 'docs\index.html') -Raw
+    $announcement = [regex]::Match($homepage, '(?s)<section id="whats-new"(?=[\s>])[^>]*>(.*?)</section>')
+    $releaseLink = 'href="https://github.com/kobitz/koaibo/releases/tag/v' + $Version + '"'
+    $headingVersion = '<h2\b[^>]*>[^<]*(?<![\d.])' + [regex]::Escape($Version) + '(?![\d.])[^<]*</h2>'
+    if (!$announcement.Success -or $announcement.Groups[1].Value -notmatch $headingVersion -or
+        !$announcement.Groups[1].Value.Contains($releaseLink)) {
+        throw "Update the What's New heading and release notes link in docs/index.html for v$Version. See WEBSITE_SETUP.md."
+    }
+}
+
 # Stage a matched release pair independently of any personal installation.
 if (-not $InstallDir) { $InstallDir = Join-Path $repo "dist\release-input" }
 if (-not $SupportDir) { $SupportDir = Join-Path $repo "dist\release-support" }

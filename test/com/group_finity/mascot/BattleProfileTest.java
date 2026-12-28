@@ -19,6 +19,13 @@ public final class BattleProfileTest
         var saved = BattleProfile.parse(text);
         assert saved.get("HeldItem").equals("Charcoal") && saved.get("Moves").equals("Ember") && saved.get("Ability").equals("Blaze") : text;
 
+        String oldTemplate = "# --- Learnset. Set it to limit or choose which moves this mascot can learn ---\r\n"
+            + "# Learnset = Ember, Cut, Surf\r\n";
+        String custom = "# Learnset = Template note\r\nLearnset = Ember, Cut\r\n";
+        String trimmed = BattleProfile.removeGeneratedLearnset(oldTemplate + custom);
+        assert trimmed.equals(custom) : trimmed;
+        assert BattleProfile.parse(trimmed).list("Learnset").equals(List.of("Ember", "Cut"));
+
         assert BattleRoster.parse("A = Fire ; ability Blaze ; item Charcoal").find("a").item().equals("Charcoal");
         System.out.println("BattleProfileTest OK");
     }

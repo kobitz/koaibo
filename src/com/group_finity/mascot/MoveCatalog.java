@@ -70,6 +70,18 @@ public final class MoveCatalog
                     int radius = Integer.parseInt(options.getOrDefault("radius", "120"));
                     if (radius < 1 || radius > 512) throw new IllegalArgumentException("area radius must be 1–512");
                 }
+                for (String key : List.of("kbx", "kby", "kbdamage")) {
+                    if (!options.containsKey(key)) continue;
+                    String optionValue = options.get(key);
+                    if (key.equals("kbdamage")) {
+                        int gain = Integer.parseInt(optionValue);
+                        if (gain < 0 || gain > Knockback.MAX) throw new IllegalArgumentException("kbdamage must be 0-999");
+                    } else {
+                        double velocity = Double.parseDouble(optionValue);
+                        if (!Double.isFinite(velocity) || Math.abs(velocity) > 256)
+                            throw new IllegalArgumentException(key + " must be -256 to 256");
+                    }
+                }
                 String look = options.get("beam");
                 if (look != null && !List.of("visor", "lightning", "wavy").contains(look.toLowerCase(Locale.ROOT))) throw new IllegalArgumentException("beam must be visor, lightning or wavy");
                 String from = options.get("from");
@@ -268,8 +280,15 @@ public final class MoveCatalog
                 continue;
             }
             boolean area = s.style().equals("area");
+            String prefix = s.style().equals("beam") ? "BeamHit" : "Force";
+            String launch = "";
+            for (String key : List.of("KnockbackX", "KnockbackY", "KBDamage")) {
+                String option = key.replace("Knockback", "kb").toLowerCase(Locale.ROOT);
+                if (s.options().containsKey(option))
+                    launch += " " + prefix + key + "=\"" + s.options().get(option) + "\"";
+            }
             String reach = " MoveRange=\"" + rangeOf(s) + "\" MoveStyle=\"" + s.style() + "\"";
-            String common = reach + " ForceTarget=\"" + (area ? "Area" : "Contact") + "\" ForceRange=\""
+            String common = reach + launch + " ForceTarget=\"" + (area ? "Area" : "Contact") + "\" ForceRange=\""
                 + (area ? s.options().getOrDefault("radius", "120") : "0") + "\" ForcePower=\"" + s.power() + "\" ForceType=\"" + s.type()
                 + "\" ForceCategory=\"" + s.category() + "\" ForceAccuracy=\"" + s.accuracy() + "\"";
             if (s.style().equals("beam"))
@@ -280,7 +299,7 @@ public final class MoveCatalog
                 String span = s.options().getOrDefault("span", lightning || wavy ? "0" : "62");
                 boolean sky = "sky".equalsIgnoreCase(s.options().get("from"));
                 xml.append("<Action Name=\"").append(s.name()).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.BeamAttack\"")
-                    .append(reach)
+                    .append(reach).append(launch)
                     .append(effects.isEmpty() ? "" : " BeamHitEffects=\"" + effects + "\"").append(" BeamMoveHitEffect=\"Damage\" BeamHitType=\"").append(s.type()).append("\" BeamHitPower=\"").append(s.power())
                     .append("\" BeamHitAccuracy=\"").append(s.accuracy()).append("\" BeamHitCategory=\"").append(s.category())
                     .append("\" BeamStyle=\"").append(lightning ? "Lightning" : wavy ? "Wavy" : "Visor").append("\" BeamTarget=\"Cursor\" BeamOriginX=\"0\" BeamOriginY=\"0\" BeamAperture=\"")
@@ -340,7 +359,7 @@ public final class MoveCatalog
                 String ring = ringStem(s, colors);
                 xml.append("<Action Name=\"").append(burstName(s.name())).append("\" Type=\"Embedded\" Class=\"com.group_finity.mascot.action.SelfDestruct\"")
                     .append(" ForceEffect=\"Damage\" ForceTarget=\"Area\" ForceRange=\"").append(RING_RADIUS).append("\" ForceTick=\"1\" ForceConsume=\"false\"")
-                    .append(power).append(effectAttr).append(">\n<Animation>");
+                    .append(power).append(launch).append(effectAttr).append(">\n<Animation>");
                 if (impact != null) appendImpact(xml, impact);
                 else for (int frame = 0; frame < 6; frame++)
                     xml.append("<Pose Image=\"/").append(ring).append('_').append(frame).append(".png\" ImageAnchor=\"128,128\" Velocity=\"0,0\" Duration=\"3\"/>");

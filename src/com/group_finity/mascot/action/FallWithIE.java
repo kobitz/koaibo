@@ -42,15 +42,12 @@ public class FallWithIE extends Fall
             getEnvironment( ).unlockActiveIE( );
             return false;
         }
-        boolean next = super.hasNext( );
-        if( !next ) getEnvironment( ).unlockActiveIE( );
-        return next;
+        return windowActionHasNext(super.hasNext());
     }
 
     @Override
     protected void tick( ) throws LostGroundException, VariableException
     {
-        getEnvironment( ).lockActiveIE( );
 
         final Area activeIE = getEnvironment( ).getActiveIE( );
         if( !activeIE.isVisible( ) )

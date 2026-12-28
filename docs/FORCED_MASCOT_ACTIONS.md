@@ -29,6 +29,40 @@ Put the attributes on the acting mascot's action or its action reference. Target
 
 During a hop or carry, the target reuses its fall artwork where available. After release it resumes normal falling and landing. A user grab can take over. A paused mascot or a mascot being dragged by the user is ineligible as a new target. Contact is independent of the Collision setting. If a mascot is still touching when the user lets go, it can react on release.
 
+## Knockback and throws
+
+Each mascot starts at 0% knockback. A hit uses the target's **previous** percentage to scale both launch velocities, then adds points for the next hit. At 80%, a 24-pixel launch starts at about 43 pixels per tick. The meter is independent of HP and walking speed. It is saved with the instance and shown as **KB** in the battle overlay and **Knockback** in Reveal Statistics. XML expressions can read `mascot.knockbackPercent`.
+
+The speed multiplier is `1 + min(percent, 200) / 100`. The meter can record up to 999%, and each velocity component is limited to 256 pixels per tick after scaling. Ordinary landings, lost footing and screen wrapping preserve the meter. It clears immediately after repositioning above the screen and on recovery from a faint. A launch that takes the entire sprite beyond an outside edge can trigger this reset. Hits and throws can cross a shared monitor edge even when Multiscreen is off. Screen Loop keeps its normal edge handling.
+
+| XML attribute | Default and units |
+| --- | --- |
+| `ForceKnockbackX` | Horizontal pixels per tick at scale 1. Positive pushes away from the attacker, negative pulls toward it. For a carry, positive follows the carrier's facing. |
+| `ForceKnockbackY` | Vertical pixels per tick. Negative launches upward. |
+| `ForceKBDamage` | Whole percentage points added to the target once per successful impact. Zero leaves the meter unchanged. |
+| `ForceThrowVX`, `ForceThrowVY` | Carry release velocity in pixels per tick at carrier scale 1. Defaults to a gentle drop. The corresponding knockback axes take precedence if supplied. |
+
+For beams use `BeamHitKnockbackX`, `BeamHitKnockbackY` and `BeamHitKBDamage`. Scan actions use `ScanKnockbackX`, `ScanKnockbackY` and `ScanKBDamage`. In `moves.txt`, the equivalent options are `kbx=24, kby=-24, kbdamage=80`. Each field can be overridden independently. These options also follow a shared move into a personal move using `Like`.
+
+Powered moves default to +1 point per point of listed power and a velocity of (15, -15) times power / 50. A power of 80 gives (24, -24) and +80 points. Status moves default to zero. Unpowered hops and flat hits default to (15, -15) and +5, stumbles to (8, -6) and +3. Damage moves respect the target pack's Hurt animation, reaction cooldown and opt-out. A forced `Behavior` can specify a launch before its requested behavior. Use `Hop` for an attack that never takes HP.
+
+```xml
+<Action Name="Uppercut" Type="Animate" ForceEffect="Hop" ForceTarget="Sweep"
+        ForceTick="1" ForceEndTick="3" ForceHitBox="-38,-155,76,86" ForceRange="0"
+        ForceKnockbackX="6" ForceKnockbackY="-33" ForceKBDamage="80">
+    <Animation>
+        <Pose Image="/shime1.png" ImageAnchor="64,128" Velocity="0,0" Duration="8"/>
+    </Animation>
+</Action>
+```
+
+Koaibo's **Throw Mascot** menu choice reuses **Carry Mascot**. The original action picks up a nearby target at tick 4 and releases it at tick 36. A throw adds 10 points by default. An interruption, an omitted drop tick or two zero velocities release the target without launching it or adding points.
+
+```xml
+<Behavior Name="ThrowMascot" Action="CarryMascot" Frequency="0"
+          ForceThrowVX="24" ForceThrowVY="-18" ForceKBDamage="10"/>
+```
+
 ## Hit points
 
 Set a positive whole number on the mascot pack's root element, for example `<Mascot HP="3" …>` in `actions.xml`. The default is 50. A self-destruct attempt costs one point. A `Damage` effect costs `ForceDamage` points, or `BeamHitDamage` points for a beam, one by default, and never takes a mascot below zero. At zero HP the mascot is removed. The menu's **Dismiss** command and XML's explicit `Dismiss` effect remove the mascot immediately.
@@ -154,7 +188,7 @@ A beam aimed at the mouse that only hurts what its sphere touches:
 
 The aim is locked on the cursor position when the cast starts. Use `BeamHitEffect="Dismiss"` instead to remove a hit mascot regardless of its HP.
 
-Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot**, **VisorBeamDismiss** and **VisorBeamMouseKill**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
+Register the action in the actor's behavior list. Use `Frequency="0"` for a menu-only behavior. The bundled Koaibo pack includes the menu behaviors **CarryMascot**, **ThrowMascot**, **VisorBeamDismiss** and **VisorBeamMouseKill**. The ordinary visor attacks remain visual. The bundled **VisorBeamDismiss** behavior ID is retained for hotkey compatibility. That cast deals one damage per target hit.
 
 For a lit campfire, put `ForceEffect="Hop" ForceTarget="Contact" ForceRange="3"` on the action that actually animates the fire. For the temperature-reactive packs, the regular idle goes through `ScaleWithLoad`. For a Frieren pack with `ZoltraakDynamicMascot`, the same beam example works by referencing that action.
 

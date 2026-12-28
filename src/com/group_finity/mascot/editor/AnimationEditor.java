@@ -17,6 +17,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -117,6 +118,10 @@ final class AnimationEditor extends JPanel {
         private int workingOpacity;
 
         Viewport(EditorSession.Preview state) {
+            restore(state);
+        }
+
+        void restore(EditorSession.Preview state) {
             scale = Math.max(0, state.scale());
             panX = state.panX();
             panY = state.panY();
@@ -306,6 +311,9 @@ final class AnimationEditor extends JPanel {
             return size;
         }
     };
+    private final JToggleButton halfSpeed = new JToggleButton();
+    private final JToggleButton onion = new JToggleButton("Onion skin");
+    private Runnable syncOnionControls;
     private final JCheckBox faceRight = new JCheckBox("Face right");
     private final JLabel zoomValue = new JLabel("Fit", SwingConstants.CENTER);
     private final JSlider zoomSlider = new JSlider(SwingConstants.VERTICAL, -200, 160, 0);
@@ -526,7 +534,6 @@ final class AnimationEditor extends JPanel {
         TransportIcon.set(back, TransportIcon.BACK, "Previous frame", "Previous frame while paused (Left or Up)");
         TransportIcon.set(next, TransportIcon.NEXT, "Next frame", "Next frame while paused (Right or Down)");
         TransportIcon.set(play, TransportIcon.PAUSE, "Pause", "Pause preview (Space)");
-        JToggleButton halfSpeed = new JToggleButton();
         TransportIcon.set(halfSpeed, TransportIcon.HALF_SPEED, "Half speed", "Half speed");
         var focusPreview = new MouseAdapter() {
             @Override public void mouseReleased(MouseEvent event) {
@@ -556,7 +563,7 @@ final class AnimationEditor extends JPanel {
             measurePreview();
             drawFrame();
         });
-        JToggleButton onion = new JToggleButton("Onion skin", viewport.onionSkin);
+        onion.setSelected(viewport.onionSkin);
         onion.setToolTipText("Show previous and next frames, including neighboring animation tabs");
         JPanel onionControls = onionControls();
         onionControls.setVisible(viewport.onionSkin);
@@ -620,6 +627,10 @@ final class AnimationEditor extends JPanel {
                 "spritesHeight", 185);
         frameDock.setMinimumSize(new Dimension(278, 0));
         add(monitor);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0)
+                updatePlayback();
+        });
         refreshTheme();
     }
 
@@ -656,9 +667,9 @@ final class AnimationEditor extends JPanel {
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.LINE_START;
         c.insets = new Insets(1, 4, 1, 3);
-        addOpacitySlider(opacity, c, "Ghosts", "Onion frame opacity", viewport.ghostOpacity,
+        JSlider ghosts = addOpacitySlider(opacity, c, "Ghosts", "Onion frame opacity", viewport.ghostOpacity,
                 value -> viewport.ghostOpacity = value);
-        addOpacitySlider(opacity, c, "Working", "Working frame opacity", viewport.workingOpacity,
+        JSlider working = addOpacitySlider(opacity, c, "Working", "Working frame opacity", viewport.workingOpacity,
                 value -> viewport.workingOpacity = value);
         JPanel palettes = new JPanel(new FlowLayout(FlowLayout.LEADING, 5, 0));
         JCheckBox colors = new JCheckBox("Color code", viewport.colorOnion);
@@ -681,10 +692,18 @@ final class AnimationEditor extends JPanel {
         palettes.add(palette);
         controls.add(opacity, BorderLayout.NORTH);
         controls.add(palettes, BorderLayout.SOUTH);
+        syncOnionControls = () -> {
+            colors.setSelected(viewport.colorOnion);
+            palette.setSelectedItem(viewport.onionPalette);
+            palette.setEnabled(viewport.colorOnion);
+            ghosts.setValue(viewport.ghostOpacity);
+            working.setValue(viewport.workingOpacity);
+            controls.setVisible(viewport.onionSkin);
+        };
         return controls;
     }
 
-    private void addOpacitySlider(JPanel controls, GridBagConstraints c, String caption, String name,
+    private JSlider addOpacitySlider(JPanel controls, GridBagConstraints c, String caption, String name,
                                   int initial, java.util.function.IntConsumer changed) {
         JSlider slider = new JSlider(0, 100, initial);
         slider.setPreferredSize(new Dimension(78, 23));
@@ -705,6 +724,7 @@ final class AnimationEditor extends JPanel {
         controls.add(slider, c);
         c.fill = GridBagConstraints.NONE;
         c.weightx = 0;
+        return slider;
     }
 
     private void installPlaybackKeys(JComponent component) {
@@ -1681,7 +1701,7 @@ final class AnimationEditor extends JPanel {
         back.setEnabled(canAnimate && !playing);
         next.setEnabled(canAnimate && !playing);
         scrubber.setEnabled(canAnimate && !playing);
-        if (playing && canAnimate)
+        if (playing && canAnimate && isShowing())
             player.start();
         else
             player.stop();
@@ -1869,14 +1889,9 @@ final class AnimationEditor extends JPanel {
     }
 
     private PreviewPose onionPose(int direction, Map<Integer, TabContent> candidates) {
-        int neighbor = frame + direction;
-        if (neighbor >= 0 && neighbor < poses.size())
-            return previewPose(poses.get(neighbor));
-        if (sequence.size() < 2)
-            return null;
         FramePosition position = adjacentFrame(direction, candidates);
         if (position.tab() == activeTab)
-            return null;
+            return position.frame() == frame ? null : previewPose(poses.get(position.frame()));
         TabContent tab = candidates.get(position.tab());
         return previewPose(tab.poses().get(position.frame()), tab.clip(), tab.template(),
                 sequence.get(position.tab()).facingRight);
@@ -2140,7 +2155,7 @@ final class AnimationEditor extends JPanel {
 
     EditorSession.Preview previewSession() {
         rememberTab();
-        List<EditorSession.AnimationTab> tabs = sequence.size() == 1 ? List.of() : sequence.stream()
+        List<EditorSession.AnimationTab> tabs = sequence.stream()
                 .map(tab -> new EditorSession.AnimationTab(tab.action != null && tab.action.getOwnerDocument() == pack.xml
                         ? pack.get(tab.action, "Name") : tab.actionName, tab.clip, tab.frame, tab.facingRight))
                 .toList();
@@ -2148,40 +2163,49 @@ final class AnimationEditor extends JPanel {
     }
 
     void restorePreviewSession(EditorSession.Preview state) {
-        if (state.activeTab() < 0 || !state.tabs().isEmpty()) {
-            changingTab = true;
-            try {
-                sequence.clear();
-                animationTabs.removeAll();
-                activeTab = -1;
-                for (EditorSession.AnimationTab saved : state.tabs()) {
-                    var tab = new PreviewTab();
-                    tab.actionName = saved.action();
-                    tab.clip = saved.clip();
-                    tab.frame = saved.frame();
-                    tab.facingRight = saved.right();
-                    addTab(tab);
-                }
-                addTabControl();
-                updateInactiveTabLabels();
-            } finally {
-                changingTab = false;
+        commit();
+        tabMotionTimer.stop();
+        tabSlides.clear();
+        tabArtwork.clear();
+        draggedTab = null;
+        settlingTab = null;
+        viewport.restore(state);
+        halfSpeed.setSelected(viewport.halfSpeed);
+        onion.setSelected(viewport.onionSkin);
+        syncOnionControls.run();
+        updateSpeed();
+
+        List<EditorSession.AnimationTab> savedTabs = state.tabs();
+        if (savedTabs.isEmpty() && state.activeTab() >= 0) {
+            String name = action == null ? "" : pack.get(action, "Name");
+            savedTabs = List.of(new EditorSession.AnimationTab(name, state.clip(), state.frame(), state.right()));
+        }
+        changingTab = true;
+        try {
+            sequence.clear();
+            animationTabs.removeAll();
+            activeTab = -1;
+            for (EditorSession.AnimationTab saved : savedTabs) {
+                var tab = new PreviewTab();
+                tab.actionName = saved.action();
+                tab.clip = saved.clip();
+                tab.frame = saved.frame();
+                tab.facingRight = saved.right();
+                addTab(tab);
             }
-            if (sequence.isEmpty()) {
-                setPreviewFacing(state.right());
-                actionClips = List.of();
-                selectedClip = -1;
-                refreshPreview(0);
-            } else {
-                int selected = Math.max(0, Math.min(state.activeTab(), sequence.size() - 1));
-                activateTab(selected, sequence.get(selected).frame);
-            }
-        } else {
+            addTabControl();
+            updateInactiveTabLabels();
+        } finally {
+            changingTab = false;
+        }
+        if (sequence.isEmpty()) {
             setPreviewFacing(state.right());
-            int clip = state.clip() < 0 ? selectedClip : Math.min(state.clip(), actionClips.size() - 1);
-            chooseClip(clip);
-            refreshPreview(state.frame());
-            rememberTab();
+            actionClips = List.of();
+            selectedClip = -1;
+            refreshPreview(0);
+        } else {
+            int selected = Math.max(0, Math.min(state.activeTab(), sequence.size() - 1));
+            activateTab(selected, sequence.get(selected).frame);
         }
         playing = state.playing();
         updatePlayback();

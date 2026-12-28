@@ -47,15 +47,12 @@ public class ThrowIE extends Animate
             getEnvironment( ).unlockActiveIE( );
             return false;
         }
-        boolean next = super.hasNext( ) && getEnvironment( ).getActiveIE( ).isVisible( );
-        if( !next ) getEnvironment( ).unlockActiveIE( );
-        return next;
+        return windowActionHasNext(super.hasNext() && getEnvironment().getActiveIE().isVisible());
     }
 
     @Override
     protected void tick( ) throws LostGroundException, VariableException
     {
-        getEnvironment( ).lockActiveIE( );
         super.tick( );
 
         final Area activeIE = getEnvironment( ).getActiveIE( );

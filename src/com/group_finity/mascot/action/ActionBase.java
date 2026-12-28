@@ -5,6 +5,7 @@ import java.util.logging.Logger;
 import java.util.ResourceBundle;
 
 import com.group_finity.mascot.Main;
+import com.group_finity.mascot.Knockback;
 import com.group_finity.mascot.BattleMath;
 import com.group_finity.mascot.ForcedInteractions;
 import com.group_finity.mascot.Mascot;
@@ -116,11 +117,11 @@ public abstract class ActionBase implements Action
                     range, eval("ForceCarryX", Number.class, 42).intValue(),
                     eval("ForceCarryY", Number.class, -54).intValue(),
                     eval("ForceDamage", Number.class, 1).intValue(),
-                    new BattleMath.Move(eval("ForcePower", Number.class, 0).intValue(),
+                    withKnockback(new BattleMath.Move(eval("ForcePower", Number.class, 0).intValue(),
                         eval("ForceType", String.class, ""), eval("ForceAccuracy", Number.class, 100).intValue(),
                         "Special".equalsIgnoreCase(eval("ForceCategory", String.class, "")),
                         com.group_finity.mascot.MoveEffect.parse(eval("ForceEffects", String.class, "")),
-                        "Status".equalsIgnoreCase(eval("ForceCategory", String.class, ""))))
+                        "Status".equalsIgnoreCase(eval("ForceCategory", String.class, ""))), "Force", effect))
                     .consumeOnHit(eval("ForceConsume", Boolean.class, false))
                     .withHitBox(eval("ForceHitBox", String.class, ""))
                     .withActorBehavior(eval("ForceActorBehavior", String.class, ""));
@@ -157,6 +158,23 @@ public abstract class ActionBase implements Action
             if (time >= forceTick() && (time == forceDropTick || time < forceDropTick && time <= forceEndTick))
                 mascot.getManager().getForcedInteractions().queue(mascot, this, forceTrigger, time == forceDropTick);
         }
+    }
+
+    protected final BattleMath.Move withKnockback(BattleMath.Move move, String prefix,
+            ForcedInteractions.Effect effect) throws VariableException {
+        Knockback.Profile base = move.knockback();
+        if (effect == ForcedInteractions.Effect.Carry) {
+            base = new Knockback.Profile(eval("ForceThrowVX", Number.class, 0).doubleValue(),
+                eval("ForceThrowVY", Number.class, 0).doubleValue(), 10);
+        } else if (effect == ForcedInteractions.Effect.Behavior) {
+            base = Knockback.Profile.NONE;
+        } else if (effect == ForcedInteractions.Effect.Stumble && move.power() == 0) {
+            base = Knockback.Profile.STUMBLE;
+        }
+        return move.withKnockback(new Knockback.Profile(
+            eval(prefix + "KnockbackX", Number.class, base.x()).doubleValue(),
+            eval(prefix + "KnockbackY", Number.class, base.y()).doubleValue(),
+            eval(prefix + "KBDamage", Number.class, base.gain()).intValue()));
     }
 
     protected int forceTick() { return forceTick; }
@@ -339,6 +357,19 @@ public abstract class ActionBase implements Action
         }
 
         return defaultValue;
+    }
+
+    // Sequence checks the next action before the next environment tick. Lock here,
+    // not on first movement, so the scanner cannot replace the window at a handoff.
+    protected final boolean windowActionHasNext(boolean next)
+    {
+        if (next && !getEnvironment().hasSyntheticTarget())
+        {
+            getEnvironment().lockActiveIE();
+            return true;
+        }
+        getEnvironment().unlockActiveIE();
+        return false;
     }
 
     protected MascotEnvironment getEnvironment( )

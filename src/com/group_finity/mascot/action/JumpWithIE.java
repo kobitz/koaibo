@@ -36,10 +36,7 @@ public class JumpWithIE extends Jump
     @Override
     public boolean hasNext( ) throws VariableException
     {
-        if( !Main.getInstance( ).getMascotBooleanSetting( "Throwing", getMascot( ) ) )
-            return false;
-
-        return super.hasNext( );
+        return windowActionHasNext(Main.getInstance().getMascotBooleanSetting("Throwing", getMascot()) && super.hasNext());
     }
 
     @Override
