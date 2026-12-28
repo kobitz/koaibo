@@ -45,3 +45,12 @@ with TemporaryDirectory() as folder:
     assert report(adapters(root), {}, nv, 14, "").startswith("card1 Intel,-1,41,")
     assert "nvidia" not in report(adapters(root), {}, nv, 14, "")
 print("PASS mixed adapter selection and stale NVIDIA readings")
+
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    sensor = root / "card2/device/hwmon/hwmon2"
+    sensor.mkdir(parents=True)
+    (root / "card2/device/vendor").write_text("0x10de")
+    (sensor / "power1_input").write_text("25000000")
+    assert "card2 NVIDIA" not in report(adapters(root), {}, nv, 11, "")
+    assert "card2 NVIDIA,-1,-1,-1,-1,-1,25.0" in report(adapters(root), {}, nv, 14, "")

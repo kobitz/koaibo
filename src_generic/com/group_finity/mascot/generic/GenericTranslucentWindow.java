@@ -76,7 +76,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	}
 
 	public void setAlpha(final float alpha) {
-		WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0.01f : alpha);
+		WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0f : alpha);
 		this.alpha = alpha;
 	}
 

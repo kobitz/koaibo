@@ -11,6 +11,25 @@ import manage as u
 
 assert u.number("2.1.6-linux-preview.10") < u.number("2.1.6-linux-rc.1") < u.number("2.1.6-linux-rc.2")
 
+with tempfile.TemporaryDirectory() as test:
+    base = Path(test)
+    source = base / "profile" / u.EXTENSION
+    source.mkdir(parents=True)
+    with patch.object(u, "ROOT", base / "profile"), patch.object(u, "PROFILE", source.parent):
+        for name in ("metadata.json", "extension.js"):
+            (source / name).write_text("one")
+        assert u.extension_files() and not u.extension_files()
+        dest = base / "gnome-shell/extensions" / u.EXTENSION
+        (dest / "gestures.txt").write_text("ctrl")
+        (source / "extension.js").write_text("two")
+        assert u.extension_files() and (dest / "gestures.txt").read_text() == "ctrl"
+        (dest / "extension.js").write_text("local")
+        try:
+            u.extension_files()
+            raise AssertionError("overwrote custom extension")
+        except RuntimeError:
+            assert (dest / "extension.js").read_text() == "local"
+
 manager = Path(sys.argv[1])
 assert (u.ROOT / "configured").exists() and str(u.ROOT).startswith("/tmp/")
 current = u.version(u.CURRENT)

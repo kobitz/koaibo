@@ -50,6 +50,10 @@ public class FanController
 
     private final boolean thinkPad = com.sun.jna.Platform.isLinux()
             && "thinkpad".equals(System.getenv("KOAIBO_FAN"));
+    private final boolean platform = com.sun.jna.Platform.isLinux()
+            && "platform".equals(System.getenv("KOAIBO_FAN"));
+    private String previousProfile;
+    private boolean profileChanged;
     private volatile boolean boosted;
     private final java.util.concurrent.ExecutorService writes = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread worker = new Thread(r, "ThinkPadCooling");
@@ -58,7 +62,7 @@ public class FanController
     });
 
     private FanController( ) {
-        if (thinkPad) Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        if (thinkPad || platform) Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             desiredOn = false;
             setCooling(false);
         }, "RestoreFirmwareCooling"));
@@ -75,6 +79,10 @@ public class FanController
         synchronized (writes) {
             if (on != desiredOn) return;
             try {
+                if (platform) {
+                    profileRequest(on, java.nio.file.Path.of("/sys/firmware/acpi"));
+                    return;
+                }
                 var fan = java.nio.file.Path.of("/proc/acpi/ibm/fan");
                 coolingRequest(on, new FanPort() {
                     public String read() throws java.io.IOException { return java.nio.file.Files.readString(fan); }
@@ -83,9 +91,32 @@ public class FanController
                     }
                 });
             } catch (Exception failure) {
-                log.warning("ThinkPad cooling request failed: " + failure.getMessage());
+                log.warning("Linux cooling request failed: " + failure.getMessage());
             }
         }
+    }
+
+    // Use only a firmware-advertised cooling policy. Respect external changes.
+    void profileRequest(boolean on, java.nio.file.Path root) throws java.io.IOException {
+        var file = root.resolve("platform_profile");
+        String current = java.nio.file.Files.readString(file).trim();
+        if (previousProfile != null && !current.equals("cool")) {
+            previousProfile = null;
+            boosted = false;
+            profileChanged = true;
+        }
+        if (!on) profileChanged = false;
+        if (on && (profileChanged || current.equals("cool"))) return;
+        if (!on && previousProfile == null) return;
+        var choices = java.util.List.of(java.nio.file.Files.readString(
+                root.resolve("platform_profile_choices")).trim().split("\\s+"));
+        if (!choices.contains("cool") || !choices.contains(current) || current.equals("custom")) return;
+        String target = on ? "cool" : previousProfile;
+        if (!choices.contains(target)) return;
+        java.nio.file.Files.writeString(file, target, java.nio.file.StandardOpenOption.WRITE,
+                java.nio.file.StandardOpenOption.TRUNCATE_EXISTING);
+        previousProfile = on ? current : null;
+        boosted = on && java.nio.file.Files.readString(file).trim().equals(target);
     }
 
     interface FanPort {
@@ -110,7 +141,7 @@ public class FanController
     /** Affordance present this tick. */
     public synchronized void triggerFanOn( )
     {
-        if (com.sun.jna.Platform.isLinux() && !thinkPad) return;
+        if (com.sun.jna.Platform.isLinux() && !thinkPad && !platform) return;
         long now = System.currentTimeMillis( );
         if( !desiredOn )
         {
@@ -137,7 +168,7 @@ public class FanController
     /** Affordance absent this tick. */
     public synchronized void triggerFanOff( )
     {
-        if (com.sun.jna.Platform.isLinux() && !thinkPad) return;
+        if (com.sun.jna.Platform.isLinux() && !thinkPad && !platform) return;
         long now = System.currentTimeMillis( );
         pendingOnSinceMs = 0;   // blue gone â€” cancel any in-progress turn-on debounce
         if( desiredOn )
@@ -152,12 +183,12 @@ public class FanController
         }
     }
 
-    public boolean isFanOn( ) { return thinkPad ? boosted : desiredOn; }
+    public boolean isFanOn( ) { return thinkPad || platform ? boosted : desiredOn; }
 
     private void spawnBoost( boolean on, long now, String why )
     {
         lastSendMs = now;
-        if (thinkPad) { writes.execute(() -> setCooling(on)); return; }
+        if (thinkPad || platform) { writes.execute(() -> setCooling(on)); return; }
         try
         {
             // Absolute path from the install folder -- never a bare name (see InstallFiles).

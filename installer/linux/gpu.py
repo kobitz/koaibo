@@ -16,13 +16,26 @@ def number(path):
         return -1
 
 
+VENDORS = {0x1002: "AMD", 0x8086: "Intel", 0x10de: "NVIDIA", 0x1a03: "ASPEED",
+           0x1d17: "Zhaoxin", 0x1ed5: "Moore Threads"}
+
+
+def board(device):
+    for name in ("power1_average", "power1_input"):
+        for path in sorted(device.glob("hwmon/hwmon*/" + name)):
+            watts = number(path) / 1000000
+            if 0 <= watts <= 5000:
+                return watts
+    return -1
+
+
 def adapters(root):
     devices = []
     for card in root.glob("card[0-9]*"):
         if not card.name[4:].isdigit():
             continue
         device = card / "device"
-        if number(device / "vendor") in (0x1002, 0x8086):
+        if number(device / "vendor") in VENDORS:
             devices.append(card)
     return sorted(devices, key=lambda c: (-number(c / "device/boot_vga"), int(c.name[4:])))
 
@@ -106,15 +119,18 @@ def read_nvidia(stream, readings):
 
 def report(cards, intel, nvidia, now, preferred):
     rows = [(key, *values) for key, (stamp, values) in sorted(nvidia.copy().items()) if now - stamp < 3]
+    have_smi = bool(rows)
     for card in cards:
         device = card / "device"
         vendor = number(device / "vendor")
-        if vendor not in (0x1002, 0x8086):
+        if vendor not in VENDORS or (vendor == 0x10de and have_smi):
             continue
         timestamp, busy = intel[card].latest if card in intel else (0, -1)
         values = sample(device, busy if now - timestamp < 3 else -1)
-        label = "AMD" if vendor == 0x1002 else "Intel"
-        rows.append((card.name + " " + label, *values, -1, -1))
+        watts = board(device)
+        if vendor not in (0x1002, 0x8086) and max(*values, watts) < 0:
+            continue
+        rows.append((card.name + " " + VENDORS[vendor], *values, -1, watts))
     if preferred:
         rows.sort(key=lambda row: row[0].split()[0] != preferred)
     return ";".join(",".join(map(str, row)) for row in rows)

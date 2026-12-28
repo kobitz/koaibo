@@ -24,6 +24,8 @@ public final class LinuxOverlay {
 
     public interface Shape extends Library {
         int XShapeQueryVersion(Pointer display, IntByReference major, IntByReference minor);
+        void XShapeCombineMask(Pointer display, NativeLong window, int kind, int x, int y,
+                               NativeLong bitmap, int operation);
         void XShapeCombineRectangles(Pointer display, NativeLong window, int kind, int x, int y,
                                      Pointer rectangles, int count, int operation, int ordering);
         Pointer XShapeGetRectangles(Pointer display, NativeLong window, int kind,
@@ -33,6 +35,17 @@ public final class LinuxOverlay {
     private static final X11 X = (X11) Native.loadLibrary("X11", X11.class);
     private static final Shape SHAPE = (Shape) Native.loadLibrary("Xext", Shape.class);
     private static final int INPUT = 2;
+
+    public static void nativePointer(Window window, boolean nativeInput) {
+        Pointer display = X.XOpenDisplay(null);
+        if (display == null) return;
+        try {
+            NativeLong xid = new NativeLong(Native.getWindowID(window));
+            if (nativeInput) SHAPE.XShapeCombineRectangles(display, xid, INPUT, 0, 0, null, 0, 0, 0);
+            else SHAPE.XShapeCombineMask(display, xid, INPUT, 0, 0, new NativeLong(0), 0);
+            X.XSync(display, 0);
+        } finally { X.XCloseDisplay(display); }
+    }
 
     public static boolean clickThrough(Window window) {
         window.getToolkit().sync();

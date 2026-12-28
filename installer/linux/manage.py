@@ -204,21 +204,85 @@ def notice(message, error=False):
         subprocess.run(["/usr/bin/zenity", "--error" if error else "--info", "--title=Koaibo", "--no-markup", "--text=" + message])
 
 
+EXTENSION = "windows@koaibo.github.io"
+NATIVE = ROOT / "native-wayland"
+
+
+def desktop():
+    names = os.getenv("XDG_CURRENT_DESKTOP", "").upper().split(":")
+    return next((name for name in names if name in ("GNOME", "KDE")), "")
+
+
+def extension_files():
+    source = PROFILE / EXTENSION
+    target = ROOT.parent / "gnome-shell/extensions" / EXTENSION
+    if target.is_symlink():
+        raise RuntimeError("Existing extension is linked. Update it manually.")
+    target.mkdir(parents=True, exist_ok=True)
+    marker = ROOT / "extension-files.json"
+    previous = json.loads(marker.read_text()) if marker.exists() else {}
+    expected = {name: digest(source / name) for name in ("extension.js", "metadata.json")}
+    changed = []
+    for name, checksum in expected.items():
+        dest = target / name
+        if dest.is_symlink() or (dest.exists() and digest(dest) not in (checksum, previous.get(name))):
+            raise RuntimeError("Local GNOME extension edits detected. Review " + str(dest) + " before updating.")
+        if not dest.exists() or digest(dest) != checksum:
+            changed.append(name)
+    for name in changed:
+        with tempfile.NamedTemporaryFile(dir=target, delete=False) as tmp:
+            tmp.write((source / name).read_bytes())
+        Path(tmp.name).replace(target / name)
+    marker.write_text(json.dumps(expected))
+    return bool(changed)
+
+
+def enable_extension():
+    from gi.repository import Gio
+    if not Gio.SettingsSchemaSource.get_default().lookup("org.gnome.shell", True):
+        raise RuntimeError("GNOME Shell settings unavailable.")
+    settings = Gio.Settings.new("org.gnome.shell")
+    enabled = settings.get_strv("enabled-extensions")
+    disabled = settings.get_strv("disabled-extensions")
+    if EXTENSION in disabled and not settings.set_strv("disabled-extensions", [v for v in disabled if v != EXTENSION]):
+        raise RuntimeError("Desktop policy blocked extension activation.")
+    if EXTENSION not in enabled and not settings.set_strv("enabled-extensions", enabled + [EXTENSION]):
+        raise RuntimeError("Could not enable Koaibo in GNOME Extensions.")
+    Gio.Settings.sync()
+
+
 def configure():
     if not Path("/usr/bin/zenity").exists():
         raise RuntimeError("Install zenity for desktop setup.")
+    options = []
+    if desktop() and os.getenv("WAYLAND_DISPLAY"):
+        description = ("Install and enable the Koaibo GNOME extension and native mascot input"
+                       if desktop() == "GNOME" else "Use Plasma layer-shell and native mascot input")
+        options = [str(NATIVE.exists()).upper(), "Wayland", description]
     result = subprocess.run(["/usr/bin/zenity", "--list", "--checklist", "--title=Koaibo Linux Preview",
         "--width=580", "--height=340", "--text=Welcome to Koaibo. Settings, mascots and saves stay in your personal profile.\\nAI, microphone and system audio are off on fresh installs.",
         "--column=On", "--column=Option", "--column=Description", "--print-column=2",
         str(MODE.exists()).upper(), "Updates", "Download verified Linux previews daily when launched",
         "FALSE", "Voice", "Install local Whisper and download its model now",
-        "--ok-label=Save", "--cancel-label=Skip"], text=True, stdout=subprocess.PIPE)
+        *options, "--ok-label=Save", "--cancel-label=Skip"], text=True, stdout=subprocess.PIPE)
     if result.returncode == 0:
         choices = result.stdout.strip().split("|")
         if "Updates" in choices:
             MODE.touch()
         else:
             MODE.unlink(missing_ok=True)
+        if options and "Wayland" in choices:
+            if desktop() == "GNOME":
+                try:
+                    extension_files()
+                    enable_extension()
+                    notice("Sign out and back in to load the extension. Check GNOME Extensions if disabled.")
+                except Exception as error:
+                    notice(str(error), True)
+                    return
+            NATIVE.touch()
+        elif options:
+            NATIVE.unlink(missing_ok=True)
         if "Voice" in choices:
             subprocess.Popen(["/usr/bin/python3", "-I", str(PROFILE / "manage.py"), "--voice"], start_new_session=True)
     elif result.returncode != 1:
@@ -248,6 +312,8 @@ def main():
     folder = Path(__file__).resolve().parent
     if (folder / "dependencies").exists() and args != ["--version"]:
         packages = (folder / "dependencies").read_text().split()
+        if desktop() == "KDE":
+            packages = ["xdg-desktop-portal-kde" if p == "xdg-desktop-portal-gnome" else p for p in packages]
         result = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=" + chr(36) + "{Package} " + chr(36) + "{db:Status-Status}\\n",
                                  *packages], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         installed = {line.split()[0] for line in result.stdout.splitlines() if line.endswith(" installed")}
@@ -279,6 +345,14 @@ def main():
         subprocess.Popen(["/usr/bin/python3", "-I", str(PROFILE / "manage.py"), "--background"],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     os.set_inheritable(lock.fileno(), True)
+    if NATIVE.exists() and os.getenv("WAYLAND_DISPLAY") and desktop():
+        if desktop() == "GNOME" and (ROOT / "extension-files.json").exists():
+            try:
+                if extension_files():
+                    notice("Koaibo updated the GNOME extension. Sign out and back in to reload it.")
+            except Exception as error:
+                notice(str(error), True)
+        os.environ.setdefault("KOAIBO_WAYLAND", "1")
     os.environ["KOAIBO_MANAGED"] = "1"
     os.execv(PROFILE / "koaibo", [str(PROFILE / "koaibo"), *args])
 

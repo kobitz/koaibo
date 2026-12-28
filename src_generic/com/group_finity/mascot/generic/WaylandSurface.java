@@ -9,7 +9,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Path;
 import com.sun.jna.examples.WindowUtils;
 
-/** Native presentation only. The shaped Swing window retains pointer input. */
+/** GTK owns presentation and pointer input while the compositor accepts placement. */
 final class WaylandSurface {
     private final GenericTranslucentWindow window;
     private volatile long revision;
@@ -35,7 +35,33 @@ final class WaylandSurface {
     private void visible(boolean nativeFrame) {
         EventQueue.invokeLater(() -> {
             active = nativeFrame && window.isShowing();
-            if (window.isDisplayable()) WindowUtils.setWindowAlpha(window, active ? 0.01f : window.getAlpha());
+            if (window.isDisplayable()) {
+                com.group_finity.mascot.effect.LinuxOverlay.nativePointer(window, active);
+                WindowUtils.setWindowAlpha(window, active ? 0f : window.getAlpha());
+            }
+        });
+    }
+
+    private void pointer(String line) {
+        String[] fields = line.split(" ");
+        if (fields.length != 8) return;
+        int kind = Integer.parseInt(fields[1]), button = Integer.parseInt(fields[2]);
+        int state = Integer.parseInt(fields[3]);
+        int x = Integer.parseInt(fields[4]), y = Integer.parseInt(fields[5]);
+        int sx = Integer.parseInt(fields[6]), sy = Integer.parseInt(fields[7]);
+        int modifiers = ((state & 1) != 0 ? 64 : 0) | ((state & 4) != 0 ? 128 : 0)
+                | ((state & 8) != 0 ? 512 : 0) | ((state & 0x700) << 2);
+        if (button > 0) {
+            int mask = java.awt.event.InputEvent.getMaskForButton(button);
+            modifiers = kind == 501 ? modifiers | mask : modifiers & ~mask;
+        }
+        var event = new java.awt.event.MouseEvent(window,
+                kind == 503 && (state & 0x700) != 0 ? 506 : kind, System.currentTimeMillis(),
+                modifiers, x, y, sx, sy, button == 0 ? 0 : 1, button == 3 && kind == 501, button);
+        EventQueue.invokeLater(() -> {
+            if (!active || !window.isShowing()) return;
+            com.group_finity.mascot.environment.Environment.surfacePointer(event.getLocationOnScreen());
+            window.dispatchEvent(event);
         });
     }
 
@@ -47,6 +73,17 @@ final class WaylandSurface {
                     .redirectError(ProcessBuilder.Redirect.INHERIT).start();
             var out = new DataOutputStream(child.getOutputStream());
             var ack = child.inputReader();
+            var frames = new java.util.concurrent.Semaphore(0);
+            Thread input = new Thread(() -> {
+                try (ack) {
+                    for (String line; (line = ack.readLine()) != null;) {
+                        if (line.equals("1")) frames.release();
+                        else if (line.startsWith("P ")) pointer(line);
+                    }
+                } catch (java.io.IOException closed) { /* renderer exited */ }
+            }, "WaylandInput");
+            input.setDaemon(true);
+            input.start();
             Rectangle last = null;
             long sent = -1, heartbeat = 0;
             float opacity = -1;
@@ -77,9 +114,7 @@ final class WaylandSurface {
                     out.write(bytes.array());
                 } else out.writeLong(0);
                 out.flush();
-                long deadline = System.nanoTime() + 2500000000L;
-                while (!ack.ready() && child.isAlive() && System.nanoTime() < deadline) Thread.sleep(4);
-                if (!ack.ready() || !"1".equals(ack.readLine())) break;
+                if (!frames.tryAcquire(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) break;
                 if (last == null) visible(true);
                 last = bounds;
                 sent = current;

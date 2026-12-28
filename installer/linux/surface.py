@@ -17,8 +17,35 @@ def position(x, y):
                          Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
 
 
+def plasma(window):
+    gi.require_version("GtkLayerShell", "0.1")
+    from gi.repository import GtkLayerShell as layer
+    if not layer.is_supported():
+        raise RuntimeError("Wayland layer-shell unavailable")
+    layer.init_for_window(window)
+    layer.set_namespace(window, "koaibo")
+    layer.set_layer(window, layer.Layer.TOP)
+    layer.set_exclusive_zone(window, -1)
+    for edge in (layer.Edge.LEFT, layer.Edge.TOP):
+        layer.set_anchor(window, edge, True)
+    display = window.get_display()
+
+    def place(x, y):
+        monitor = display.get_monitor_at_point(x, y)
+        if not monitor:
+            return False
+        rect = monitor.get_geometry()
+        layer.set_monitor(window, monitor)
+        layer.set_margin(window, layer.Edge.LEFT, x - rect.x)
+        layer.set_margin(window, layer.Edge.TOP, y - rect.y)
+        return True
+    return place
+
+
 def run(place=position):
     window = Gtk.Window()
+    if place is position and "KDE" in os.getenv("XDG_CURRENT_DESKTOP", "").upper():
+        place = plasma(window)
     window.set_title("Koaibo Wayland Surface")
     window.set_visual(window.get_screen().get_rgba_visual())
     window.set_app_paintable(True)
@@ -30,6 +57,26 @@ def run(place=position):
     window.connect("destroy", lambda *_: Gtk.main_quit())
     pixels = None
     ready = threading.Event()
+
+    origin = [0, 0]
+    window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
+                      Gdk.EventMask.POINTER_MOTION_MASK)
+
+    def pointer(widget, event):
+        kind = {Gdk.EventType.BUTTON_PRESS: 501, Gdk.EventType.BUTTON_RELEASE: 502,
+                Gdk.EventType.MOTION_NOTIFY: 503}.get(event.type)
+        if kind is None:
+            return False
+        button = 0 if kind == 503 else event.button
+        if button > 3:
+            return False
+        x, y = int(event.x), int(event.y)
+        state = int(event.state)
+        print("P", kind, button, state, x, y, x + origin[0], y + origin[1], flush=True)
+        return True
+
+    for signal in ("button-press-event", "button-release-event", "motion-notify-event"):
+        window.connect(signal, pointer)
 
     def draw(widget, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -46,7 +93,7 @@ def run(place=position):
             pixels = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, width, height)
             window.resize(width, height)
             window.show()
-            window.get_window().set_pass_through(True)
+            window.get_window().input_shape_combine_region(Gdk.cairo_region_create_from_surface(pixels), 0, 0)
             window.queue_draw()
         if not pixels:
             Gtk.main_quit()
@@ -54,6 +101,7 @@ def run(place=position):
         def settle():
             try:
                 if place(x, y):
+                    origin[:] = x, y
                     print("1", flush=True)
                     ready.set()
                     return False

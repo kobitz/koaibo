@@ -160,8 +160,18 @@ public abstract class Environment
         }
     };
 
+    private static volatile Point surfacePoint;
+    private static volatile long surfaceTime;
+
+    public static void surfacePointer(Point p) {
+        surfacePoint = p;
+        surfaceTime = System.nanoTime();
+    }
+
     private static Point getCursorPos( )
     {
+        Point nativePoint = surfacePoint;
+        if (nativePoint != null && System.nanoTime() - surfaceTime < 150_000_000L) return nativePoint;
         if( !cursorPolled )
         {
             // First call only: read synchronously so tick 1 has a real position, then hand over.
