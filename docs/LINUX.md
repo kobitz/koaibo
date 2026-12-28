@@ -1,4 +1,4 @@
-# Koaibo Linux Release Candidate 5
+# Koaibo Linux Release Candidate 6
 
 **Upgrading from Preview 10** Quit Koaibo and the editor. Install the new .deb below or switch to the new AppImage once, because the old launcher only recognizes preview tags. Both formats reuse the managed profile. RC1 recognizes subsequent RC updates. Use the Wayland setup option below to manage desktop integration.
 
@@ -6,16 +6,24 @@ This x86-64 preview targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-rc.5-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.1.6-linux-rc.6-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-rc.5-amd64.deb
+    sudo apt install ./koaibo-2.1.6-linux-rc.6-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
-### Testing RC5
+### Testing RC6
 
-Quit Koaibo and the editor. RC5 adds GStreamer dependencies for screen sharing. Install the new Debian package for the updated launcher and dependencies even if you already downloaded the runtime update. On first launch or via koaibo --configure, select **Wayland** and Save. Enable Always on Top. Start with one mascot and test transparent edges, click, drag, release, right-click, scaling and moving between displays.
+Quit Koaibo and the editor. RC6 updates the GNOME extension for window stacking. Install the new Debian package for the updated launcher and dependencies even if you already downloaded the runtime update. On first launch or via koaibo --configure, select **Wayland** and Save. On GNOME, sign out and back in after installing the extension. Leave Always on Top enabled until the updated extension is loaded.
+
+**Before a stable release** Please report the desktop name and version, session type, package format, display layout and scales. Try the following on GNOME and Plasma 6.
+
+1. Set two monitors to different scales, such as 100% and 150%. Move a mascot, a die and a disposable window across the boundary. Check pointer alignment, dock clearance and the positions of roll results and effects.
+2. Change scale while running. Disconnect and reconnect a monitor if convenient. Check that the app remains responsive and each mascot is reachable.
+3. Toggle Always on Top. Cover a background mascot with a window and check collision behavior. Right-click a visible mascot. The native Wayland menu opens from the controls window.
+4. Test the real screen picker with one and multiple displays, stop sharing, then retry in lighting settings. Confirm that an unshared display does not supply an image.
+5. Quit, reopen and verify custom packs, settings and saved mascot positions. Exercise the editor and leave the app running for a normal desktop session.
 
 - **GNOME Wayland** Setup installs and enables the per-user Koaibo extension. Sign out and back in, then check GNOME Extensions. Setup preserves gestures.txt and refuses to overwrite unrecognized extension edits. For a manually installed older copy, back up the existing extension directory and move it aside before retrying. Subsequent managed launches refresh unmodified files. To remove desktop integration, uncheck Wayland and disable Koaibo in GNOME Extensions.
 - **KDE Plasma Wayland** Install xdg-desktop-portal-kde and gir1.2-gtklayershell-0.1. Plasma uses layer-shell for native mascot placement without the GNOME extension. On Plasma 6 the app loads a temporary KWin script while the scanner is running. It reports pointer coordinates, display work areas, geometry, application names and window state and accepts window actions on the current desktop. If scripting is unavailable these features degrade to X11 windows when DISPLAY is available. Test with a disposable window before enabling assistant actions. KDE X11 uses the standard X11 backend.
@@ -39,11 +47,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-rc.5-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.1.6-linux-rc.6-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-rc.5-x86_64.AppImage
-    ./koaibo-2.1.6-linux-rc.5-x86_64.AppImage
+    chmod +x koaibo-2.1.6-linux-rc.6-x86_64.AppImage
+    ./koaibo-2.1.6-linux-rc.6-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -54,9 +62,9 @@ The tar.gz version remains a separate manual installation with manual updates. U
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-rc-5"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.5.tar.gz" -C "$HOME/koaibo-linux-rc-5"
-    cd "$HOME/koaibo-linux-rc-5/koaibo"
+    mkdir -p "$HOME/koaibo-linux-rc-6"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.6.tar.gz" -C "$HOME/koaibo-linux-rc-6"
+    cd "$HOME/koaibo-linux-rc-6/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -140,7 +148,7 @@ Test with two overlapping app windows. Check exposed top and side edges, then dr
 
 Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Explicit close requests require confirmation and a cooperative application. Scheduled typing uses the focused editable field when available.
 
-Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows and global pointer tracking require the RC5 extension. Sign out and back in after updating it.
+Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows and global pointer tracking require the RC6 extension. Sign out and back in after updating it.
 
 Status badges, beams, weather and terrain use transparent X11 windows with empty input regions. On GNOME Wayland the extension uses non-interactive compositor actors for matching XWayland overlays. Native mode sends these canvases to separate GTK surfaces with empty input regions. Large field effects use a lower refresh rate. Check that clicks pass through and that overlays follow the mascot at your usual display scale. Real GNOME behavior needs verification.
 
@@ -181,9 +189,9 @@ The Windows job runs the existing installer regression with a disposable copy of
 
 ## Cross-platform parity
 
-RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Insets depend on the desktop information available to Java. Direct fan speed control is limited to compatible ThinkPads.
+RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Native work areas come from the compositor when available. X11 uses Java screen insets. Direct fan speed control is limited to compatible ThinkPads.
 
-The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, Ubuntu GNOME Wayland, and X11:
+The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, GNOME Wayland, KDE Plasma 6 Wayland and X11:
 
 - Mascots, dice, collisions, animations, the editor, saved instances, and upgrades.
 - Desktop window placement and interactions, global input, and click-through status and effect overlays.

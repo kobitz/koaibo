@@ -213,8 +213,10 @@ public abstract class Environment
 
     public void tick( )
     {
-        screen.set( Environment.getScreenRect( ) );
-        complexScreen.set( screenRects );
+        var layout = com.group_finity.mascot.generic.LinuxWindows.layout();
+        boolean nativeLayout = !layout.displays().isEmpty();
+        screen.set(nativeLayout ? layout.union() : Environment.getScreenRect());
+        complexScreen.set(nativeLayout ? layout.bounds() : screenRects);
         cursor.set( Environment.getCursorPos( ) );
     }
 

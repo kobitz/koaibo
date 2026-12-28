@@ -177,6 +177,13 @@ public class Main
     {
         return instance;
     }
+    static java.awt.Component waylandMenuParent() {
+        if (frame == null || !frame.isShowing()) return null;
+        if ((frame.getExtendedState() & JFrame.ICONIFIED) != 0) frame.setExtendedState(JFrame.NORMAL);
+        frame.toFront();
+        return frame.getRootPane();
+    }
+
     private static JFrame frame = java.awt.GraphicsEnvironment.isHeadless() ? null : new javax.swing.JFrame( );
 
     public static void showError( String message )

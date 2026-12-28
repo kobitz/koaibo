@@ -2359,6 +2359,8 @@ public class AssistantBubble
     {
         final int cx = refX == Integer.MIN_VALUE ? r.x + r.width / 2 : refX;
         final int cy = refX == Integer.MIN_VALUE ? r.y + r.height / 2 : refY;
+        Rectangle logical = com.group_finity.mascot.generic.LinuxWindows.monitorAt(cx, cy, true);
+        if (logical != null) return logical;
         if( cachedScreenBounds != null
             && cx == cachedScreenCX && cy == cachedScreenCY )
             return cachedScreenBounds;

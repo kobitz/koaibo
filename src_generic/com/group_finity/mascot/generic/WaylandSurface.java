@@ -87,6 +87,8 @@ final class WaylandSurface {
             Rectangle last = null;
             long sent = -1, heartbeat = 0;
             float opacity = -1;
+            int[] rgb = new int[0];
+            ByteBuffer bytes = ByteBuffer.allocate(0);
             while (window.isShowing() && (Boolean.getBoolean("koaibo.wl") || window.isAlwaysOnTop()) && child.isAlive()) {
                 Thread.sleep(16);
                 long current = revision;
@@ -102,17 +104,27 @@ final class WaylandSurface {
                     BufferedImage frame = image.getManagedImage();
                     int w = frame.getWidth(), h = frame.getHeight();
                     if (w > 4096 || h > 4096) break;
-                    out.writeInt(w);
+                    // Negative widths encode the lower layer without expanding the frame header.
+                    out.writeInt(window.above ? w : -w - 1);
                     out.writeInt(h);
-                    int[] rgb = frame.getRGB(0, 0, w, h, null, 0, w);
-                    var bytes = ByteBuffer.allocate(rgb.length * 4).order(ByteOrder.LITTLE_ENDIAN);
-                    for (int pixel : rgb) {
+                    int count = w * h;
+                    if (rgb.length < count) {
+                        rgb = new int[count];
+                        bytes = ByteBuffer.allocate(count * 4).order(ByteOrder.LITTLE_ENDIAN);
+                    }
+                    frame.getRGB(0, 0, w, h, rgb, 0, w);
+                    bytes.clear();
+                    for (int i = 0; i < count; i++) {
+                        int pixel = rgb[i];
                         int a = Math.round((pixel >>> 24) * alpha);
                         bytes.putInt(a << 24 | ((pixel >> 16 & 255) * a / 255) << 16
                                 | ((pixel >> 8 & 255) * a / 255) << 8 | (pixel & 255) * a / 255);
                     }
-                    out.write(bytes.array());
-                } else out.writeLong(0);
+                    out.write(bytes.array(), 0, count * 4);
+                } else {
+                    out.writeInt(window.above ? 0 : -1);
+                    out.writeInt(0);
+                }
                 out.flush();
                 if (!frames.tryAcquire(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) break;
                 if (last == null) {

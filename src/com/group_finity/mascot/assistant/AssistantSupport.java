@@ -103,8 +103,7 @@ public final class AssistantSupport
         {
             boolean portal = com.group_finity.mascot.DesktopSession.isWayland();
             final java.awt.Rectangle screen = portal
-                ? java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice()
-                        .getDefaultConfiguration().getBounds()
+                ? com.group_finity.mascot.DesktopSession.primaryBounds()
                 : new java.awt.Rectangle(java.awt.Toolkit.getDefaultToolkit().getScreenSize());
             final java.awt.image.BufferedImage full =
                 com.group_finity.mascot.DesktopSession.capture(portal ? null : new java.awt.Robot(), screen);

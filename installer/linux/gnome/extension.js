@@ -9,6 +9,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const xml = `<node><interface name="org.koaibo.Windows">
     <method name="Layout"><arg type="aai" direction="out"/></method>
+    <method name="SurfaceBelow">
+        <arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="b" direction="out"/>
+    </method>
     <method name="Surface">
         <arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
         <arg type="b" direction="out"/>
@@ -263,13 +267,26 @@ export default class WindowEdges extends Extension {
         return this.Desktop(pid, mode, allowed, ignored)[1].filter(row => !(row[6] & 1)).map(row => row.slice(0, 5));
     }
 
+    SurfaceBelow(pid, x, y) {
+        return this.placeSurface(pid, x, y, false);
+    }
+
     Surface(pid, x, y) {
+        return this.placeSurface(pid, x, y, true);
+    }
+
+    placeSurface(pid, x, y, above) {
         if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || pid <= 1) return false;
         const workspace = global.workspace_manager.get_active_workspace();
         const surface = workspace.list_windows().find(w => w.get_pid() === pid &&
             w.get_title() === 'Koaibo Wayland Surface' && w.get_client_type() === Meta.WindowClientType.WAYLAND);
         if (!surface || surface.minimized || !surface.allows_move()) return false;
-        if (!surface.is_above()) surface.make_above();
+        if (above) {
+            if (!surface.is_above()) surface.make_above();
+        } else {
+            if (surface.is_above()) surface.unmake_above();
+            surface.lower();
+        }
         const frame = surface.get_frame_rect();
         if (frame.x !== x || frame.y !== y) surface.move_frame(false, x, y);
         return true;

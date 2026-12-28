@@ -37,6 +37,19 @@ public final class WindowProbe {
                 || LinuxWindows.workArea(new Point(-1, 300), nativeScreen).y != 24
                 || LinuxWindows.workArea(new Point(10, 300), nativeScreen).height != 580)
             throw new AssertionError("native monitor layout");
+        var mixed = LinuxWindows.parse("g0@-100,100;-1536,0,1536,864,-1536,24,1536,840;0,0,1920,1080,0,0,1920,1040|");
+        LinuxWindows.updateLayout(mixed.displays());
+        var env = new GenericEnvironment();
+        env.tick();
+        if (!env.getScreen().toRectangle().equals(new java.awt.Rectangle(-1536, 0, 3456, 1080))
+                || env.getScreens().size() != 2 || LinuxWindows.monitorAt(-100, 100, true).y != 24
+                || LinuxWindows.monitorAt(0, 100, true).height != 1040)
+            throw new AssertionError("mixed scale logical bounds");
+        LinuxWindows.updateLayout(mixed.displays().subList(1, 2));
+        env.tick();
+        if (env.getScreens().size() != 1 || env.getScreen().getLeft() != 0)
+            throw new AssertionError("removed monitor retained");
+        LinuxWindows.updateLayout(java.util.List.of());
         var normal = LinuxWindows.parse("x0|");
         var full = LinuxWindows.parse("x0|9,0,0,800,600,1,8,VGVzdA==");
         if (LinuxWindows.nearest(new Point(-1, 50), normal, displays).x != -800

@@ -77,10 +77,17 @@ const native = fixture(71);
 native.get_title = () => 'Koaibo Wayland Surface';
 native.get_pid = () => 555;
 native.get_client_type = () => 1;
-native.is_above = () => true;
+let pinned = true, lowered = false;
+native.is_above = () => pinned;
+native.make_above = () => pinned = true;
+native.unmake_above = () => pinned = false;
+native.lower = () => lowered = true;
 clients.push(native);
 if (extension.Surface(556, 10, 20) || !extension.Surface(555, 10, 20) || moved !== 10)
     throw new Error('Wayland surface placement');
+if (!extension.SurfaceBelow(555, 12, 18) || pinned || !lowered || moved !== 12)
+    throw new Error('lower layer');
+if (!extension.Surface(555, 15, 25) || !pinned) throw new Error('restore layer');
 clients.pop();
 moved = -45;
 extension.enable();

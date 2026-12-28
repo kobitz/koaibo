@@ -279,6 +279,8 @@ public final class ConsoleReadout
     private Rectangle getScreenBounds( final Rectangle r )
     {
         final int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        Rectangle logical = com.group_finity.mascot.generic.LinuxWindows.monitorAt(cx, cy, true);
+        if (logical != null) return logical;
         try
         {
             for( final java.awt.GraphicsDevice gd : java.awt.GraphicsEnvironment

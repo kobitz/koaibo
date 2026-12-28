@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC6
+
+- Use compositor logical monitor coordinates for physics, carrying, screen sampling and overlays. Refresh the layout on display changes.
+- Honor Always on Top on native GNOME and Plasma surfaces. Stop treating fully covered background mascots as collision surfaces.
+- Anchor native right-click menus to the controls window. Reuse pixel buffers and preserve authorized sharing when frames pause.
+
 ## v2.1.6 Linux RC5
 
 - Read global pointer positions and per-monitor work areas from GNOME Shell and Plasma 6.

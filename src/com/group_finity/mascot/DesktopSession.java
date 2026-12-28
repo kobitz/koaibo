@@ -23,8 +23,18 @@ public final class DesktopSession {
     }
 
     private static java.util.concurrent.ScheduledFuture<?> idle;
+    private static long requestNumber;
+
+    public static java.awt.Rectangle primaryBounds() {
+        var bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getDefaultScreenDevice().getDefaultConfiguration().getBounds();
+        for (var display : com.group_finity.mascot.generic.LinuxWindows.layout().displays())
+            if (display.screen().getLocation().equals(bounds.getLocation())) return new java.awt.Rectangle(display.screen());
+        return bounds;
+    }
 
     private static java.awt.image.BufferedImage sharedFrame(java.awt.Rectangle bounds) {
+        long request = ++requestNumber;
         if (idle != null) idle.cancel(false);
         boolean first = portal == null;
         try {
@@ -39,10 +49,11 @@ public final class DesktopSession {
             var deadline = timer.schedule(() -> session.destroyForcibly(), first ? 90 : 8,
                     java.util.concurrent.TimeUnit.SECONDS);
             try {
-                int count = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices().length;
+                int count = com.group_finity.mascot.generic.LinuxWindows.layout().displays().size();
+                if (count == 0) count = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices().length;
                 requests.println(bounds.x + " " + bounds.y + " " + bounds.width + " " + bounds.height + " " + count);
                 int length = frames.readInt();
-                if (length == 0) throw new SecurityException("This display is not shared.");
+                if (length == 0) throw new SecurityException("No current frame for this display. Check the shared monitors.");
                 if (length < 0 || length > 8388608) throw new java.io.IOException("Invalid frame size");
                 byte[] data = new byte[length];
                 frames.readFully(data);
@@ -53,7 +64,7 @@ public final class DesktopSession {
                 deadline.cancel(false);
                 idle = timer.schedule(() -> {
                     synchronized (DesktopSession.class) {
-                        if (portal == session) {
+                        if (portal == session && request == requestNumber) {
                             session.destroy();
                             portal = null;
                         }

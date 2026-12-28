@@ -45,4 +45,6 @@ public interface TranslucentWindow
     public void dispose( );
     
     public void setAlwaysOnTop( boolean onTop );
+
+    default void setMascotLayer(boolean onTop) { setAlwaysOnTop(onTop); }
 }

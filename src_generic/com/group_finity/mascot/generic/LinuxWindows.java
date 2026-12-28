@@ -94,7 +94,38 @@ public final class LinuxWindows {
         }
     };
 
-    record Display(Rectangle screen, Rectangle work) {}
+    public record Display(Rectangle screen, Rectangle work) {
+        public java.awt.Insets insets() {
+            return new java.awt.Insets(work.y - screen.y, work.x - screen.x,
+                    screen.y + screen.height - work.y - work.height,
+                    screen.x + screen.width - work.x - work.width);
+        }
+    }
+
+    /** The compositor is authoritative for logical coordinates on fractional-scale outputs. */
+    public record Layout(List<Display> displays, java.util.Map<String, Rectangle> bounds, Rectangle union) {}
+    private static volatile Layout layout = new Layout(List.of(), java.util.Map.of(), new Rectangle());
+    public static Layout layout() { return layout; }
+
+    public static Rectangle monitorAt(int x, int y, boolean usable) {
+        Layout snapshot = layout;
+        for (Display display : snapshot.displays)
+            if (display.screen.contains(x, y)) return new Rectangle(usable ? display.work : display.screen);
+        return null;
+    }
+
+    static void updateLayout(List<Display> displays) {
+        if (layout.displays.equals(displays)) return;
+        var bounds = new java.util.LinkedHashMap<String, Rectangle>();
+        Rectangle union = null;
+        for (Display display : displays) {
+            Rectangle r = display.screen;
+            bounds.put("wl:" + r.x + ":" + r.y, r);
+            union = union == null ? new Rectangle(r) : union.union(r);
+        }
+        layout = new Layout(List.copyOf(displays), java.util.Map.copyOf(bounds),
+                union == null ? new Rectangle() : union);
+    }
     private static volatile List<Display> screens = List.of();
     private static long nextScan;
 
@@ -214,6 +245,7 @@ public final class LinuxWindows {
             worker.start();
         }
         current = System.nanoTime() - received < 1_000_000_000L ? latest : EMPTY;
+        if (wayland) updateLayout(current.displays);
     }
 
     static Snapshot parse(String line) {

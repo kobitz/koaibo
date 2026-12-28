@@ -74,13 +74,17 @@ class Stream:
             "! pngenc compression-level=1 ! appsink name=frames sync=false max-buffers=1 drop=true")
         self.sink = self.pipe.get_by_name("frames")
         self.pipe.set_state(Gst.State.PLAYING)
+        self.started = False
 
     def frame(self):
         if self.pipe.get_bus().pop_filtered(Gst.MessageType.ERROR | Gst.MessageType.EOS):
             raise RuntimeError("Screen sharing stopped")
-        sample = self.sink.emit("try-pull-sample", 3 * Gst.SECOND)
+        sample = self.sink.emit("try-pull-sample", Gst.SECOND // 4 if self.started else 3 * Gst.SECOND)
         if sample is None:
-            raise RuntimeError("No screen frame")
+            # An idle compositor may stop emitting video. Keep authorization but
+            # never replay a stale screenshot or substitute a different monitor.
+            return b""
+        self.started = True
         buf = sample.get_buffer()
         return buf.extract_dup(0, buf.get_size())
 

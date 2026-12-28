@@ -337,6 +337,8 @@ public final class StatusBadge {
         Point centre = new Point(mascot.x + mascot.width / 2, mascot.y + mascot.height / 2);
         for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
             if (device.getDefaultConfiguration().getBounds().contains(centre)) screen = device.getDefaultConfiguration().getBounds();
+        for (var display : com.group_finity.mascot.generic.LinuxWindows.layout().displays())
+            if (display.screen().contains(centre)) screen = display.work();
         boolean[] above = new boolean[1];
         Dimension size = new Dimension(content.width, content.height + TAIL_H);
         Rectangle want = place(mascot, size, screen, above);

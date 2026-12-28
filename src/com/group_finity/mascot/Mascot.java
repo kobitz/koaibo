@@ -3615,7 +3615,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final boolean perImageSet = Boolean.parseBoolean(
             props.getProperty( "AlwaysOnTop.imageset." + getImageSet( ), "true" ) );
         final boolean onTop = globalOnTop && perImageSet;
-        getWindow( ).setAlwaysOnTop( onTop );
+        getWindow( ).setMascotLayer( onTop );
         // Java drops a window it takes off 'always on top' to the top of every normal window; put it back behind the one in use.
         if( !onTop && getWindow( ).asComponent( ) instanceof java.awt.Window w && w.isShowing( ) )
             com.group_finity.mascot.effect.ZOrder.placeBehindActive( w );

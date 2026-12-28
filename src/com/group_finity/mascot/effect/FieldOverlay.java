@@ -220,6 +220,7 @@ public final class FieldOverlay
             List<GraphicsConfiguration> list = new ArrayList<>();
             for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
                 if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
+            var logical = com.group_finity.mascot.generic.LinuxWindows.layout().displays();
             // Mascot centres only matter to effects that gather around mascots.
             boolean tracksMascots = terrain != null && terrain.field().effect() != null
                 && terrain.field().effect().anchor().equals("mascot");
@@ -228,15 +229,17 @@ public final class FieldOverlay
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();
-            boolean gpuFx = terrain != null && terrain.field().effect() != null
+            boolean gpuFx = logical.isEmpty() && terrain != null && terrain.field().effect() != null
                 && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null && GpuTerrain.available();
             List<Rectangle> fxAreas = new ArrayList<>();
             List<GraphicsConfiguration> fxScreens = new ArrayList<>();
-            for (int i = 0; i < list.size(); i++)
+            int count = logical.isEmpty() ? list.size() : Math.min(MAX_SCREENS, logical.size());
+            for (int i = 0; i < count; i++)
             {
-                Rectangle screen = list.get(i).getBounds();
+                Rectangle screen = logical.isEmpty() ? list.get(i).getBounds() : logical.get(i).screen();
                 boolean full = com.sun.jna.Platform.isWindows() && com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
-                Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
+                Insets insets = logical.isEmpty() ? Toolkit.getDefaultToolkit().getScreenInsets(list.get(i))
+                        : logical.get(i).insets();
                 if (terrain != null)
                 {
                     wanted.put("t" + i, terrainLine(screen, full ? new Insets(0, 0, 0, 0) : insets));

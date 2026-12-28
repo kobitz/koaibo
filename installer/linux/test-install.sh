@@ -5,7 +5,7 @@ export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/confi
 export JAVA_TOOL_OPTIONS="-Duser.home=$HOME"
 mkdir -p "$HOME"
 deb=(dist/koaibo-*-amd64.deb)
-dpkg --compare-versions "$(dpkg-deb -f "$deb" Version)" gt "2.1.6~rc.4"
+dpkg --compare-versions "$(dpkg-deb -f "$deb" Version)" gt "2.1.6~rc.5"
 app=(dist/koaibo-*-x86_64.AppImage)
 version=$(cat installer/linux/preview-version)
 dpkg-deb -I "$deb"

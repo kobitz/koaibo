@@ -93,6 +93,12 @@ class GenericEnvironment extends Environment {
         var focused = LinuxWindows.CONTROL.focusedWindow();
         return focused == null ? "" : focused.title;
     }
+    @Override public boolean isObscuredByWindow(java.awt.Component window, java.awt.Rectangle opaque) {
+        if (!Boolean.getBoolean("koaibo.wl") || opaque == null || opaque.isEmpty()) return false;
+        for (var cover : LinuxWindows.current.covers()) if (cover.contains(opaque)) return true;
+        return false;
+    }
+
     @Override public Area getActiveIE() { return active; }
 
     @Override

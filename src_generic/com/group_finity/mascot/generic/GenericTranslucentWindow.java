@@ -32,6 +32,13 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	private JPanel panel;
     private static final boolean WL = Boolean.getBoolean("koaibo.wl");
     private volatile boolean shown;
+    volatile boolean above = true;
+
+    @Override public void setMascotLayer(boolean onTop) {
+        if (!WL) { setAlwaysOnTop(onTop); return; }
+        above = onTop;
+        if (surface != null) surface.changed();
+    }
     @Override public boolean isVisible() { return WL ? shown : super.isVisible(); }
     @Override public boolean isShowing() { return WL ? shown : super.isShowing(); }
     @Override public void dispose() {

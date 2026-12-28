@@ -10,10 +10,10 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gio, Gdk
 
 
-def position(x, y):
+def position(x, y, above=True):
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     return bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
-                         "Surface", GLib.Variant("(iii)", (os.getpid(), x, y)), None,
+                         "Surface" if above else "SurfaceBelow", GLib.Variant("(iii)", (os.getpid(), x, y)), None,
                          Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
 
 
@@ -30,12 +30,21 @@ def plasma(window):
         layer.set_anchor(window, edge, True)
     display = window.get_display()
 
-    def place(x, y):
-        monitor = display.get_monitor_at_point(x, y)
+    previous = None
+
+    def place(x, y, above):
+        nonlocal previous
+        width, height = window.get_size()
+        # Choose by the sprite centre. Negative margins are valid at monitor seams.
+        monitor = display.get_monitor_at_point(x + width // 2, y + height // 2)
         if not monitor:
             return False
         rect = monitor.get_geometry()
-        layer.set_monitor(window, monitor)
+        current = (monitor, monitor.get_scale_factor(), above)
+        if current != previous:
+            layer.set_layer(window, layer.Layer.TOP if above else layer.Layer.BOTTOM)
+            layer.set_monitor(window, monitor)
+            previous = current
         layer.set_margin(window, layer.Edge.LEFT, x - rect.x)
         layer.set_margin(window, layer.Edge.TOP, y - rect.y)
         return True
@@ -60,6 +69,7 @@ def run(place=position):
 
     overlay = "--overlay" in sys.argv
     origin = [0, 0]
+    window.connect("notify::scale-factor", lambda *_: window.queue_draw())
     window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
                       Gdk.EventMask.POINTER_MOTION_MASK)
 
@@ -85,12 +95,16 @@ def run(place=position):
         cr.set_operator(cairo.OPERATOR_SOURCE)
         if pixels:
             cr.set_source_surface(pixels)
+            cr.get_source().set_extend(cairo.EXTEND_PAD)
+            cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+            cr.rectangle(0, 0, pixels.get_width(), pixels.get_height())
+            cr.clip()
             cr.paint()
         return True
 
     window.connect("draw", draw)
 
-    def present(x, y, width, height, data):
+    def present(x, y, width, height, data, above):
         nonlocal pixels
         if data:
             pixels = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, width, height)
@@ -104,7 +118,7 @@ def run(place=position):
             return False
         def settle():
             try:
-                if place(x, y):
+                if place(x, y, above):
                     origin[:] = x, y
                     print("1", flush=True)
                     ready.set()
@@ -124,13 +138,16 @@ def run(place=position):
                 if len(header) != 16:
                     break
                 x, y, w, h = struct.unpack(">iiii", header)
+                above = w >= 0
+                if not above:
+                    w = -w - 1
                 if not (0 <= w <= 8192 and 0 <= h <= 8192 and w*h <= 16777216):
                     break
                 data = bytearray(sys.stdin.buffer.read(w*h*4))
                 if len(data) != w*h*4:
                     break
                 ready.clear()
-                GLib.idle_add(present, x, y, w, h, data)
+                GLib.idle_add(present, x, y, w, h, data, above)
                 if not ready.wait(2):
                     break
         finally:

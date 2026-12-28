@@ -78,7 +78,8 @@ public final class ScreenLight
         {
             this.device = device;
             this.bounds = bounds;
-            java.awt.geom.AffineTransform transform = device.getDefaultConfiguration().getDefaultTransform();
+            java.awt.geom.AffineTransform transform = device == null ? new java.awt.geom.AffineTransform()
+                : device.getDefaultConfiguration().getDefaultTransform();
             scaleX = transform.getScaleX();
             scaleY = transform.getScaleY();
         }
@@ -219,13 +220,14 @@ public final class ScreenLight
         GraphicsDevice[] devices = GraphicsEnvironment.isHeadless() ? new GraphicsDevice[0]
             : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
         Monitor[] previous = monitors;
-        Monitor[] current = new Monitor[devices.length];
+        var layout = com.group_finity.mascot.generic.LinuxWindows.layout().displays();
+        Monitor[] current = new Monitor[layout.isEmpty() ? devices.length : layout.size()];
         long now = System.currentTimeMillis();
         Request request = pending;
-        for (int i = 0; i < devices.length; i++)
+        for (int i = 0; i < current.length; i++)
         {
-            GraphicsDevice device = devices[i];
-            Rectangle bounds = device.getDefaultConfiguration().getBounds();
+            GraphicsDevice device = layout.isEmpty() ? devices[i] : null;
+            Rectangle bounds = device == null ? layout.get(i).screen() : device.getDefaultConfiguration().getBounds();
             Monitor monitor = null;
             for (Monitor old : previous)
                 if (old.device == device && old.bounds.equals(bounds)) { monitor = old; break; }
