@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC4
+
+- Bundle JetBrains Runtime for native Wayland controls and editor. Remove the mandatory XWayland package.
+- Add a session-scoped Plasma 6 KWin script for native window detection, movement and actions.
+- Retry disconnected mascot surfaces and tolerate missing X displays in the window scanner.
+
 ## v2.1.6 Linux RC3
 
 - Added native GTK Wayland mascot pointer handling, Plasma layer-shell placement and optional managed GNOME extension setup.

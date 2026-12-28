@@ -3,8 +3,8 @@ set -eu
 
 cd "$(dirname "$0")"
 
-if [ -z "${DISPLAY:-}" ]; then
-    printf '%s\n' 'Koaibo needs an X11 display. On GNOME Wayland, enable XWayland and launch from the desktop session.' >&2
+if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    echo "Koaibo needs a Wayland or X11 desktop session." >&2
     exit 1
 fi
 
@@ -29,6 +29,14 @@ if [ "$#" -gt 0 ] && [ "$1" = "--editor" ]; then
     shift
 fi
 if [ "${XDG_SESSION_TYPE:-}" = wayland ] || { [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && { [ -z "${DISPLAY:-}" ] || [ "${KOAIBO_WAYLAND:-0}" = 1 ]; }; then
+        java="$PWD/jbr/bin/java"
+        export KOAIBO_WAYLAND=1
+        unset DISPLAY
+        export GDK_BACKEND=wayland
+        exec "$java" -Djava.awt.headless=false -Dawt.toolkit.name=WLToolkit -Dkoaibo.wl=true \
+            -Dawt.robot.screenshotMethod=dbusScreencast -jar "$jar" "$@"
+    fi
     # Limit Robot to the screen sharing portal on Wayland.
     set -- -Dawt.robot.screenshotMethod=dbusScreencast -jar "$jar" "$@"
 else

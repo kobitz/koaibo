@@ -12,6 +12,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = (
     "installer/linux/windows.py",
+    "installer/linux/kwin.js",
     "installer/linux/insert.py",
     "installer/linux/surface.py",
     "installer/linux/manage.py",
@@ -96,7 +97,7 @@ def main():
     with NamedTemporaryFile(prefix=".koaibo-linux-", dir=dist, delete=False) as temporary:
         temporary_path = Path(temporary.name)
     try:
-        with tarfile.open(temporary_path, "w:gz", format=tarfile.PAX_FORMAT) as bundle:
+        with tarfile.open(temporary_path, "w:gz", format=tarfile.PAX_FORMAT, dereference=True) as bundle:
             llm = ROOT / "target/llm"
             for name in ("libkoaibo_llm.so", "libggml-base.so.1", "libggml.so.1", "libllama.so.1",
                          "libmtmd.so.1", "libggml-vulkan.so", "LICENSE-llama.cpp.txt"):
@@ -106,6 +107,17 @@ def main():
                 raise ValueError("Run bash native/build-llm-linux.sh before packaging")
             for cpu in cpus:
                 add_output(bundle, cpu, "llm/" + cpu.name)
+            runtime = ROOT / "target/jbr"
+            if not (runtime / "bin/java").is_file():
+                raise ValueError("Run bash installer/linux/runtime.sh first")
+            for entry in sorted(runtime.rglob("*")):
+                if not entry.is_file():
+                    continue
+                source = entry.resolve()
+                if not source.is_relative_to(runtime.resolve()):
+                    raise ValueError("Runtime link escapes bundle")
+                add_output(bundle, source, "jbr/" + entry.relative_to(runtime).as_posix(),
+                           executable=bool(source.stat().st_mode & 0o111))
             for name in ("koaibo.jar", "mascot-editor.jar"):
                 add_output(bundle, ROOT / "target" / name, name)
             add_output(bundle, ROOT / "installer/koaibo-linux.sh", "koaibo", executable=True)

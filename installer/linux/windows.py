@@ -156,6 +156,93 @@ def shell_desktop():
     return read, act
 
 
+class Plasma:
+    """Reply only to KWin on our private connection name. One outstanding request."""
+    def __init__(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from gi.repository import Gio, GLib
+        self.bus = bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.name = "koaibo-" + str(os.getpid())
+        self.pending = None
+        self.serial = 0
+        self.workspace = None
+        self.actions = []
+        self.filters = ["NONE", [], []]
+        self.frames = []
+        self.context = GLib.MainContext.default()
+        self.json = json
+        self.variant = GLib.Variant
+        self.owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus",
+            "org.freedesktop.DBus", "GetNameOwner", GLib.Variant("(s)", ("org.kde.KWin",)),
+            None, 0, 1500, None).unpack()[0]
+
+        def exchange(connection, sender, path, interface, method, params, invocation):
+            if sender != self.owner or self.pending:
+                invocation.return_dbus_error("org.koaibo.Denied", "Not the active compositor")
+                return
+            self.pending = invocation, params.unpack()[0]
+
+        xml = ('<node><interface name="org.koaibo.Plasma"><method name="Exchange">'
+               '<arg type="s" direction="in"/><arg type="s" direction="out"/></method></interface></node>')
+        info = Gio.DBusNodeInfo.new_for_xml(xml)
+        self.registration = bus.register_object("/Koaibo", info.interfaces[0], exchange, None, None)
+        try:
+            source = Path(__file__).with_name("kwin.js").read_text()
+            source = source.replace("__BUS__", bus.get_unique_name()).replace("__PID__", str(os.getppid()))
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".js") as script:
+                script.write(source)
+                script.flush()
+                index = self.call("loadScript", "(ss)", (script.name, self.name))[0]
+                if index < 0:
+                    raise RuntimeError("KWin declined script")
+                self.bus.call_sync(self.owner, "/Scripting/Script" + str(index), "org.kde.kwin.Script",
+                                   "run", None, None, 0, 1500, None)
+                self.wait()
+        except Exception:
+            self.close()
+            raise
+
+    def call(self, method, signature, args):
+        return self.bus.call_sync(self.owner, "/Scripting", "org.kde.kwin.Scripting", method,
+                                  self.variant(signature, args), None, 0, 1500, None).unpack()
+
+    def wait(self):
+        deadline = time.monotonic() + 1.5
+        while not self.pending:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("KWin script timed out")
+            if not self.context.iteration(False):
+                time.sleep(0.002)
+
+    def read(self, *filters):
+        invocation, _ = self.pending
+        self.pending = None
+        invocation.return_value(self.variant("(s)", (self.json.dumps([filters, self.actions]),)))
+        self.actions = []
+        self.wait()
+        workspace, rows = self.json.loads(self.pending[1])
+        if workspace != self.workspace:
+            self.serial += 1
+            self.workspace = workspace
+        self.frames = rows
+        return self.serial, rows
+
+    def act(self, desktop, frame, op, *coords):
+        if desktop != self.serial or frame not in self.frames:
+            return False
+        self.actions.append([frame[0], frame[5], op, *coords])
+        return True
+
+    def close(self):
+        self.bus.unregister_object(self.registration)
+        try:
+            self.call("unloadScript", "(s)", (self.name,))
+        except Exception:
+            pass
+
+
 class Actions:
     def __init__(self):
         self.hidden = set()
@@ -185,7 +272,15 @@ class Actions:
 
 if __name__ == "__main__":
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-    x11 = x11_reader()
+    import atexit
+    x11 = None
+    plasma = None
+    kde = "KDE" in os.getenv("XDG_CURRENT_DESKTOP", "").upper().split(":")
+    def cleanup():
+        if plasma:
+            plasma.close()
+    atexit.register(cleanup)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     native = None
     retry = 0
     actions = Actions()
@@ -196,15 +291,33 @@ if __name__ == "__main__":
         backend = "x"
         if sys.argv[1] == "wayland" and time.monotonic() >= retry:
             try:
-                native = native or shell_desktop()
+                if kde:
+                    plasma = plasma or Plasma()
+                    native = (plasma.read, plasma.act)
+                else:
+                    native = native or shell_desktop()
                 desktop, frames = native[0](*filters)
-                backend = "g"
+                backend = "k" if kde else "g"
             except Exception:
+                if plasma:
+                    plasma.close()
+                    plasma = None
+                native = None
                 retry = time.monotonic() + 5
         if backend == "x":
-            desktop, frames = x11[0](*filters)
+            desktop, frames = 0, []
+            if os.getenv("DISPLAY"):
+                try:
+                    x11 = x11 or x11_reader()
+                    desktop, frames = x11[0](*filters)
+                except Exception:
+                    x11 = None
+            if not x11:
+                print("x0|", flush=True)
+                time.sleep(0.15)
+                continue
         try:
-            actions.dispatch(backend, desktop, frames, commands, (native if backend == "g" else x11)[1])
+            actions.dispatch(backend, desktop, frames, commands, (native if backend != "x" else x11)[1])
         except Exception as error:
             print("Desktop action unavailable:", error, file=sys.stderr)
         rows = [",".join(map(str, row[:-1])) + "," + base64.b64encode(row[-1].encode()).decode()

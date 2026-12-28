@@ -35,7 +35,7 @@ final class WaylandSurface {
     private void visible(boolean nativeFrame) {
         EventQueue.invokeLater(() -> {
             active = nativeFrame && window.isShowing();
-            if (window.isDisplayable()) {
+            if (!Boolean.getBoolean("koaibo.wl") && window.isDisplayable()) {
                 com.group_finity.mascot.effect.LinuxOverlay.nativePointer(window, active);
                 WindowUtils.setWindowAlpha(window, active ? 0f : window.getAlpha());
             }
@@ -87,7 +87,7 @@ final class WaylandSurface {
             Rectangle last = null;
             long sent = -1, heartbeat = 0;
             float opacity = -1;
-            while (window.isShowing() && window.isAlwaysOnTop() && child.isAlive()) {
+            while (window.isShowing() && (Boolean.getBoolean("koaibo.wl") || window.isAlwaysOnTop()) && child.isAlive()) {
                 Thread.sleep(16);
                 long current = revision;
                 var image = window.getImage();
@@ -115,7 +115,10 @@ final class WaylandSurface {
                 } else out.writeLong(0);
                 out.flush();
                 if (!frames.tryAcquire(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) break;
-                if (last == null) visible(true);
+                if (last == null) {
+                    visible(true);
+                    if (Boolean.getBoolean("koaibo.wl")) System.out.println("Wayland mascot ready");
+                }
                 last = bounds;
                 sent = current;
                 opacity = alpha;
@@ -127,6 +130,10 @@ final class WaylandSurface {
             if (child != null) child.destroyForcibly();
             visible(false);
             synchronized (this) { running = false; }
+            if (window.isShowing() && Boolean.getBoolean("koaibo.wl")) {
+                try { Thread.sleep(3000); } catch (InterruptedException stop) { return; }
+                if (window.isShowing()) start();
+            }
         }
     }
 }

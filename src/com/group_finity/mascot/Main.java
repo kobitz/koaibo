@@ -215,7 +215,8 @@ public class Main
         }
         final Path editor = directory.resolve(linux ? "mascot-editor.jar" : "Mascot Editor.exe");
         final ProcessBuilder launch = linux
-            ? new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            ? Boolean.getBoolean("koaibo.wl") ? new ProcessBuilder(directory.resolve("koaibo").toString(), "--editor")
+            : new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar", editor.toString())
             : new ProcessBuilder(editor.toString());
         try

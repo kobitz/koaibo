@@ -48,6 +48,7 @@ public final class LinuxOverlay {
     }
 
     public static boolean clickThrough(Window window) {
+        if (Boolean.getBoolean("koaibo.wl")) return false;
         window.getToolkit().sync();
         Pointer display = X.XOpenDisplay(null);
         if (display == null) return false;

@@ -64,7 +64,7 @@ public final class LinuxWindows {
             Frame original = current.find(info.handle);
             if (original == null || original.id == 0 || !original.app.equals(info.title)) return false;
             // Wayland confirmation belongs to the compositor, so a bus caller cannot skip it.
-            if (info.handle > 0) {
+            if (info.handle > 0 || current.workspace.startsWith("k")) {
                 var allowed = new java.util.concurrent.atomic.AtomicBoolean();
                 Runnable confirm = () -> allowed.set(javax.swing.JOptionPane.showConfirmDialog(null,
                         "Ask " + info.title + " to close this window?", "Koaibo window action",

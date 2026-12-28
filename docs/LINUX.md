@@ -1,25 +1,26 @@
-# Koaibo Linux Release Candidate 3
+# Koaibo Linux Release Candidate 4
 
 **Upgrading from Preview 10** Quit Koaibo and the editor. Install the new .deb below or switch to the new AppImage once, because the old launcher only recognizes preview tags. Both formats reuse the managed profile. RC1 recognizes subsequent RC updates. Use the Wayland setup option below to manage desktop integration.
 
-This x86-64 preview targets Ubuntu GNOME and KDE Plasma on Wayland with XWayland installed. Use the same package in an Xorg session. This preview requires a graphical X11 display exposed as DISPLAY and a desktop Java runtime. Use OpenJDK 21 for Wayland capture and lighting.
+This x86-64 preview targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-rc.3-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.1.6-linux-rc.4-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-rc.3-amd64.deb
+    sudo apt install ./koaibo-2.1.6-linux-rc.4-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
-### Testing RC3
+### Testing RC4
 
 Quit Koaibo and the editor. Install the new Debian package for the updated launcher and dependencies even if you already downloaded the runtime update. On first launch or via koaibo --configure, select **Wayland** and Save. Enable Always on Top. Start with one mascot and test transparent edges, click, drag, release, right-click, scaling and moving between displays.
 
 - **GNOME Wayland** Setup installs and enables the per-user Koaibo extension. Sign out and back in, then check GNOME Extensions. Setup preserves gestures.txt and refuses to overwrite unrecognized extension edits. For a manually installed older copy, back up the existing extension directory and move it aside before retrying. Subsequent managed launches refresh unmodified files. To remove desktop integration, uncheck Wayland and disable Koaibo in GNOME Extensions.
-- **KDE Plasma Wayland** Install xdg-desktop-portal-kde and gir1.2-gtklayershell-0.1. Plasma uses layer-shell for native mascot placement without the GNOME extension. Window tracking, carrying and assistant targeting are limited to XWayland applications on Plasma. KDE X11 uses the standard X11 backend.
-- **Scope** GTK handles rendering and pointer events over mascot pixels. The Java engine, Swing controls, editor, global pointer fallback and some overlays still need DISPLAY through XWayland. Native rendering requires WAYLAND_DISPLAY. Run KOAIBO_WAYLAND=0 koaibo to use compatibility mode or KOAIBO_WAYLAND=1 koaibo to try the native path with manually installed dependencies and desktop integration.
+- **KDE Plasma Wayland** Install xdg-desktop-portal-kde and gir1.2-gtklayershell-0.1. Plasma uses layer-shell for native mascot placement without the GNOME extension. On Plasma 6 the app loads a temporary KWin script while the scanner is running. It reports geometry, application names and window state and accepts window actions on the current desktop. If scripting is unavailable these features degrade to X11 windows when DISPLAY is available. Test with a disposable window before enabling assistant actions. KDE X11 uses the standard X11 backend.
+- **Native launch** When DISPLAY is absent the launcher selects the Wayland toolkit automatically. On a mixed desktop use the Wayland setup option or run KOAIBO_WAYLAND=1 koaibo. The same selection applies to koaibo --editor. GTK presents the mascot and accepts pointer events. GNOME needs the extension above for positioning. Plasma uses layer-shell. If native mode fails, KOAIBO_WAYLAND=0 koaibo uses the compatibility path where an X display exists.
+- **Limitations** Native mode tracks the pointer over mascot surfaces. Global cursor tracking, Robot capture, menus and click-through effect overlays can behave differently. X11-specific overlay paths are disabled in native mode. Test right-click menus and scaling before switching permanently. The bundled [JetBrains Runtime release](https://github.com/JetBrains/JetBrainsRuntime/releases/tag/jbr-release-21.0.13.1b1163.136) includes its legal notices under jbr/legal.
 - **Hardware** Board power appears for GPUs exposing compatible hwmon sensors. NVIDIA DRM readings can substitute when nvidia-smi is unavailable. For systems that already grant access and advertise cool in /sys/firmware/acpi/platform_profile_choices, KOAIBO_FAN=platform koaibo requests that firmware profile during CoolerBoost. Firmware controls the actual speed and may reduce performance. The app attempts to restore the previous profile on normal exit or when the action ends. Check it manually after a crash. Avoid running competing profile managers or granting the app elevated privileges.
 
 **Scheduled typing on either desktop** Enable Assistant Actions and set AgentTypeEnabled=true in conf/settings.properties while Koaibo is closed. Restart and schedule a short message into a disposable text editor. Use a unique application name. Leave the caret in an editable field with no selection. Koaibo requests focus and uses AT-SPI to insert text at the caret without pressing Enter. It cannot verify your intended conversation, so check the destination before scheduling. Password and terminal roles are excluded. A draft appears if insertion cannot be confirmed. Check for existing text before copying. Disable typing again when finished.
@@ -38,11 +39,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-rc.3-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.1.6-linux-rc.4-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-rc.3-x86_64.AppImage
-    ./koaibo-2.1.6-linux-rc.3-x86_64.AppImage
+    chmod +x koaibo-2.1.6-linux-rc.4-x86_64.AppImage
+    ./koaibo-2.1.6-linux-rc.4-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -52,10 +53,10 @@ The tar.gz version remains a separate manual installation with manual updates. U
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-rc-3"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.3.tar.gz" -C "$HOME/koaibo-linux-rc-3"
-    cd "$HOME/koaibo-linux-rc-3/koaibo"
+    sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
+    mkdir -p "$HOME/koaibo-linux-rc-4"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.4.tar.gz" -C "$HOME/koaibo-linux-rc-4"
+    cd "$HOME/koaibo-linux-rc-4/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.

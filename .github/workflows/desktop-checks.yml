@@ -45,10 +45,14 @@ jobs:
           ant jar
           javac -cp target/koaibo.jar -d target installer/linux/FanProbe.java
           java -cp 'target:target/koaibo.jar:lib/*' com.group_finity.mascot.environment.FanProbe
+          node installer/linux/test-kwin.js
+          bash installer/linux/runtime.sh
           bash native/build-llm-linux.sh
           python3 installer/linux/test-gpu.py
           python3 installer/build-linux.py
           python3 installer/linux/package.py dist/koaibo-*-linux-preview.tar.gz
+      - name: Launch app and editor without XWayland
+        run: dbus-run-session -- bash installer/linux/test-native.sh dist/koaibo-*-linux-preview.tar.gz
       - name: Verify installed launchers, first run and updates
         run: xvfb-run -a bash installer/linux/test-install.sh
       - name: Check native inference, offline voice and isolated desktop keyring

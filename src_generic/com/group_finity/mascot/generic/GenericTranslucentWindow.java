@@ -30,11 +30,20 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	private volatile GenericNativeImage image;
 	
 	private JPanel panel;
+    private static final boolean WL = Boolean.getBoolean("koaibo.wl");
+    private volatile boolean shown;
+    @Override public boolean isVisible() { return WL ? shown : super.isVisible(); }
+    @Override public boolean isShowing() { return WL ? shown : super.isShowing(); }
+    @Override public void dispose() {
+        shown = false;
+        super.dispose();
+    }
+
     private volatile float alpha = 1.0f;
     private final WaylandSurface surface = WaylandSurface.enabled() ? new WaylandSurface(this) : null;
 
 	public GenericTranslucentWindow() {
-		super(WindowUtils.getAlphaCompatibleGraphicsConfiguration());
+		super(WL ? null : WindowUtils.getAlphaCompatibleGraphicsConfiguration());
 		this.init();
 
 		this.panel = new JPanel() {
@@ -59,6 +68,12 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 	@Override
 	public void setVisible(final boolean b) {
+        // GTK owns the toplevel. Do not map a second Swing window at compositor-selected coordinates.
+        if (WL) {
+            shown = b;
+            if (b) surface.start();
+            return;
+        }
 		super.setVisible(b);
 		if (b) {
 			WindowUtils.setWindowTransparent(this, true);
@@ -76,7 +91,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	}
 
 	public void setAlpha(final float alpha) {
-		WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0f : alpha);
+        if (!WL) WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0f : alpha);
 		this.alpha = alpha;
 	}
 
@@ -107,6 +122,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
     }
 
 	public void updateImage() {
+        if (WL) { surface.changed(); return; }
 		WindowUtils.setWindowMask(this, this.getImage().getIcon());
 		validate();
         if (surface != null) surface.changed();

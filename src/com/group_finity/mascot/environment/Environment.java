@@ -136,6 +136,10 @@ public abstract class Environment
 
     private static Point readCursorNow( )
     {
+        if (Boolean.getBoolean("koaibo.wl")) {
+            Point p = surfacePoint;
+            return p == null ? new Point() : p;
+        }
         final java.awt.PointerInfo info = MouseInfo.getPointerInfo( );
         return info != null ? info.getLocation( ) : new Point( 0, 0 );
     }

@@ -200,7 +200,7 @@ def activate(bundle):
 
 def notice(message, error=False):
     print(message, file=sys.stderr)
-    if Path("/usr/bin/zenity").exists() and os.getenv("DISPLAY"):
+    if Path("/usr/bin/zenity").exists() and (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
         subprocess.run(["/usr/bin/zenity", "--error" if error else "--info", "--title=Koaibo", "--no-markup", "--text=" + message])
 
 
