@@ -17,7 +17,7 @@ ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "
 PROFILE = ROOT / "profile"
 CURRENT = ROOT / "current"
 MODE = ROOT / "automatic"
-TAG = re.compile(r"(\d+)\.(\d+)\.(\d+)-linux-(preview|rc)\.(\d+)")
+TAG = re.compile(r"(\d+)\.(\d+)\.(\d+)-linux(?:-(preview|rc)\.(\d+))?")
 API = "https://api.github.com/repos/kobitz/koaibo/releases?per_page=50"
 BASE = "https://github.com/kobitz/koaibo/releases/download/"
 LIMIT = 512 * 1024 * 1024
@@ -31,7 +31,7 @@ def number(version):
     if not match:
         raise ValueError("Invalid preview version")
     major, minor, patch, channel, serial = match.groups()
-    return int(major), int(minor), int(patch), int(channel == "rc"), int(serial)
+    return int(major), int(minor), int(patch), {"preview": 0, "rc": 1, None: 2}[channel], int(serial or 0)
 
 
 def version(folder):
@@ -48,9 +48,16 @@ def candidate(releases, installed):
     best = None
     for release in releases:
         tag = release.get("tag_name", "")
-        if release.get("draft") or not release.get("prerelease") or not tag.startswith("v"):
+        if release.get("draft") or not tag.startswith("v"):
             continue
         remote = tag[1:]
+        if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", remote):
+            remote += "-linux"
+        stable = remote.endswith("-linux")
+        if release.get("prerelease") is not (not stable):
+            continue
+        if installed.endswith("-linux") and not stable:
+            continue
         if not TAG.fullmatch(remote) or number(remote) <= number(installed):
             continue
         filename = "koaibo-" + remote + ".tar.gz"
@@ -101,7 +108,7 @@ def check(automatic):
         with fetch(API) as response:
             item = candidate(json.loads(response.read(4 * 1024 * 1024)), version(CURRENT))
         if not item:
-            return "No newer Linux preview was found."
+            return "No newer Linux version was found."
         if not (ROOT / (item[0] + "." + item[2] + ".pending")).exists():
             with fetch(item[1]) as response:
                 stage(item, response)
@@ -152,18 +159,56 @@ def merge_defaults(source):
             Path(out.name).replace(dest)
 
 
+def inventory(folder):
+    # Only prune complete, unchanged managed trees with an installation receipt.
+    files = {}
+    for item in folder.rglob("*"):
+        if item.is_symlink() or not (item.is_dir() or item.is_file()):
+            return None
+        if item.is_file():
+            files[str(item.relative_to(folder))] = digest(item)
+    return files
+
+
+def prune():
+    active = version(CURRENT)
+    previous = sorted((p for p in ROOT.iterdir() if TAG.fullmatch(p.name)
+                       and number(p.name) < number(active) and not p.is_symlink() and p.is_dir()
+                       and version(p) == p.name), key=lambda p: number(p.name), reverse=True)
+    for folder in previous[1:]:
+        receipt = ROOT / ("installed-" + folder.name + ".json")
+        if not receipt.is_file() or receipt.is_symlink():
+            continue
+        try:
+            expected = json.loads(receipt.read_text())
+            if (not isinstance(expected, dict) or not REQUIRED <= expected.keys()
+                    or folder.resolve().parent != ROOT.resolve() or folder.resolve() == CURRENT.resolve()
+                    or folder.resolve() == PROFILE.resolve() or inventory(folder) != expected):
+                continue
+            shutil.rmtree(folder)
+            receipt.unlink()
+        except (OSError, ValueError) as error:
+            print("Kept older runtime:", error, file=sys.stderr)
+
+
 def install(archive, release, checksum):
     number(release)
     if digest(archive) != checksum:
         raise ValueError("Archive checksum mismatch")
     PROFILE.mkdir(exist_ok=True)
     target = ROOT / release
+    if target.is_symlink():
+        raise ValueError("Linked installation directory")
     if not target.exists():
         with tempfile.TemporaryDirectory(dir=ROOT) as temp:
             folder = Path(temp) / "payload"
             folder.mkdir()
             unpack(archive, folder, release)
+            receipt = ROOT / ("installed-" + release + ".json")
+            pending = Path(temp) / "receipt"
+            pending.write_text(json.dumps(inventory(folder)))
             folder.rename(target)
+            pending.replace(receipt)
     if version(target) != release:
         raise ValueError("Existing version directory is invalid")
     for item in sorted(target.iterdir()):
@@ -181,6 +226,10 @@ def install(archive, release, checksum):
         pointer = Path(temp) / "pointer"
         pointer.symlink_to(release)
         pointer.replace(CURRENT)
+    try:
+        prune()
+    except OSError as error:
+        print("Skipped runtime cleanup:", error, file=sys.stderr)
 
 
 def activate(bundle):
@@ -189,7 +238,8 @@ def activate(bundle):
         install(bundle / "payload.tar.gz", version(bundle), (bundle / "sha256").read_text().strip())
     for path in sorted(ROOT.glob("*.pending"), key=lambda p: number(p.name.rsplit(".", 2)[0]), reverse=True):
         release, checksum, _ = path.name.rsplit(".", 2)
-        if number(release) > number(version(CURRENT)):
+        if (number(release) > number(version(CURRENT)) and
+                (not version(CURRENT).endswith("-linux") or release.endswith("-linux"))):
             try:
                 install(path, release, checksum)
             except (ValueError, tarfile.TarError):
@@ -262,7 +312,7 @@ def configure():
     result = subprocess.run(["/usr/bin/zenity", "--list", "--checklist", "--title=Koaibo Linux Preview",
         "--width=580", "--height=340", "--text=Welcome to Koaibo. Settings, mascots and saves stay in your personal profile.\\nAI, microphone and system audio are off on fresh installs.",
         "--column=On", "--column=Option", "--column=Description", "--print-column=2",
-        str(MODE.exists()).upper(), "Updates", "Download verified Linux previews daily when launched",
+        str(MODE.exists()).upper(), "Updates", "Download verified Linux updates daily when launched",
         "FALSE", "Voice", "Install local Whisper and download its model now",
         *options, "--ok-label=Save", "--cancel-label=Skip"], text=True, stdout=subprocess.PIPE)
     if result.returncode == 0:

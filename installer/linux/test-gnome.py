@@ -1,4 +1,6 @@
 """Run the extension's actual D-Bus export against a simulated Shell workspace."""
+import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -117,12 +119,30 @@ Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.gnome.Shell',
     Gio.BusNameOwnerFlags.NONE, () => print('ready'), () => print('failed'));
 new GLib.MainLoop(null, false).run();
 """
+# Give just this fixture process the scanner role. Other senders must go through the production check.
+source = source.replace("extension.enable();", """
+const identify = extension.identify.bind(extension);
+extension.identify = pid => pid === %d ? {pid, parent: %d, helper: 'windows.py'} : identify(pid);
+extension.enable();
+""" % (os.getpid(), os.getppid()))
 with tempfile.TemporaryDirectory() as directory:
     script = Path(directory) / "probe.js"
     script.write_text(source)
     with subprocess.Popen(["gjs", "-m", str(script)], stdout=subprocess.PIPE, text=True) as process:
         try:
             assert process.stdout.readline().strip() == "ready"
+            denied = subprocess.run([sys.executable, "-c", """
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+try:
+    bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
+                  "Layout", None, None, 0, 2000, None)
+except GLib.Error as error:
+    assert "AccessDenied" in str(error), error
+else:
+    raise AssertionError("unrelated bus client could read the pointer")
+"""])
+            assert denied.returncode == 0
             read, move = gnome_reader()
             frames = read()
             assert frames == [(3, -45, 10, 300, 200), (1, -45, 10, 300, 200)], frames

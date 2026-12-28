@@ -60,11 +60,77 @@ export default class WindowEdges extends Extension {
                 }
             }
         }
-        this.service = Gio.DBusExportedObject.wrapJSObject(xml, this);
+        // Resolve unique connection names through the bus. Never trust a PID in method arguments.
+        this.clients = new Map();
+        const handlers = {};
+        for (const method of Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0].methods) {
+            const name = method.name;
+            const signature = '(' + method.out_args.map(a => a.signature).join('') + ')';
+            handlers[name + 'Async'] = (args, invocation) => {
+                this.dispatch(name, signature, args, invocation);
+            };
+        }
+        this.service = Gio.DBusExportedObject.wrapJSObject(xml, handlers);
         this.service.export(Gio.DBus.session, '/org/koaibo/Windows');
     }
 
+    identify(pid) {
+        const proc = (n, key) => new TextDecoder().decode(GLib.file_get_contents('/proc/' + n + '/' + key)[1]);
+        const exe = n => GLib.file_read_link('/proc/' + n + '/exe');
+        const args = proc(pid, 'cmdline').split('\0');
+        const parent = Number(proc(pid, 'status').match(/^PPid:\s+(\d+)/m)?.[1]);
+        if (!parent || !/^\/usr\/bin\/python3(\.\d+)?$/.test(exe(pid)) ||
+            args[0] !== '/usr/bin/python3' || args[1] !== '-I' || !args[2]?.startsWith('/') ||
+            !exe(parent).endsWith('/bin/java')) return null;
+        const java = proc(parent, 'cmdline').split('\0');
+        const index = java.indexOf('-jar');
+        if (index < 0 || java[index + 1] !== 'koaibo.jar') return null;
+        const helper = GLib.path_get_basename(args[2]);
+        if (!['windows.py', 'surface.py', 'shortcuts.py'].includes(helper)) return null;
+        const stat = path => Gio.File.new_for_path(path).query_info('id::file', Gio.FileQueryInfoFlags.NONE,
+            null).get_attribute_string('id::file');
+        const expected = stat('/proc/' + parent + '/cwd/' + helper);
+        if (!expected || stat(args[2]) !== expected) return null;
+        return {pid, parent, helper};
+    }
+
+    dispatch(name, signature, args, invocation) {
+        const sender = invocation.get_sender();
+        const reject = () => invocation.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied',
+            'Koaibo helper required');
+        const run = client => {
+            if (!this.service || !client || Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
+                return reject();
+            const surface = name === 'Surface' || name === 'SurfaceBelow';
+            const helper = surface ? 'surface.py' : name === 'Gestures' ? 'shortcuts.py' : 'windows.py';
+            if (client.helper !== helper || (surface && args[0] !== client.pid) ||
+                ((name === 'Desktop' || name === 'Frames') && args[0] !== client.parent))
+                return reject();
+            try {
+                const value = this[name](...args);
+                const output = name === 'Desktop' ? value : name === 'Move' ? [] : [value];
+                invocation.return_value(new GLib.Variant(signature, output));
+            } catch (e) {
+                invocation.return_dbus_error('org.koaibo.Unavailable', 'Desktop operation unavailable');
+            }
+        };
+        if (this.clients.has(sender)) return run(this.clients.get(sender));
+        Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'GetConnectionUnixProcessID', new GLib.Variant('(s)', [sender]), null, Gio.DBusCallFlags.NONE,
+            1000, null, (bus, result) => {
+                let client;
+                try {
+                    client = this.identify(bus.call_finish(result).deepUnpack()[0]);
+                } catch (_) { return reject(); }
+                if (!client || !this.service) return reject();
+                if (this.clients.size >= 128) this.clients.clear();
+                this.clients.set(sender, client);
+                run(client);
+            });
+    }
+
     disable() {
+        this.clients.clear();
         this.closePrompt?.close();
         this.closePrompt = null;
         for (const actor of [...this.overlays.keys()])

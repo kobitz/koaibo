@@ -57,6 +57,20 @@ release = dict(tag_name="v" + next_version, prerelease=True, draft=False, assets
 for skip in (dict(release, prerelease=False), dict(release, draft=True),
              dict(release, tag_name="v3.0.0"), dict(release, assets=[dict(asset, browser_download_url="https://example.org")])):
     assert u.candidate([skip], current) is None
+stable = "2.1.6-linux"
+stable_name = "koaibo-" + stable + ".tar.gz"
+for tag in ("v2.1.6", "v2.1.6-linux"):
+    final = dict(release, tag_name=tag, prerelease=False, assets=[dict(asset, name=stable_name,
+                 browser_download_url=u.BASE + tag + "/" + stable_name)])
+    assert u.candidate([release, final], current)[0] == stable
+    assert u.candidate([final], stable) is None
+    assert u.candidate([dict(final, prerelease=True)], current) is None
+    assert u.candidate([dict(final, draft=True)], current) is None
+future = "2.2.0-linux-rc.1"
+future_name = "koaibo-" + future + ".tar.gz"
+beta = dict(release, tag_name="v" + future, assets=[dict(asset, name=future_name,
+            browser_download_url=u.BASE + "v" + future + "/" + future_name)])
+assert u.candidate([beta], current) and u.candidate([beta], stable) is None
 item = u.candidate([release], current)
 assert item and not u.candidate([release], next_version)
 try:
@@ -94,3 +108,23 @@ assert launch() == next_version
 assert settings.read_bytes() == original and custom.read_bytes() == b"custom sprite"
 assert memory.read_bytes() == b"personal" and (u.PROFILE / "conf/addition.txt").read_bytes() == b"new"
 print("PASS update filtering, checksum, safe extraction, daily opt-in, deferred activation and preserved data")
+
+with tempfile.TemporaryDirectory() as sandbox:
+    root = Path(sandbox)
+    with patch.object(u, "ROOT", root), patch.object(u, "CURRENT", root / "current"), patch.object(u, "PROFILE", root / "profile"):
+        for i in range(1, 6):
+            folder = root / f"2.1.6-linux-rc.{i}"
+            for name in u.REQUIRED:
+                path = folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(folder.name)
+            (root / ("installed-" + folder.name + ".json")).write_text(u.json.dumps(u.inventory(folder)))
+        u.CURRENT.symlink_to(folder.name)
+        (root / "2.1.6-linux-rc.1/img/koaibo/shime1.png").write_text("edited")
+        (root / "2.1.6-linux-rc.2/link").symlink_to(folder)
+        u.prune()
+        assert u.CURRENT.exists() and (root / "2.1.6-linux-rc.4").exists()
+        assert not (root / "2.1.6-linux-rc.3").exists()
+        assert (root / "2.1.6-linux-rc.2/link").is_symlink()
+        assert (root / "2.1.6-linux-rc.1/img/koaibo/shime1.png").read_text() == "edited"
+print("PASS stable migration and retention of active, previous and customized installs")

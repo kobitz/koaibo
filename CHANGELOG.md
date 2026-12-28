@@ -4,6 +4,9 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.1.6 Linux RC6
 
+- Support stable updates from candidate installations. Preserve a previous runtime and remove only verified unchanged older copies.
+- Check the GNOME session bus sender and helper role. Pin the dated AppImage runtime and exercise the audio opt-in lifecycle in CI.
+
 - Use compositor logical monitor coordinates for physics, carrying, screen sampling and overlays. Refresh the layout on display changes.
 - Honor Always on Top on native GNOME and Plasma surfaces. Stop treating fully covered background mascots as collision surfaces.
 - Anchor native right-click menus to the controls window. Reuse pixel buffers and preserve authorized sharing when frames pause.

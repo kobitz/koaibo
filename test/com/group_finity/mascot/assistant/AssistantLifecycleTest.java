@@ -22,6 +22,9 @@ public final class AssistantLifecycleTest
 
     public static void main( final String[] args ) throws Exception
     {
+        // This fixture supplies a fake audio buffer and explicitly opts in on Linux.
+        if (com.sun.jna.Platform.isLinux())
+            com.group_finity.mascot.Main.getInstance().getProperties().setProperty("LinuxSystemAudio", "true");
         final int first = 101;
         final int clone = 102;
 

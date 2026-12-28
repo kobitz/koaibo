@@ -1,8 +1,8 @@
 # Koaibo Linux Release Candidate 6
 
-**Upgrading from Preview 10** Quit Koaibo and the editor. Install the new .deb below or switch to the new AppImage once, because the old launcher only recognizes preview tags. Both formats reuse the managed profile. RC1 recognizes subsequent RC updates. Use the Wayland setup option below to manage desktop integration.
+**Upgrading** Quit Koaibo and the editor. Install the RC6 Debian launcher or replace your AppImage once to get the new updater and cleanup policy. Both formats reuse the managed profile. Refresh the GNOME extension as described below.
 
-This x86-64 preview targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
+This x86-64 release candidate targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
 
 ## Install on Ubuntu 24.04 x86-64
 
@@ -37,11 +37,13 @@ Quit Koaibo and the editor. RC6 updates the GNOME extension for window stacking.
 
 ### First launch and updates
 
-On first launch, choose whether to download Linux preview updates automatically and whether to set up local Whisper speech recognition. Both choices are optional. Skip keeps automatic updates off on a fresh installation. Voice setup downloads Python packages and a speech model in the background. It does not enable the microphone. AI, system audio and microphone access have separate settings.
+On first launch, choose whether to download Linux updates automatically and whether to set up local Whisper speech recognition. Both choices are optional. Skip keeps automatic updates off on a fresh installation. Voice setup downloads Python packages and a speech model in the background. It does not enable the microphone. AI, system audio and microphone access have separate settings.
 
-Reopen these options from Settings → About → Linux setup or run koaibo --configure. Choose **Check and download update** there for a manual check. Automatic checks happen on app launch at most once a day. Downloads come from this repository’s published Linux preview releases. Koaibo checks the archive size and SHA-256 against GitHub’s asset metadata, then activates the download on a subsequent launch after Koaibo and the editor have quit. The Windows release channel is separate. A network failure leaves the current app usable.
+Reopen these options from Settings → About → Linux setup or run koaibo --configure. Choose **Check and download update** there for a manual check. Automatic checks happen on app launch at most once a day. Downloads come from this repository’s published Linux releases. Koaibo checks the archive size and SHA-256 against GitHub’s asset metadata, then activates the download on a subsequent launch after Koaibo and the editor have quit. The Windows release channel is separate. A network failure leaves the current app usable.
 
-The .deb and AppImage share the same per-user installation. Updates replace the active user runtime, without changing the installed system package or AppImage. Keep the launcher installed. Use apt for system dependency updates. Run koaibo --version to see the active preview. To remove the Debian launcher run sudo apt remove koaibo-preview. Removing the launcher keeps your profile and downloaded runtimes.
+Candidates can upgrade to a stable Linux version. Stable installations stay on the stable channel. The updater keeps the active runtime and one previous version. It only removes older managed copies with matching installation receipts and unchanged files. Pre-RC6 versions without receipts, edited directories and the personal profile are preserved.
+
+The .deb and AppImage share the same per-user installation. Updates replace the active user runtime, without changing the installed system package or AppImage. Keep the launcher installed. Use apt for system dependency updates. Run koaibo --version to see the active version. To remove the Debian launcher run sudo apt remove koaibo-preview. Removing the launcher keeps your profile and downloaded runtimes.
 
 The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/koaibo-preview/profile. Run the commands below from that folder when using a managed installation. Existing portable copies keep their own data. Quit both versions before copying personal packs or settings and keep a backup. New default files are added on upgrade and edited assets and settings are preserved.
 
@@ -59,7 +61,7 @@ The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Ja
 
 The tar.gz version remains a separate manual installation with manual updates. Use this option to test in an isolated folder.
 
-Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
+Save the portable archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
     mkdir -p "$HOME/koaibo-linux-rc-6"
@@ -67,7 +69,7 @@ Save the preview archive in Downloads. Open Terminal and run these commands. If 
     cd "$HOME/koaibo-linux-rc-6/koaibo"
     ./koaibo
 
-The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
+Koaibo bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
 
 On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, Restore Windows, Companion controls and Quit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
 
@@ -75,9 +77,9 @@ To confirm what you are testing, run echo "$XDG_SESSION_TYPE". GNOME Wayland sho
 
 For portable installations use a separate writable folder for each test installation. Keep conf, img, and both JARs together. The app saves settings and mascot state in that folder.
 
-## Preview scope
+## Desktop support
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. The Windows installer updater is separate.
+Koaibo uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. The Windows installer updater is separate.
 
 ## Keyboard shortcuts
 
@@ -140,7 +142,7 @@ Sign out and back in, then run the following command.
 
     gnome-extensions enable windows@koaibo.github.io
 
-Install this optional extension only if you trust other applications on your session bus. They can query pointer coordinates, monitor work areas, geometry, stacking order, application class, process and window IDs, focus and minimize state, and request focus, movement, resizing, minimization, maximization or restoration of normal windows on your current workspace. Window titles and contents stay out of the response. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
+The extension checks the session bus sender, helper executable, script and Java parent before accepting requests. Each helper has a separate role. The scanner reads pointer coordinates, monitor work areas, window geometry, focus and application names, and requests window actions. It does not send document or browser titles to Koaibo. These checks do not isolate programs running with full access to your user account. Disable it with gnome-extensions disable windows@koaibo.github.io. The app checks again every five seconds if the extension is missing.
 
 Test with two overlapping app windows. Check exposed top and side edges, then drag, minimize and close the supporting window. Repeat on another workspace and at your usual display scale. Try a mascot with a window carrying action and throwing enabled. Use a disposable, unmaximized app window. The window manager may constrain placement. Try Restore Windows after a mascot minimizes a window. It only restores windows minimized by Koaibo on the current workspace during this helper session. Switch workspaces during a carry and check that the old window stays behind.
 
@@ -154,7 +156,7 @@ Status badges, beams, weather and terrain use transparent X11 windows with empty
 
 ## Rendering
 
-Preview 9 uses reusable translucent Java2D surfaces for weather and terrain on both desktops. New installs request acceleration by default. In Settings → Battle overlays you can turn off each effect’s acceleration independently. Koaibo uses direct painting when an accelerated surface is unavailable. Reveal Statistics → Hardware shows the last effect surface. A Java2D pipeline name does not guarantee physical GPU acceleration.
+Koaibo uses reusable translucent Java2D surfaces for weather and terrain on both desktops. New installs request acceleration by default. In Settings → Battle overlays you can turn off each effect’s acceleration independently. Koaibo uses direct painting when an accelerated surface is unavailable. Reveal Statistics → Hardware shows the last effect surface. A Java2D pipeline name does not guarantee physical GPU acceleration.
 
 Run one of the following from the extracted folder to compare rendering. Quit before switching modes.
 
@@ -189,9 +191,9 @@ The Windows job runs the existing installer regression with a disposable copy of
 
 ## Cross-platform parity
 
-RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Native work areas come from the compositor when available. X11 uses Java screen insets. Direct fan speed control is limited to compatible ThinkPads.
+Koaibo provides the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Native work areas come from the compositor when available. X11 uses Java screen insets. Direct fan speed control is limited to compatible ThinkPads.
 
-The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, GNOME Wayland, KDE Plasma 6 Wayland and X11:
+The automated launch checks are the first gate. For stable support, verify the same workflows on Windows, GNOME Wayland, KDE Plasma 6 Wayland and X11:
 
 - Mascots, dice, collisions, animations, the editor, saved instances, and upgrades.
 - Desktop window placement and interactions, global input, and click-through status and effect overlays.

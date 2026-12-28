@@ -13,7 +13,7 @@ DEPS = """openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 l
 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev
 pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools
 gnome-keyring espeak-ng python3-venv zenity""".split()
-RUNTIME = "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46"
+RUNTIME = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 
 
 def put(path, text, mode=0o644):
@@ -52,7 +52,7 @@ def build(archive):
         payload(deb / "usr/share/koaibo-preview", archive)
         put(deb / "usr/bin/koaibo", '#!/bin/sh\nexec /usr/bin/python3 -I /usr/share/koaibo-preview/manage.py "$@"\n', 0o755)
         put(deb / "DEBIAN/control", f"""Package: koaibo-preview
-Version: {VERSION.replace('-linux-preview.', '~preview.').replace('-linux-rc.', '~rc.')}
+Version: {VERSION.replace('-linux-preview.', '~preview.').replace('-linux-rc.', '~rc.').removesuffix('-linux')}
 Section: games
 Priority: optional
 Architecture: amd64
@@ -60,7 +60,7 @@ Maintainer: Koaibo Project <kobitz@users.noreply.github.com>
 Homepage: https://github.com/kobitz/koaibo
 Depends: python3 (>= 3.11), {', '.join(DEPS).replace('xdg-desktop-portal-gnome', 'xdg-desktop-portal-gnome | xdg-desktop-portal-kde')}
 Description: Koaibo desktop mascots and editor for Ubuntu
- Linux preview for X11 and GNOME Wayland via XWayland.
+ Native Wayland desktop mascots for GNOME and KDE Plasma, with X11 support.
 """)
         apps = deb / "usr/share/applications"
         put(apps / "koaibo.desktop", desktop())
@@ -84,7 +84,7 @@ Description: Koaibo desktop mascots and editor for Ubuntu
         (app / ".DirIcon").symlink_to("koaibo.png")
         runtime = work / "runtime"
         subprocess.run(["curl", "--retry", "3", "-fsSL",
-                        "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64",
+                        "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64",
                         "-o", runtime], check=True)
         if hashlib.sha256(runtime.read_bytes()).hexdigest() != RUNTIME:
             raise ValueError("AppImage runtime changed. Review the upstream binary before updating the pin.")
