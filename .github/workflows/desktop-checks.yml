@@ -50,6 +50,7 @@ jobs:
           bash native/build-llm-linux.sh
           python3 installer/linux/test-gpu.py
           timeout 20s /usr/bin/python3 installer/linux/test-capture.py
+          timeout 20s dbus-run-session -- /usr/bin/python3 installer/linux/test-screencast.py
           python3 installer/build-linux.py
           python3 installer/linux/package.py dist/koaibo-*-linux-preview.tar.gz
       - name: Launch app and editor without XWayland

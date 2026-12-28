@@ -120,7 +120,10 @@ def run(place=position):
     def read():
         try:
             while True:
-                x, y, w, h = struct.unpack(">iiii", sys.stdin.buffer.read(16))
+                header = sys.stdin.buffer.read(16)
+                if len(header) != 16:
+                    break
+                x, y, w, h = struct.unpack(">iiii", header)
                 if not (0 <= w <= 8192 and 0 <= h <= 8192 and w*h <= 16777216):
                     break
                 data = bytearray(sys.stdin.buffer.read(w*h*4))

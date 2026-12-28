@@ -6,6 +6,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 - Read global pointer positions and per-monitor work areas from GNOME Shell and Plasma 6.
 - Allow carrying across displays, reject stale window owners and reconcile blocked movement after 250 ms.
+- Exit the GTK renderer cleanly when the input stream closes between frames.
 - Share a consent-based ScreenCast portal session between ambient lighting and assistant vision. Keep X11 capture unchanged.
 
 ## v2.1.6 Linux RC4
