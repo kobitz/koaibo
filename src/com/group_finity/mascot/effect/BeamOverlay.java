@@ -52,7 +52,7 @@ public final class BeamOverlay {
             if(!valid(b)) {closeOnEdt();return;}
             if(activeWindows>=4){closeOnEdt();return;}
             activeWindows++;ownsSlot=true;
-            window=new JWindow();
+            window=com.group_finity.mascot.effect.WaylandOverlay.create();
             window.setType(Window.Type.UTILITY);
             window.setFocusableWindowState(false);window.setAutoRequestFocus(false);
             window.setBackground(new Color(0,0,0,0));window.setAlwaysOnTop(true);

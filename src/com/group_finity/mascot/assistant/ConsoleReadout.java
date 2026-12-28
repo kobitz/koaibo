@@ -108,7 +108,7 @@ public final class ConsoleReadout
         panel.setOpaque( false );
         panel.setFont( font );
 
-        window = new JWindow();
+        window = com.group_finity.mascot.effect.WaylandOverlay.create();
         window.setAlwaysOnTop( true );
         window.setFocusable( false );
         window.setFocusableWindowState( false );

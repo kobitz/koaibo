@@ -381,7 +381,7 @@ public final class StatusBadge {
             if ((!com.sun.jna.Platform.isWindows() && !com.sun.jna.Platform.isLinux()) || GraphicsEnvironment.isHeadless() || activeWindows >= MAX_WINDOWS) { opening = false; return; }
             activeWindows++;
             ownsSlot = true;
-            window = new JWindow();
+            window = com.group_finity.mascot.effect.WaylandOverlay.create();
             window.setType(Window.Type.UTILITY);
             window.setFocusableWindowState(false);
             window.setAutoRequestFocus(false);

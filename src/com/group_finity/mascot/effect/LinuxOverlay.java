@@ -32,8 +32,8 @@ public final class LinuxOverlay {
                                     IntByReference count, IntByReference ordering);
     }
 
-    private static final X11 X = (X11) Native.loadLibrary("X11", X11.class);
-    private static final Shape SHAPE = (Shape) Native.loadLibrary("Xext", Shape.class);
+    private static final X11 X = Boolean.getBoolean("koaibo.wl") ? null : (X11) Native.loadLibrary("X11", X11.class);
+    private static final Shape SHAPE = Boolean.getBoolean("koaibo.wl") ? null : (Shape) Native.loadLibrary("Xext", Shape.class);
     private static final int INPUT = 2;
 
     public static void nativePointer(Window window, boolean nativeInput) {
@@ -48,7 +48,7 @@ public final class LinuxOverlay {
     }
 
     public static boolean clickThrough(Window window) {
-        if (Boolean.getBoolean("koaibo.wl")) return false;
+        if (Boolean.getBoolean("koaibo.wl")) return WaylandOverlay.supports(window);
         window.getToolkit().sync();
         Pointer display = X.XOpenDisplay(null);
         if (display == null) return false;

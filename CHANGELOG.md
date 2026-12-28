@@ -6,6 +6,7 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 - Bundle JetBrains Runtime for native Wayland controls and editor. Remove the mandatory XWayland package.
 - Add a session-scoped Plasma 6 KWin script for native window detection, movement and actions.
+- Render click-through badges, beams, field effects and console overlays on native GTK surfaces.
 - Retry disconnected mascot surfaces and tolerate missing X displays in the window scanner.
 
 ## v2.1.6 Linux RC3

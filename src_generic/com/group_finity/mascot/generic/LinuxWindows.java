@@ -245,11 +245,13 @@ public final class LinuxWindows {
                         received = System.nanoTime();
                         respond(output);
                     }
+                } catch (IOException | IllegalArgumentException malformed) {
+                    System.err.println("Restarting desktop scanner: " + malformed.getMessage());
                 } finally {
                     latest = EMPTY;
                     child.destroy();
                 }
-                child.waitFor();
+                if (!child.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) child.destroyForcibly();
                 drain();
                 Thread.sleep(3000);
             }

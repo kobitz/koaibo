@@ -345,7 +345,7 @@ public final class FieldOverlay
     {
         if (bounds.width <= 0 || bounds.height <= 0) return null;
         // An unowned dialog: JWindows without an owner all share one hidden owner, so restacking one moved the others.
-        JDialog window = new JDialog((Window) null);
+        JDialog window = WaylandOverlay.field();
         window.setUndecorated(true);
         if (com.sun.jna.Platform.isLinux()) window.setType(Window.Type.UTILITY);
         window.setFocusableWindowState(false);

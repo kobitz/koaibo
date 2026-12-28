@@ -58,11 +58,14 @@ def run(place=position):
     pixels = None
     ready = threading.Event()
 
+    overlay = "--overlay" in sys.argv
     origin = [0, 0]
     window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
                       Gdk.EventMask.POINTER_MOTION_MASK)
 
     def pointer(widget, event):
+        if overlay:
+            return False
         kind = {Gdk.EventType.BUTTON_PRESS: 501, Gdk.EventType.BUTTON_RELEASE: 502,
                 Gdk.EventType.MOTION_NOTIFY: 503}.get(event.type)
         if kind is None:
@@ -93,7 +96,8 @@ def run(place=position):
             pixels = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, width, height)
             window.resize(width, height)
             window.show()
-            window.get_window().input_shape_combine_region(Gdk.cairo_region_create_from_surface(pixels), 0, 0)
+            region = cairo.Region() if overlay else Gdk.cairo_region_create_from_surface(pixels)
+            window.get_window().input_shape_combine_region(region, 0, 0)
             window.queue_draw()
         if not pixels:
             Gtk.main_quit()
@@ -117,7 +121,7 @@ def run(place=position):
         try:
             while True:
                 x, y, w, h = struct.unpack(">iiii", sys.stdin.buffer.read(16))
-                if not (0 <= w <= 4096 and 0 <= h <= 4096):
+                if not (0 <= w <= 8192 and 0 <= h <= 8192 and w*h <= 16777216):
                     break
                 data = bytearray(sys.stdin.buffer.read(w*h*4))
                 if len(data) != w*h*4:
