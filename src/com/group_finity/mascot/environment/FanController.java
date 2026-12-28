@@ -48,12 +48,69 @@ public class FanController
     private volatile long lastOffTransitionMs = 0;
     private volatile long pendingOnSinceMs = 0;   // >0: turn-on debounce in progress
 
-    private FanController( ) { }
+    private final boolean thinkPad = com.sun.jna.Platform.isLinux()
+            && "thinkpad".equals(System.getenv("KOAIBO_FAN"));
+    private volatile boolean boosted;
+    private final java.util.concurrent.ExecutorService writes = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread worker = new Thread(r, "ThinkPadCooling");
+        worker.setDaemon(true);
+        return worker;
+    });
+
+    private FanController( ) {
+        if (thinkPad) Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            desiredOn = false;
+            setCooling(false);
+        }, "RestoreFirmwareCooling"));
+    }
+
+    static String level(String report) {
+        for (String line : report.split("\\n"))
+            if (line.startsWith("level:")) return line.substring(6).trim();
+        return "";
+    }
+
+    // Never take over another manual controller. Arm the kernel watchdog before entering manual mode.
+    private void setCooling(boolean on) {
+        synchronized (writes) {
+            if (on != desiredOn) return;
+            try {
+                var fan = java.nio.file.Path.of("/proc/acpi/ibm/fan");
+                coolingRequest(on, new FanPort() {
+                    public String read() throws java.io.IOException { return java.nio.file.Files.readString(fan); }
+                    public void write(String command) throws java.io.IOException {
+                        java.nio.file.Files.writeString(fan, command, java.nio.file.StandardOpenOption.WRITE);
+                    }
+                });
+            } catch (Exception failure) {
+                log.warning("ThinkPad cooling request failed: " + failure.getMessage());
+            }
+        }
+    }
+
+    interface FanPort {
+        String read() throws java.io.IOException;
+        void write(String command) throws java.io.IOException;
+    }
+
+    void coolingRequest(boolean on, FanPort fan) throws java.io.IOException {
+        String state = level(fan.read());
+        if (boosted && !state.equals("7")) boosted = false;
+        if (on && !boosted) {
+            if (!state.equals("auto")) return;
+            fan.write("watchdog 15");
+        }
+        if (!on && !boosted) return;
+        fan.write(on ? "level 7" : "level auto");
+        boosted = on;
+        if (!level(fan.read()).equals(on ? "7" : "auto"))
+            throw new java.io.IOException("fan level not confirmed");
+    }
 
     /** Affordance present this tick. */
     public synchronized void triggerFanOn( )
     {
-        if (com.sun.jna.Platform.isLinux()) return;
+        if (com.sun.jna.Platform.isLinux() && !thinkPad) return;
         long now = System.currentTimeMillis( );
         if( !desiredOn )
         {
@@ -80,9 +137,9 @@ public class FanController
     /** Affordance absent this tick. */
     public synchronized void triggerFanOff( )
     {
-        if (com.sun.jna.Platform.isLinux()) return;
+        if (com.sun.jna.Platform.isLinux() && !thinkPad) return;
         long now = System.currentTimeMillis( );
-        pendingOnSinceMs = 0;   // blue gone — cancel any in-progress turn-on debounce
+        pendingOnSinceMs = 0;   // blue gone â€” cancel any in-progress turn-on debounce
         if( desiredOn )
         {
             desiredOn = false;
@@ -95,11 +152,12 @@ public class FanController
         }
     }
 
-    public boolean isFanOn( ) { return desiredOn; }
+    public boolean isFanOn( ) { return thinkPad ? boosted : desiredOn; }
 
     private void spawnBoost( boolean on, long now, String why )
     {
         lastSendMs = now;
+        if (thinkPad) { writes.execute(() -> setCooling(on)); return; }
         try
         {
             // Absolute path from the install folder -- never a bare name (see InstallFiles).

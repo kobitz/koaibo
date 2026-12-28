@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC2
+
+- Added optional GTK Wayland mascot surfaces with GNOME positioning and retained XWayland input.
+- Scheduled text now uses AT-SPI on both desktops with a draft fallback and no automatic submission.
+- Added opt-in ThinkPad cooling with a kernel watchdog and automatic mode restoration.
+
 ## v2.1.6 Linux RC1
 
 - Added trayless companion controls, per-display work areas, foreground application context and confirmed window close requests.

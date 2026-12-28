@@ -30,7 +30,8 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	private volatile GenericNativeImage image;
 	
 	private JPanel panel;
-	private float alpha = 1.0f;
+    private volatile float alpha = 1.0f;
+    private final WaylandSurface surface = WaylandSurface.enabled() ? new WaylandSurface(this) : null;
 
 	public GenericTranslucentWindow() {
 		super(WindowUtils.getAlphaCompatibleGraphicsConfiguration());
@@ -61,6 +62,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 		super.setVisible(b);
 		if (b) {
 			WindowUtils.setWindowTransparent(this, true);
+            if (surface != null) surface.start();
 		}
 	}
 
@@ -74,7 +76,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	}
 
 	public void setAlpha(final float alpha) {
-		WindowUtils.setWindowAlpha(this, alpha);
+		WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0.01f : alpha);
 		this.alpha = alpha;
 	}
 
@@ -107,6 +109,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	public void updateImage() {
 		WindowUtils.setWindowMask(this, this.getImage().getIcon());
 		validate();
+        if (surface != null) surface.changed();
 		this.repaint();
 	}
 }

@@ -12,6 +12,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parent.parent
 SHIPPED = (
     "installer/linux/windows.py",
+    "installer/linux/insert.py",
+    "installer/linux/surface.py",
     "installer/linux/manage.py",
     "installer/linux/preview-version",
     "installer/linux/shortcuts.py",

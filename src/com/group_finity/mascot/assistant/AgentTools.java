@@ -487,7 +487,31 @@ public final class AgentTools
             return;
         }
         if (com.sun.jna.Platform.isLinux()) {
-            // The desktop does not identify the destination text field. Let the user send it.
+            final long pid = windows.identity(m.match.handle);
+            final String line = AgentTyper.sanitize(t.b);
+            if (pid > 1 && !line.isBlank() && windows.foreground(m.match)) {
+                try {
+                    Thread.sleep(600);
+                    var focus = windows.focusedSelection();
+                    if (focus != null && focus.owner() == pid && focus.window().handle == m.match.handle
+                            && focus.window().title.equals(m.match.title) && typeEnabled()) {
+                        var jar = Path.of(AgentTools.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+                        var helper = new ProcessBuilder("/usr/bin/python3", "-I",
+                                jar.resolveSibling("insert.py").toString(), Long.toString(pid))
+                                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                        try {
+                            try (var pipe = helper.getOutputStream()) {
+                                pipe.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            }
+                            if (helper.waitFor(4, java.util.concurrent.TimeUnit.SECONDS) && helper.exitValue() == 0) {
+                                reporter.say("Typed into " + shorten(m.match.title) + ". Review it before sending.");
+                                return;
+                            }
+                        } finally { helper.destroyForcibly(); }
+                    }
+                } catch (InterruptedException stopped) { Thread.currentThread().interrupt(); return; }
+                catch (Exception unavailable) { /* Offer the draft without retrying insertion. */ }
+            }
             javax.swing.SwingUtilities.invokeLater(() -> {
                 if (!typeEnabled()) return;
                 var draft = new javax.swing.JTextArea(AgentTyper.sanitize(t.b), 4, 42);

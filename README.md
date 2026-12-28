@@ -2,7 +2,7 @@
   <img src="docs/media/koaibo/hero.png" alt="koaibo — A little life on your desktop. Playful companions, local-first AI." width="100%">
 </p>
 
-[Ubuntu Linux RC1 installation and desktop checks](docs/LINUX.md)
+[Ubuntu Linux RC2 installation and desktop checks](docs/LINUX.md)
 
 <h1 align="center">koaibo</h1>
 <p align="center"><strong>Environment-aware desktop mascots for Windows.</strong></p>

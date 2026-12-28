@@ -1,4 +1,4 @@
-# Koaibo Linux Release Candidate 1
+# Koaibo Linux Release Candidate 2
 
 **Upgrading from Preview 10** Quit Koaibo and the editor. Install the new .deb below or switch to the new AppImage once, because the old launcher only recognizes preview tags. Both formats reuse the managed profile. RC1 recognizes subsequent RC updates. On GNOME Wayland, repeat the extension installation below and sign out and back in to load the new bridge.
 
@@ -6,12 +6,22 @@ This x86-64 preview targets Ubuntu GNOME on Wayland through XWayland. Use the sa
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-rc.1-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.1.6-linux-rc.2-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-rc.1-amd64.deb
+    sudo apt install ./koaibo-2.1.6-linux-rc.2-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
+
+### Testing RC2
+
+Quit Koaibo and the editor before upgrading. RC1 can download RC2, but install the RC2 Debian package for the added dependencies or install the packages shown under the portable archive. Refresh the GNOME extension using the steps under Desktop windows and overlays, then sign out and back in.
+
+**Native mascot rendering on GNOME Wayland** Run KOAIBO_WAYLAND=1 koaibo with Always on Top enabled. GTK presents the mascot pixels in a native Wayland window and the extension positions it. Java still uses XWayland for shaped pointer input, controls, effects and the editor. This requires DISPLAY and WAYLAND_DISPLAY. Check dragging, stacking, scale and transparency with one mascot first. A helper runs per mascot. If positioning fails, the ordinary Java renderer remains available. Relaunch without the variable to disable it. X11 uses the existing Java renderer.
+
+**Scheduled typing on either desktop** Enable Assistant Actions and set AgentTypeEnabled=true in conf/settings.properties while Koaibo is closed. Restart and schedule a short message into a disposable text editor. Use a unique application name. Leave the caret in an editable field with no selection. Koaibo requests focus and uses AT-SPI to insert text at the caret without pressing Enter. It cannot verify your intended conversation, so check the destination before scheduling. Password and terminal roles are excluded. A draft appears if insertion cannot be confirmed. Check for existing text before copying. Disable typing again when finished.
+
+**Optional cooling on either desktop** Only supported ThinkPads with thinkpad_acpi fan control already configured and write access to /proc/acpi/ibm/fan can use KOAIBO_FAN=thinkpad koaibo. Do not run the app as root or alongside another fan controller. Leave this off on unmanaged hardware. A sustained CoolerBoost mascot action requests level 7 from auto mode after arming a 15-second driver watchdog. Koaibo requests auto when the action ends or on normal exit. The watchdog provides a safety setting after a crash and may leave the fan running. Check the level in /proc/acpi/ibm/fan before and after testing. See the [kernel driver guide](https://docs.kernel.org/admin-guide/laptops/thinkpad-acpi.html).
 
 ### First launch and updates
 
@@ -25,11 +35,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-rc.1-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.1.6-linux-rc.2-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-rc.1-x86_64.AppImage
-    ./koaibo-2.1.6-linux-rc.1-x86_64.AppImage
+    chmod +x koaibo-2.1.6-linux-rc.2-x86_64.AppImage
+    ./koaibo-2.1.6-linux-rc.2-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -39,10 +49,10 @@ The tar.gz version remains a separate manual installation with manual updates. U
 
 Save the preview archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
-    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-rc-1"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.1.tar.gz" -C "$HOME/koaibo-linux-rc-1"
-    cd "$HOME/koaibo-linux-rc-1/koaibo"
+    sudo apt install openjdk-21-jre xwayland xdg-desktop-portal-gnome pipewire libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
+    mkdir -p "$HOME/koaibo-linux-rc-2"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.2.tar.gz" -C "$HOME/koaibo-linux-rc-2"
+    cd "$HOME/koaibo-linux-rc-2/koaibo"
     ./koaibo
 
 The preview bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -55,7 +65,7 @@ For portable installations use a separate writable folder for each test installa
 
 ## Preview scope
 
-The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. Hardware write controls and the Windows installer updater are outside this preview. Native Wayland rendering and window integration require a compositor-specific backend.
+The preview uses Java desktop windows with the same mascot engine, XML packs, dice physics, and editor as Windows. Mascot-to-mascot collision uses Koaibo's own surfaces. The Windows installer updater is separate.
 
 ## Keyboard shortcuts
 
@@ -124,7 +134,7 @@ Test with two overlapping app windows. Check exposed top and side edges, then dr
 
 ## Desktop actions
 
-Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Explicit close requests require confirmation and a cooperative application. Scheduled typing offers an editable draft for manual copying because the bridge cannot verify the destination field.
+Enable Assistant Actions from the control window or the tray menu if you want to allow assistant tools, including file organization in approved folders. Then try focusing an app, maximizing it, restoring it, snapping it left or right, or moving it between displays. Use the application class name, not a document title. Duplicate instances may be ambiguous. Mascot actions depend on the pack’s configured behaviors and window interaction settings. The desktop can refuse focus or constrain geometry. Explicit close requests require confirmation and a cooperative application. Scheduled typing uses the focused editable field when available.
 
 Volume and mute use pactl on the default output. Playback, next and previous use playerctl and require a compatible MPRIS media player. Test at low volume. On GNOME Wayland, native windows need the updated extension. Without it only XWayland windows are available.
 
@@ -167,7 +177,7 @@ The Windows job runs the existing installer regression with a disposable copy of
 
 ## Cross-platform parity
 
-RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Insets depend on the desktop information available to Java. Linux monitoring is read-only and Windows fan boost is unavailable.
+RC1 brings the shared companion menu to desktops without a tray, uses individual monitor work areas and fullscreen bounds, and shares foreground application context using application names. Check dock clearance and fullscreen transitions on each monitor. Insets depend on the desktop information available to Java. The optional Linux fan controller supports ThinkPad ACPI only.
 
 The preview launch checks are the first gate. For stable support, verify the same workflows on Windows, Ubuntu GNOME Wayland, and X11:
 

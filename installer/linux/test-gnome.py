@@ -69,7 +69,18 @@ const global = {
     })},
     display: {get_n_monitors: () => 0, sort_windows_by_stacking: windows => [...windows]},
 };
+Meta.WindowClientType = {WAYLAND: 1};
 const extension = new WindowEdges();
+const native = fixture(71);
+native.get_title = () => 'Koaibo Wayland Surface';
+native.get_pid = () => 555;
+native.get_client_type = () => 1;
+native.is_above = () => true;
+clients.push(native);
+if (extension.Surface(556, 10, 20) || !extension.Surface(555, 10, 20) || moved !== 10)
+    throw new Error('Wayland surface placement');
+clients.pop();
+moved = -45;
 extension.enable();
 let closes = 0;
 clients[2].can_close = () => true;
