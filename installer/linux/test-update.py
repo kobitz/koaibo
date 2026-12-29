@@ -69,7 +69,7 @@ assert u.candidate([dict(stable_220, prerelease=True)], "2.1.6-linux-rc.8") is N
 assert u.candidate([dict(stable_220, draft=True)], "2.1.6-linux-rc.8") is None
 future = "2.3.0-linux-rc.1"
 future_name = "koaibo-" + future + ".tar.gz"
-beta = dict(release, tag_name="v" + future, assets=[dict(asset, name=future_name,
+beta = dict(release, tag_name="v" + future, prerelease=True, assets=[dict(asset, name=future_name,
             browser_download_url=u.BASE + "v" + future + "/" + future_name)])
 assert u.candidate([beta], "2.2.0-linux-preview.1") and u.candidate([beta], current) is None
 item = u.candidate([release], current)
