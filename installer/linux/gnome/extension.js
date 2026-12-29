@@ -363,7 +363,8 @@ export default class WindowEdges extends Extension {
             surface.lower();
         }
         const frame = surface.get_frame_rect();
-        if (frame.x !== x || frame.y !== y) surface.move_frame(false, x, y);
+        // A user move may hang off the screen; mascot sprites have transparent padding at walls.
+        if (frame.x !== x || frame.y !== y) surface.move_frame(true, x, y);
         return true;
     }
 
