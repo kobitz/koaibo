@@ -305,10 +305,11 @@ def configure():
     if not Path("/usr/bin/zenity").exists():
         raise RuntimeError("Install zenity for desktop setup.")
     options = []
+    name = "Extension" if desktop() == "GNOME" else "Wayland"
     if desktop() and os.getenv("WAYLAND_DISPLAY"):
-        description = ("Install and enable the Koaibo GNOME extension and native mascot input"
+        description = ("Let mascots climb windows and follow the mouse (GNOME extension)"
                        if desktop() == "GNOME" else "Use Plasma layer-shell and native mascot input")
-        options = [str(NATIVE.exists()).upper(), "Wayland", description]
+        options = [str(NATIVE.exists()).upper(), name, description]
     result = subprocess.run(["/usr/bin/zenity", "--list", "--checklist", "--title=Koaibo Linux Preview",
         "--width=580", "--height=340", "--text=Welcome to Koaibo. Settings, mascots and saves stay in your personal profile.\\nAI, microphone and system audio are off on fresh installs.",
         "--column=On", "--column=Option", "--column=Description", "--print-column=2",
@@ -321,7 +322,7 @@ def configure():
             MODE.touch()
         else:
             MODE.unlink(missing_ok=True)
-        if options and "Wayland" in choices:
+        if options and name in choices:
             if desktop() == "GNOME":
                 try:
                     extension_files()
@@ -402,7 +403,9 @@ def main():
                     notice("Koaibo updated the GNOME extension. Sign out and back in to reload it.")
             except Exception as error:
                 notice(str(error), True)
-        os.environ.setdefault("KOAIBO_WAYLAND", "1")
+        # GNOME runs through XWayland: native mode loses button labels and mascot menus there.
+        if desktop() != "GNOME":
+            os.environ.setdefault("KOAIBO_WAYLAND", "1")
     os.environ["KOAIBO_MANAGED"] = "1"
     os.execv(PROFILE / "koaibo", [str(PROFILE / "koaibo"), *args])
 

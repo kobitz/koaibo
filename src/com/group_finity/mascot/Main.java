@@ -1336,7 +1336,8 @@ public class Main
             }
         } );
 
-        JButton btnPauseAll = new JButton( getManager( ).isPaused( ) ? languageBundle.getString( "ResumeAnimations" ) : languageBundle.getString( "PauseAnimations" ) );
+        // With no mascots yet, isPaused() is true, so check there is one.
+        JButton btnPauseAll = new JButton( !getManager( ).getMascotList( ).isEmpty( ) && getManager( ).isPaused( ) ? languageBundle.getString( "ResumeAnimations" ) : languageBundle.getString( "PauseAnimations" ) );
         btnPauseAll.addActionListener( new ActionListener( )
         {
             public void actionPerformed( final ActionEvent e )
