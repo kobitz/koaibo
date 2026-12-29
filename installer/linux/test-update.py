@@ -33,10 +33,10 @@ with tempfile.TemporaryDirectory() as test:
 manager = Path(sys.argv[1])
 assert (u.ROOT / "configured").exists() and str(u.ROOT).startswith("/tmp/")
 current = u.version(u.CURRENT)
-major, minor, patch, _, _ = u.number(current)
-next_version = f"{major}.{minor}.{patch + 1}-linux"
+major, minor, patch_number, _, _ = u.number(current)
+next_version = f"{major}.{minor}.{patch_number + 1}-linux"
 name = "koaibo-" + next_version + ".tar.gz"
-url = u.BASE + f"v{major}.{minor}.{patch + 1}/" + name
+url = u.BASE + f"v{major}.{minor}.{patch_number + 1}/" + name
 settings = u.PROFILE / "conf/settings.properties"
 original = settings.read_bytes()
 custom = u.PROFILE / "img/koaibo/shime1.png"
@@ -54,7 +54,7 @@ with tarfile.open(fileobj=archive, mode="w:gz") as tar:
 body = archive.getvalue()
 sha = hashlib.sha256(body).hexdigest()
 asset = dict(name=name, browser_download_url=url, size=len(body), digest="sha256:" + sha, state="uploaded")
-release = dict(tag_name=f"v{major}.{minor}.{patch + 1}", prerelease=False, draft=False, assets=[asset])
+release = dict(tag_name=f"v{major}.{minor}.{patch_number + 1}", prerelease=False, draft=False, assets=[asset])
 for skip in (dict(release, prerelease=True), dict(release, draft=True),
              dict(release, tag_name="v3.0.0"), dict(release, assets=[dict(asset, browser_download_url="https://example.org")])):
     assert u.candidate([skip], current) is None
