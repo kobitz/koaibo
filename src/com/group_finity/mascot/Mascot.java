@@ -112,13 +112,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     private final MascotHealth health;
     final Knockback knockback = new Knockback();
     public int getKnockbackPercent() { return knockback.percent(); }
-    public void resetKnockback() { knockback.reset(); }
 
     /** Re-enter through the same top edge as the pack's out-of-bounds fallback. */
     public void resetAboveScreen() {
-        resetKnockback();
         var area = environment.isMultiscreen() ? environment.getScreen() : environment.getWorkArea();
-        setAnchorXY(area.getLeft() + (int) (Math.random() * area.getWidth()), area.getTop() - 256);
+        setAnchor(new Point(area.getLeft() + (int) (Math.random() * area.getWidth()), area.getTop() - 256));
+        knockback.reset();
     }
     /** Longest a fainting mascot may play its pack's faint behavior before it is removed anyway. */
     private static final int FAINT_MAX_TICKS = 750;
@@ -1481,6 +1480,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         if (script == null || !script.step(this))
                         {
                             script = null;
+                            heldProp = null;
                             getBehavior( ).next( );
                         }
                         setTime( getTime( ) + 1 );
@@ -2156,6 +2156,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     lastDebugFaceExpression=null;
                     lastDebugFaceTrigger=null;
                 }
+
+                final var prop = heldProp;
+                if( prop != null && getBehavior( ) instanceof com.group_finity.mascot.behavior.UserBehavior user
+                        && user.getName( ).startsWith( com.group_finity.mascot.invent.Inventor.PREFIX ) )
+                    propOverlay.show( prop, getAnchor( ), getGlobalScaling( ) * currentScale, isLookRight( ) );
+                else propOverlay.hide( );
 
                 publishCollision( displayImage, bounds );
 
@@ -2919,7 +2925,6 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     /** A failed live behavior costs a hit. Resume through the pack's normal fallback. */
     void recoverFromFatalBehavior()
     {
-        resetKnockback();
         if (takeDamage()) return;
         var config = Main.getInstance().getConfiguration(getImageSet());
         try
@@ -2955,6 +2960,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         hideDiceRollResult();
         log.log( Level.INFO, "destroy mascot ({0})", this );
         statusBadge.clear();
+        propOverlay.hide();
         if(getManager()!=null && !Main.getInstance().preservingSavedInstances()) clearSavedPin();
         com.group_finity.mascot.assistant.AssistantShared.setMascotActive( id, false );
         
@@ -4061,6 +4067,29 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
     }
 
     /** Returns the name of the current UserBehavior, or null if unavailable. */
+    private volatile com.group_finity.mascot.invent.HeldProp heldProp;
+    private final com.group_finity.mascot.invent.PropOverlay propOverlay = new com.group_finity.mascot.invent.PropOverlay();
+
+    /** Show a toolbag prop for this tick; actions call it again each tick they want it kept. */
+    public void holdProp( final com.group_finity.mascot.invent.HeldProp held ) { heldProp = held; }
+
+    @Override
+    public int getAnchorX( ) { return getAnchor( ).x; }
+
+    @Override
+    public int clampToWorkArea( final int x )
+    {
+        final var area = getEnvironment( ).getWorkArea( );
+        final int margin = Math.min( 40, Math.max( 0, area.getWidth( ) / 2 ) );
+        return Math.max( area.getLeft( ) + margin, Math.min( area.getRight( ) - margin, x ) );
+    }
+
+    @Override
+    public boolean isOnFloor( ) { return getEnvironment( ).getFloor( ).isOn( getAnchor( ) ); }
+
+    @Override
+    public boolean isOnWall( ) { return getEnvironment( ).getWall( ).isOn( getAnchor( ) ); }
+
     public String getCurrentBehaviorName( )
     {
         if( behavior instanceof com.group_finity.mascot.behavior.UserBehavior )
@@ -4499,7 +4528,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
      * Plays the pack's Hurt animation (MoveAnimations Hurt) when a move damages this mascot without fainting it. With none set
      * it hops away from the attacker; Hurt="none" turns the reaction off. Once per 1.5 s so beams do not restart it every tick.
      */
-    void reactToHit(Mascot attacker)
+    void reactToHit(Mascot attacker, Knockback.Profile launch)
     {
         if (ownerId >= 0 || isDisposed() || isFainted() || isMoveFainted() || isDragging() || getBehavior() instanceof ForcedMotion) return;
         long now = System.nanoTime();
@@ -4511,7 +4540,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         script = null;
         try {
             if (name != null && config.hasBehavior(name)) setBehavior(config.buildBehavior(name));
-            else if (attacker != null && !attacker.isDisposed()) ForcedInteractions.knock(this, attacker, true);
+            else if (attacker != null && !attacker.isDisposed()) ForcedInteractions.knock(this, attacker, launch);
         } catch (CantBeAliveException | com.group_finity.mascot.exception.BehaviorInstantiationException failure) {
             log.log(Level.WARNING, "Could not play the hurt animation", failure);
         }

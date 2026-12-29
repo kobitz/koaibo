@@ -684,6 +684,7 @@ final class MascotPopupMenu
             DiceThemeMenu.addTo(dice, m);
             popup.add(dice);
         }
+        popup.add(com.group_finity.mascot.invent.InventMenu.build(m));
         if (ManualMoves.hasMenu(m))
         {
             JMenu moves = new JMenu("Moves");

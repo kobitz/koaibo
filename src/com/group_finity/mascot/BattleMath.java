@@ -75,14 +75,24 @@ public final class BattleMath
      * One attack. Power 0 means a flat hit that ignores stats and types, unless it is a status move, which
      * does no damage and only applies its effects. Accuracy is a percentage.
      */
-    public record Move(int power, String type, int accuracy, boolean special, java.util.List<MoveEffect> effects, boolean status)
+    public record Move(int power, String type, int accuracy, boolean special, java.util.List<MoveEffect> effects,
+                       boolean status, Knockback.Profile knockback)
     {
         public Move
         {
             power = Math.max(0, Math.min(250, power));
+            if (knockback == null) knockback = Knockback.Profile.forMove(power, status);
             type = normalizeType(type);
             accuracy = Math.max(0, Math.min(100, accuracy));
             effects = effects == null ? java.util.List.of() : java.util.List.copyOf(effects);
+        }
+
+        public Move(int power, String type, int accuracy, boolean special, java.util.List<MoveEffect> effects, boolean status) {
+            this(power, type, accuracy, special, effects, status, null);
+        }
+
+        public Move withKnockback(Knockback.Profile profile) {
+            return new Move(power, type, accuracy, special, effects, status, profile);
         }
 
         public Move(int power, String type, int accuracy, boolean special)

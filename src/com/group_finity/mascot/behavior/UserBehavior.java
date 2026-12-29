@@ -364,7 +364,6 @@ public class UserBehavior implements Behavior
         }
         catch( final LostGroundException e )
         {
-            mascot.resetKnockback();
             log.log( Level.INFO, "Lost Ground ({0},{1})", new Object[ ] { getMascot( ), this } );
 
             try

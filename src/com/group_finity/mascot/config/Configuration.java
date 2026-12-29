@@ -137,8 +137,12 @@ public class Configuration
             var info = com.group_finity.mascot.MoveInfo.from(like, shared.getMoveParams(like));
             var params = shared.getMoveParams(like);
             String effects = params.getOrDefault("ForceEffects", params.getOrDefault("BeamHitEffects", ""));
-            var stats = Map.of("Power", Integer.toString(info.power()), "Type", info.type(), "Category", info.category(),
-                "Accuracy", Integer.toString(info.accuracy()), "Effects", effects);
+            var stats = new HashMap<>(Map.of("Power", Integer.toString(info.power()), "Type", info.type(), "Category", info.category(),
+                "Accuracy", Integer.toString(info.accuracy()), "Effects", effects));
+            for (String key : List.of("KnockbackX", "KnockbackY", "KBDamage")) {
+                String value = params.getOrDefault("Force" + key, params.get("BeamHit" + key));
+                if (value != null) stats.put(key, value);
+            }
             var behavior = behaviorBuilders.get(personalMoves.get(move));
             var action = actionBuilders.get(behavior == null ? personalMoves.get(move) : behavior.actionName());
             if (action != null) action.overlayMove(stats, new java.util.HashSet<>());
@@ -773,6 +777,10 @@ public class Configuration
 
     public Behavior buildNextBehavior( final String previousName, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        // A made-up behavior has no pack entry: carry on as if from a fresh start.
+        final boolean invented = previousName != null
+            && previousName.startsWith( com.group_finity.mascot.invent.Inventor.PREFIX );
+        if( invented ) return buildNextBehavior( null, mascot );
         if (legacyPack != null) {
             if (previousName == null) return buildBehavior(com.group_finity.mascot.shop.LegacyPack.name(legacyPack.initial));
             if (mascot.getBehavior() instanceof UserBehavior user &&
@@ -906,6 +914,9 @@ public class Configuration
 
     public Behavior buildBehavior( final String name, final Mascot mascot ) throws BehaviorInstantiationException
     {
+        // A restored save can name an invention that no longer exists.
+        if( name != null && name.startsWith( com.group_finity.mascot.invent.Inventor.PREFIX ) )
+            return buildBehavior( schema.getString( UserBehavior.BEHAVIOURNAME_FALL ) );
         if( behaviorBuilders.containsKey( name ) )
         {
             if( isBehaviorEnabled( name, mascot ) )

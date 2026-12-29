@@ -439,6 +439,6 @@ public final class AbilityBook
         if (v == null || move.flat()) return move;
         String[] words = v.strip().split("\\s+");
         if (words.length != 3 || !(words[0].equals("*") || words[0].equalsIgnoreCase(move.type())) || words[1].equalsIgnoreCase(move.type())) return move;
-        return new BattleMath.Move(move.power() * percentOver(words[2], 100) / 100, words[1], move.accuracy(), move.special(), move.effects(), move.status());
+        return new BattleMath.Move(move.power() * percentOver(words[2], 100) / 100, words[1], move.accuracy(), move.special(), move.effects(), move.status(), move.knockback());
     }
 }

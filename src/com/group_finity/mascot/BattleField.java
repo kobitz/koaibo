@@ -152,7 +152,7 @@ public final class BattleField
             }
         }
         if (power == move.power() && accuracy == move.accuracy() && type.equals(move.type())) return move;
-        return new BattleMath.Move(power, type, accuracy, move.special(), move.effects(), move.status());
+        return new BattleMath.Move(power, type, accuracy, move.special(), move.effects(), move.status(), move.knockback());
     }
 
     /** Heal percent for a move's {@code heal} effect, replaced by an {@code fheal} rule when its field is running. */

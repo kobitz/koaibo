@@ -150,6 +150,12 @@ public class ActionBuilder implements IActionBuilder {
 		}
 	}
 
+	/** The raw XML attribute, or null. */
+	public String getParameter( final String key ) { return params.get( key ); }
+
+	/** True when this action is only its own animations, with no child actions. */
+	public boolean isSelfContained( ) { return actionRefs.isEmpty() && !animationBuilders.isEmpty(); }
+
 	public void validate() throws ConfigurationException {
 
 		for (final IActionBuilder ref : this.getActionRefs()) {
@@ -311,7 +317,7 @@ public class ActionBuilder implements IActionBuilder {
 	 */
 	void overlayMove(final Map<String, String> stats, final java.util.Set<ActionBuilder> seen) {
 		if (!seen.add(this)) return;
-		final String[] keys = { "Power", "Type", "Category", "Accuracy", "Effects" };
+		final String[] keys = { "Power", "Type", "Category", "Accuracy", "Effects", "KnockbackX", "KnockbackY", "KBDamage" };
 		for (final String family : new String[] { "Force", "BeamHit", "Scan" }) {
 			final boolean uses = (family.equals("BeamHit") && className != null && className.endsWith("BeamAttack"))
 				|| (family.equals("Scan") && className != null && className.endsWith("ScanMove"))

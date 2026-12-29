@@ -256,3 +256,9 @@ In API mode, **semantic drive search is off** (it would send file and folder nam
 ## Lineage & license
 
 Fork of Shimeji-ee (Group Finity / Shimeji-ee Group / kilkakon), itself descended from Group Finity's original Shimeji. Full credit to the original authors - see [`CREDITS.md`](CREDITS.md) for everyone and everything this builds on. The original Shimeji-ee manual is preserved in the repo as `readme.txt` (detailed configuration and customization docs); original licenses are retained in `licence.txt`, `originallicence.txt`, and `originalreadme.txt`.
+
+## Inventions and the toolbag
+
+A mascot can make up short behaviors from the pack's own floor poses, walking, and toolbag props. Ask it to "invent a new dance", use right-click > Inventions, or let it happen now and then (one in five spontaneous comments). A screen glance also brings out the magnifying glass. Set `InventBehaviors=false` in `conf/settings.properties` to stop the automatic ones and typed requests.
+
+Inventions live in memory until **Keep** saves them to `conf/inventions/<imageset>/`. Props are text shape files: built-ins are in `invent/Toolbag.java`, and `conf/toolbag/*.prop` adds more or replaces a built-in of the same name (use this to move where one sits). Mascots can add new props but never overwrite one. Model output is parsed against a fixed list of steps and shapes; nothing in it is executed. Prop windows are drawn on Windows only.

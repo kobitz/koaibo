@@ -119,6 +119,7 @@ public final class AssistantInput
             com.group_finity.mascot.assistant.ChatLog.append( "User(voice)", userText );
             return;
         }
+        if( invented( userText, "User(voice)" ) ) return;
         final String keywordMatch = cfg != null ? new AssistantActions( m ).findActionByKeyword( userText, cfg ) : null;
         log.info( "Voice keyword match for \"" + userText + "\": " + keywordMatch );
         if( finishWithAiOff( userText, "User(voice)", keywordMatch, cfg, mascotName ) ) return;
@@ -205,6 +206,27 @@ public final class AssistantInput
         return true;
     }
 
+    /** "Invent a new dance": the model choreographs it instead of answering. */
+    private boolean invented( final String userText, final String sender )
+    {
+        if( !com.group_finity.mascot.invent.Inventor.enabled()
+                || !com.group_finity.mascot.invent.Inventor.isRequest( userText ) ) return false;
+        ChatLog.append( sender, userText );
+        if( !AssistantShared.aiEnabled() )
+        {
+            showInputError( "AI is turned off (Settings, Chat & AI)." );
+            return true;
+        }
+        if( AssistantShared.ollamaClient == null ) AssistantShared.ollamaClient = AssistantSupport.createOllamaClient();
+        com.group_finity.mascot.invent.Inventor.invent( m, AssistantShared.ollamaClient, userText, false, name ->
+        {
+            new AssistantSupport( m ).ensureFreshBubble();
+            if( name == null ) m.assistantBubble().showError( "I couldn't come up with one.", m.getBounds() );
+            else m.assistantBubble().showResponse( "I call it " + name.replace( '_', ' ' ) + ".", m.getBounds() );
+        } );
+        return true;
+    }
+
     private void showInputError( final String message )
     {
         SwingUtilities.invokeLater( () ->
@@ -250,6 +272,7 @@ public final class AssistantInput
                     com.group_finity.mascot.assistant.ChatLog.append( "User", userText );
                     return;
                 }
+                if( invented( userText, "User" ) ) return;
 
                 // ── Step 1: keyword action fires immediately ───────────────────
                 final String keywordMatch = cfg != null ? new AssistantActions( m ).findActionByKeyword( userText, cfg ) : null;
