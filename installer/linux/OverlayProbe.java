@@ -65,6 +65,12 @@ public final class OverlayProbe {
         for (Window window : windows) {
             for (int i = 0; i < 100 && !WaylandOverlay.acknowledged(window); i++) Thread.sleep(50);
             if (!WaylandOverlay.acknowledged(window)) throw new AssertionError("No overlay frame");
+        }
+        Thread.sleep(300);
+        long workers = ProcessHandle.current().children()
+                .filter(p -> p.info().commandLine().orElse("").contains("surface.py")).count();
+        if (workers != 1) throw new AssertionError("Expected one renderer, got " + workers);
+        for (Window window : windows) {
             EventQueue.invokeAndWait(window::dispose);
         }
         System.out.println("PASS native overlay frames");

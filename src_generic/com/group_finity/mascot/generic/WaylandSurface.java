@@ -3,10 +3,9 @@ package com.group_finity.mascot.generic;
 import java.awt.EventQueue;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.io.DataOutputStream;
+import com.group_finity.mascot.effect.SurfaceConnection;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Path;
 import com.sun.jna.examples.WindowUtils;
 
 /** GTK owns presentation and pointer input while the compositor accepts placement. */
@@ -66,30 +65,13 @@ final class WaylandSurface {
     }
 
     private void render() {
-        Process child = null;
-        try {
-            var jar = Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
-            child = new ProcessBuilder("/usr/bin/python3", "-I", jar.resolveSibling("surface.py").toString())
-                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
-            var out = new DataOutputStream(child.getOutputStream());
-            var ack = child.inputReader();
-            var frames = new java.util.concurrent.Semaphore(0);
-            Thread input = new Thread(() -> {
-                try (ack) {
-                    for (String line; (line = ack.readLine()) != null;) {
-                        if (line.equals("1")) frames.release();
-                        else if (line.startsWith("P ")) pointer(line);
-                    }
-                } catch (java.io.IOException closed) { /* renderer exited */ }
-            }, "WaylandInput");
-            input.setDaemon(true);
-            input.start();
+        try (var channel = new SurfaceConnection(this::pointer)) {
             Rectangle last = null;
             long sent = -1, heartbeat = 0;
             float opacity = -1;
             int[] rgb = new int[0];
             ByteBuffer bytes = ByteBuffer.allocate(0);
-            while (window.isShowing() && (Boolean.getBoolean("koaibo.wl") || window.isAlwaysOnTop()) && child.isAlive()) {
+            while (window.isShowing() && (Boolean.getBoolean("koaibo.wl") || window.isAlwaysOnTop()) && channel.alive()) {
                 Thread.sleep(16);
                 long current = revision;
                 var image = window.getImage();
@@ -98,15 +80,13 @@ final class WaylandSurface {
                 float alpha = window.getAlpha();
                 boolean dirty = sent != current || opacity != alpha;
                 if (!dirty && bounds.equals(last) && System.nanoTime() < heartbeat) continue;
-                out.writeInt(bounds.x);
-                out.writeInt(bounds.y);
+                int width = 0, height = 0;
                 if (dirty) {
                     BufferedImage frame = image.getManagedImage();
                     int w = frame.getWidth(), h = frame.getHeight();
                     if (w > 4096 || h > 4096) break;
-                    // Negative widths encode the lower layer without expanding the frame header.
-                    out.writeInt(window.above ? w : -w - 1);
-                    out.writeInt(h);
+                    width = w;
+                    height = h;
                     int count = w * h;
                     if (rgb.length < count) {
                         rgb = new int[count];
@@ -120,13 +100,9 @@ final class WaylandSurface {
                         bytes.putInt(a << 24 | ((pixel >> 16 & 255) * a / 255) << 16
                                 | ((pixel >> 8 & 255) * a / 255) << 8 | (pixel & 255) * a / 255);
                     }
-                    out.write(bytes.array(), 0, count * 4);
-                } else {
-                    out.writeInt(window.above ? 0 : -1);
-                    out.writeInt(0);
                 }
-                out.flush();
-                if (!frames.tryAcquire(2500, java.util.concurrent.TimeUnit.MILLISECONDS)) break;
+                channel.frame(bounds.x, bounds.y, window.above ? width : -width - 1, height,
+                        dirty ? bytes.array() : null);
                 if (last == null) {
                     visible(true);
                     if (Boolean.getBoolean("koaibo.wl")) System.out.println("Wayland mascot ready");
@@ -139,7 +115,6 @@ final class WaylandSurface {
         } catch (Exception failure) {
             System.err.println("Wayland surface unavailable: " + failure.getMessage());
         } finally {
-            if (child != null) child.destroyForcibly();
             visible(false);
             synchronized (this) { running = false; }
             if (window.isShowing() && Boolean.getBoolean("koaibo.wl")) {

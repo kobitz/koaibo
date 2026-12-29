@@ -43,6 +43,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
     @Override public boolean isShowing() { return WL ? shown : super.isShowing(); }
     @Override public void dispose() {
         shown = false;
+        maskAlpha = null;
         super.dispose();
     }
 
@@ -128,10 +129,37 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
         return candidate != null && candidate == image;
     }
 
+    // Recoloring and tinting often leave the silhouette untouched. Compare every
+    // alpha byte so mutable frames and changed transparent holes cannot go stale.
+    private byte[] maskAlpha;
+    private int[] maskRow;
+    private int maskWidth;
+    private boolean sameMask(java.awt.image.BufferedImage frame) {
+        int width = frame.getWidth(), height = frame.getHeight();
+        boolean same = maskAlpha != null && maskWidth == width && maskAlpha.length == width * height;
+        if (!same) {
+            maskWidth = width;
+            maskRow = new int[width];
+            maskAlpha = new byte[width * height];
+        }
+        for (int y = 0, at = 0; y < height; y++) {
+            frame.getRGB(0, y, width, 1, maskRow, 0, width);
+            for (int x = 0; x < width; x++, at++) {
+                byte alpha = (byte)(maskRow[x] >>> 24);
+                if (maskAlpha[at] != alpha) same = false;
+                maskAlpha[at] = alpha;
+            }
+        }
+        return same;
+    }
+
 	public void updateImage() {
         if (WL) { surface.changed(); return; }
-		WindowUtils.setWindowMask(this, this.getImage().getIcon());
-		validate();
+        if (!sameMask(image.getManagedImage())) {
+            try { WindowUtils.setWindowMask(this, image.getIcon()); }
+            catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
+            validate();
+        }
         if (surface != null) surface.changed();
 		this.repaint();
 	}

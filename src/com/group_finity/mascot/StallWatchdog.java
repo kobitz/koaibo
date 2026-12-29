@@ -31,14 +31,21 @@ public final class StallWatchdog
     public static void tickBegin( ) { tickStartNs = System.nanoTime( ); }
     public static void tickEnd( )   { tickStartNs = 0; }
 
-    /** Total GC time so far in ms (sum over collectors); -1 if unavailable. */
+    private static final class Collectors {
+        static final GarbageCollectorMXBean[] BEANS = ManagementFactory.getGarbageCollectorMXBeans()
+            .toArray(GarbageCollectorMXBean[]::new);
+    }
+
+    /** Total GC time so far in ms (sum over collectors), or -1 if unavailable. */
     public static long gcTimeMs( )
     {
         long t = 0;
         try
         {
-            for( final GarbageCollectorMXBean b : ManagementFactory.getGarbageCollectorMXBeans( ) )
-                if( b.getCollectionTime( ) > 0 ) t += b.getCollectionTime( );
+            for (GarbageCollectorMXBean b : Collectors.BEANS) {
+                long duration = b.getCollectionTime();
+                if (duration > 0) t += duration;
+            }
             return t;
         }
         catch( final Throwable e ) { return -1; }

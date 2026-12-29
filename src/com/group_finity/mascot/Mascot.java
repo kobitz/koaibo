@@ -1301,7 +1301,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             for( final Mascot other : getManager().getMascotList() )
             {
-                if( other != this && other.assistantMode && getImageSet().equals( other.getImageSet() ) )
+                if( other != this && !other.isDisposed() && other.assistantMode && getImageSet().equals( other.getImageSet() ) )
                 {
                     other.registerVoiceCommand();
                     other.registerPeerListener();
@@ -2959,6 +2959,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        com.group_finity.mascot.invent.Inventor.forget(id);
+        // Wake targets are instance-owned, even if a clone inherits the name callbacks.
+        com.group_finity.mascot.assistant.VoiceCommandListener.getInstance().unregisterTarget(this);
         liveChat.close();
         DiceRollGroup roll = diceRoll;
         if (roll != null) roll.keep(roll.original());
@@ -3023,7 +3026,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             for( final Mascot m : getManager( ).getMascotList( ) )
             {
-                if( m != this && getImageSet( ).equals( m.getImageSet( ) ) )
+                if( m != this && !m.isDisposed() && m.assistantMode && getImageSet( ).equals( m.getImageSet( ) ) )
                 {
                     survivor = m;
                     break;
@@ -3035,7 +3038,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             unregisterVoiceCommand( );
             com.group_finity.mascot.assistant.MascotSpeechRegistry.unregister( getImageSet( ) );
         }
-        else if( survivor.assistantMode )
+        else
         {
             survivor.registerPeerListener( );
             survivor.registerVoiceCommand( );

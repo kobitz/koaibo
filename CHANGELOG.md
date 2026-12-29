@@ -2,6 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC8
+
+- Share one GTK helper across native Wayland mascots and overlays, route input per surface and restart stalled renderers. Refresh the GNOME extension for pooling. Older extensions retain per-window rendering.
+- Clear per-instance wake targets and last inventions on disposal. Load saved routines asynchronously in pages and skip damaged files individually.
+- Warm behavior conditions on the animation thread, reduce watchdog allocations and avoid a second full image during face recoloring. Reuse unchanged X11 input masks.
+
 ## v2.1.6 Linux RC7
 
 - Add inventions, saved routines and held props with click-through rendering on native Wayland and X11.

@@ -376,17 +376,37 @@ public final class DynamicFace {
     }
 
     private static BufferedImage recolorOriginal(BufferedImage src,Color target,FaceColorProfile colors) {
-        BufferedImage result = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
-        for(int y = 0; y < src.getHeight(); y++) for(int x = 0; x < src.getWidth(); x++) {
-            int p = src.getRGB(x, y);
-            int a = p >>> 24, r = (p >>> 16)&255, g = (p >>> 8)&255, b = p&255;
-            if(colors.recolors(a,r,g,b)) {
+        return recolorPixels(src, target, colors, null);
+    }
+
+    private static BufferedImage recolorPixels(BufferedImage src, Color target, FaceColorProfile colors, EyeLayout layout) {
+        int width = src.getWidth(), height = src.getHeight();
+        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+        int[] row = new int[width];
+        for (int y = 0; y < height; y++) {
+            src.getRGB(0, y, width, 1, row, 0, width);
+            for (int x = 0; x < width; x++) {
+                int p = row[x];
+                int a = p >>> 24, r = (p >>> 16)&255, g = (p >>> 8)&255, b = p&255;
+                if (!colors.recolors(a,r,g,b)) continue;
+                if (layout != null) {
+                    double dx=x-layout.cx, dy=y-layout.cy;
+                    double u=dx*layout.cos+dy*layout.sin, v=-dx*layout.sin+dy*layout.cos;
+                    boolean inEyes=false;
+                    for (EyeBounds eye : layout.eyes) {
+                        if (u>=eye.minU-2 && u<=eye.maxU+2 && v>=eye.minV-2 && v<=eye.maxV+2) {
+                            inEyes=true;
+                            break;
+                        }
+                    }
+                    if (!inEyes) continue;
+                }
                 double brightness = colors.brightness(r,g,b);
-                p = (a << 24) | ((int)(target.getRed()*brightness) << 16)
+                row[x] = (a << 24) | ((int)(target.getRed()*brightness) << 16)
                     | ((int)(target.getGreen()*brightness) << 8)
                     | (int)(target.getBlue()*brightness);
             }
-            result.setRGB(x, y, p);
+            result.setRGB(0, y, width, 1, row, 0, width);
         }
         return result;
     }
@@ -401,20 +421,7 @@ public final class DynamicFace {
         if(layout==null && definition.detectOriginalEyes())
             layout=EyeLayout.detect(src,orientation,profile(definition));
         if(layout==null) return src;
-        BufferedImage tinted=recolorOriginal(src,target,profile(definition));
-        BufferedImage result=new BufferedImage(src.getWidth(),src.getHeight(),
-            BufferedImage.TYPE_INT_ARGB_PRE);
-        for(int y=0;y<src.getHeight();y++) for(int x=0;x<src.getWidth();x++) {
-            double dx=x-layout.cx,dy=y-layout.cy;
-            double u=dx*layout.cos+dy*layout.sin;
-            double v=-dx*layout.sin+dy*layout.cos;
-            boolean inEyes=false;
-            for(EyeBounds eye:layout.eyes)
-                if(u>=eye.minU-2 && u<=eye.maxU+2 && v>=eye.minV-2 && v<=eye.maxV+2)
-                    inEyes=true;
-            result.setRGB(x,y,inEyes ? tinted.getRGB(x,y) : src.getRGB(x,y));
-        }
-        return result;
+        return recolorPixels(src, target, profile(definition), layout);
     }
 
     /** General face mapping for climbing, rolling and tilted sprites. The two

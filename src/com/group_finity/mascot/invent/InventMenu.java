@@ -30,14 +30,42 @@ public final class InventMenu
         keep.setEnabled( last != null );
         keep.addActionListener( e -> Inventor.keep( m ) );
         menu.add( keep );
-        final var kept = Inventor.kept( m.getImageSet(), m.getConfiguration() );
-        if( !kept.isEmpty() ) menu.addSeparator();
-        kept.forEach( ( name, recipe ) ->
-        {
-            final JMenuItem item = new JMenuItem( name );
-            item.addActionListener( e -> Inventor.play( m, recipe ) );
-            menu.add( item );
-        } );
+        JMenu library = new JMenu("Saved Inventions");
+        menu.add(library);
+        library.addMenuListener(new javax.swing.event.MenuListener() {
+            private int generation;
+            public void menuCanceled(javax.swing.event.MenuEvent e) { generation++; }
+            public void menuDeselected(javax.swing.event.MenuEvent e) { generation++; }
+            public void menuSelected(javax.swing.event.MenuEvent e) {
+                int request = ++generation;
+                var set = m.getImageSet();
+                var config = m.getConfiguration();
+                library.removeAll();
+                library.add("Loading…").setEnabled(false);
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> Inventor.kept(set, config))
+                    .whenCompleteAsync((recipes, error) -> {
+                        if (generation != request || m.isDisposed()) return;
+                        library.removeAll();
+                        if (error != null || recipes.isEmpty()) {
+                            library.add(error == null ? "No saved inventions" : "Could not load inventions").setEnabled(false);
+                        } else {
+                            int index = 0;
+                            JMenu page = library;
+                            for (var entry : recipes.entrySet()) {
+                                if (recipes.size() > 20 && index % 20 == 0) {
+                                    page = new JMenu((index + 1) + "–" + Math.min(index + 20, recipes.size()));
+                                    library.add(page);
+                                }
+                                page.add(entry.getKey()).addActionListener(click -> {
+                                    if (set.equals(m.getImageSet())) Inventor.play(m, entry.getValue());
+                                });
+                                index++;
+                            }
+                        }
+                        library.getPopupMenu().pack();
+                    }, javax.swing.SwingUtilities::invokeLater);
+            }
+        });
         return menu;
     }
 }

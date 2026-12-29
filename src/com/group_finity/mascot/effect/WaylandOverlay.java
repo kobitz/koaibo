@@ -3,10 +3,8 @@ package com.group_finity.mascot.effect;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
-import java.io.DataOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Path;
 import java.util.concurrent.FutureTask;
 import javax.swing.*;
 
@@ -15,7 +13,6 @@ public final class WaylandOverlay {
     private final Window window;
     private volatile boolean shown;
     private volatile boolean acknowledged;
-    private volatile Process process;
     private Thread worker;
     private BufferedImage frame;
 
@@ -56,7 +53,6 @@ public final class WaylandOverlay {
     private synchronized void show(boolean show) {
         shown = show;
         if (!show) {
-            if (process != null) process.destroyForcibly();
             return;
         }
         if (worker != null) return;
@@ -84,36 +80,42 @@ public final class WaylandOverlay {
     }
 
     private void stream() {
-        try {
-            var jar = Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
-            process = new ProcessBuilder("/usr/bin/python3", "-I", jar.resolveSibling("surface.py").toString(),
-                    "--overlay").redirectError(ProcessBuilder.Redirect.INHERIT).start();
-            var out = new DataOutputStream(process.getOutputStream());
-            var ack = process.inputReader();
+        try (var channel = new SurfaceConnection(null)) {
             ByteBuffer bytes = null;
-            while (shown && process.isAlive()) {
+            int[] previous = null;
+            Rectangle last = null;
+            long heartbeat = 0;
+            while (shown && channel.alive()) {
                 var next = new FutureTask<Rectangle>(this::paint);
                 EventQueue.invokeLater(next);
-                Rectangle r = next.get();
+                Rectangle r = next.get(4, java.util.concurrent.TimeUnit.SECONDS);
                 if (r == null) break;
                 int[] pixels = ((DataBufferInt) frame.getRaster().getDataBuffer()).getData();
-                if (bytes == null || bytes.capacity() != pixels.length * 4)
-                    bytes = ByteBuffer.allocate(pixels.length * 4).order(ByteOrder.LITTLE_ENDIAN);
-                bytes.asIntBuffer().put(pixels);
-                out.writeInt(r.x); out.writeInt(r.y);
-                out.writeInt(r.width); out.writeInt(r.height);
-                out.write(bytes.array());
-                out.flush();
-                if (!"1".equals(ack.readLine())) break;
+                boolean changed = last == null || last.width != r.width || last.height != r.height
+                        || !java.util.Arrays.equals(previous, pixels);
+                if (changed) {
+                    if (bytes == null || bytes.capacity() != pixels.length * 4) {
+                        bytes = ByteBuffer.allocate(pixels.length * 4).order(ByteOrder.LITTLE_ENDIAN);
+                        previous = new int[pixels.length];
+                    }
+                    System.arraycopy(pixels, 0, previous, 0, pixels.length);
+                    bytes.asIntBuffer().put(previous);
+                    channel.frame(r.x, r.y, r.width, r.height, bytes.array());
+                } else if (!r.equals(last) || System.nanoTime() >= heartbeat) {
+                    channel.frame(r.x, r.y, 0, 0, null);
+                } else {
+                    Thread.sleep(pixels.length > 1000000 ? 90 : 33);
+                    continue;
+                }
+                last = r;
+                heartbeat = System.nanoTime() + 500000000L;
                 acknowledged = true;
                 Thread.sleep(pixels.length > 1000000 ? 90 : 33);
             }
         } catch (Exception failure) {
             if (shown) System.err.println("Overlay unavailable: " + failure.getMessage());
         } finally {
-            if (process != null) process.destroyForcibly();
             synchronized (this) {
-                process = null;
                 worker = null;
                 frame = null;
                 if (shown) EventQueue.invokeLater(() -> {

@@ -51,11 +51,22 @@ def plasma(window):
     return place
 
 
-def run(place=position):
+def create_surface(place, key, overlay):
+    shared = key != 0
+    def emit(*args):
+        print(*((key,) if shared else ()), *args, flush=True)
+
     window = Gtk.Window()
     if place is position and "KDE" in os.getenv("XDG_CURRENT_DESKTOP", "").upper():
         place = plasma(window)
-    window.set_title("Koaibo Wayland Surface")
+    elif shared and place is position:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        def place(x, y, above):
+            return bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows", "org.koaibo.Windows",
+                                 "PlaceSurface", GLib.Variant("(iiiib)", (os.getpid(), key, x, y, above)),
+                                 None, Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
+    title = "Koaibo Wayland Surface"
+    window.set_title(f"{title} {key}" if shared else title)
     window.set_visual(window.get_screen().get_rgba_visual())
     window.set_app_paintable(True)
     window.set_accept_focus(False)
@@ -63,11 +74,13 @@ def run(place=position):
     window.set_decorated(False)
     window.set_skip_taskbar_hint(True)
     window.set_skip_pager_hint(True)
-    window.connect("destroy", lambda *_: Gtk.main_quit())
+    closed = False
+    def destroy(*_):
+        nonlocal closed, pixels
+        closed = True
+        pixels = None
+    window.connect("destroy", destroy)
     pixels = None
-    ready = threading.Event()
-
-    overlay = "--overlay" in sys.argv
     origin = [0, 0]
     window.connect("notify::scale-factor", lambda *_: window.queue_draw())
     window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
@@ -85,7 +98,7 @@ def run(place=position):
             return False
         x, y = int(event.x), int(event.y)
         state = int(event.state)
-        print("P", kind, button, state, x, y, x + origin[0], y + origin[1], flush=True)
+        emit("P", kind, button, state, x, y, x + origin[0], y + origin[1])
         return True
 
     for signal in ("button-press-event", "button-release-event", "motion-notify-event"):
@@ -113,31 +126,78 @@ def run(place=position):
             region = cairo.Region() if overlay else Gdk.cairo_region_create_from_surface(pixels)
             window.get_window().input_shape_combine_region(region, 0, 0)
             window.queue_draw()
-        if not pixels:
-            Gtk.main_quit()
-            return False
+        attempts = 0
         def settle():
+            nonlocal attempts
+            if closed:
+                return False
+            attempts += 1
             try:
-                if place(x, y, above):
+                if window.get_mapped() and place(x, y, above):
                     origin[:] = x, y
-                    print("1", flush=True)
-                    ready.set()
+                    emit("1")
                     return False
-            except Exception:
-                Gtk.main_quit()
+            except GLib.Error:
+                attempts = 80
+            if attempts >= 80:
+                emit("0")
                 return False
             return True
-        if not window.get_mapped() or settle():
+        if settle():
             GLib.timeout_add(25, settle)
         return False
 
+    return present, window.destroy
+
+
+def supports_pool():
+    if "KDE" in os.getenv("XDG_CURRENT_DESKTOP", "").upper():
+        return True
+    # An older GNOME extension can only distinguish surfaces by process ID.
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        xml, = bus.call_sync("org.gnome.Shell", "/org/koaibo/Windows",
+                             "org.freedesktop.DBus.Introspectable", "Introspect",
+                             None, None, Gio.DBusCallFlags.NONE, 1500, None).unpack()
+        return "PlaceSurface" in xml
+    except GLib.Error:
+        return False
+
+
+def run(place=position):
+    pooled = os.getenv("KOAIBO_SURFACE_POOL") == "1"
+    if pooled:
+        if not supports_pool():
+            print("legacy", flush=True)
+            return
+        print("shared", flush=True)
+    surfaces = {}
+
+    def dispatch(key, x, y, width, height, data, above):
+        if height == -1:
+            entry = surfaces.pop(key, None)
+            if entry:
+                entry[1]()
+            return False
+        if key not in surfaces:
+            if not data:
+                print(key, "0", flush=True)
+                return False
+            surfaces[key] = create_surface(place, key, key < 0 or "--overlay" in sys.argv)
+        return surfaces[key][0](x, y, width, height, data, above)
+
     def read():
+        header = struct.Struct(">iiiii" if pooled else ">iiii")
         try:
             while True:
-                header = sys.stdin.buffer.read(16)
-                if len(header) != 16:
+                raw = sys.stdin.buffer.read(header.size)
+                if len(raw) != header.size:
                     break
-                x, y, w, h = struct.unpack(">iiii", header)
+                *keys, x, y, w, h = header.unpack(raw)
+                key = keys[0] if pooled else 0
+                if pooled and h == -1:
+                    GLib.idle_add(dispatch, key, x, y, 0, -1, None, True)
+                    continue
                 above = w >= 0
                 if not above:
                     w = -w - 1
@@ -146,10 +206,7 @@ def run(place=position):
                 data = bytearray(sys.stdin.buffer.read(w*h*4))
                 if len(data) != w*h*4:
                     break
-                ready.clear()
-                GLib.idle_add(present, x, y, w, h, data, above)
-                if not ready.wait(2):
-                    break
+                GLib.idle_add(dispatch, key, x, y, w, h, data, above)
         finally:
             GLib.idle_add(Gtk.main_quit)
 

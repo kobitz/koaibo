@@ -90,6 +90,10 @@ if (extension.Surface(556, 10, 20) || !extension.Surface(555, 10, 20) || moved !
 if (!extension.SurfaceBelow(555, 12, 18) || pinned || !lowered || moved !== 12)
     throw new Error('lower layer');
 if (!extension.Surface(555, 15, 25) || !pinned) throw new Error('restore layer');
+native.get_title = () => 'Koaibo Wayland Surface 9';
+if (extension.PlaceSurface(555, 8, 11, 1, true) || extension.PlaceSurface(556, 9, 11, 1, true)
+    || !extension.PlaceSurface(555, 9, 17, 1, true) || moved !== 17)
+    throw new Error('pooled surface routing');
 clients.pop();
 moved = -45;
 extension.enable();

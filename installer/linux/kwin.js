@@ -12,7 +12,7 @@ function allowed(w) {
         return false;
     const [mode, include, ignore] = filters;
     const caption = String(w.caption || "");
-    return caption !== "Koaibo Wayland Surface" && mode !== "NONE" &&
+    return !/^Koaibo Wayland Surface(?: -?[0-9]+)?$/.test(caption) && mode !== "NONE" &&
         !ignore.some(s => caption.includes(s)) &&
         (mode !== "LISTED" || include.some(s => caption.includes(s)));
 }

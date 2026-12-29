@@ -122,6 +122,8 @@ public final class Inventor
             host.setBehavior( new UserBehavior( PREFIX + recipe.name(),
                 new Sequence( schema, new VariableMap(), actions.toArray( new Action[ 0 ] ) ), cfg ) );
             LAST.put( host.getId(), recipe );
+            // A worker may have disposed this mascot during playback setup.
+            if( host.isDisposed() ) forget( host.getId() );
             return true;
         }
         catch( final Exception e )
@@ -214,6 +216,8 @@ public final class Inventor
             } );
     }
 
+    public static void forget(int id) { LAST.remove(id); }
+
     public static Recipe last( final int mascotId ) { return LAST.get( mascotId ); }
 
     private static Path folder( final String imageSet ) { return Paths.get( "conf", "inventions", imageSet ); }
@@ -237,16 +241,25 @@ public final class Inventor
 
     public static Map<String, Recipe> kept( final String imageSet, final Configuration cfg )
     {
+        return kept(folder(imageSet), cfg);
+    }
+
+    static Map<String, Recipe> kept(Path dir, Configuration cfg)
+    {
         final Map<String, Recipe> kept = new LinkedHashMap<>();
-        final Path dir = folder( imageSet );
         if( !Files.isDirectory( dir ) ) return kept;
         final Set<String> poses = poses( cfg ), props = new Toolbag().props().keySet();
         try( Stream<Path> files = Files.list( dir ) )
         {
-            for( final Path file : files.filter( f -> f.toString().endsWith( ".txt" ) ).sorted().limit( 40 ).toList() )
+            for( final Path file : files.filter( f -> f.toString().endsWith( ".txt" ) ).sorted().toList() )
             {
-                final Recipe r = Recipe.parse( Files.readString( file, StandardCharsets.UTF_8 ), poses, props );
-                if( r != null ) kept.put( file.getFileName().toString().replaceAll( "\\.txt$", "" ), r );
+                try {
+                    if (!Files.isRegularFile(file) || Files.size(file) > 65536) continue;
+                    Recipe r = Recipe.parse(Files.readString(file, StandardCharsets.UTF_8), poses, props);
+                    if (r != null) kept.put(file.getFileName().toString().replaceAll("\\.txt$", ""), r);
+                } catch (IOException | IllegalArgumentException invalid) {
+                    log.log(Level.FINE, "Skipping unreadable invention " + file.getFileName(), invalid);
+                }
             }
         }
         catch( final IOException e ) { log.log( Level.WARNING, "[Invent] Could not list", e ); }

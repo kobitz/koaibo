@@ -155,7 +155,10 @@ public class VoiceCommandListener
 
     private volatile WakeWorker wake;
 
-    public void registerTarget(AssistantHost host) { WakeWorker.hosts.put(host.getId(),host); }
+    public void registerTarget(AssistantHost host) {
+        WakeWorker.hosts.put(host.getId(), host);
+        if (host.isDisposed()) WakeWorker.hosts.remove(host.getId(), host);
+    }
     public void unregisterTarget(AssistantHost host) { WakeWorker.hosts.remove(host.getId()); }
 
     private VoiceCommandListener() {}

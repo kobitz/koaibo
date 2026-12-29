@@ -9,6 +9,11 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const xml = `<node><interface name="org.koaibo.Windows">
     <method name="Layout"><arg type="aai" direction="out"/></method>
+    <method name="PlaceSurface">
+        <arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="i" direction="in"/><arg type="i" direction="in"/>
+        <arg type="b" direction="in"/><arg type="b" direction="out"/>
+    </method>
     <method name="SurfaceBelow">
         <arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
         <arg type="b" direction="out"/>
@@ -101,7 +106,7 @@ export default class WindowEdges extends Extension {
         const run = client => {
             if (!this.service || !client || Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
                 return reject();
-            const surface = name === 'Surface' || name === 'SurfaceBelow';
+            const surface = name === 'PlaceSurface' || name === 'Surface' || name === 'SurfaceBelow';
             const helper = surface ? 'surface.py' : name === 'Gestures' ? 'shortcuts.py' : 'windows.py';
             if (client.helper !== helper || (surface && args[0] !== client.pid) ||
                 ((name === 'Desktop' || name === 'Frames') && args[0] !== client.parent))
@@ -341,11 +346,15 @@ export default class WindowEdges extends Extension {
         return this.placeSurface(pid, x, y, true);
     }
 
-    placeSurface(pid, x, y, above) {
+    PlaceSurface(pid, key, x, y, above) {
+        return key !== 0 && this.placeSurface(pid, x, y, above, 'Koaibo Wayland Surface ' + key);
+    }
+
+    placeSurface(pid, x, y, above, title = 'Koaibo Wayland Surface') {
         if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || pid <= 1) return false;
         const workspace = global.workspace_manager.get_active_workspace();
         const surface = workspace.list_windows().find(w => w.get_pid() === pid &&
-            w.get_title() === 'Koaibo Wayland Surface' && w.get_client_type() === Meta.WindowClientType.WAYLAND);
+            w.get_title() === title && w.get_client_type() === Meta.WindowClientType.WAYLAND);
         if (!surface || surface.minimized || !surface.allows_move()) return false;
         if (above) {
             if (!surface.is_above()) surface.make_above();
@@ -370,7 +379,7 @@ export default class WindowEdges extends Extension {
                 .includes(window.get_window_type()))
                 continue;
             const title = window.get_title() ?? '';
-            if (title === 'Koaibo Wayland Surface') continue;
+            if (/^Koaibo Wayland Surface(?: -?[0-9]+)?$/.test(title)) continue;
             if (mode === 'NONE' || ignored.some(fragment => title.includes(fragment)) ||
                 (mode === 'LISTED' && !allowed.some(fragment => title.includes(fragment))))
                 continue;

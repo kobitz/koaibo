@@ -52,17 +52,25 @@ for i in {1..80}; do
         KOAIBO_TEST_MIXED=1 timeout 15s /usr/bin/python3 "$surface_probe"
         kill -0 "$App" "$Editor"
         echo "PASS mixed scale startup and live scale change"
-        renderer=$(pgrep -P "$App" -f 'surface.py$' | head -1)
-        count=$(grep -c 'Wayland mascot ready' "$work/app.log")
-        kill "$renderer"
-        for j in {1..40}; do
-            if (( $(grep -c 'Wayland mascot ready' "$work/app.log") > count )); then
-                echo "PASS native renderer restart"
-                exit 0
+        for signal in TERM STOP; do
+            renderer=$(pgrep -P "$App" -f 'surface.py$' | head -1)
+            count=$(grep -c 'Wayland mascot ready' "$work/app.log")
+            kill -"$signal" "$renderer"
+            for j in {1..60}; do
+                if ! kill -0 "$renderer" 2>/dev/null &&
+                    (( $(grep -c 'Wayland mascot ready' "$work/app.log") > count )); then
+                    echo "PASS native renderer recovery after $signal"
+                    break
+                fi
+                sleep .25
+            done
+            if kill -0 "$renderer" 2>/dev/null ||
+                (( $(grep -c 'Wayland mascot ready' "$work/app.log") <= count )); then
+                kill -CONT "$renderer" 2>/dev/null || true
+                exit 1
             fi
-            sleep .25
         done
-        exit 1
+        exit 0
     fi
     sleep .5
 done
