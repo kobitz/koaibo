@@ -66,6 +66,13 @@ for tag in ("v2.1.6", "v2.1.6-linux"):
     assert u.candidate([final], stable) is None
     assert u.candidate([dict(final, prerelease=True)], current) is None
     assert u.candidate([dict(final, draft=True)], current) is None
+release_220 = "2.2.0-linux"
+release_220_name = "koaibo-" + release_220 + ".tar.gz"
+stable_220 = dict(release, tag_name="v2.2.0", prerelease=False, assets=[dict(
+    asset, name=release_220_name,
+    browser_download_url=u.BASE + "v2.2.0/" + release_220_name)])
+assert u.candidate([stable_220], "2.1.6-linux-rc.8")[0] == release_220
+assert u.candidate([stable_220], release_220) is None
 future = "2.2.0-linux-rc.1"
 future_name = "koaibo-" + future + ".tar.gz"
 beta = dict(release, tag_name="v" + future, assets=[dict(asset, name=future_name,

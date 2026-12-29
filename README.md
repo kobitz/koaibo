@@ -2,10 +2,10 @@
   <img src="docs/media/koaibo/hero.png" alt="koaibo — A little life on your desktop. Playful companions, local-first AI." width="100%">
 </p>
 
-[Ubuntu Linux RC8 installation and desktop checks](docs/LINUX.md)
+[Linux installation and support notes](docs/LINUX.md)
 
 <h1 align="center">koaibo</h1>
-<p align="center"><strong>Environment-aware desktop mascots for Windows.</strong></p>
+<p align="center"><strong>Environment-aware desktop mascots for Windows and Linux.</strong></p>
 <p align="center">
   <a href="https://github.com/kobitz/koaibo/releases/latest"><img alt="Download latest release" src="https://img.shields.io/badge/Download-Latest_release-26a9c7?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
   <a href="TECHNICAL.md"><img alt="Documentation" src="https://img.shields.io/badge/Read-Documentation-465b76?style=for-the-badge"></a>

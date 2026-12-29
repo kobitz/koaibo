@@ -2,10 +2,12 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.2.0
 
-- GNOME: mascots can reach the screen edges instead of being pushed back inside. Sign out and back in after updating.
-- Linux: closing the control window now minimizes it. Use Quit to exit.
+- Add Linux packages for Ubuntu 24.04 x86-64, GNOME and KDE Plasma on Wayland, and X11. Linux support is technically viable but has not been fully tested across hardware and desktop sessions.
+- Add inventions, saved routines, held props, configurable mascot pickup and throws, and per-mascot knockback with cross-screen launches.
+- Let GNOME mascots reach screen edges. Closing the Linux control window now minimizes it; use Quit to exit.
+- Keep synthetic collision surfaces out of desktop-window pickup actions and include editor and dice reporting improvements.
 
 ## v2.1.6 Linux RC8
 

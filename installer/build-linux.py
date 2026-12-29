@@ -1,4 +1,4 @@
-"""Package the built JARs and redistributable assets as a Linux preview tarball."""
+"""Package the built JARs and redistributable assets as a Linux release tarball."""
 
 import io
 import re
@@ -94,7 +94,10 @@ def main():
     settings += b"\nAiEnabled=false\nWhisperVoiceEnabled=false\nLinuxSystemAudio=false\n"
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    destination = dist / f"koaibo-{version}-linux-preview.tar.gz"
+    linux_version = (ROOT / "installer/linux/preview-version").read_text("utf-8").strip()
+    if not re.fullmatch(re.escape(version) + r"-linux(?:-(?:preview|rc)\.\d+)?", linux_version):
+        raise ValueError(f"Linux package version {linux_version!r} does not match JAR version {version}.")
+    destination = dist / f"koaibo-{linux_version}.tar.gz"
     with NamedTemporaryFile(prefix=".koaibo-linux-", dir=dist, delete=False) as temporary:
         temporary_path = Path(temporary.name)
     try:

@@ -1,33 +1,23 @@
-# Koaibo Linux Release Candidate 8
+# Koaibo Linux Support (v2.2.0)
 
-**Upgrading from RC7** Quit Koaibo and the editor. Install the RC8 Debian package or replace your AppImage. Both reuse the managed profile. Keep a backup of custom packs and settings before testing.
+Linux packages are included in this release for Ubuntu GNOME and KDE Plasma on Wayland, plus X11. Linux support is technically viable but has not been fully tested across hardware and desktop sessions.
 
-This x86-64 release candidate targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
+**Upgrading from RC8** Quit Koaibo and the editor. Install the Debian package or replace your AppImage. Both reuse the managed profile.
+
+This x86-64 release targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-rc.8-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.2.0-linux-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-rc.8-amd64.deb
+    sudo apt install ./koaibo-2.2.0-linux-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
-### Testing RC8
+### Linux status
 
-On first launch or via `koaibo --configure`, choose the session that matches your desktop. On GNOME, sign out and back in after installing or updating the extension. Keep Always on Top enabled until the extension loads.
-
-**New in RC8** Update the GNOME extension and sign out and back in to enable the shared Wayland renderer. With the older extension, RC8 falls back to separate renderers. Plasma uses the shared renderer directly. Check that each mascot responds to its own clicks and that props remain click-through. Check memory after spawning and removing clones. Saved routines are under Inventions → Saved Inventions, in groups of 20.
-
-**Regression checks** Try the Inventions menu, keep a routine, restart and replay it. Check that a held prop follows the mascot when it turns, allows clicks through it and disappears when the routine ends. With a compatible pack, try carrying and throwing another mascot across a shared monitor edge. KB% should survive the crossing and clear on off-screen recovery. [Report an RC8 issue](https://github.com/kobitz/koaibo/issues/new?title=%5BLinux%20RC8%5D%20) with your session and steps to reproduce.
-
-**Before a stable release** Please report the desktop name and version, session type, package format, display layout and scales. Try the following on GNOME and Plasma 6.
-
-1. Set two monitors to different scales, such as 100% and 150%. Move a mascot, a die and a disposable window across the boundary. Check pointer alignment, dock clearance and the positions of roll results and effects.
-2. Change scale while running. Disconnect and reconnect a monitor if convenient. Check that the app remains responsive and each mascot is reachable.
-3. Toggle Always on Top. Cover a background mascot with a window and check collision behavior. Right-click a visible mascot. The native Wayland menu opens from the controls window.
-4. Test the real screen picker with one and multiple displays, stop sharing, then retry in lighting settings. Confirm that an unshared display does not supply an image.
-5. Quit, reopen and verify custom packs, settings and saved mascot positions. Exercise the editor and leave the app running for a normal desktop session.
+On first launch or via `koaibo --configure`, choose the session that matches your desktop. GNOME users should sign out and back in after installing or updating the extension. The refreshed extension lets mascots reach screen edges; closing the control window minimizes it. Plasma uses the shared renderer directly. Mascots use their own click-through surfaces, and saved routines are under Inventions → Saved Inventions.
 
 - **GNOME Wayland** Setup installs and enables the per-user Koaibo extension. Sign out and back in, then check GNOME Extensions. Setup preserves gestures.txt and refuses to overwrite unrecognized extension edits. For a manually installed older copy, back up the existing extension directory and move it aside before retrying. Subsequent managed launches refresh unmodified files. To remove desktop integration, uncheck Wayland and disable Koaibo in GNOME Extensions.
 - **KDE Plasma Wayland** Install xdg-desktop-portal-kde and gir1.2-gtklayershell-0.1. Plasma uses layer-shell for native mascot placement without the GNOME extension. On Plasma 6 the app loads a temporary KWin script while the scanner is running. It reports pointer coordinates, display work areas, geometry, application names and window state and accepts window actions on the current desktop. If scripting is unavailable these features degrade to X11 windows when DISPLAY is available. Test with a disposable window before enabling assistant actions. KDE X11 uses the standard X11 backend.
@@ -45,7 +35,7 @@ On first launch, choose whether to download Linux updates automatically and whet
 
 Reopen these options from Settings → About → Linux setup or run koaibo --configure. Choose **Check and download update** there for a manual check. Automatic checks happen on app launch at most once a day. Downloads come from this repository’s published Linux releases. Koaibo checks the archive size and SHA-256 against GitHub’s asset metadata, then activates the download on a subsequent launch after Koaibo and the editor have quit. The Windows release channel is separate. A network failure leaves the current app usable.
 
-Candidates can upgrade to a stable Linux version. Stable installations stay on the stable channel. The updater keeps the active runtime and one previous version. It only removes older managed copies with matching installation receipts and unchanged files. Pre-RC6 versions without receipts, edited directories and the personal profile are preserved.
+Stable Linux installations stay on the stable channel. The updater keeps the active runtime and one previous version. It only removes older managed copies with matching installation receipts and unchanged files. Pre-RC6 versions without receipts, edited directories and the personal profile are preserved.
 
 The .deb and AppImage share the same per-user installation. Updates replace the active user runtime, without changing the installed system package or AppImage. Keep the launcher installed. Use apt for system dependency updates. Run koaibo --version to see the active version. To remove the Debian launcher run sudo apt remove koaibo-preview. Removing the launcher keeps your profile and downloaded runtimes.
 
@@ -53,11 +43,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-rc.8-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.2.0-linux-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-rc.8-x86_64.AppImage
-    ./koaibo-2.1.6-linux-rc.8-x86_64.AppImage
+    chmod +x koaibo-2.2.0-linux-x86_64.AppImage
+    ./koaibo-2.2.0-linux-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -68,9 +58,9 @@ The tar.gz version remains a separate manual installation with manual updates. U
 Save the portable archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-rc-6"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.8.tar.gz" -C "$HOME/koaibo-linux-rc-6"
-    cd "$HOME/koaibo-linux-rc-6/koaibo"
+    mkdir -p "$HOME/koaibo-linux-2.2.0"
+    tar -xzf "$HOME/Downloads/koaibo-2.2.0-linux.tar.gz" -C "$HOME/koaibo-linux-2.2.0"
+    cd "$HOME/koaibo-linux-2.2.0/koaibo"
     ./koaibo
 
 Koaibo bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
@@ -181,7 +171,7 @@ An asterisk marks the GPU used for mascot reactions and AI load thresholds. Koai
 
 ## Build from source
 
-Build both JARs with ant jar using JDK 17 or newer. Run bash native/build-llm-linux.sh on Ubuntu x86-64 with curl, tar and a C compiler. Run bash installer/linux/runtime.sh in a clean build tree to fetch and verify the pinned JetBrains Runtime. Then run python3 installer/build-linux.py. Run python3 installer/linux/package.py dist/koaibo-*-linux-preview.tar.gz with squashfs-tools, desktop-file-utils and dpkg-deb to create both installers. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
+Build both JARs with ant jar using JDK 17 or newer. Run bash native/build-llm-linux.sh on Ubuntu x86-64 with curl, tar and a C compiler. Run bash installer/linux/runtime.sh in a clean build tree to fetch and verify the pinned JetBrains Runtime. Then run python3 installer/build-linux.py. Run python3 installer/linux/package.py dist/koaibo-*.tar.gz with squashfs-tools, desktop-file-utils and dpkg-deb to create both installers. The tarball is written to dist/ and includes the redistributable pack allowlist shared with the Windows installer.
 
 ## Automated desktop checks
 
@@ -189,7 +179,7 @@ The Desktop checks workflow builds the archive on Ubuntu 24.04 and opens it unde
 
 To run the Linux smoke test after building the archive, install pulseaudio, pulseaudio-utils, python3-venv, xvfb, xauth, openbox, xcompmgr, xdotool, x11-apps, and x11-utils, then run:
 
-    xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*-linux-preview.tar.gz
+    xvfb-run -a -s '-screen 0 1280x800x24' bash installer/test-linux-launch.sh dist/koaibo-*.tar.gz
 
 The Windows job runs the existing installer regression with a disposable copy of the helper binaries from the pinned Windows release.
 

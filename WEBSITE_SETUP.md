@@ -7,7 +7,7 @@ The static site is in `docs/`. No Java changes, dependencies, build steps or run
 1. Push the patch to `main`.
 2. Repository Settings → Pages → Build and deployment → Deploy from a branch → `main` → `/docs` → Save. Check Actions for the Pages deployment result.
 3. Visit `https://kobitz.github.io/koaibo/` after deployment completes.
-4. Edit the repository's About section (gear icon). Website: `https://kobitz.github.io/koaibo/`. Description: `Free, open-source Shimeji-compatible desktop pets for Windows with dynamic expressions, ambient lighting, system monitoring and optional AI assistants.` Suggested topics: `shimeji shimeji-ee desktop-pet desktop-mascot desktop-companion virtual-pet desktop-customization windows open-source java ai-assistant local-ai ollama system-monitor`.
+4. Edit the repository's About section (gear icon). Website: `https://kobitz.github.io/koaibo/`. Description: `Open-source Shimeji-compatible desktop pets for Windows and Linux, with dynamic expressions, ambient lighting, system monitoring and optional AI assistants.` Suggested topics: `shimeji shimeji-ee desktop-pet desktop-mascot desktop-companion virtual-pet desktop-customization windows linux open-source java ai-assistant local-ai ollama system-monitor`.
 5. Add a prominent `[Official website](https://kobitz.github.io/koaibo/)` link near the top of the existing README, once the site is live. Preserve its existing documentation.
 
 ## Google Search Console
