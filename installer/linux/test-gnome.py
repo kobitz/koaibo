@@ -28,7 +28,7 @@ const ModalDialog = {ModalDialog: class {
 }};
 """)
 source += """
-let moved = -45;
+let moved = -45, movedByUser = false;
 function fixture(id, minimized = false) {
     return {
         get_pid: () => -1,
