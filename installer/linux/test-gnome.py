@@ -28,7 +28,7 @@ const ModalDialog = {ModalDialog: class {
 }};
 """)
 source += """
-let moved = -45;
+let moved = -45, movedByUser = false;
 function fixture(id, minimized = false) {
     return {
         get_pid: () => -1,
@@ -45,7 +45,7 @@ function fixture(id, minimized = false) {
         has_focus() { return this.focused; },
         allows_resize: () => true,
         move_resize_frame: (_, x) => { moved = x; },
-        move_frame: (_, x) => { moved = x; },
+        move_frame: (userOp, x) => { moved = x; movedByUser = userOp; },
         get_work_area_current_monitor: () => ({x: 0, y: 0, width: 1000, height: 800}),
         get_frame_rect: () => ({x: moved, y: 10, width: 300, height: 200}),
         get_stable_sequence: () => id,
@@ -85,7 +85,7 @@ native.make_above = () => pinned = true;
 native.unmake_above = () => pinned = false;
 native.lower = () => lowered = true;
 clients.push(native);
-if (extension.Surface(556, 10, 20) || !extension.Surface(555, 10, 20) || moved !== 10)
+if (extension.Surface(556, 10, 20) || !extension.Surface(555, 10, 20) || moved !== 10 || !movedByUser)
     throw new Error('Wayland surface placement');
 if (!extension.SurfaceBelow(555, 12, 18) || pinned || !lowered || moved !== 12)
     throw new Error('lower layer');

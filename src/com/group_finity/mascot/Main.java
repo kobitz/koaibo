@@ -1427,7 +1427,10 @@ public class Main
             frame.setTitle(getLanguageString("ShimejiEE", "Koaibo"));
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
-                @Override public void windowClosing(java.awt.event.WindowEvent event) { exit(); }
+                @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                    // Closing keeps the mascots running. The Quit button exits.
+                    frame.setExtendedState(JFrame.ICONIFIED);
+                }
             });
             JPanel panel = new JPanel(new java.awt.GridLayout(0, 3, 8, 8));
             panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
