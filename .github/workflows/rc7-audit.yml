@@ -41,7 +41,7 @@ jobs:
           java -Xmx1024m '-Djava.awt.headless=false' -cp 'target;target/koaibo.jar;conf;.' com.group_finity.mascot.EngineAudit *> probe.log
           $code=$LASTEXITCODE
           Get-Content probe.log | Select-String '^AUDIT '
-          Get-Content probe.log | Select-String 'SEVERE|Exception|Error:|TickWatch' | Select-Object -Last 60
+          Get-Content probe.log | Select-String 'SLOWPATH|SEVERE|Exception|Error:|TickWatch' | Select-Object -Last 60
           Get-Content probe.log -Tail 10
           exit $code
       - name: Install test desktop

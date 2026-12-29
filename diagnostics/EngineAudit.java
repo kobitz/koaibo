@@ -18,6 +18,23 @@ public class EngineAudit {
  static final ArrayList<WeakReference<Mascot>> retired=new ArrayList<>();
  static final Thread driver=Thread.currentThread();
  static java.lang.reflect.Method tick;
+ static volatile long entered;
+ static volatile String phase;
+ static void watch(){
+  var watcher=new Thread(()->{
+   long last=0;
+   while(true){
+    long start=entered;
+    if(start!=0 && last!=start && System.nanoTime()-start>40000000){
+     last=start;
+     var trace=driver.getStackTrace();
+     if(start==entered)System.out.println("SLOWPATH "+phase+" "+Arrays.stream(trace).filter(f->f.getClassName().startsWith("com.group_finity")).limit(5).map(f->f.getClassName().substring("com.group_finity.mascot.".length())+"."+f.getMethodName()+":"+f.getLineNumber()).toList());
+    }
+    LockSupport.parkNanos(5000000);
+   }
+  });
+  watcher.setDaemon(true);watcher.start();
+ }
  static long used(){return Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();}
  static long children(){return ProcessHandle.current().descendants().filter(ProcessHandle::isAlive).count();}
  static void drain() throws Exception {EventQueue.invokeAndWait(()->{});}
@@ -56,13 +73,13 @@ public class EngineAudit {
   long[] ms=new long[count],edt=new long[count/10];
   int missed=0;
   for(int i=0;i<count;i++){
-   long a=System.nanoTime();
+   phase=name;long a=System.nanoTime();entered=a;
    if(load){
     for(int j=0;j<overlays.size();j++)overlays.get(j).show(prop,pets.get(j).getAnchor(),1,i%50<25);
     if(i%25==0)for(int j=1;j<n;j+=2)ForcedInteractions.knock(pets.get(j),pets.get(j-1),new Knockback.Profile(12,-12,5));
    }
    tick.invoke(manager);
-   ms[i]=System.nanoTime()-a;
+   entered=0;ms[i]=System.nanoTime()-a;
    if(ms[i]>40000000)missed++;
    if(i%10==0){long before=System.nanoTime();drain();edt[i/10]=System.nanoTime()-before;}
    target+=40000000; long delta=target-System.nanoTime();
@@ -114,7 +131,7 @@ public class EngineAudit {
    tick=Manager.class.getDeclaredMethod("tick");tick.setAccessible(true);
    if(!app.loadConfiguration("koaibo"))throw new AssertionError("config");
    System.out.println("AUDIT "+System.getProperty("os.name")+" "+System.getProperty("java.version")+" "+NativeFactory.getInstance().getClass());
-   stage("idle",0,100,false);
+   watch();stage("idle",0,100,false);
    stage("single",1,200,false);
    stage("eight",8,200,false);
    stage("crowd",24,250,false);
@@ -138,6 +155,7 @@ public class EngineAudit {
     size(0);tick.invoke(manager);drain();Thread.sleep(800);System.gc();Thread.sleep(300);
     System.out.printf("AUDIT invented=%d lastAfterDispose=%d retained=%d visible=%d helpers=%d%n",ids.size(),ids.stream().filter(id->Inventor.last(id)!=null).count(),retired.stream().filter(x->x.get()!=null).count(),Arrays.stream(Window.getWindows()).filter(Window::isVisible).count(),children());
    }
+   stage("final",0,150,false);
    System.exit(0);
   } catch(Throwable ex){ex.printStackTrace();System.exit(1);}
  }
