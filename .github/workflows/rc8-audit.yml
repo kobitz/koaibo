@@ -1,0 +1,86 @@
+name: RC8 isolated engine measurements
+on:
+  push:
+    branches: ['audit/rc8-engine']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            session: windows
+            jdk: '17'
+          - os: ubuntu-24.04
+            session: x11
+            jdk: '21'
+          - os: ubuntu-24.04
+            session: wayland
+            jdk: '21'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+      - name: Windows probe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Get-Command ant -ErrorAction SilentlyContinue)) { choco install ant -y --no-progress }
+          ant jar
+          if ($LASTEXITCODE) { exit 1 }
+          javac --release 17 -cp 'target/koaibo.jar;conf;.' -d target diagnostics/EngineAudit.java
+          if ($LASTEXITCODE) { exit 1 }
+          java -Xmx1024m '-Djava.awt.headless=false' -cp 'target;target/koaibo.jar;conf;.' com.group_finity.mascot.EngineAudit *> probe.log
+          $code=$LASTEXITCODE
+          Get-Content probe.log | Select-String '^AUDIT '
+          Get-Content probe.log | Select-String 'FIRST |SLOWPATH|SEVERE|Exception|Error:|TickWatch' | Select-Object -Last 60
+          Get-Content probe.log -Tail 10
+          exit $code
+      - name: Install test desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxext-dev libxrender-dev sway openbox xcompmgr xvfb xauth xdotool python3-gi python3-gi-cairo python3-xlib gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libxkbcommon-x11-0 libxtst6 dbus-daemon
+      - name: Wait for tested Linux archive
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..90}; do
+            state=$(gh api repos/kobitz/koaibo/actions/runs/52452065041 --jq '.conclusion // .status')
+            if [ "$state" = success ]; then exit 0; fi
+            if [ "$state" = failure ] || [ "$state" = cancelled ]; then exit 1; fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v5
+        if: runner.os == 'Linux'
+        with:
+          name: linux-preview
+          run-id: 52452065041
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Prepare benchmark
+        if: runner.os == 'Linux'
+        run: |
+          sha256sum dist/*.tar.gz
+          tar xzf dist/*.tar.gz
+          grep -Fx '2.1.6-linux-rc.8' koaibo/preview-version
+          javac --release 17 -cp koaibo/koaibo.jar -d koaibo diagnostics/EngineAudit.java
+      - name: Linux probe
+        if: runner.os == 'Linux'
+        run: |
+          if test "${{ matrix.session }}" = x11; then
+            xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-session -- bash diagnostics/measure.sh x11
+          else
+            dbus-run-session -- bash diagnostics/measure.sh wayland
+          fi
