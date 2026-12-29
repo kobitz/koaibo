@@ -122,7 +122,23 @@ public class EngineAudit {
    stage("empty",0,100,false);
    for(int i=0;i<4;i++){stage("cycle"+i,8,60,true);stage("after"+i,0,60,false);}
    stage("settled",0,200,false);
-   profile();System.exit(0);
+   profile();
+   var ids=new ArrayList<Integer>();
+   for(int round=0;round<4;round++){
+    size(8);tick.invoke(manager);
+    var bag=new Toolbag().props();
+    EventQueue.invokeAndWait(()->{
+     for(var p:pets){
+      var recipe=Recipe.parse("name: test"+p.getId()+"\nstep: pose Sit 2 sign bob hi",Inventor.poses(p.getConfiguration()),bag.keySet());
+      if(!Inventor.play(p,recipe))throw new AssertionError("recipe failed");
+      ids.add(p.getId());
+     }
+    });
+    for(int i=0;i<28;i++){tick.invoke(manager);Thread.sleep(40);}
+    size(0);tick.invoke(manager);drain();Thread.sleep(800);System.gc();Thread.sleep(300);
+    System.out.printf("AUDIT invented=%d lastAfterDispose=%d retained=%d visible=%d helpers=%d%n",ids.size(),ids.stream().filter(id->Inventor.last(id)!=null).count(),retired.stream().filter(x->x.get()!=null).count(),Arrays.stream(Window.getWindows()).filter(Window::isVisible).count(),children());
+   }
+   System.exit(0);
   } catch(Throwable ex){ex.printStackTrace();System.exit(1);}
  }
 }

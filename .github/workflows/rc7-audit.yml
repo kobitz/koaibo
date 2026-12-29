@@ -40,14 +40,15 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           java -Xmx1024m '-Djava.awt.headless=false' -cp 'target;target/koaibo.jar;conf;.' com.group_finity.mascot.EngineAudit *> probe.log
           $code=$LASTEXITCODE
-          Get-Content probe.log | Select-String '^AUDIT |SEVERE|Exception|Error:|TickWatch' | Select-Object -Last 45
+          Get-Content probe.log | Select-String '^AUDIT '
+          Get-Content probe.log | Select-String 'SEVERE|Exception|Error:|TickWatch' | Select-Object -Last 60
           Get-Content probe.log -Tail 10
           exit $code
       - name: Install test desktop
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y sway openbox xcompmgr xvfb xauth xdotool python3-gi python3-gi-cairo python3-xlib gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libxkbcommon-x11-0 libxtst6 dbus-daemon
+          sudo apt-get install -y libx11-dev libxext-dev libxrender-dev sway openbox xcompmgr xvfb xauth xdotool python3-gi python3-gi-cairo python3-xlib gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 libxkbcommon-x11-0 libxtst6 dbus-daemon
           curl -fsSL --retry 3 https://github.com/kobitz/koaibo/releases/download/v2.1.6-linux-rc.7/koaibo-2.1.6-linux-rc.7.tar.gz -o package.tar.gz
           echo 'e6a6d3822c53f43cc35a5297f3151d4be8792a4db2e38cb4691f2552d1fce642  package.tar.gz' | sha256sum -c -
           tar xzf package.tar.gz

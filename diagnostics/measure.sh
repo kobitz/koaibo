@@ -21,5 +21,5 @@ else
     xcompmgr -n >>wm.log 2>&1 &
     sleep 1
 fi
-trap 'grep -E "^AUDIT |SEVERE|Exception|Error:|TickWatch" probe.log | tail -40; tail -10 probe.log; grep -c "Wayland mascot ready" probe.log || true' EXIT
+trap 'grep "^AUDIT " probe.log || true; grep -E "SEVERE|Exception|Error:|TickWatch" probe.log | tail -40 || true; tail -10 probe.log; grep -c "Wayland mascot ready" probe.log || true' EXIT
 timeout 300s "$java" -Xmx1024m -Djava.awt.headless=false "${opts[@]}" -cp '.:koaibo.jar:conf' com.group_finity.mascot.EngineAudit >probe.log 2>&1
