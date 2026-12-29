@@ -2,6 +2,13 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.1.6 Linux RC7
+
+- Add inventions, saved routines and held props with click-through rendering on native Wayland and X11.
+- Support mascot pickup, carrying and throws, configurable knockback and per-mascot KB%. Launches can cross shared display edges.
+- Keep mascot collision surfaces out of desktop window pickup actions. Include editor and dice reporting improvements.
+- Run full regressions on Ubuntu and Windows and check prop placement, mirroring and dismissal on both Linux display backends.
+
 ## v2.1.6 Linux RC6
 
 - Support stable updates from candidate installations. Preserve a previous runtime and remove only verified unchanged older copies.

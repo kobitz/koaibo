@@ -1,21 +1,23 @@
-# Koaibo Linux Release Candidate 6
+# Koaibo Linux Release Candidate 7
 
-**Upgrading** Quit Koaibo and the editor. Install the RC6 Debian launcher or replace your AppImage once to get the new updater and cleanup policy. Both formats reuse the managed profile. Refresh the GNOME extension as described below.
+**Upgrading from RC6** Quit Koaibo and the editor. Install the RC7 Debian package or replace your AppImage. Both reuse the managed profile. Keep a backup of custom packs and settings before testing.
 
 This x86-64 release candidate targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same package in an Xorg session. Use a graphical Wayland or X11 session. Native Wayland uses the bundled JetBrains Runtime 21.0.13.1 b1163.136. X11 uses the system Java runtime.
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.1.6-linux-rc.6-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.1.6-linux-rc.7-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.1.6-linux-rc.6-amd64.deb
+    sudo apt install ./koaibo-2.1.6-linux-rc.7-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
-### Testing RC6
+### Testing RC7
 
-Quit Koaibo and the editor. RC6 updates the GNOME extension for window stacking. Install the new Debian package for the updated launcher and dependencies even if you already downloaded the runtime update. On first launch or via koaibo --configure, select **Wayland** and Save. On GNOME, sign out and back in after installing the extension. Leave Always on Top enabled until the updated extension is loaded.
+On first launch or via `koaibo --configure`, choose the session that matches your desktop. On GNOME, sign out and back in after installing or updating the extension. Keep Always on Top enabled until the extension loads.
+
+**New in RC7** Try the Inventions menu, keep a routine, restart and replay it. Check that a held prop follows the mascot when it turns, allows clicks through it and disappears when the routine ends. With a compatible pack, try carrying and throwing another mascot across a shared monitor edge. KB% should survive the crossing and clear on off-screen recovery. [Report an RC7 issue](https://github.com/kobitz/koaibo/issues/new?title=%5BLinux%20RC7%5D%20) with your session and steps to reproduce.
 
 **Before a stable release** Please report the desktop name and version, session type, package format, display layout and scales. Try the following on GNOME and Plasma 6.
 
@@ -49,11 +51,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.1.6-linux-rc.6-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.1.6-linux-rc.7-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.1.6-linux-rc.6-x86_64.AppImage
-    ./koaibo-2.1.6-linux-rc.6-x86_64.AppImage
+    chmod +x koaibo-2.1.6-linux-rc.7-x86_64.AppImage
+    ./koaibo-2.1.6-linux-rc.7-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -65,7 +67,7 @@ Save the portable archive in Downloads. Open Terminal and run these commands. If
 
     sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
     mkdir -p "$HOME/koaibo-linux-rc-6"
-    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.6.tar.gz" -C "$HOME/koaibo-linux-rc-6"
+    tar -xzf "$HOME/Downloads/koaibo-2.1.6-linux-rc.7.tar.gz" -C "$HOME/koaibo-linux-rc-6"
     cd "$HOME/koaibo-linux-rc-6/koaibo"
     ./koaibo
 
