@@ -73,6 +73,17 @@ public final class InventTest
         final Set<String> real = Inventor.poses( config );
         check( real.contains( "Sit" ) && real.contains( "Stand" ) && real.contains( "SitAndLookUp" ), "poses " + real );
         check( !real.contains( "Walk" ), "moves are not poses" );
+        Path library = Files.createTempDirectory("library-routines");
+        Files.write(library.resolve("000-invalid.txt"), new byte[]{(byte)0xff});
+        Files.writeString(library.resolve("001-oversize.txt"), "x".repeat(70000));
+        Files.createDirectory(library.resolve("002-directory.txt"));
+        for (int n=0; n<80; n++)
+            Files.writeString(library.resolve("routine" + n + ".txt"), r.toText());
+        var routines = Inventor.kept(library, config);
+        check(routines.size() == 80 && routines.containsKey("routine79"), "all library pages, including after bad files");
+        Files.write(dir.resolve("000-invalid.prop"), new byte[]{(byte)0xff});
+        Files.writeString(dir.resolve("custom.prop"), bag.props().get("sign").source().replace("prop: sign", "prop: custom"));
+        check(bag.props().containsKey("custom"), "bad prop does not hide later props");
         System.out.println( "poses: " + real );
         System.out.println( "InventTest passed" );
     }

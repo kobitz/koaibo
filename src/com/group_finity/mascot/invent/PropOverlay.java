@@ -1,6 +1,9 @@
 package com.group_finity.mascot.invent;
 
+import com.group_finity.mascot.effect.LinuxOverlay;
+import com.group_finity.mascot.effect.WaylandOverlay;
 import com.group_finity.mascot.win.jna.User32;
+import com.sun.jna.Platform;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import java.awt.Color;
@@ -47,7 +50,7 @@ public final class PropOverlay
     /** Called from the tick thread; does nothing when the frame has not changed. */
     public void show( HeldProp held, Point feet, double scale, boolean lookRight )
     {
-        if( GraphicsEnvironment.isHeadless() || !com.sun.jna.Platform.isWindows() ) return;
+        if( GraphicsEnvironment.isHeadless() || !( Platform.isWindows() || Platform.isLinux() ) ) return;
         final Rectangle r = place( held.prop(), feet, scale, lookRight, held.motion(), System.currentTimeMillis() );
         final Frame frame = new Frame( held, r.x, r.y, scale, lookRight );
         if( frame.equals( last ) ) return;
@@ -81,12 +84,17 @@ public final class PropOverlay
             window.setBounds( f.x(), f.y(), image.getWidth(), image.getHeight() );
             window.repaint();
         }
-        catch( final Exception e ) { log.log( Level.WARNING, "[Invent] Prop window failed", e ); }
+        catch( final RuntimeException | LinkageError e )
+        {
+            if( window != null ) window.dispose();
+            window = null;
+            log.log( Level.WARNING, "[Invent] Prop window failed", e );
+        }
     }
 
     private void open()
     {
-        window = new JWindow();
+        window = WaylandOverlay.create();
         window.setType( Window.Type.UTILITY );
         window.setFocusableWindowState( false );
         window.setAutoRequestFocus( false );
@@ -100,6 +108,15 @@ public final class PropOverlay
             }
         } );
         window.setSize( image.getWidth(), image.getHeight() );
+        window.setLocation( drawn.x(), drawn.y() );
+        if( Platform.isLinux() )
+        {
+            window.addNotify();
+            if( !LinuxOverlay.clickThrough( window ) ) throw new IllegalStateException( "No prop input transparency" );
+            window.setVisible( true );
+            if( !LinuxOverlay.clickThrough( window ) ) throw new IllegalStateException( "Prop input transparency lost" );
+            return;
+        }
         window.setVisible( true );
         final Pointer hwnd = Native.getComponentPointer( window );
         final int style = User32.INSTANCE.GetWindowLongW( hwnd, User32.GWL_EXSTYLE );

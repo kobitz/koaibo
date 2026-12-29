@@ -243,8 +243,25 @@ public class Manager {
 		diceRolls.add(new DiceRollRequest(mascot, count));
 	}
 
+    // The compiled cache belongs to this thread. Only warm a cold scene,
+    // before its first frame, never while other mascots are already animating.
+    private void prepareFirstFrame() {
+        java.util.Set<Configuration> configs;
+        synchronized (getMascots()) {
+            if (getAdded().isEmpty()) return;
+            configs = new java.util.LinkedHashSet<>();
+            for (Mascot mascot : getAdded()) {
+                Configuration config = Main.getInstance().getConfiguration(mascot.getImageSet());
+                if (config != null) configs.add(config);
+            }
+        }
+        for (Configuration config : configs)
+            for (var builder : config.getBehaviorBuilders().values()) builder.warmConditions();
+    }
+
 	private void tick( )
 	{
+        if (mascotListSnapshot.isEmpty()) prepareFirstFrame();
 		// ── Tick watchdog ────────────────────────────────────────────────────
 		// Started before the lock so contention (e.g. EDT holding the mascots
 		// lock during a menu) shows up as total time unaccounted for by phases.
@@ -277,8 +294,7 @@ public class Manager {
 			// The EnumWindows scan now runs on its own WindowScanner daemon (decoupled
 			// June 2026) — a slow scan under load can't stall the tick. We just ensure it's
 			// running (idempotent) and read its published snapshot below; envScan ~0 now.
-			if (com.sun.jna.Platform.isWindows())
-				com.group_finity.mascot.win.WindowsEnvironment.ensureScanner();
+			DesktopServices.CURRENT.beginTick();
 			envScanNs = System.nanoTime() - envStartNs;
 
 			// ── Flush add/remove queues ───────────────────────────────────────

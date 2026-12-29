@@ -50,8 +50,23 @@ public final class EmbeddedLlm {
         if (bridge != null) return bridge;
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
         String arch = System.getProperty("os.arch", "");
-        if (!os.contains("windows") || !(arch.equals("amd64") || arch.equals("x86_64")))
-            throw new IOException("Embedded inference currently requires Windows x64.");
+        if (!(arch.equals("amd64") || arch.equals("x86_64")))
+            throw new IOException("Embedded inference requires x86-64.");
+        if (os.contains("linux")) {
+            try {
+                Path dir = Path.of(EmbeddedLlm.class.getProtectionDomain().getCodeSource()
+                        .getLocation().toURI()).resolveSibling("llm").toRealPath();
+                for (String name : new String[]{"libggml-base.so.1", "libggml.so.1", "libllama.so.1", "libmtmd.so.1"})
+                    System.load(dir.resolve(name).toString());
+                Bridge loaded = (Bridge) Native.loadLibrary(dir.resolve("libkoaibo_llm.so").toString(), Bridge.class);
+                loaded.koa_init(utf8(dir.toString()));
+                bridge = loaded;
+                return loaded;
+            } catch (LinkageError | RuntimeException | java.net.URISyntaxException failure) {
+                throw new IOException("Cannot load the Linux llama.cpp runtime: " + failure.getMessage(), failure);
+            }
+        }
+        if (!os.contains("windows")) throw new IOException("Unsupported inference platform.");
         String root = "/native/llm/";
         byte[] manifest;
         try (InputStream in = EmbeddedLlm.class.getResourceAsStream(root + "manifest.txt")) {

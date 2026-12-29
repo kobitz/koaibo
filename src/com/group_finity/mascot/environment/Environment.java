@@ -136,6 +136,10 @@ public abstract class Environment
 
     private static Point readCursorNow( )
     {
+        if (Boolean.getBoolean("koaibo.wl")) {
+            Point p = desktopTime > surfaceTime ? desktopPoint : surfacePoint;
+            return p == null ? new Point() : p;
+        }
         final java.awt.PointerInfo info = MouseInfo.getPointerInfo( );
         return info != null ? info.getLocation( ) : new Point( 0, 0 );
     }
@@ -160,8 +164,29 @@ public abstract class Environment
         }
     };
 
+    private static volatile Point desktopPoint;
+    private static volatile long desktopTime;
+
+    public static void desktopPointer(Point point) {
+        desktopPoint = new Point(point);
+        desktopTime = System.nanoTime();
+    }
+
+    private static volatile Point surfacePoint;
+    private static volatile long surfaceTime;
+
+    public static void surfacePointer(Point p) {
+        surfacePoint = p;
+        surfaceTime = System.nanoTime();
+    }
+
     private static Point getCursorPos( )
     {
+        Point nativePoint = surfacePoint;
+        long now = System.nanoTime();
+        if (nativePoint != null && now - surfaceTime < 60_000_000L) return nativePoint;
+        Point global = desktopPoint;
+        if (global != null && now - desktopTime < 350_000_000L) return global;
         if( !cursorPolled )
         {
             // First call only: read synchronously so tick 1 has a real position, then hand over.
@@ -188,8 +213,10 @@ public abstract class Environment
 
     public void tick( )
     {
-        screen.set( Environment.getScreenRect( ) );
-        complexScreen.set( screenRects );
+        var layout = com.group_finity.mascot.generic.LinuxWindows.layout();
+        boolean nativeLayout = !layout.displays().isEmpty();
+        screen.set(nativeLayout ? layout.union() : Environment.getScreenRect());
+        complexScreen.set(nativeLayout ? layout.bounds() : screenRects);
         cursor.set( Environment.getCursorPos( ) );
     }
 

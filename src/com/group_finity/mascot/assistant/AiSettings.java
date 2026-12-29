@@ -1,5 +1,7 @@
 package com.group_finity.mascot.assistant;
 
+import com.group_finity.mascot.LinuxSecrets;
+
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.URI;
@@ -11,8 +13,9 @@ import java.util.Properties;
 /**
  * Central AI-provider configuration.
  *
- * <p>Two providers are supported:
+ * <p>Three providers are supported:
  * <ul>
+ *   <li>{@code embedded} — the bundled llama.cpp runtime.</li>
  *   <li>{@code ollama} (default) — the original local Ollama {@code /api/generate} path.</li>
  *   <li>{@code openai} — any OpenAI-compatible {@code /chat/completions} endpoint
  *       (OpenAI, OpenRouter, Groq, Together, LM Studio, llama.cpp server, vLLM, …).</li>
@@ -28,12 +31,13 @@ import java.util.Properties;
  * <ol>
  *   <li>{@code SHIMEJI_AI_API_KEY} environment variable</li>
  *   <li>{@code OPENAI_API_KEY} environment variable</li>
- *   <li>{@code conf/api.properties} ({@code apiKey=...}) — written by the Settings UI;
+ *   <li>Linux desktop keyring, when configured</li>
+ *   <li>{@code conf/api.properties} ({@code apiKey=...}) — written by the Windows Settings UI;
  *       gitignored in the source tree</li>
  *   <li>{@code AiApiKey} in {@code conf/settings.properties} (legacy location, still read)</li>
  * </ol>
  * Environment variables win so a key never has to be written to disk. The Settings UI
- * always persists to {@code conf/api.properties} and removes the legacy {@code AiApiKey}
+ * uses Secret Service on Linux or {@code conf/api.properties} elsewhere and removes the legacy {@code AiApiKey}
  * entry from {@code settings.properties}.
  */
 public final class AiSettings
@@ -259,23 +263,47 @@ public final class AiSettings
         return key == null ? "" : key.trim( );
     }
 
-    /**
-     * Key persisted on disk only (conf/api.properties, then legacy AiApiKey in
-     * settings.properties). Deliberately excludes environment variables so the
-     * Settings UI does not copy an env-supplied secret into a file.
-     */
+    /** Loaded once during startup, outside Swing and the simulation loop. */
+    private static volatile String linuxApi;
+    public static void loadKeyring() {
+        if (!com.sun.jna.Platform.isLinux()) return;
+        try {
+            if (LinuxSecrets.exists(LinuxSecrets.API)) linuxApi = LinuxSecrets.read(LinuxSecrets.API);
+        } catch (java.io.IOException e) {
+            linuxApi = "";
+            System.err.println("AI keyring locked. Unlock it and restart Koaibo.");
+        }
+    }
+
     public static String storedApiKey( )
     {
+        if (linuxApi != null) return linuxApi;
         return firstNonBlank( apiPropertiesKey( ), property( "AiApiKey", "" ) );
     }
 
     /**
-     * Persist the key to {@code conf/api.properties} (gitignored). Passing an empty
+     * Persist to the desktop keyring on Linux or conf/api.properties elsewhere. Passing an empty
      * value removes the stored key. Any legacy {@code AiApiKey} entry should be
      * removed from settings.properties by the caller.
      */
     public static void storeApiKey( final String key ) throws java.io.IOException
     {
+        if (com.sun.jna.Platform.isLinux()) {
+            String value = key == null ? "" : key.trim();
+            if (value.equals(linuxApi) || (value.isEmpty() && storedApiKey().isEmpty())) return;
+            LinuxSecrets.save(LinuxSecrets.API, value);
+            // A cleared key must not reappear from an older portable install.
+            if (value.isEmpty() && !firstNonBlank(apiPropertiesKey()).isEmpty()) {
+                Path legacy = Paths.get("conf", "api.properties");
+                Properties old = new Properties();
+                try (var in = java.nio.file.Files.newInputStream(legacy)) { old.load(in); }
+                old.remove("apiKey");
+                old.remove("AiApiKey");
+                try (var out = java.nio.file.Files.newOutputStream(legacy)) { old.store(out, null); }
+            }
+            linuxApi = value;
+            return;
+        }
         final Path dir = Paths.get( ".", "conf" );
         if( !java.nio.file.Files.exists( dir ) )
             java.nio.file.Files.createDirectories( dir );

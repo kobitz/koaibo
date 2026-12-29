@@ -8,7 +8,7 @@ import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.group_finity.mascot.win.jna.User32;
 
-/** A short-lived, non-interactive Windows overlay. All UI work is owned by the EDT. */
+/** A short-lived, non-interactive desktop overlay. All UI work is owned by the EDT. */
 public final class BeamOverlay {
     private static final Logger LOG=Logger.getLogger(BeamOverlay.class.getName());
     private static final int NO_ACTIVATE=0x08000000;
@@ -35,6 +35,7 @@ public final class BeamOverlay {
         }
     }
     private static boolean setClickThrough(JWindow w) {
+        if (com.sun.jna.Platform.isLinux()) return LinuxOverlay.clickThrough(w);
         Pointer hwnd=Native.getComponentPointer(w);
         int mask=User32.WS_EX_LAYERED|User32.WS_EX_TRANSPARENT|User32.WS_EX_TOOLWINDOW|NO_ACTIVATE;
         int style=User32.INSTANCE.GetWindowLongW(hwnd,User32.GWL_EXSTYLE);
@@ -44,14 +45,14 @@ public final class BeamOverlay {
     private void open() {
         if(closed) return;
         try {
-            if(!com.sun.jna.Platform.isWindows() || GraphicsEnvironment.isHeadless()) {closeOnEdt();return;}
+            if((!com.sun.jna.Platform.isWindows() && !com.sun.jna.Platform.isLinux()) || GraphicsEnvironment.isHeadless()) {closeOnEdt();return;}
             Sample sample=newest.get();
             if(sample==null || expired(sample)) {closeOnEdt();return;}
             Rectangle b=sample.frame.bounds();
             if(!valid(b)) {closeOnEdt();return;}
             if(activeWindows>=4){closeOnEdt();return;}
             activeWindows++;ownsSlot=true;
-            window=new JWindow();
+            window=com.group_finity.mascot.effect.WaylandOverlay.create();
             window.setType(Window.Type.UTILITY);
             window.setFocusableWindowState(false);window.setAutoRequestFocus(false);
             window.setBackground(new Color(0,0,0,0));window.setAlwaysOnTop(true);

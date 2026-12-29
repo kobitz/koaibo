@@ -45,6 +45,14 @@ import java.nio.file.Path;
  */
 public class SettingsWindow extends javax.swing.JFrame
 {
+    private void linuxSetup(String action) {
+        try {
+            new ProcessBuilder("/usr/bin/python3", "-I", "manage.py", action).inheritIO().start();
+        } catch (java.io.IOException unavailable) {
+            JOptionPane.showMessageDialog(this, "Could not open Linux setup.");
+        }
+    }
+
     private final Path configPath = Paths.get( ".", "conf", "settings.properties" );	// Config file name
     private final ArrayList<String> listData = new ArrayList<String>( );
     private final ArrayList<String> blacklistData = new ArrayList<String>( );
@@ -412,6 +420,17 @@ public class SettingsWindow extends javax.swing.JFrame
         updateButton.setEnabled(ReleaseUpdater.VERSION != null);
         updateButton.addActionListener(e -> ReleaseUpdater.checkFrom(updateButton));
         if (!com.sun.jna.Platform.isLinux()) pnlAboutButtons.add(updateButton, 0);
+        else if ("1".equals(System.getenv("KOAIBO_MANAGED"))) {
+            for (var listener : updateButton.getActionListeners()) updateButton.removeActionListener(listener);
+            updateButton.setEnabled(true);
+            updateButton.setToolTipText("Check GitHub for a newer Linux preview and stage it for next launch");
+            updateButton.setText("Check and download update");
+            updateButton.addActionListener(e -> linuxSetup("--check-updates"));
+            pnlAboutButtons.add(updateButton, 0);
+            var setup = new javax.swing.JButton("Linux setup");
+            setup.addActionListener(e -> linuxSetup("--configure"));
+            pnlAboutButtons.add(setup, 0);
+        }
         btnDiscord.setText( "Shimeji-ee" );
         btnPatreon.setVisible( false );
         btnDone.setText( language.getString( "Done" ) );
@@ -536,6 +555,7 @@ public class SettingsWindow extends javax.swing.JFrame
         txtApiKey.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 30));
 
         final javax.swing.JLabel lblKeyHint = new javax.swing.JLabel(
+            com.sun.jna.Platform.isLinux() ? "Saved to your desktop keyring. SHIMEJI_AI_API_KEY overrides this field." :
             "<html>Stored in conf/api.properties (not committed). Set SHIMEJI_AI_API_KEY<br>"
             + "to keep the key entirely out of the install folder.</html>");
         lblKeyHint.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
@@ -850,6 +870,12 @@ public class SettingsWindow extends javax.swing.JFrame
         chkWhisperVoice.setToolTipText( "Listen for commands addressed to a mascot in Assistant Mode, even when AI replies are disabled." );
         chkWhisperVoice.addActionListener( e -> whisperVoiceEnabled = chkWhisperVoice.isSelected() );
         voiceControls.add( chkWhisperVoice, 3 );
+        if (com.sun.jna.Platform.isLinux()) {
+            voiceControls.add(option(properties, "LinuxSystemAudio", false,
+                    "Use system audio for Assistant Mode"), 4);
+            voiceControls.add(wrappingNote("Run ./setup-voice.sh in the Koaibo folder for local transcription. "
+                    + "Voice recognition uses your default microphone. System audio uses the default output monitor."), 5);
+        }
         integrations = new com.group_finity.mascot.assistant.IntegrationPanel(properties);
         chatGroups.addTab("Hermes & Voice", columnScroll(integrations));
         installSettingsNavigation( chatGroups, columnScroll( voiceControls ) );
@@ -1324,6 +1350,10 @@ public class SettingsWindow extends javax.swing.JFrame
             addRow( page, c, c == lblOpacity || c == lblScaling ? 8 : 2 );
 
         addRow( page, settingsSection( "Battle overlays" ), 12 );
+        if (com.sun.jna.Platform.isLinux()) {
+            addRow(page, option(properties, "GpuWeather", true, "Accelerate weather effects"), 4);
+            addRow(page, option(properties, "GpuTerrain", true, "Accelerate terrain particles"), 4);
+        }
         addRow( page, option( properties, com.group_finity.mascot.effect.StatusBadge.SHOW_SETTING,
                 true, "Show health and status above mascots" ), 4 );
         addRow( page, wrappingNote( "Overlays begin fading after 20 seconds without a change and disappear after 30." ), 4 );
@@ -1350,7 +1380,16 @@ public class SettingsWindow extends javax.swing.JFrame
             ScreenLight.setCaptureMode(lightingCapture);
         });
         addRow(page, lblCapture, 4);
-        addRow(page, cmbCapture, 2);
+        if (DesktopSession.isWayland()) {
+            var retry = new javax.swing.JButton("Retry screen sharing");
+            retry.setToolTipText("The next lighting or screen capture request can ask for permission again.");
+            retry.addActionListener(event -> DesktopSession.retrySharing());
+            addRow(page, retry, 2);
+        } else if (com.sun.jna.Platform.isLinux()) {
+            addRow(page, new javax.swing.JLabel("X11 desktop"), 2);
+        } else {
+            addRow(page, cmbCapture, 2);
+        }
 
         final javax.swing.JComboBox<String> cmbProfile = new javax.swing.JComboBox<>( );
         for( final String name : LightingProfiles.names( properties ) )
@@ -3450,8 +3489,15 @@ public class SettingsWindow extends javax.swing.JFrame
                 properties.setProperty( "EmbeddedDesktopPacing", Boolean.toString( embeddedDesktopPacing ) );
                 properties.setProperty( "AiBaseUrl",    aiBaseUrl );
                 // The key is deliberately NOT written to settings.properties (tracked in
-                // git). AiSettings.storeApiKey writes conf/api.properties, which is ignored.
-                properties.remove( "AiApiKey" );
+                // git). Linux uses Secret Service, Windows uses conf/api.properties.
+                if (com.sun.jna.Platform.isLinux()) {
+                    try {
+                        com.group_finity.mascot.assistant.AiSettings.storeApiKey(aiApiKey);
+                        properties.remove("AiApiKey");
+                    } catch (java.io.IOException unavailable) {
+                        JOptionPane.showMessageDialog(this, "API key not saved. Install libsecret-tools and unlock your keyring.");
+                    }
+                } else properties.remove("AiApiKey");
                 properties.setProperty( "AiTextModel",  aiTextModel );
                 properties.setProperty( "AiVisionModel", aiVisionModel );
                 properties.setProperty( "AiEmbeddingModel", aiEmbeddingModel );
@@ -3472,7 +3518,7 @@ public class SettingsWindow extends javax.swing.JFrame
 
             // Persist the API key separately in the gitignored conf/api.properties.
             // Keep a write failure from aborting the rest of the settings save.
-            try { com.group_finity.mascot.assistant.AiSettings.storeApiKey( aiApiKey ); }
+            if (!com.sun.jna.Platform.isLinux()) try { com.group_finity.mascot.assistant.AiSettings.storeApiKey( aiApiKey ); }
             catch( final Exception ignored ) {}
 
             // AI provider/credentials may have changed — drop cached clients so the

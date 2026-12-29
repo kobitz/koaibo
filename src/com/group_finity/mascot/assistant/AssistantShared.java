@@ -111,6 +111,14 @@ public final class AssistantShared
 
     private static void refreshVoiceRecognition()
     {
+        if (!systemAudioEnabled()) {
+            synchronized (AUDIO_LOCK) {
+                if (audioBuffer != null) {
+                    audioBuffer.stop();
+                    audioBuffer = null;
+                }
+            }
+        }
         final VoiceCommandListener listener = VoiceCommandListener.getInstance();
         if( whisperVoiceEnabled() )
             listener.resumeIfRegistered();
@@ -175,6 +183,11 @@ public final class AssistantShared
     public static com.group_finity.mascot.assistant.AudioTranscriptBuffer audioBuffer = null;
     public static final Object AUDIO_LOCK = new Object();
 
+    private static boolean systemAudioEnabled() {
+        return !com.sun.jna.Platform.isLinux() || Boolean.parseBoolean(
+                Main.getInstance().getProperties().getProperty("LinuxSystemAudio", "false"));
+    }
+
     /**
      * The shared capture buffer, started if needed, or null when no assistant is
      * active or capture cannot start. This is the only place that creates it: the
@@ -186,7 +199,7 @@ public final class AssistantShared
     {
         synchronized( AUDIO_LOCK )
         {
-            if( !hasActiveMascots() ) return null;
+            if( !hasActiveMascots() || !systemAudioEnabled() ) return null;
             if( audioBuffer == null )
             {
                 final AudioTranscriptBuffer fresh = new AudioTranscriptBuffer();

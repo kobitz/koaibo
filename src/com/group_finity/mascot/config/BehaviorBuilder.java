@@ -143,6 +143,21 @@ public class BehaviorBuilder {
 	}
 
 	
+    // Populate this thread's Nashorn cache without evaluating pack code or sharing
+    // Variable instances (which cache their last result for a particular caller).
+    public void warmConditions() {
+        if (frequency != 0) {
+            for (String condition : getConditions()) {
+                if (condition == null) continue;
+                try { Variable.parse(condition); }
+                catch (VariableException invalid) {
+                    // Preserve the normal configuration error at evaluation time.
+                }
+            }
+        }
+        for (BehaviorBuilder next : getNextBehaviorBuilders()) next.warmConditions();
+    }
+
     public boolean isEffective(final VariableMap context) throws VariableException
     {
         if( frequency == 0 )

@@ -108,7 +108,7 @@ public final class ConsoleReadout
         panel.setOpaque( false );
         panel.setFont( font );
 
-        window = new JWindow();
+        window = com.group_finity.mascot.effect.WaylandOverlay.create();
         window.setAlwaysOnTop( true );
         window.setFocusable( false );
         window.setFocusableWindowState( false );
@@ -230,7 +230,12 @@ public final class ConsoleReadout
      *  only once. No-op if the HWND isn't available yet. */
     private void applyClickThrough()
     {
-        if( clickThroughApplied ) return;
+        if (clickThroughApplied) return;
+        if (com.sun.jna.Platform.isLinux()) {
+            clickThroughApplied = com.group_finity.mascot.effect.LinuxOverlay.clickThrough(window);
+            if (!clickThroughApplied) window.setVisible(false);
+            return;
+        }
         try
         {
             final com.sun.jna.Pointer hWnd = com.sun.jna.Native.getComponentPointer( window );
@@ -274,6 +279,8 @@ public final class ConsoleReadout
     private Rectangle getScreenBounds( final Rectangle r )
     {
         final int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        Rectangle logical = com.group_finity.mascot.generic.LinuxWindows.monitorAt(cx, cy, true);
+        if (logical != null) return logical;
         try
         {
             for( final java.awt.GraphicsDevice gd : java.awt.GraphicsEnvironment

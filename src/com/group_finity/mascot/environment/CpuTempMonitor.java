@@ -2,6 +2,7 @@ package com.group_finity.mascot.environment;
 
 import com.sun.jna.Library;
 import com.sun.jna.Native;
+import com.sun.jna.Platform;
 import com.sun.jna.Structure;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -16,7 +17,7 @@ import java.util.logging.Logger;
  *
  * Fast loop (1s):
  *   cpuLoad      - OperatingSystemMXBean.getSystemCpuLoad(), pure Java, instant
- *   batteryLevel - Win32 GetSystemPowerStatus via JNA, instant
+ *   batteryLevel - Win32 GetSystemPowerStatus or Linux power_supply
  *
  * Persistent process (1s stream):
  *   gpuTemp/Load/Mem - one "nvidia-smi --query-gpu=... -l 1" process streams a CSV
@@ -25,7 +26,7 @@ import java.util.logging.Logger;
  *                  memory.free/total also feed OllamaClient's GPU-fit heuristic.
  *
  * Persistent process (1s stream):
- *   cpuTemp      - TempSensor.exe kept alive; outputs one "cpuTemp=XX.X" line per
+ *   cpuTemp      - Linux hwmon or thermal zones. On Windows, TempSensor.exe kept alive; outputs one "cpuTemp=XX.X" line per
  *                  second. Driver loaded once at startup (~700ms), then each read
  *                  is instant. Requires admin/UAC. Built from SensorReader project:
  *                  cd SensorReader && dotnet publish
@@ -113,6 +114,8 @@ public class CpuTempMonitor
     private volatile Process tempProcess = null;
     private volatile Process gpuProcess  = null;
 
+    private final LinuxSensors linux = Platform.isLinux() ? new LinuxSensors(java.nio.file.Path.of("/sys/class")) : null;
+
     private CpuTempMonitor( ) { }
 
     private void start( )
@@ -143,7 +146,10 @@ public class CpuTempMonitor
             Process p = tempProcess;
             if( p != null ) p.destroy( );
             Process g = gpuProcess;
-            if( g != null ) g.destroy( );
+            if (g != null) {
+                if (linux != null) g.descendants().forEach(ProcessHandle::destroy);
+                g.destroy();
+            }
         } ) );
     }
 
@@ -189,7 +195,7 @@ public class CpuTempMonitor
         cpuLoad = ( load >= 0.0 ) ? load * 100.0 : -1;
     }
 
-    // --- GPU loop: one persistent nvidia-smi streaming a CSV line per second ---
+    // One persistent GPU reader supplies temperature, load and dedicated memory.
 
     private void gpuPollLoop( )
     {
@@ -202,7 +208,7 @@ public class CpuTempMonitor
             catch( java.io.IOException e )
             {
                 // nvidia-smi not on PATH — no NVIDIA GPU, don't retry
-                log.log( Level.FINE, "nvidia-smi unavailable, GPU sensors disabled", e );
+                log.log( Level.FINE, "GPU counters unavailable", e );
                 return;
             }
             catch( Exception e )
@@ -233,21 +239,64 @@ public class CpuTempMonitor
         return null;
     }
 
-    // Spawns nvidia-smi in loop mode (-l 1) and reads one CSV line per second
-    // until the process exits.
+    private volatile String gpuDetails = "";
+    private volatile String sensors = "";
+
+    public String hardwareDetails() { return gpuDetails + "\n" + sensors; }
+
+    static String formatGpu(String[] fields) {
+        StringBuilder details = new StringBuilder(fields[0]);
+        String[] units = {" °C", "% busy", " MiB free", " MiB total", "% fan", " W"};
+        for (int i = 1; i <= units.length; i++) {
+            try {
+                double v = Double.parseDouble(fields[i]);
+                if (Double.isFinite(v) && v >= 0)
+                    details.append("  ").append(String.format(java.util.Locale.ROOT, "%.1f", v)).append(units[i-1]);
+            } catch (NumberFormatException ignored) { }
+        }
+        return details.toString();
+    }
+
+    private void linuxGpu(String line) {
+        StringBuilder rows = new StringBuilder();
+        boolean selected = false;
+        for (String row : line.split(";")) {
+            String[] fields = row.split(",");
+            if (fields.length != 7) continue;
+            if (!selected) {
+                gpuTemp = parseDouble(fields[1]);
+                gpuLoad = parseDouble(fields[2]);
+                gpuMemFree = parseDouble(fields[3]);
+                gpuMemTotal = parseDouble(fields[4]);
+                selected = true;
+                rows.append("* ");
+            }
+            rows.append(formatGpu(fields)).append('\n');
+        }
+        if (!selected) gpuTemp = gpuLoad = gpuMemFree = gpuMemTotal = -1;
+        gpuDetails = rows.toString();
+    }
+
     private void runGpuStream( ) throws Exception
     {
         final java.io.File smi = findNvidiaSmi( );
-        if( smi == null ) throw new java.io.IOException( "nvidia-smi not found" );
-        ProcessBuilder pb = new ProcessBuilder(
-            smi.getAbsolutePath( ),
-            "--query-gpu=temperature.gpu,utilization.gpu,memory.free,memory.total",
-            "--format=csv,noheader,nounits",
-            "-l", "1"
-        );
-        pb.redirectErrorStream( true );
+        ProcessBuilder pb;
+        if (linux != null) {
+            var jar = java.nio.file.Path.of(CpuTempMonitor.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            var reader = jar.resolveSibling("gpu.py");
+            if (!java.nio.file.Files.isRegularFile(reader)) throw new java.io.IOException("Missing Linux GPU reader");
+            pb = new ProcessBuilder("/usr/bin/python3", "-I", reader.toString());
+            if (smi != null) pb.command().add(smi.getAbsolutePath());
+        } else {
+            if (smi == null) throw new java.io.IOException("nvidia-smi not found");
+            pb = new ProcessBuilder(smi.getAbsolutePath(),
+                    "--query-gpu=temperature.gpu,utilization.gpu,memory.free,memory.total",
+                    "--format=csv,noheader,nounits", "-l", "1");
+        }
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process process = pb.start( );
         gpuProcess = process;
+
 
         try( BufferedReader reader = new BufferedReader(
                 new InputStreamReader( process.getInputStream( ) ) ) )
@@ -255,6 +304,7 @@ public class CpuTempMonitor
             String line;
             while( ( line = reader.readLine( ) ) != null )
             {
+                if (linux != null) { linuxGpu(line); continue; }
                 String[] parts = line.trim( ).split( "\\s*,\\s*" );
                 if( parts.length >= 4 )
                 {
@@ -270,10 +320,13 @@ public class CpuTempMonitor
             gpuProcess = null;
             process.destroy( );
         }
+        if (linux != null) linuxGpu("");
     }
 
     private void readBattery( )
     {
+        if (linux != null) batteryLevel = linux.batteryPercent();
+        if( !Platform.isWindows( ) ) return;
         try
         {
             SYSTEM_POWER_STATUS sps = new SYSTEM_POWER_STATUS( );
@@ -294,6 +347,13 @@ public class CpuTempMonitor
         {
             try
             {
+                if (linux != null) {
+                    cpuTemp = linux.cpuTemperature();
+                    sensors = linux.hardware();
+                    try { Thread.sleep(FAST_POLL_MS); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                    continue;
+                }
                 runTempSensor( );
             }
             catch( java.io.IOException e )

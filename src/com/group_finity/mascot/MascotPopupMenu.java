@@ -912,22 +912,28 @@ final class MascotPopupMenu
         else
             m.popupDismissListener = null;
 
-        final java.awt.Component invoker = m.getWindow().asComponent();
-        final Point clicked = new Point( x, y );
-        SwingUtilities.convertPointToScreen( clicked, invoker );
-        java.awt.Rectangle monitor = invoker.getGraphicsConfiguration().getBounds();
-        for( final java.awt.GraphicsDevice device : java.awt.GraphicsEnvironment
-                .getLocalGraphicsEnvironment().getScreenDevices() )
-            if( device.getDefaultConfiguration().getBounds().contains( clicked ) )
-            {
-                monitor = device.getDefaultConfiguration().getBounds();
-                break;
-            }
-        final java.awt.Dimension menuSize = popup.getPreferredSize();
-        final Point location = MenuStyle.mascotPopupLocation( clicked, menuSize, monitor );
-        MenuStyle.setPointerCorner( popup, MenuStyle.closestCorner( clicked, location, menuSize ) );
-        SwingUtilities.convertPointFromScreen( location, invoker );
-        popup.show( invoker, location.x, location.y );
+        // GTK owns the native mascot. Swing popups require a mapped Swing parent on Wayland.
+        java.awt.Component parent = Boolean.getBoolean("koaibo.wl") ? Main.waylandMenuParent() : null;
+        if (parent != null) {
+            popup.show(parent, 0, parent.getHeight());
+        } else {
+            final java.awt.Component invoker = m.getWindow().asComponent();
+            final Point clicked = new Point( x, y );
+            SwingUtilities.convertPointToScreen( clicked, invoker );
+            java.awt.Rectangle monitor = invoker.getGraphicsConfiguration().getBounds();
+            for( final java.awt.GraphicsDevice device : java.awt.GraphicsEnvironment
+                    .getLocalGraphicsEnvironment().getScreenDevices() )
+                if( device.getDefaultConfiguration().getBounds().contains( clicked ) )
+                {
+                    monitor = device.getDefaultConfiguration().getBounds();
+                    break;
+                }
+            final java.awt.Dimension menuSize = popup.getPreferredSize();
+            final Point location = MenuStyle.mascotPopupLocation( clicked, menuSize, monitor );
+            MenuStyle.setPointerCorner( popup, MenuStyle.closestCorner( clicked, location, menuSize ) );
+            SwingUtilities.convertPointFromScreen( location, invoker );
+            popup.show( invoker, location.x, location.y );
+        }
         // Capture the popup's screen rectangle so the native dismiss listener can tell
         // inside-clicks (slider/menu items, handled by Swing) from outside-clicks.
         try

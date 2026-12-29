@@ -1,0 +1,6 @@
+{
+  "uuid": "windows@koaibo.github.io",
+  "name": "Koaibo Desktop Integration",
+  "description": "Provide app frames, window movement and compositor overlays for Koaibo.",
+  "shell-version": ["46", "47", "48", "49", "50"]
+}

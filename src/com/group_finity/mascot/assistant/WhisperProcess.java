@@ -327,12 +327,20 @@ public class WhisperProcess
             }
         }
         catch( final Exception ignored ) {}
-        File venv = new File("voice-env/Scripts/python.exe").getAbsoluteFile();
-        if (venv.isFile()) return venv;
-        final boolean win = System.getProperty( "os.name", "" ).toLowerCase().contains( "win" );
+        final boolean win = System.getProperty( "os.name", "" ).toLowerCase().startsWith( "windows" );
+        final File venv = venvPython( new File( System.getProperty( "user.dir" ) ), win );
+        if( venv != null ) return venv;
         return com.group_finity.mascot.environment.ExecutableLocator.findOnPath(
             win ? new String[]{ "python.exe" } : new String[]{ "python3", "python" },
             System.getenv( "PATH" ), new File( System.getProperty( "user.dir" ) ) );
+    }
+
+    /** Interpreter of the voice-env beside the app, or null. The venv symlink is kept unresolved. */
+    static File venvPython( final File appDir, final boolean windows )
+    {
+        final File python = new File( appDir,
+            windows ? "voice-env/Scripts/python.exe" : "voice-env/bin/python3" ).getAbsoluteFile();
+        return python.isFile() ? python : null;
     }
 
     private static String getModel()

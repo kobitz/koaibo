@@ -59,6 +59,7 @@ public final class IntegrationPanel extends JPanel {
         addHierarchyListener(e -> { if (isShowing()) timer.start(); else timer.stop(); });
 
         JPanel voice = section("Cloud speech");
+        if (com.sun.jna.Platform.isLinux()) provider.addItem(CloudSpeech.LOCAL);
         provider.setSelectedItem(p.getProperty("SpeechProvider","Off"));
         typed.setSelected(Boolean.parseBoolean(p.getProperty("SpeakTyped")));
         volume.setValue((int)number("SpeechVolume",80));

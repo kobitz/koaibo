@@ -389,6 +389,8 @@ public final class StatusBadge {
         Point centre = new Point(mascot.x + mascot.width / 2, mascot.y + mascot.height / 2);
         for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
             if (device.getDefaultConfiguration().getBounds().contains(centre)) screen = device.getDefaultConfiguration().getBounds();
+        for (var display : com.group_finity.mascot.generic.LinuxWindows.layout().displays())
+            if (display.screen().contains(centre)) screen = display.work();
         boolean[] above = new boolean[1];
         Dimension size = model.size();
         size.height += model.tailHeight();
@@ -428,6 +430,7 @@ public final class StatusBadge {
     }
 
     private static boolean setClickThrough(JWindow w) {
+        if (com.sun.jna.Platform.isLinux()) return LinuxOverlay.clickThrough(w);
         Pointer hwnd = Native.getComponentPointer(w);
         int mask = User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | NO_ACTIVATE;
         int style = User32.INSTANCE.GetWindowLongW(hwnd, User32.GWL_EXSTYLE);
@@ -439,10 +442,10 @@ public final class StatusBadge {
         try {
             Sample sample = newest.get();
             if (sample == null) { opening = false; return; }
-            if (!com.sun.jna.Platform.isWindows() || GraphicsEnvironment.isHeadless() || activeWindows >= MAX_WINDOWS) { opening = false; return; }
+            if ((!com.sun.jna.Platform.isWindows() && !com.sun.jna.Platform.isLinux()) || GraphicsEnvironment.isHeadless() || activeWindows >= MAX_WINDOWS) { opening = false; return; }
             activeWindows++;
             ownsSlot = true;
-            window = new JWindow();
+            window = com.group_finity.mascot.effect.WaylandOverlay.create();
             window.setType(Window.Type.UTILITY);
             window.setFocusableWindowState(false);
             window.setAutoRequestFocus(false);

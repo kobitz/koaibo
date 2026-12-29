@@ -131,6 +131,8 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     private int steeringModifiers;
     private Manager manager;
     private boolean hooked = false;
+    private volatile Process shortcutProcess;
+    private final Map<String, Press> portalPresses = new LinkedHashMap<>();
     private static boolean hookUnavailable;
 
     private HotkeyManager( ) { }
@@ -141,6 +143,17 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
     {
         this.manager = manager;
         loadAllBindings( );
+        if (DesktopServices.CURRENT.portalInput()) {
+            Set<String> combos = new LinkedHashSet<>(bindings.keySet());
+            for (var map : perMascotBindings.values()) combos.addAll(map.keySet());
+            combos.removeIf(combo -> !combo.matches("[a-z0-9+]+"));
+            if (!combos.isEmpty()) {
+                Thread worker = new Thread(() -> listenForShortcuts(combos), "WaylandShortcuts");
+                worker.setDaemon(true);
+                worker.start();
+            }
+            return;
+        }
 
         // The native hook is also what closes the right-click menu when you click elsewhere, so it is
         // registered even when there are no hotkey bindings (a fresh install ships none).
@@ -160,10 +173,62 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
             new Object[]{ bindings.size( ), perMascotBindings.size( ) } );
     }
 
+    private void listenForShortcuts(Set<String> combos) {
+        try {
+            var jar = java.nio.file.Path.of(HotkeyManager.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            var script = jar.resolveSibling("shortcuts.py");
+            if (!java.nio.file.Files.isRegularFile(script)) return;
+            Process child = new ProcessBuilder("/usr/bin/python3", "-I", script.toString())
+                    .redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            shortcutProcess = child;
+            try (var events = child.inputReader(); var config = child.outputWriter()) {
+                config.write(String.join(",", combos));
+                config.newLine();
+                config.flush();
+                String event;
+                while ((event = events.readLine()) != null) {
+                    if (event.length() < 2 || !combos.contains(event.substring(1))) continue;
+                    shortcutChanged(event.substring(1), event.charAt(0) == '+');
+                }
+            } finally {
+                child.destroy();
+                shortcutProcess = null;
+                for (String combo : List.copyOf(portalPresses.keySet())) shortcutChanged(combo, false);
+            }
+        } catch (IOException | java.net.URISyntaxException e) {
+            log.log(Level.WARNING, "Wayland shortcuts unavailable", e);
+        }
+    }
+
+    private void shortcutChanged(String combo, boolean down) {
+        if (down) {
+            if (portalPresses.containsKey(combo)) return;
+            Press press = new Press(combo);
+            portalPresses.put(combo, press);
+            updatePortalModifiers();
+            firePress(press);
+        } else {
+            Press press = portalPresses.remove(combo);
+            if (press == null) return;
+            press.held = false;
+            heldCombos.remove(combo);
+            cancelHeldForCombo(combo);
+            updatePortalModifiers();
+        }
+    }
+
+    private void updatePortalModifiers() {
+        steeringModifiers = 0;
+        for (String combo : portalPresses.keySet()) {
+            if ((combo + "+").contains("shift+")) steeringModifiers |= NativeKeyEvent.SHIFT_MASK;
+            if ((combo + "+").contains("ctrl+")) steeringModifiers |= NativeKeyEvent.CTRL_MASK;
+        }
+    }
+
     /** Registers JNativeHook once for the whole process. Returns false when the OS refuses. */
     public static synchronized boolean ensureHook( )
     {
-        if (hookUnavailable || DesktopSession.isWayland()) return false;
+        if (hookUnavailable || DesktopServices.CURRENT.portalInput()) return false;
         try
         {
             if (GlobalScreen.isNativeHookRegistered()) return true;
@@ -184,7 +249,9 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
 
     public void shutdown( )
     {
-        if( !DesktopSession.isWayland() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
+        Process shortcuts = shortcutProcess;
+        if (shortcuts != null) shortcuts.destroy();
+        if( !DesktopServices.CURRENT.portalInput() && !hookUnavailable && (hooked || GlobalScreen.isNativeHookRegistered()) )
         {
             try
             {
@@ -247,7 +314,27 @@ public class HotkeyManager implements NativeKeyListener, NativeMouseListener
                 mascot.steeringInput.selectMovement( movement );
         }
 
-        Press press = new Press(buildKeyCombo(e));
+        String combo = buildKeyCombo(e);
+        if (com.sun.jna.Platform.isLinux()) {
+            // Native modifier events include the pressed modifier in the mask.
+            String key = switch (keyCode) {
+                case NativeKeyEvent.VC_CONTROL -> "ctrl";
+                case NativeKeyEvent.VC_SHIFT -> "shift";
+                case NativeKeyEvent.VC_ALT -> "alt";
+                case NativeKeyEvent.VC_META -> "meta";
+                default -> null;
+            };
+            if (key != null) {
+                int mask = e.getModifiers();
+                var names = new java.util.ArrayList<String>();
+                if (key.equals("ctrl") || (mask & NativeKeyEvent.CTRL_MASK) != 0) names.add("ctrl");
+                if (key.equals("shift") || (mask & NativeKeyEvent.SHIFT_MASK) != 0) names.add("shift");
+                if (key.equals("alt") || (mask & NativeKeyEvent.ALT_MASK) != 0) names.add("alt");
+                if (key.equals("meta") || (mask & NativeKeyEvent.META_MASK) != 0) names.add("meta");
+                combo = String.join("+", names);
+            }
+        }
+        Press press = new Press(combo);
         pressedKeyCombos.put(keyCode, press);
         firePress(press);
     }

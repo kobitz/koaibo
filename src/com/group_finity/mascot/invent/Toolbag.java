@@ -72,9 +72,13 @@ public final class Toolbag
             {
                 for( final Path file : files.filter( f -> f.toString().endsWith( ".prop" ) ).sorted().toList() )
                 {
-                    if( Files.size( file ) > 4000 ) continue;
-                    final Prop p = Prop.parse( Files.readString( file, StandardCharsets.UTF_8 ) );
-                    if( p != null ) props.put( p.name(), p );
+                    try {
+                        if (!Files.isRegularFile(file) || Files.size(file) > 4000) continue;
+                        Prop p = Prop.parse(Files.readString(file, StandardCharsets.UTF_8));
+                        if (p != null) props.put(p.name(), p);
+                    } catch (IOException | IllegalArgumentException invalid) {
+                        log.log(Level.FINE, "Skipping unreadable prop " + file.getFileName(), invalid);
+                    }
                 }
             }
             catch( final IOException e ) { log.log( Level.WARNING, "[Invent] Could not read the toolbag", e ); }

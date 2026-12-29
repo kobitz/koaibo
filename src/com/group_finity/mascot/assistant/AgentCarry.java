@@ -46,6 +46,9 @@ public final class AgentCarry
     {
         try
         {
+            Rectangle logical = com.group_finity.mascot.generic.LinuxWindows.monitorAt(
+                    (int) mascot.getCenterX(), (int) mascot.getCenterY(), false);
+            if (logical != null) return logical;
             final java.awt.GraphicsDevice[] ds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices();
             Rectangle best = null;
             long bestArea = -1;

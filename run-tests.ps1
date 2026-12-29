@@ -5,7 +5,7 @@ $repo = $PSScriptRoot
 $testRoot = Join-Path $repo 'test'
 $sources = @(Get-ChildItem $testRoot -Recurse -File -Filter *.java)
 $tests = @($sources | Where-Object BaseName -like '*Test' | Sort-Object FullName | ForEach-Object {
-    $_.FullName.Substring($testRoot.Length + 1) -replace '\.java$','' -replace '\\','.'
+    $_.FullName.Substring($testRoot.Length + 1) -replace '\.java$','' -replace '[\\/]','.'
 })
 if (!$tests) { throw 'No tests found.' }
 $expected = @(Get-Content (Join-Path $testRoot 'expected-suites.txt'))
@@ -14,8 +14,9 @@ $missing = @($expected | Where-Object { $_ -cnotin $tests })
 if ($missing) { throw "Missing expected suites: $($missing -join ', ')" }
 if ($ListTests) { $tests; exit 0 }
 if (!$env:JAVA_HOME) { throw 'Set JAVA_HOME to the JDK directory.' }
-$java = Join-Path $env:JAVA_HOME 'bin\java.exe'
-$javac = Join-Path $env:JAVA_HOME 'bin\javac.exe'
+$suffix = if ($env:OS -eq 'Windows_NT') { '.exe' } else { '' }
+$java = Join-Path $env:JAVA_HOME "bin/java$suffix"
+$javac = Join-Path $env:JAVA_HOME "bin/javac$suffix"
 if (!(Test-Path $javac)) { throw "Missing compiler: $javac" }
 & ant -f (Join-Path $repo 'build.xml') jar
 if ($LASTEXITCODE) { throw 'Ant build failed.' }
@@ -36,7 +37,8 @@ try {
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
         Copy-Item -LiteralPath $source -Destination $destination
     }
-    $classpath = "$repo\target\classes;$repo\target\mascot-editor.jar;$repo\lib\*"
+    $classpath = @("$repo/target/classes", "$repo/target/mascot-editor.jar", "$repo/lib/*") -join [IO.Path]::PathSeparator
+    $runtime = @("$run/classes", $classpath, 'conf', '.') -join [IO.Path]::PathSeparator
     & $javac --release 17 -encoding UTF-8 -cp $classpath -d classes $sources.FullName
     if ($LASTEXITCODE) { throw 'Test compilation failed.' }
     $failures = @()
@@ -46,7 +48,7 @@ try {
         Push-Location $work
         try {
             New-Item -ItemType Directory -Path home,tmp | Out-Null
-            & $java -ea '-Djava.awt.headless=true' "-Duser.home=$work\home" "-Djava.io.tmpdir=$work\tmp" -cp "$run\classes;$classpath;conf;." $class
+            & $java -ea '-Djava.awt.headless=true' "-Duser.home=$work/home" "-Djava.io.tmpdir=$work/tmp" -cp $runtime $class
         } finally { Pop-Location }
         if ($LASTEXITCODE) {
             Write-Host "FAIL $class ($LASTEXITCODE)"

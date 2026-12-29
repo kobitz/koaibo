@@ -102,7 +102,7 @@ final class GpuWeather
     static boolean enabled(String key)
     {
         var main = com.group_finity.mascot.Main.getInstance();
-        return !broken && main != null && Boolean.parseBoolean(main.getProperties().getProperty(key, "false").strip());
+        return com.sun.jna.Platform.isWindows() && !broken && main != null && Boolean.parseBoolean(main.getProperties().getProperty(key, "false").strip());
     }
 
     static Renderer renderer() { return renderer; }

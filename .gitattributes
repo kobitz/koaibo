@@ -1,3 +1,12 @@
 # Batch files must be CRLF on checkout (LF-only breaks labels/goto in cmd).
 *.bat text eol=crlf
 *.bat.example text eol=crlf
+
+installer/koaibo-linux.sh text eol=lf
+installer/linux/test-install.sh text eol=lf
+installer/linux/test-assistant.sh text eol=lf
+installer/linux/test-audio.sh text eol=lf
+native/build-llm-linux.sh text eol=lf
+installer/linux/setup-voice.sh text eol=lf
+
+installer/test-linux-launch.sh text eol=lf

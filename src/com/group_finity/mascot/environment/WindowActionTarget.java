@@ -71,7 +71,7 @@ public final class WindowActionTarget
         long identity = windows.identity(window.handle);
         if (identity == 0) return null;
         double scale = 1;
-        if (!java.awt.GraphicsEnvironment.isHeadless()) for (var display : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+        if (!com.group_finity.mascot.DesktopSession.isWayland() && !java.awt.GraphicsEnvironment.isHeadless()) for (var display : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
         {
             if (display.getDefaultConfiguration().getBounds().contains(window.bounds.getCenterX(), window.bounds.getCenterY()))
             {

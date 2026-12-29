@@ -1301,7 +1301,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             for( final Mascot other : getManager().getMascotList() )
             {
-                if( other != this && other.assistantMode && getImageSet().equals( other.getImageSet() ) )
+                if( other != this && !other.isDisposed() && other.assistantMode && getImageSet().equals( other.getImageSet() ) )
                 {
                     other.registerVoiceCommand();
                     other.registerPeerListener();
@@ -2225,7 +2225,14 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                     else
                     {
                         lastQueuedTintSource = null;
-                        getWindow( ).updateImage( displayImage.getImage( ), bounds );
+                        // A pure translation preserves the X Shape mask and the existing pixels.
+                        if (com.sun.jna.Platform.isLinux() && visible && displayImage == lastAppliedImage
+                                && lastTintOpacity == 0f && lastAppliedBounds != null
+                                && bounds.width == lastAppliedBounds.width && bounds.height == lastAppliedBounds.height
+                                && getWindow().showingImage(displayImage.getImage()))
+                            getWindow().asComponent().setLocation(bounds.x, bounds.y);
+                        else
+                            getWindow( ).updateImage( displayImage.getImage( ), bounds );
                     }
 
                     // Remember what we composited. A tinted frame is never cached (it animates
@@ -2952,6 +2959,9 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             if (disposed) return;
             disposed = true;
         }
+        com.group_finity.mascot.invent.Inventor.forget(id);
+        // Wake targets are instance-owned, even if a clone inherits the name callbacks.
+        com.group_finity.mascot.assistant.VoiceCommandListener.getInstance().unregisterTarget(this);
         liveChat.close();
         DiceRollGroup roll = diceRoll;
         if (roll != null) roll.keep(roll.original());
@@ -3016,7 +3026,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         {
             for( final Mascot m : getManager( ).getMascotList( ) )
             {
-                if( m != this && getImageSet( ).equals( m.getImageSet( ) ) )
+                if( m != this && !m.isDisposed() && m.assistantMode && getImageSet( ).equals( m.getImageSet( ) ) )
                 {
                     survivor = m;
                     break;
@@ -3028,7 +3038,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             unregisterVoiceCommand( );
             com.group_finity.mascot.assistant.MascotSpeechRegistry.unregister( getImageSet( ) );
         }
-        else if( survivor.assistantMode )
+        else
         {
             survivor.registerPeerListener( );
             survivor.registerVoiceCommand( );
@@ -3664,7 +3674,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         final boolean perImageSet = Boolean.parseBoolean(
             props.getProperty( "AlwaysOnTop.imageset." + getImageSet( ), "true" ) );
         final boolean onTop = globalOnTop && perImageSet;
-        getWindow( ).setAlwaysOnTop( onTop );
+        getWindow( ).setMascotLayer( onTop );
         // Java drops a window it takes off 'always on top' to the top of every normal window; put it back behind the one in use.
         if( !onTop && getWindow( ).asComponent( ) instanceof java.awt.Window w && w.isShowing( ) )
             com.group_finity.mascot.effect.ZOrder.placeBehindActive( w );

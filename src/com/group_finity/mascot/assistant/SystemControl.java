@@ -10,8 +10,12 @@ public interface SystemControl
 
     /** Press and release the key once. False if it could not be sent. */
     boolean press( Key key );
+    default boolean absoluteVolume() { return false; }
+    default boolean volume(int percent) { return false; }
 
-    static SystemControl get()
+    static SystemControl get() { return com.group_finity.mascot.DesktopServices.CURRENT.system(); }
+
+    static SystemControl windowsBackend()
     {
         try
         {

@@ -16,7 +16,7 @@ import com.group_finity.mascot.win.jna.User32;
 /**
  * Shows the current terrain as a thin line along the taskbar (at the screen edge under a fullscreen application)
  * and the current weather as particles directly behind the highest normal window on each monitor.
- * Windows only; elsewhere and when headless this does nothing. All windows are click-through and live on the EDT.
+ * Windows and Linux desktop effects. All windows are click-through and live on the EDT.
  */
 public final class FieldOverlay
 {
@@ -37,6 +37,11 @@ public final class FieldOverlay
     private static final class Surface
     {
         JDialog window;
+        final LinuxEffectLayer layer = new LinuxEffectLayer();
+        void dispose() {
+            layer.release();
+            window.dispose();
+        }
         Rectangle bounds;
         FieldBook.Field field;
         boolean weather, fullscreen;
@@ -51,7 +56,7 @@ public final class FieldOverlay
     /** Starts watching the shared field state. Safe to call from any thread, any number of times. */
     public static void ensureStarted()
     {
-        if (!com.sun.jna.Platform.isWindows() || GraphicsEnvironment.isHeadless()) return;
+        if ((!com.sun.jna.Platform.isWindows() && !com.sun.jna.Platform.isLinux()) || GraphicsEnvironment.isHeadless()) return;
         EventQueue.invokeLater(() ->
         {
             if (timer != null) return;
@@ -201,7 +206,7 @@ public final class FieldOverlay
                 SMOOTH_CENTRES.clear();
                 if (!surfaces.isEmpty())
                 {
-                    for (Surface s : surfaces.values()) s.window.dispose();
+                    for (Surface s : surfaces.values()) s.dispose();
                     surfaces.clear();
                 }
                 if (weather == null && timer != null)
@@ -215,6 +220,7 @@ public final class FieldOverlay
             List<GraphicsConfiguration> list = new ArrayList<>();
             for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
                 if (list.size() < MAX_SCREENS) list.add(device.getDefaultConfiguration());
+            var logical = com.group_finity.mascot.generic.LinuxWindows.layout().displays();
             // Mascot centres only matter to effects that gather around mascots.
             boolean tracksMascots = terrain != null && terrain.field().effect() != null
                 && terrain.field().effect().anchor().equals("mascot");
@@ -223,15 +229,17 @@ public final class FieldOverlay
             Map<String, Rectangle> wanted = new HashMap<>();
             Map<String, FieldBook.Field> wantedField = new HashMap<>();
             Map<String, Boolean> fullscreen = new HashMap<>();
-            boolean gpuFx = terrain != null && terrain.field().effect() != null
+            boolean gpuFx = logical.isEmpty() && terrain != null && terrain.field().effect() != null
                 && com.group_finity.mascot.BattleData.icon(terrain.field().effect().sprite()) != null && GpuTerrain.available();
             List<Rectangle> fxAreas = new ArrayList<>();
             List<GraphicsConfiguration> fxScreens = new ArrayList<>();
-            for (int i = 0; i < list.size(); i++)
+            int count = logical.isEmpty() ? list.size() : Math.min(MAX_SCREENS, logical.size());
+            for (int i = 0; i < count; i++)
             {
-                Rectangle screen = list.get(i).getBounds();
-                boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
-                Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(list.get(i));
+                Rectangle screen = logical.isEmpty() ? list.get(i).getBounds() : logical.get(i).screen();
+                boolean full = com.sun.jna.Platform.isWindows() && com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                Insets insets = logical.isEmpty() ? Toolkit.getDefaultToolkit().getScreenInsets(list.get(i))
+                        : logical.get(i).insets();
                 if (terrain != null)
                 {
                     wanted.put("t" + i, terrainLine(screen, full ? new Insets(0, 0, 0, 0) : insets));
@@ -265,7 +273,7 @@ public final class FieldOverlay
                 for (int i = 0; i < list.size(); i++)
                 {
                     Rectangle screen = list.get(i).getBounds();
-                    boolean full = com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
+                    boolean full = com.sun.jna.Platform.isWindows() && com.group_finity.mascot.win.WindowsEnvironment.isFullscreen(screen);
                     Rectangle area = workArea(screen, Toolkit.getDefaultToolkit().getScreenInsets(list.get(i)));
                     wanted.put("e" + i, effectBounds(area, terrain.field().effect(), centres));
                     wantedField.put("e" + i, terrain.field());
@@ -276,7 +284,7 @@ public final class FieldOverlay
                 var entry = it.next();
                 if (!wanted.containsKey(entry.getKey()) || wantedField.get(entry.getKey()) != entry.getValue().field)
                 {
-                    entry.getValue().window.dispose();
+                    entry.getValue().dispose();
                     it.remove();
                 }
             }
@@ -301,18 +309,18 @@ public final class FieldOverlay
             {
                 Surface s = entry.getValue();
                 boolean full = fullscreen.getOrDefault(entry.getKey(), false);
-                Pointer hwnd = Native.getComponentPointer(s.window);
-                if (s.effect)
+                Pointer hwnd = com.sun.jna.Platform.isWindows() ? Native.getComponentPointer(s.window) : null;
+                if (s.effect && !centres.isEmpty())
                 {
                     List<Point> mine = new ArrayList<>();
                     for (Point p : centres)
                         if (s.bounds.contains(p)) mine.add(new Point(p.x - s.bounds.x, p.y - s.bounds.y));
                     s.anchors = mine;
-                }
+                } else s.anchors = List.of();
                 if (s.weather)
                 {
                     // Checked every frame: focus events can arrive before Windows finishes raising a window.
-                    boolean covered = order.keepBehindTop(hwnd) || full;
+                    boolean covered = (com.sun.jna.Platform.isWindows() && order.keepBehindTop(hwnd)) || full;
                     // The sun's glow barely moves, so it is redrawn less often to spare the GPU.
                     if (!covered && due(s, now)) s.window.getContentPane().repaint();
                 }
@@ -331,7 +339,7 @@ public final class FieldOverlay
             if (timer != null) timer.stop();
             GpuWeather.clear();
             GpuTerrain.clear();
-            for (Surface s : surfaces.values()) s.window.dispose();
+            for (Surface s : surfaces.values()) s.dispose();
             surfaces.clear();
         }
     }
@@ -340,8 +348,9 @@ public final class FieldOverlay
     {
         if (bounds.width <= 0 || bounds.height <= 0) return null;
         // An unowned dialog: JWindows without an owner all share one hidden owner, so restacking one moved the others.
-        JDialog window = new JDialog((Window) null);
+        JDialog window = WaylandOverlay.field();
         window.setUndecorated(true);
+        if (com.sun.jna.Platform.isLinux()) window.setType(Window.Type.UTILITY);
         window.setFocusableWindowState(false);
         window.setAutoRequestFocus(false);
         window.setBackground(new Color(0, 0, 0, 0));
@@ -356,6 +365,20 @@ public final class FieldOverlay
                 try
                 {
                     long millis = System.nanoTime() / 1_000_000L;
+                    if (com.sun.jna.Platform.isLinux() && weather) {
+                        var settings = com.group_finity.mascot.Main.getInstance().getProperties();
+                        boolean enabled = Boolean.parseBoolean(settings.getProperty(effect ? "GpuTerrain" : "GpuWeather", "true"));
+                        if (!enabled) surface.layer.release();
+                        else if (surface.layer.paint(g, getGraphicsConfiguration(), getWidth(), getHeight(),
+                                target -> render(target, millis))) return;
+                    }
+                    render(g, millis);
+                }
+                finally { g.dispose(); }
+            }
+
+            private void render(Graphics2D g, long millis) {
+
                     if (effect) surface.blank = !FieldPainter.paintTerrainEffect(g, getWidth(), getHeight(), millis, field.effect(), com.group_finity.mascot.BattleData.icon(field.effect().sprite()), surface.anchors);
                     else if (weather)
                     {
@@ -363,8 +386,6 @@ public final class FieldOverlay
                         FieldPainter.paintWash(g, getWidth(), getHeight(), field.tint(), field.screen());
                     }
                     else FieldPainter.paintTerrain(g, getWidth(), getHeight(), millis, field.color());
-                }
-                finally { g.dispose(); }
             }
         };
         canvas.setOpaque(false);
@@ -373,8 +394,8 @@ public final class FieldOverlay
         window.addNotify();
         if (!clickThrough(window)) { window.dispose(); return null; }
         window.setVisible(true);
-        clickThrough(window);
-        excludeFromCapture(window);
+        if (!clickThrough(window)) { window.dispose(); return null; }
+        if (com.sun.jna.Platform.isWindows()) excludeFromCapture(window);
         surface.window = window;
         surface.bounds = bounds;
         surface.field = field;
@@ -397,6 +418,7 @@ public final class FieldOverlay
 
     private static boolean clickThrough(Window w)
     {
+        if (com.sun.jna.Platform.isLinux()) return LinuxOverlay.clickThrough(w);
         Pointer hwnd = Native.getComponentPointer(w);
         if (hwnd == null) return false;
         int mask = User32.WS_EX_LAYERED | User32.WS_EX_TRANSPARENT | User32.WS_EX_TOOLWINDOW | NO_ACTIVATE;

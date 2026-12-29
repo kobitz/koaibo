@@ -2,7 +2,100 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Unreleased
+## v2.1.6 Linux RC8
+
+- Share one GTK helper across native Wayland mascots and overlays, route input per surface and restart stalled renderers. Refresh the GNOME extension for pooling. Older extensions retain per-window rendering.
+- Clear per-instance wake targets and last inventions on disposal. Load saved routines asynchronously in pages and skip damaged files individually.
+- Warm behavior conditions on the animation thread, reduce watchdog allocations and avoid a second full image during face recoloring. Reuse unchanged X11 input masks.
+
+## v2.1.6 Linux RC7
+
+- Add inventions, saved routines and held props with click-through rendering on native Wayland and X11.
+- Support mascot pickup, carrying and throws, configurable knockback and per-mascot KB%. Launches can cross shared display edges.
+- Keep mascot collision surfaces out of desktop window pickup actions. Include editor and dice reporting improvements.
+- Run full regressions on Ubuntu and Windows and check prop placement, mirroring and dismissal on both Linux display backends.
+
+## v2.1.6 Linux RC6
+
+- Support stable updates from candidate installations. Preserve a previous runtime and remove only verified unchanged older copies.
+- Check the GNOME session bus sender and helper role. Pin the dated AppImage runtime and exercise the audio opt-in lifecycle in CI.
+
+- Use compositor logical monitor coordinates for physics, carrying, screen sampling and overlays. Refresh the layout on display changes.
+- Honor Always on Top on native GNOME and Plasma surfaces. Stop treating fully covered background mascots as collision surfaces.
+- Anchor native right-click menus to the controls window. Reuse pixel buffers and preserve authorized sharing when frames pause.
+
+## v2.1.6 Linux RC5
+
+- Read global pointer positions and per-monitor work areas from GNOME Shell and Plasma 6.
+- Allow carrying across displays, reject stale window owners and reconcile blocked movement after 250 ms.
+- Exit the GTK renderer cleanly when the input stream closes between frames.
+- Share a consent-based ScreenCast portal session between ambient lighting and assistant vision. Keep X11 capture unchanged.
+
+## v2.1.6 Linux RC4
+
+- Bundle JetBrains Runtime for native Wayland controls and editor. Remove the mandatory XWayland package.
+- Add a session-scoped Plasma 6 KWin script for native window detection, movement and actions.
+- Render click-through badges, beams, field effects and console overlays on native GTK surfaces.
+- Retry disconnected mascot surfaces and tolerate missing X displays in the window scanner.
+
+## v2.1.6 Linux RC3
+
+- Added native GTK Wayland mascot pointer handling, Plasma layer-shell placement and optional managed GNOME extension setup.
+- Added firmware cooling profiles, GPU board power and NVIDIA DRM fallback monitoring.
+- Swing tools still require XWayland. Native Plasma windows are outside the GNOME window bridge.
+
+## v2.1.6 Linux RC2
+
+- Added optional GTK Wayland mascot surfaces with GNOME positioning and retained XWayland input.
+- Scheduled text now uses AT-SPI on both desktops with a draft fallback and no automatic submission.
+- Added opt-in ThinkPad cooling with a kernel watchdog and automatic mode restoration.
+
+## v2.1.6 Linux RC1
+
+- Added trayless companion controls, per-display work areas, foreground application context and confirmed window close requests.
+- Reconnect assistant audio after output changes and offer scheduled messages as editable drafts.
+- Accept release candidate updates and retain the managed Linux profile. Preview 10 requires a one-time manual launcher upgrade.
+
+## v2.1.6 Linux Preview 10
+
+- Add an Ubuntu amd64 package with desktop launchers and dependency resolution, plus a Type 2 AppImage and standalone tarball.
+- Add first-run setup, optional local speech setup and opt-in automatic Linux preview updates with digest checks and deferred activation.
+- Keep installed app data in a persistent per-user profile, separate from portable copies.
+
+## v2.1.6 Linux Preview 9
+
+- Add reusable accelerated surfaces for weather and terrain on X11 and GNOME Wayland through XWayland. Add renderer selection and direct painting fallback.
+- Reuse unchanged mascot window masks during movement and draw particles directly from the sprite sheet.
+- Show per-GPU statistics, fan speeds, temperature and power readings in Reveal Statistics. Select a monitored adapter with KOAIBO_GPU.
+
+## v2.1.6 Linux Preview 8
+
+- Bundle the llama.cpp b13408 CPU and Vulkan runtime and enable local GGUF chat, vision projector and embedding controls.
+- Add offline eSpeak NG, optional wake word setup and default microphone switching.
+- Use the desktop keyring for new AI and integration credentials and live chat refresh tokens on Linux.
+
+## v2.1.6 Linux Preview 7
+
+- Route scanning, input selection and assistant desktop controls through shared desktop services.
+- Add active-workspace window actions, selective restore, focus, snapping, volume and MPRIS controls on Linux.
+- Update the optional GNOME extension for native window actions and explicitly allowed mouse and modifier shortcuts.
+
+## v2.1.6 Linux Preview 6
+
+- Capture the default microphone for local Whisper commands on X11 and GNOME Wayland. Run ./setup-voice.sh to set up recognition.
+- Choose system audio separately in Voice & Audio. Fresh Linux installations leave both inputs and AI disabled.
+- Default to the local Ollama provider on Linux and hide the Windows-only embedded engine.
+
+## v2.1.6 Linux Preview 5 (combines Previews 1 to 5)
+
+- Run Koaibo and Mascot Editor on x86-64 Ubuntu, on X11 or GNOME Wayland through XWayland, with transparent mascots on Java 17 and newer.
+- Land on exposed app edges and carry movable windows when the pack supports it. A GNOME Shell extension adds native Wayland windows.
+- Show click-through status badges, beams, weather and terrain.
+- Configure keyboard shortcuts through X11 or the Wayland desktop portal, with a GNOME custom shortcut fallback.
+- Sample the screen for ambient lighting and assistant capture, using OpenJDK 21 screen sharing on Wayland.
+- Assistant mascots hear system audio through the default output monitor (needs pulseaudio-utils). Voice recognition uses a voice-env placed beside the app.
+- Read CPU temperature, laptop battery and available NVIDIA, AMD and Intel GPU counters.
+- Build and launch-check the Linux package in GitHub Actions alongside the Windows installer regression.
 
 ## v2.1.6 (Dec 2026)
 

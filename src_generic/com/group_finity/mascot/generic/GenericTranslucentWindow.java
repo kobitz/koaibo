@@ -30,10 +30,28 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	private volatile GenericNativeImage image;
 	
 	private JPanel panel;
-	private float alpha = 1.0f;
+    private static final boolean WL = Boolean.getBoolean("koaibo.wl");
+    private volatile boolean shown;
+    volatile boolean above = true;
+
+    @Override public void setMascotLayer(boolean onTop) {
+        if (!WL) { setAlwaysOnTop(onTop); return; }
+        above = onTop;
+        if (surface != null) surface.changed();
+    }
+    @Override public boolean isVisible() { return WL ? shown : super.isVisible(); }
+    @Override public boolean isShowing() { return WL ? shown : super.isShowing(); }
+    @Override public void dispose() {
+        shown = false;
+        maskAlpha = null;
+        super.dispose();
+    }
+
+    private volatile float alpha = 1.0f;
+    private final WaylandSurface surface = WaylandSurface.enabled() ? new WaylandSurface(this) : null;
 
 	public GenericTranslucentWindow() {
-		super(WindowUtils.getAlphaCompatibleGraphicsConfiguration());
+		super(WL ? null : WindowUtils.getAlphaCompatibleGraphicsConfiguration());
 		this.init();
 
 		this.panel = new JPanel() {
@@ -53,14 +71,21 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 	private void init() {
 		System.setProperty("sun.java2d.noddraw", "true");
-		System.setProperty("sun.java2d.opengl", "true");
+		if (!com.sun.jna.Platform.isLinux()) System.setProperty("sun.java2d.opengl", "true");
 	}
 
 	@Override
 	public void setVisible(final boolean b) {
+        // GTK owns the toplevel. Do not map a second Swing window at compositor-selected coordinates.
+        if (WL) {
+            shown = b;
+            if (b) surface.start();
+            return;
+        }
 		super.setVisible(b);
 		if (b) {
 			WindowUtils.setWindowTransparent(this, true);
+            if (surface != null) surface.start();
 		}
 	}
 
@@ -74,7 +99,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	}
 
 	public void setAlpha(final float alpha) {
-		WindowUtils.setWindowAlpha(this, alpha);
+        if (!WL) WindowUtils.setWindowAlpha(this, surface != null && surface.active ? 0f : alpha);
 		this.alpha = alpha;
 	}
 
@@ -100,9 +125,42 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 		this.image = (GenericNativeImage)image;
 	}
 
+    @Override public boolean showingImage(NativeImage candidate) {
+        return candidate != null && candidate == image;
+    }
+
+    // Recoloring and tinting often leave the silhouette untouched. Compare every
+    // alpha byte so mutable frames and changed transparent holes cannot go stale.
+    private byte[] maskAlpha;
+    private int[] maskRow;
+    private int maskWidth;
+    private boolean sameMask(java.awt.image.BufferedImage frame) {
+        int width = frame.getWidth(), height = frame.getHeight();
+        boolean same = maskAlpha != null && maskWidth == width && maskAlpha.length == width * height;
+        if (!same) {
+            maskWidth = width;
+            maskRow = new int[width];
+            maskAlpha = new byte[width * height];
+        }
+        for (int y = 0, at = 0; y < height; y++) {
+            frame.getRGB(0, y, width, 1, maskRow, 0, width);
+            for (int x = 0; x < width; x++, at++) {
+                byte alpha = (byte)(maskRow[x] >>> 24);
+                if (maskAlpha[at] != alpha) same = false;
+                maskAlpha[at] = alpha;
+            }
+        }
+        return same;
+    }
+
 	public void updateImage() {
-		WindowUtils.setWindowMask(this, this.getImage().getIcon());
-		validate();
+        if (WL) { surface.changed(); return; }
+        if (!sameMask(image.getManagedImage())) {
+            try { WindowUtils.setWindowMask(this, image.getIcon()); }
+            catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
+            validate();
+        }
+        if (surface != null) surface.changed();
 		this.repaint();
 	}
 }

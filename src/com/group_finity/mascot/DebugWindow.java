@@ -9,6 +9,7 @@ public class DebugWindow extends javax.swing.JFrame
     public DebugWindow( )
     {
         initComponents( );
+        if (com.sun.jna.Platform.isLinux()) installHardwareTab();
         // The generated readouts and tab models remain intact; only their
         // initial paint style changes. No work is added to live tick updates.
         SettingsLook.styleTree( getContentPane() );
@@ -17,6 +18,30 @@ public class DebugWindow extends javax.swing.JFrame
             content.setOpaque( true );
         setIconImages( WindowSupport.icons() );
         setTitle( "koaibo - Statistics" );
+    }
+
+    private void installHardwareTab() {
+        var text = new javax.swing.JTextArea();
+        text.setEditable(false);
+        text.setMargin(new java.awt.Insets(8, 8, 8, 8));
+        var pane = new javax.swing.JScrollPane(text);
+        pnlTabs.addTab("Hardware", pane);
+        var timer = new javax.swing.Timer(1000, event -> {
+            var monitor = com.group_finity.mascot.environment.CpuTempMonitor.getInstance();
+            String readings = "Last effect surface\n" + com.group_finity.mascot.effect.LinuxEffectLayer.status()
+                    + "\n\nGraphics and sensors  (* selected GPU)\n" + monitor.hardwareDetails();
+            if (!text.getText().equals(readings)) {
+                var point = pane.getViewport().getViewPosition();
+                text.setText(readings);
+                pane.getViewport().setViewPosition(point);
+            }
+        });
+        timer.setInitialDelay(0);
+        pane.addHierarchyListener(event -> {
+            if (pane.isShowing()) {
+                if (!timer.isRunning()) timer.start();
+            } else timer.stop();
+        });
     }
 
     /** This method is called from within the constructor to

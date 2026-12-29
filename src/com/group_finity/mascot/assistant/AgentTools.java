@@ -321,6 +321,10 @@ public final class AgentTools
             case "volume_set":
             {
                 final int pct = Math.max( 0, Math.min( 100, n ) );
+                if (system.absoluteVolume()) {
+                    reporter.say(system.volume(pct) ? "Volume set to " + pct + "%." : "Volume control unavailable.");
+                    break;
+                }
                 press( SystemControl.Key.VOLUME_DOWN, 50 );                       // floor first: the real level isn't readable
                 if( pct > 0 ) press( SystemControl.Key.VOLUME_UP, ( pct + STEP_PERCENT / 2 ) / STEP_PERCENT );
                 reporter.say( "Volume set to about " + pct + "%." );
@@ -360,7 +364,7 @@ public final class AgentTools
         for( int i = 0; i < times; i++ )
         {
             if( !enabled() ) return;
-            system.press( k );
+            if (!system.press(k)) throw new IllegalStateException("Desktop control unavailable.");
             if( keyPauseMs > 0 ) Thread.sleep( keyPauseMs );
         }
     }
@@ -480,6 +484,47 @@ public final class AgentTools
         if( m.match == null )
         {
             reporter.say( m.ambiguous != null && !m.ambiguous.isEmpty() ? "More than one window matches " + t.a + ", so I didn't type anything." : "I couldn't find " + t.a + " to send your message." );
+            return;
+        }
+        if (com.sun.jna.Platform.isLinux()) {
+            final long pid = windows.identity(m.match.handle);
+            final String line = AgentTyper.sanitize(t.b);
+            if (pid > 1 && !line.isBlank() && windows.foreground(m.match)) {
+                try {
+                    Thread.sleep(600);
+                    var focus = windows.focusedSelection();
+                    if (focus != null && focus.owner() == pid && focus.window().handle == m.match.handle
+                            && focus.window().title.equals(m.match.title) && typeEnabled()) {
+                        var jar = Path.of(AgentTools.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+                        var helper = new ProcessBuilder("/usr/bin/python3", "-I",
+                                jar.resolveSibling("insert.py").toString(), Long.toString(pid))
+                                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                        try {
+                            try (var pipe = helper.getOutputStream()) {
+                                pipe.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            }
+                            if (helper.waitFor(4, java.util.concurrent.TimeUnit.SECONDS) && helper.exitValue() == 0) {
+                                reporter.say("Typed into " + shorten(m.match.title) + ". Review it before sending.");
+                                return;
+                            }
+                        } finally { helper.destroyForcibly(); }
+                    }
+                } catch (InterruptedException stopped) { Thread.currentThread().interrupt(); return; }
+                catch (Exception unavailable) { /* Offer the draft without retrying insertion. */ }
+            }
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (!typeEnabled()) return;
+                var draft = new javax.swing.JTextArea(AgentTyper.sanitize(t.b), 4, 42);
+                draft.setLineWrap(true);
+                draft.setWrapStyleWord(true);
+                Object[] choices = {"Copy draft", "Cancel"};
+                int answer = javax.swing.JOptionPane.showOptionDialog(null, new javax.swing.JScrollPane(draft),
+                        "Scheduled draft for " + m.match.title, javax.swing.JOptionPane.DEFAULT_OPTION,
+                        javax.swing.JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]);
+                if (answer == 0 && typeEnabled())
+                    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                            new java.awt.datatransfer.StringSelection(draft.getText()), null);
+            });
             return;
         }
         if( !windows.foreground( m.match ) ) { reporter.say( "I couldn't bring " + m.match.title + " to the front, so I didn't type." ); return; }
@@ -628,7 +673,7 @@ public final class AgentTools
                 if( runWindowErrand( m.match.handle, new WindowErrandPlan.Goal( null, null, region ) ) ) return;
             }
         }
-        if( !windows.apply( m.match, op ) ) reporter.say( "Windows wouldn't let me do that." );
+        if( !windows.apply( m.match, op ) ) reporter.say( "The desktop wouldn't let me do that." );
     }
 
     /**
@@ -695,6 +740,12 @@ public final class AgentTools
                 return;
             }
             window = windows.current(match.match.handle);
+        }
+        if (operation == Operation.RESTORE && window != null && window.minimized
+                && com.sun.jna.Platform.isLinux()) {
+            // No visible caption for a mascot to approach.
+            if (!windows.apply(window, WindowControl.Op.RESTORE)) reporter.say("I couldn't restore that window.");
+            return;
         }
         if (operation == Operation.MONITOR && window != null)
         {
@@ -770,7 +821,7 @@ public final class AgentTools
         if( idx < 0 ) { reporter.say( "There's no screen " + which + " of that one." ); if( wasMax ) windows.apply( w, WindowControl.Op.MAXIMIZE ); return; }
         if( idx == cur ) { reporter.say( "It's already on that screen." ); if( wasMax ) windows.apply( w, WindowControl.Op.MAXIMIZE ); return; }
         final java.awt.Rectangle t = AgentLayout.toMonitor( w.bounds, mons.get( cur ), mons.get( idx ) );
-        if( !windows.place( w, t ) ) { reporter.say( "Windows wouldn't let me do that." ); return; }
+        if( !windows.place( w, t ) ) { reporter.say( "The desktop wouldn't let me do that." ); return; }
         if( wasMax ) windows.apply( windows.current( w.handle ) == null ? w : windows.current( w.handle ), WindowControl.Op.MAXIMIZE );
         reporter.say( "There you go." );
     }
