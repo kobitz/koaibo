@@ -33,9 +33,10 @@ with tempfile.TemporaryDirectory() as test:
 manager = Path(sys.argv[1])
 assert (u.ROOT / "configured").exists() and str(u.ROOT).startswith("/tmp/")
 current = u.version(u.CURRENT)
-next_version = current.rsplit(".", 1)[0] + "." + str(u.number(current)[-1] + 1)
+major, minor, patch, _, _ = u.number(current)
+next_version = f"{major}.{minor}.{patch + 1}-linux"
 name = "koaibo-" + next_version + ".tar.gz"
-url = u.BASE + "v" + next_version + "/" + name
+url = u.BASE + f"v{major}.{minor}.{patch + 1}/" + name
 settings = u.PROFILE / "conf/settings.properties"
 original = settings.read_bytes()
 custom = u.PROFILE / "img/koaibo/shime1.png"
@@ -53,19 +54,10 @@ with tarfile.open(fileobj=archive, mode="w:gz") as tar:
 body = archive.getvalue()
 sha = hashlib.sha256(body).hexdigest()
 asset = dict(name=name, browser_download_url=url, size=len(body), digest="sha256:" + sha, state="uploaded")
-release = dict(tag_name="v" + next_version, prerelease=True, draft=False, assets=[asset])
-for skip in (dict(release, prerelease=False), dict(release, draft=True),
+release = dict(tag_name=f"v{major}.{minor}.{patch + 1}", prerelease=False, draft=False, assets=[asset])
+for skip in (dict(release, prerelease=True), dict(release, draft=True),
              dict(release, tag_name="v3.0.0"), dict(release, assets=[dict(asset, browser_download_url="https://example.org")])):
     assert u.candidate([skip], current) is None
-stable = "2.1.6-linux"
-stable_name = "koaibo-" + stable + ".tar.gz"
-for tag in ("v2.1.6", "v2.1.6-linux"):
-    final = dict(release, tag_name=tag, prerelease=False, assets=[dict(asset, name=stable_name,
-                 browser_download_url=u.BASE + tag + "/" + stable_name)])
-    assert u.candidate([release, final], current)[0] == stable
-    assert u.candidate([final], stable) is None
-    assert u.candidate([dict(final, prerelease=True)], current) is None
-    assert u.candidate([dict(final, draft=True)], current) is None
 release_220 = "2.2.0-linux"
 release_220_name = "koaibo-" + release_220 + ".tar.gz"
 stable_220 = dict(release, tag_name="v2.2.0", prerelease=False, assets=[dict(
@@ -73,11 +65,13 @@ stable_220 = dict(release, tag_name="v2.2.0", prerelease=False, assets=[dict(
     browser_download_url=u.BASE + "v2.2.0/" + release_220_name)])
 assert u.candidate([stable_220], "2.1.6-linux-rc.8")[0] == release_220
 assert u.candidate([stable_220], release_220) is None
-future = "2.2.0-linux-rc.1"
+assert u.candidate([dict(stable_220, prerelease=True)], "2.1.6-linux-rc.8") is None
+assert u.candidate([dict(stable_220, draft=True)], "2.1.6-linux-rc.8") is None
+future = "2.3.0-linux-rc.1"
 future_name = "koaibo-" + future + ".tar.gz"
 beta = dict(release, tag_name="v" + future, assets=[dict(asset, name=future_name,
             browser_download_url=u.BASE + "v" + future + "/" + future_name)])
-assert u.candidate([beta], current) and u.candidate([beta], stable) is None
+assert u.candidate([beta], "2.2.0-linux-preview.1") and u.candidate([beta], current) is None
 item = u.candidate([release], current)
 assert item and not u.candidate([release], next_version)
 try:
