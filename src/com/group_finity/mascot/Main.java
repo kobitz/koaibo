@@ -172,6 +172,7 @@ public class Main
     private ResourceBundle languageBundle;
     
     private JDialog form;
+    private boolean desktopControlsWindow;
     
     public static Main getInstance( )
     {
@@ -514,7 +515,7 @@ public class Main
     }
 
     /** The default filter for every pack; a mascot's Personal Filter still overrides it. */
-    private JMenu trayFilterMenu( final Window tray )
+    private JMenu trayFilterMenu( )
     {
         final String saved = properties.getProperty( "Filter", "false" );
         final String current = saved.equalsIgnoreCase( "true" ) || saved.equalsIgnoreCase( "hqx" ) ? "hqx"
@@ -534,12 +535,19 @@ public class Main
                 if( choice[0].equals( current ) ) { item.setSelected( true ); return; }
                 properties.setProperty( "Filter", choice[0] );
                 updateConfigFile( );
-                tray.dispose( );
+                closeCompanionMenu( );
                 SwingUtilities.invokeLater( this::reloadAllImages );
             } );
             menu.add( item );
         }
         return menu;
+    }
+
+    /** Close the tray popup after a selection; keep the Linux controls window available. */
+    private void closeCompanionMenu( )
+    {
+        if( !desktopControlsWindow && form != null )
+            form.dispose( );
     }
 
     /** Room for the longest label beside its switch; the natural width clips it. */
@@ -695,48 +703,70 @@ public class Main
 
     private void showCompanionMenu(Point location, java.awt.Image menuImage, String caption)
     {
+        showCompanionMenu( location, menuImage, caption, false );
+    }
+
+    private void showCompanionMenu(Point location, java.awt.Image menuImage, String caption, boolean persistent)
+    {
         // close the form if it's open
         if( form != null )
-            form.dispose( );
+            closeCompanionMenu( );
+        desktopControlsWindow = persistent;
 
-        // create the form and border
-        form = new JDialog( frame, false );
-        form.setUndecorated( true );
-        form.setResizable( false );
-        final JDialog trayMenu = form;
+        // The tray uses a transient undecorated dialog. On Linux desktops
+        // without a tray, host this same vertical menu in the normal app
+        // frame so there is one compact, usable control surface.
         final JPanel panel = new JPanel( );
         panel.setBackground( SettingsLook.RAIL );
         panel.setBorder( MenuStyle.trayBorder() );
-        form.getContentPane().setBackground( SettingsLook.RAIL );
-        form.add( panel );
-        // A context menu should disappear on outside clicks, just like a
-        // native popup. Defer the focus check so the two nested menus can
-        // temporarily hold the mouse without dismissing their parent.
-        trayMenu.addWindowFocusListener( new WindowAdapter()
+        final Window menuWindow;
+        if( persistent )
         {
-            @Override public void windowLostFocus( final WindowEvent e )
+            form = null;
+            frame.getContentPane().setBackground( SettingsLook.RAIL );
+            frame.setContentPane( panel );
+            frame.setTitle( caption );
+            frame.setResizable( false );
+            menuWindow = frame;
+        }
+        else
+        {
+            form = new JDialog( frame, false );
+            form.setUndecorated( true );
+            form.setResizable( false );
+            form.getContentPane().setBackground( SettingsLook.RAIL );
+            form.add( panel );
+            final JDialog trayMenu = form;
+            menuWindow = form;
+            // A context menu should disappear on outside clicks, just like a
+            // native popup. Defer the focus check so nested menus can briefly
+            // hold the mouse without dismissing their parent.
+            trayMenu.addWindowFocusListener( new WindowAdapter()
             {
-                final javax.swing.Timer dismiss = new javax.swing.Timer( 120, null );
-                dismiss.addActionListener( timerEvent ->
+                @Override public void windowLostFocus( final WindowEvent e )
                 {
-                    if( !trayMenu.isDisplayable() || trayMenu.isFocused() )
+                    final javax.swing.Timer dismiss = new javax.swing.Timer( 120, null );
+                    dismiss.addActionListener( timerEvent ->
                     {
+                        if( !trayMenu.isDisplayable() || trayMenu.isFocused() )
+                        {
+                            dismiss.stop();
+                            return;
+                        }
+                        // A nested menu may have focus temporarily. Close
+                        // once that menu finishes unless focus returned.
+                        if( MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return;
                         dismiss.stop();
-                        return;
-                    }
-                    // A nested menu may have focus temporarily. Close
-                    // once that menu finishes unless focus returned.
-                    if( MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return;
-                    dismiss.stop();
-                    trayMenu.dispose();
-                } );
-                dismiss.setDelay( 250 );
-                dismiss.start();
-            }
-        } );
-        trayMenu.getRootPane().registerKeyboardAction( escapeEvent -> trayMenu.dispose(),
-                KeyStroke.getKeyStroke( java.awt.event.KeyEvent.VK_ESCAPE, 0 ),
-                JComponent.WHEN_IN_FOCUSED_WINDOW );
+                        trayMenu.dispose();
+                    } );
+                    dismiss.setDelay( 250 );
+                    dismiss.start();
+                }
+            } );
+            trayMenu.getRootPane().registerKeyboardAction( escapeEvent -> trayMenu.dispose(),
+                    KeyStroke.getKeyStroke( java.awt.event.KeyEvent.VK_ESCAPE, 0 ),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW );
+        }
 
         // buttons and action handling
         JButton btnCallShimeji = new JButton( languageBundle.getString( "CallShimeji" ) );
@@ -745,7 +775,7 @@ public class Main
             public void actionPerformed( final ActionEvent event )
             {
                 createMascot( );
-                form.dispose( );
+                closeCompanionMenu( );
             }
         } );
 
@@ -755,7 +785,7 @@ public class Main
             public void actionPerformed( final ActionEvent event )
             {
                 getManager( ).remainOne( );
-                form.dispose( );
+                closeCompanionMenu( );
             }
         } );
 
@@ -924,12 +954,12 @@ public class Main
             public void actionPerformed( final ActionEvent event )
             {
                 NativeFactory.getInstance( ).getEnvironment( ).restoreIE( );
-                form.dispose( );
+                closeCompanionMenu( );
             }
         } );
 
         final JButton btnAppearance = trayGroupButton( panel, "Appearance & Sound",
-                lightingMenu, onTopMenu, soundsMenu, null, trayFilterMenu( form ) );
+                lightingMenu, onTopMenu, soundsMenu, null, trayFilterMenu( ) );
         final JButton btnWindows = trayGroupButton( panel, "Windows & Interactions",
                 throwingMenu, restoreMenu, null,
                 breedingMenu, transientMenu, transformationMenu, null,
@@ -941,7 +971,7 @@ public class Main
         {
             public void actionPerformed( final ActionEvent event )
             {
-                form.dispose( );
+                closeCompanionMenu( );
                 if( focusSettingsOrChooser( ) )
                     return;
                 MascotLibraryWindow.showLibrary( frame, false );
@@ -950,7 +980,7 @@ public class Main
 
         final JButton btnEditor = new JButton( "Mascot Editor..." );
         btnEditor.addActionListener( click -> {
-            form.dispose( );
+            closeCompanionMenu( );
             launchMascotEditor( frame );
         } );
 
@@ -959,7 +989,7 @@ public class Main
         {
             public void actionPerformed( final ActionEvent event )
             {
-                form.dispose( );
+                closeCompanionMenu( );
                 openSettings( frame );
             }
         } );
@@ -1003,7 +1033,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "en-GB" );
                         updateConfigFile( );
                     }
@@ -1015,7 +1045,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ar-SA" );
                         updateConfigFile( );
                     }
@@ -1027,7 +1057,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ca-ES" );
                         updateConfigFile( );
                     }
@@ -1039,7 +1069,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "de-DE" );
                         updateConfigFile( );
                     }
@@ -1051,7 +1081,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "es-ES" );
                         updateConfigFile( );
                     }
@@ -1063,7 +1093,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "fr-FR" );
                         updateConfigFile( );
                     }
@@ -1075,7 +1105,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "hr-HR" );
                         updateConfigFile( );
                     }
@@ -1087,7 +1117,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "it-IT" );
                         updateConfigFile( );
                     }
@@ -1099,7 +1129,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "nl-NL" );
                         updateConfigFile( );
                     }
@@ -1111,7 +1141,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "pl-PL" );
                         updateConfigFile( );
                     }
@@ -1123,7 +1153,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "pt-BR" );
                         updateConfigFile( );
                     }
@@ -1135,7 +1165,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "pt-PT" );
                         updateConfigFile( );
                     }
@@ -1147,7 +1177,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ru-RU" );
                         updateConfigFile( );
                     }
@@ -1159,7 +1189,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ro-RO" );
                         updateConfigFile( );
                     }
@@ -1171,7 +1201,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "sr-RS" );
                         updateConfigFile( );
                     }
@@ -1183,7 +1213,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "fi-FI" );
                         updateConfigFile( );
                     }
@@ -1195,7 +1225,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "vi-VN" );
                         updateConfigFile( );
                     }
@@ -1207,7 +1237,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "zh-CN" );
                         updateConfigFile( );
                     }
@@ -1219,7 +1249,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "zh-TW" );
                         updateConfigFile( );
                     }
@@ -1231,7 +1261,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ko-KR" );
                         updateConfigFile( );
                     }
@@ -1243,7 +1273,7 @@ public class Main
                 {
                     public void actionPerformed( final ActionEvent e )
                     {
-                        form.dispose( );
+                        closeCompanionMenu( );
                         updateLanguage( "ja-JP" );
                         updateConfigFile( );
                     }
@@ -1311,8 +1341,12 @@ public class Main
         {
             public void actionPerformed( final ActionEvent e )
             {
-                form.dispose( );
+                closeCompanionMenu( );
                 getManager( ).togglePauseAll( );
+                if( desktopControlsWindow )
+                    btnPauseAll.setText( getManager( ).isPaused( )
+                            ? languageBundle.getString( "ResumeAnimations" )
+                            : languageBundle.getString( "PauseAnimations" ) );
             }
         } );
 
@@ -1361,10 +1395,19 @@ public class Main
             }
         }
 
-        form.setIconImage( menuImage );
-        form.setTitle( caption );
-        form.setDefaultCloseOperation( javax.swing.WindowConstants.DISPOSE_ON_CLOSE );
-        form.setAlwaysOnTop( true );
+        if( menuImage != null )
+            menuWindow.setIconImage( menuImage );
+        if( persistent )
+        {
+            frame.setDefaultCloseOperation( JFrame.DO_NOTHING_ON_CLOSE );
+            frame.setAlwaysOnTop( false );
+        }
+        else
+        {
+            form.setTitle( caption );
+            form.setDefaultCloseOperation( javax.swing.WindowConstants.DISPOSE_ON_CLOSE );
+            form.setAlwaysOnTop( true );
+        }
 
         // set the form dimensions
         java.awt.FontMetrics metrics = btnCallShimeji.getFontMetrics( btnCallShimeji.getFont( ) );
@@ -1385,10 +1428,16 @@ public class Main
         final Dimension naturalTraySize = panel.getPreferredSize();
         panel.setPreferredSize( new Dimension( Math.max( width + 74, naturalTraySize.width ),
                 naturalTraySize.height ) );
-        form.pack( );
+        if( persistent )
+        {
+            frame.setMinimumSize( new Dimension( 0, 0 ) );
+            frame.pack( );
+        }
+        else form.pack( );
         try
         {
-            form.setShape( MenuStyle.roundedWindowShape( form.getWidth(), form.getHeight() ) );
+            if( !persistent )
+                menuWindow.setShape( MenuStyle.roundedWindowShape( menuWindow.getWidth(), menuWindow.getHeight() ) );
         }
         catch( final UnsupportedOperationException | IllegalArgumentException | SecurityException ignored )
         {
@@ -1396,28 +1445,28 @@ public class Main
         }
 
         // setting location of the form
-        form.setLocation( location.x - form.getWidth( ), location.y - form.getHeight( ) );
+        menuWindow.setLocation( location.x - menuWindow.getWidth( ), location.y - menuWindow.getHeight( ) );
 
         // make sure that it is on the screen if people are using exotic taskbar locations
         Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment( ).getMaximumWindowBounds( );
-        if (com.sun.jna.Platform.isLinux()) {
+        if (com.sun.jna.Platform.isLinux() && !persistent) {
             for (var bounds : DesktopServices.CURRENT.windows().monitors()) {
                 if (bounds.contains(location)) { screen = bounds; break; }
             }
-            form.setLocation(Math.max(screen.x, Math.min(location.x, screen.x + screen.width - form.getWidth())),
-                    Math.max(screen.y, Math.min(location.y, screen.y + screen.height - form.getHeight())));
+            menuWindow.setLocation(Math.max(screen.x, Math.min(location.x, screen.x + screen.width - menuWindow.getWidth())),
+                    Math.max(screen.y, Math.min(location.y, screen.y + screen.height - menuWindow.getHeight())));
         }
-        if( form.getX( ) < screen.getX( ) )
+        if( menuWindow.getX( ) < screen.getX( ) )
         {
-            form.setLocation( location.x, form.getY( ) );
+            menuWindow.setLocation( location.x, menuWindow.getY( ) );
         }
-        if( form.getY( ) < screen.getY( ) )
+        if( menuWindow.getY( ) < screen.getY( ) )
         {
-            form.setLocation( form.getX( ), location.y );
+            menuWindow.setLocation( menuWindow.getX( ), location.y );
         }
-        form.setVisible( true );
-        form.requestFocus();
-        form.setMinimumSize( form.getSize( ) );
+        menuWindow.setVisible( true );
+        menuWindow.requestFocus();
+        menuWindow.setMinimumSize( menuWindow.getSize( ) );
     }
 
     private void createDesktopControls()
@@ -1428,36 +1477,14 @@ public class Main
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override public void windowClosing(java.awt.event.WindowEvent event) {
-                    // Closing keeps the mascots running. The Quit button exits.
-                    frame.setExtendedState(JFrame.ICONIFIED);
+                    // Without a system tray, the title-bar close button must
+                    // provide a clear way to stop the application.
+                    exit();
                 }
             });
-            JPanel panel = new JPanel(new java.awt.GridLayout(0, 3, 8, 8));
-            panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            JButton library = new JButton("Mascot Library");
-            library.addActionListener(event -> MascotLibraryWindow.showLibrary(frame, false));
-            JButton settings = new JButton("Settings");
-            settings.addActionListener(event -> openSettings(frame));
-            JButton editor = new JButton("Mascot Editor");
-            editor.addActionListener(event -> launchMascotEditor(frame));
-            JButton quit = new JButton("Quit");
-            quit.addActionListener(event -> exit());
-            JButton restore = new JButton(getLanguageString("RestoreWindows", "Restore Windows"));
-            restore.addActionListener(event -> NativeFactory.getInstance().getEnvironment().restoreIE());
-            JButton controls = new JButton("Companion controls");
-            controls.addActionListener(event -> {
-                Point location = controls.getLocationOnScreen();
-                location.translate(0, controls.getHeight());
-                showCompanionMenu(location, frame.getIconImage(), "Koaibo controls");
-            });
-            for (JButton button : new JButton[]{library, settings, editor, controls, restore, quit}) {
-                SettingsLook.styleButton(button, false);
-                panel.add(button);
-            }
-            frame.setContentPane(panel);
-            frame.pack();
-            frame.setLocationByPlatform(true);
-            frame.setVisible(true);
+            final Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            final Point location = new Point(screen.x + screen.width - 12, screen.y + screen.height - 12);
+            showCompanionMenu(location, frame.getIconImage(), getLanguageString("ShimejiEE", "Koaibo"), true);
         });
     }
 
@@ -1917,6 +1944,13 @@ public class Main
         {
             properties.setProperty( "Language", language );
             refreshLanguage( );
+            if( desktopControlsWindow )
+            {
+                final Point location = new Point( frame.getX( ) + frame.getWidth( ),
+                        frame.getY( ) + frame.getHeight( ) );
+                SwingUtilities.invokeLater( () -> showCompanionMenu( location,
+                        frame.getIconImage( ), frame.getTitle( ), true ) );
+            }
         }        
     }
     

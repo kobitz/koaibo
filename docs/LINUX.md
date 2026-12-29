@@ -65,7 +65,7 @@ Save the portable archive in Downloads. Open Terminal and run these commands. If
 
 Koaibo bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.
 
-On GNOME Wayland, the control window provides Mascot Library, Settings, Mascot Editor, Restore Windows, Companion controls and Quit. Closing the window minimizes it. Use Quit to exit. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
+On GNOME Wayland, the control window shows the same vertically stacked Companion Control menu as the tray, including Mascot Library, Settings, Mascot Editor, Restore Windows and Quit. Closing the control window exits Koaibo. Run ./koaibo --editor from the extracted folder to open the editor directly. On X11, Koaibo uses the system tray when the session provides one.
 
 To confirm what you are testing, run echo "$XDG_SESSION_TYPE". GNOME Wayland should report wayland. To test X11 separately, select an Xorg session at login if one is available.
 

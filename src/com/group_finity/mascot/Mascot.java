@@ -899,6 +899,12 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
             wakeFromMoveFaint = true;
             return;
         }
+        // Linux/GTK reports popup triggers on mouse-down; Windows commonly
+        // reports them on mouse-up. Reuse the existing popup handling.
+        if (event.isPopupTrigger()) {
+            mouseReleased(event);
+            return;
+        }
         // Left-click dismisses any open right-click popup
         if( SwingUtilities.isLeftMouseButton( event ) && activePopup != null && activePopup.isVisible( ) )
         {
