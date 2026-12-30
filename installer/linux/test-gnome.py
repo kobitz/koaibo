@@ -158,7 +158,7 @@ else:
             snapshot, act = shell_desktop()
             read_all = lambda: snapshot("ALL", [], [])[1]
             read_all()
-            assert snapshot.layout == [[-420, 90], [-1000, 0, 1000, 800, -1000, 20, 1000, 780],
+            assert snapshot.layout == [[-420, 90, 1], [-1000, 0, 1000, 800, -1000, 20, 1000, 780],
                                        [0, 0, 1000, 800, 0, 20, 1000, 780]], snapshot.layout
             assert act(4, read_all()[0], "MOVE", -650, 80, 0, 0)
             assert read_all()[0][1] == -650

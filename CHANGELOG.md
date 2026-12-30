@@ -4,6 +4,10 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## Next
 
+- Linux: mascots reach the true screen edges on GNOME.
+- Linux: menus close when you click outside them.
+- Linux: mascots no longer stand on the desktop icons layer.
+
 - Linux: on GNOME, Koaibo now runs in compatibility mode, which fixes blank buttons.
 - Linux: right-click menus and the Koaibo window menu work on GNOME.
 

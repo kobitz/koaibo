@@ -301,8 +301,9 @@ export default class WindowEdges extends Extension {
     Layout() {
         if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter) return [];
         const workspace = global.workspace_manager.get_active_workspace();
-        const [x, y] = global.get_pointer();
-        const rows = [[x, y]];
+        const [x, y, state] = global.get_pointer();
+        const buttons = Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON3_MASK;
+        const rows = [[x, y, state & buttons ? 1 : 0]];
         for (let i = 0; i < global.display.get_n_monitors(); i++) {
             const b = global.display.get_monitor_geometry(i);
             const r = workspace.get_work_area_for_monitor(i);
@@ -376,6 +377,8 @@ export default class WindowEdges extends Extension {
         for (const window of windows.reverse()) {
             if ((!window.showing_on_its_workspace() && !window.minimized) || window.get_pid() === pid)
                 continue;
+            // Desktop icons and other helpers cover the screen without being visible windows.
+            if (window.customJS_ding || window.is_skip_taskbar?.()) continue;
             if (![Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG]
                 .includes(window.get_window_type()))
                 continue;

@@ -35,9 +35,25 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
     volatile boolean above = true;
 
     @Override public void setMascotLayer(boolean onTop) {
-        if (!WL) { setAlwaysOnTop(onTop); return; }
+        if (!WL) {
+            Type wanted = typeFor(onTop);
+            if (getType() != wanted) {
+                // The type is fixed while a native window exists, so rebuild it.
+                boolean visible = super.isVisible();
+                removeNotify();
+                setType(wanted);
+                maskAlpha = null;
+                if (visible) { setVisible(true); updateImage(); }
+            }
+            setAlwaysOnTop(onTop);
+            return;
+        }
         above = onTop;
         if (surface != null) surface.changed();
+    }
+    /** X11 window managers keep managed windows on screen; a popup is left where we put it. */
+    private static Type typeFor(boolean onTop) {
+        return !WL && onTop && com.sun.jna.Platform.isLinux() ? Type.POPUP : Type.NORMAL;
     }
     @Override public boolean isVisible() { return WL ? shown : super.isVisible(); }
     @Override public boolean isShowing() { return WL ? shown : super.isShowing(); }
@@ -53,6 +69,7 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	public GenericTranslucentWindow() {
 		super(WL ? null : WindowUtils.getAlphaCompatibleGraphicsConfiguration());
 		this.init();
+		setType(typeFor(true));
 
 		this.panel = new JPanel() {
 			/**
@@ -155,12 +172,25 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 
 	public void updateImage() {
         if (WL) { surface.changed(); return; }
-        if (!sameMask(image.getManagedImage())) {
-            try { WindowUtils.setWindowMask(this, image.getIcon()); }
-            catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
-            validate();
-        }
-        if (surface != null) surface.changed();
-		this.repaint();
+        if (sameMask(image.getManagedImage())) { present(null); return; }
+        present(image);
 	}
+
+    // Reshaping an X11 window discards pixels, so shape and paint in the same event.
+    private void present(GenericNativeImage reshape) {
+        Runnable draw = () -> {
+            if (reshape != null) {
+                try { WindowUtils.setWindowMask(this, reshape.getIcon()); }
+                catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
+                validate();
+            }
+            if (surface != null) surface.changed();
+            if (panel.isShowing()) {
+                panel.paintImmediately(0, 0, panel.getWidth(), panel.getHeight());
+                java.awt.Toolkit.getDefaultToolkit().sync();
+            } else repaint();
+        };
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) draw.run();
+        else javax.swing.SwingUtilities.invokeLater(draw);
+    }
 }

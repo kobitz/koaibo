@@ -248,6 +248,23 @@ public final class LinuxWindows {
         if (wayland) updateLayout(current.displays);
     }
 
+    private static volatile boolean pressed;
+    private static boolean wasPressed;
+
+    // A click on the desktop or another app never reaches XWayland, so Swing menus stay open.
+    private static void dismissMenus(java.awt.Point pointer) {
+        boolean down = pressed, clicked = down && !wasPressed;
+        wasPressed = down;
+        if (!clicked || pointer == null) return;
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            var menus = javax.swing.MenuSelectionManager.defaultManager();
+            if (menus.getSelectedPath().length == 0) return;
+            for (var window : java.awt.Window.getWindows())
+                if (window.isShowing() && window.getBounds().contains(pointer)) return;
+            menus.clearSelectedPath();
+        });
+    }
+
     static Snapshot parse(String line) {
         int separator = line.indexOf('|');
         String workspace = separator < 0 ? "test" : line.substring(0, separator);
@@ -259,7 +276,10 @@ public final class LinuxWindows {
             workspace = workspace.substring(0, at);
             for (int i = 0; i < rows.length; i++) {
                 int[] v = java.util.Arrays.stream(rows[i].split(",")).mapToInt(Integer::parseInt).toArray();
-                if (i == 0 && v.length == 2) pointer = new java.awt.Point(v[0], v[1]);
+                if (i == 0 && (v.length == 2 || v.length == 3)) {
+                    pointer = new java.awt.Point(v[0], v[1]);
+                    pressed = v.length == 3 && v[2] != 0;
+                }
                 if (i > 0 && v.length == 8 && v[2] > 0 && v[3] > 0) {
                     Rectangle screen = new Rectangle(v[0], v[1], v[2], v[3]);
                     Rectangle work = screen.intersection(new Rectangle(v[4], v[5], v[6], v[7]));
@@ -305,6 +325,7 @@ public final class LinuxWindows {
                         latest = parse(line);
                         if (wayland && latest.pointer != null)
                             com.group_finity.mascot.environment.Environment.desktopPointer(latest.pointer);
+                        dismissMenus(latest.pointer);
                         received = System.nanoTime();
                         respond(output);
                     }
