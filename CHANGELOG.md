@@ -4,6 +4,8 @@ Per-version release history for koaibo. Windows installers ship from **github.co
 
 ## v2.2.2
 
+- Linux: GNOME runs in compatibility mode again, so right-click menus open at the mascot, no longer raise the controls window, and mascots can pass the top of the screen.
+- Linux: fixed mascots blinking on every frame change in compatibility mode.
 - Keep mascot and application menus separate: the Windows tray menu remains tied to tray-icon clicks, and a Wayland mascot right-click no longer raises the controls window.
 
 ## v2.2.1

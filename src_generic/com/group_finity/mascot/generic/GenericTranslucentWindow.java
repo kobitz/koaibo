@@ -99,9 +99,12 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
             if (b) surface.start();
             return;
         }
+		// JNA's X11 transparency clears the window, then draws over a second connection, so every
+		// frame blinks. Java's own per-pixel translucency draws offscreen and copies once.
+		if (b && com.sun.jna.Platform.isLinux()) setBackground(new java.awt.Color(0, 0, 0, 0));
 		super.setVisible(b);
 		if (b) {
-			WindowUtils.setWindowTransparent(this, true);
+			if (!com.sun.jna.Platform.isLinux()) WindowUtils.setWindowTransparent(this, true);
             if (surface != null) surface.start();
 		}
 	}

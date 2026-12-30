@@ -28,6 +28,11 @@ if [ "$#" -gt 0 ] && [ "$1" = "--editor" ]; then
     jar=mascot-editor.jar
     shift
 fi
+# GNOME does not let a native Wayland client place its own windows or menus, so it runs
+# through XWayland unless KOAIBO_WAYLAND=1 asks otherwise.
+if [ "${KOAIBO_WAYLAND:-auto}" = auto ] && [ -n "${DISPLAY:-}" ]; then
+    case "${XDG_CURRENT_DESKTOP:-}" in *GNOME*) KOAIBO_WAYLAND=0 ;; esac
+fi
 if [ "${KOAIBO_WAYLAND:-auto}" = 1 ] || [ "${XDG_SESSION_TYPE:-}" = wayland ] || \
     { [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
     if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${KOAIBO_WAYLAND:-auto}" != 0 ] && \

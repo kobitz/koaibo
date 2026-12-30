@@ -20,7 +20,7 @@ cp "$work/java-stub" "$work/bin/java"
 run_case() {
     local name=$1
     shift
-    env -i PATH="$work/bin:/usr/bin:/bin" HOME="$work/home" "$@" "$work/koaibo" >"$work/$name.out"
+    env -i PATH="$work/bin:/usr/bin:/bin" HOME="$work/home" JAVA_HOME="$work" "$@" "$work/koaibo" >"$work/$name.out"
 }
 contains() {
     grep -Fq -- "$2" "$work/$1.out" || { cat "$work/$1.out"; echo "Missing '$2' in $1 case" >&2; exit 1; }
@@ -34,6 +34,11 @@ contains wayland-with-display "java=$work/jbr/bin/java"
 contains wayland-with-display 'args=-Djava.awt.headless=false -Dawt.toolkit.name=WLToolkit -Dkoaibo.wl=true'
 contains wayland-with-display 'DISPLAY='
 contains wayland-with-display 'KOAIBO_WAYLAND=1'
+
+run_case gnome-default XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME DISPLAY=:99 WAYLAND_DISPLAY=wayland-1
+contains gnome-default "java=$work/bin/java"
+contains gnome-default 'DISPLAY=:99'
+not_contains gnome-default '-Dkoaibo.wl=true'
 
 run_case forced-native-on-x11 XDG_SESSION_TYPE=x11 DISPLAY=:99 WAYLAND_DISPLAY=wayland-1 KOAIBO_WAYLAND=1
 contains forced-native-on-x11 "java=$work/jbr/bin/java"
