@@ -116,8 +116,10 @@ for session in x11 wayland; do
         export XDG_SESSION_TYPE="$session"
         if [[ "$session" == wayland ]]; then
             export WAYLAND_DISPLAY=wayland-test
+            # This Xvfb test has no Wayland compositor; exercise the explicit fallback.
+            export KOAIBO_WAYLAND=0
         else
-            unset WAYLAND_DISPLAY
+            unset WAYLAND_DISPLAY KOAIBO_WAYLAND
         fi
         export JAVA_TOOL_OPTIONS="-Duser.home=$runtime/home"
         exec ./koaibo
