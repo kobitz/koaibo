@@ -94,19 +94,6 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 		if (!com.sun.jna.Platform.isLinux()) System.setProperty("sun.java2d.opengl", "true");
 	}
 
-	/**
-	 * A resized X11 window is empty until it is repainted, so on Linux the window only grows, in
-	 * steps, and smaller frames leave a transparent click-through margin.
-	 */
-	@Override
-	public void setBounds(int x, int y, int width, int height) {
-		if (com.sun.jna.Platform.isLinux() && !WL && width > 0 && height > 0) {
-			width = Math.max(getWidth(), (width + 63) / 64 * 64);
-			height = Math.max(getHeight(), (height + 63) / 64 * 64);
-		}
-		super.setBounds(x, y, width, height);
-	}
-
 	@Override
 	public void setVisible(final boolean b) {
         // GTK owns the toplevel. Do not map a second Swing window at compositor-selected coordinates.
