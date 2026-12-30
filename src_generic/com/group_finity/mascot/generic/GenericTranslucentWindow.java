@@ -179,17 +179,41 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
         present(image);
 	}
 
-    // Reshaping an X11 window discards pixels, so shape and paint in the same event.
+    // Swing clears a translucent window on screen before painting it, which shows as a blink.
+    // Replace the pixels in one copy instead. Expose events still go through paintComponent.
+    private void overwrite() {
+        GenericNativeImage displayed = getImage();
+        java.awt.Graphics2D g = (java.awt.Graphics2D) panel.getGraphics();
+        if (displayed == null || g == null) { repaint(); return; }
+        try {
+            java.awt.image.BufferedImage frame = displayed.getManagedImage();
+            g.setComposite(java.awt.AlphaComposite.Src);
+            g.drawImage(frame, 0, 0, null);
+            // A smaller frame must not leave the previous one around its edges.
+            g.setColor(new java.awt.Color(0, 0, 0, 0));
+            if (panel.getWidth() > frame.getWidth())
+                g.fillRect(frame.getWidth(), 0, panel.getWidth() - frame.getWidth(), panel.getHeight());
+            if (panel.getHeight() > frame.getHeight())
+                g.fillRect(0, frame.getHeight(), panel.getWidth(), panel.getHeight() - frame.getHeight());
+        } finally { g.dispose(); }
+    }
+
+    // Keep the click region and the pixels in step by updating both in the same event.
     private void present(GenericNativeImage reshape) {
         Runnable draw = () -> {
             if (reshape != null) {
-                try { WindowUtils.setWindowMask(this, reshape.getIcon()); }
-                catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
+                boolean clicksOnly = com.sun.jna.Platform.isLinux()
+                        && LinuxInputShape.apply(this, reshape.getManagedImage());
+                if (!clicksOnly) {
+                    try { WindowUtils.setWindowMask(this, reshape.getIcon()); }
+                    catch (RuntimeException | LinkageError failure) { maskAlpha = null; throw failure; }
+                }
                 validate();
             }
             if (surface != null) surface.changed();
             if (panel.isShowing()) {
-                panel.paintImmediately(0, 0, panel.getWidth(), panel.getHeight());
+                if (com.sun.jna.Platform.isLinux()) overwrite();
+                else panel.paintImmediately(0, 0, panel.getWidth(), panel.getHeight());
                 java.awt.Toolkit.getDefaultToolkit().sync();
             } else repaint();
         };
