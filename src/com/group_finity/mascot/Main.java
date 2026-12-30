@@ -180,8 +180,7 @@ public class Main
     }
     static java.awt.Component waylandMenuParent() {
         if (frame == null || !frame.isShowing()) return null;
-        if ((frame.getExtendedState() & JFrame.ICONIFIED) != 0) frame.setExtendedState(JFrame.NORMAL);
-        frame.toFront();
+        // Keep a mapped owner for the Swing popup without activating the controls window.
         return frame.getRootPane();
     }
 

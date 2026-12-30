@@ -1,4 +1,4 @@
-# Koaibo Linux Support (v2.2.1)
+# Koaibo Linux Support (v2.2.2)
 
 Linux packages are included in this release for Ubuntu GNOME and KDE Plasma on Wayland, plus X11. Linux support is technically viable but has not been fully tested across hardware and desktop sessions.
 
@@ -8,10 +8,10 @@ This x86-64 release targets Ubuntu GNOME and KDE Plasma on Wayland. Use the same
 
 ## Install on Ubuntu 24.04 x86-64
 
-Download **koaibo-2.2.1-linux-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
+Download **koaibo-2.2.2-linux-amd64.deb** from the GitHub release into Downloads. Install it with Ubuntu’s package manager so it can resolve the dependencies.
 
     cd ~/Downloads
-    sudo apt install ./koaibo-2.2.1-linux-amd64.deb
+    sudo apt install ./koaibo-2.2.2-linux-amd64.deb
 
 Open **Koaibo Linux Preview** or **Koaibo Mascot Editor** from Applications. You can also run koaibo or koaibo --editor from a terminal. Launch as your normal desktop user.
 
@@ -43,11 +43,11 @@ The default profile is ~/.local/share/koaibo-preview/profile or $XDG_DATA_HOME/k
 
 ### AppImage alternative
 
-Download **koaibo-2.2.1-linux-x86_64.AppImage** and run it from Downloads.
+Download **koaibo-2.2.2-linux-x86_64.AppImage** and run it from Downloads.
 
     cd ~/Downloads
-    chmod +x koaibo-2.2.1-linux-x86_64.AppImage
-    ./koaibo-2.2.1-linux-x86_64.AppImage
+    chmod +x koaibo-2.2.2-linux-x86_64.AppImage
+    ./koaibo-2.2.2-linux-x86_64.AppImage
 
 The AppImage uses Ubuntu system dependencies, including Python 3.11 or later, Java 21 and Zenity. If dependencies are missing, follow the printed apt command. If FUSE is unavailable add --appimage-extract-and-run to the command. For a desktop without Zenity use a terminal to see any missing dependencies.
 
@@ -58,9 +58,9 @@ The tar.gz version remains a separate manual installation with manual updates. U
 Save the portable archive in Downloads. Open Terminal and run these commands. If the archive has a different version in its filename, use that filename in the tar command.
 
     sudo apt install openjdk-21-jre libwayland-client0 libwayland-cursor0 libwayland-egl1 libxkbcommon0 xdg-desktop-portal-gnome pipewire gir1.2-gstreamer-1.0 gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxtst6 libxkbcommon-x11-0 libx11-xcb1 libxinerama1 python3-xlib python3-gi python3-gi-cairo gir1.2-gtklayershell-0.1 gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libx11-dev libxext-dev libxrender-dev pulseaudio-utils playerctl libgl1 libgl1-mesa-dri libgomp1 libvulkan1 libsecret-tools gnome-keyring espeak-ng
-    mkdir -p "$HOME/koaibo-linux-2.2.1"
-    tar -xzf "$HOME/Downloads/koaibo-2.2.1-linux.tar.gz" -C "$HOME/koaibo-linux-2.2.1"
-    cd "$HOME/koaibo-linux-2.2.1/koaibo"
+    mkdir -p "$HOME/koaibo-linux-2.2.2"
+    tar -xzf "$HOME/Downloads/koaibo-2.2.2-linux.tar.gz" -C "$HOME/koaibo-linux-2.2.2"
+    cd "$HOME/koaibo-linux-2.2.2/koaibo"
     ./koaibo
 
 Koaibo bundles a native bridge that looks for the unversioned X11 libraries supplied by these Ubuntu development packages.

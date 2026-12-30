@@ -2,6 +2,10 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## v2.2.2
+
+- Keep mascot and application menus separate: the Windows tray menu remains tied to tray-icon clicks, and a Wayland mascot right-click no longer raises the controls window.
+
 ## v2.2.1
 
 - Linux: select native Wayland automatically for Wayland sessions, including sessions that also expose `DISPLAY`. `KOAIBO_WAYLAND=0` keeps the compatibility path available.
