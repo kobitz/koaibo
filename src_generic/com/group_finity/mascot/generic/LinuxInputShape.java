@@ -21,6 +21,7 @@ final class LinuxInputShape {
         int XDefaultScreen(Pointer display);
         NativeLong XInternAtom(Pointer display, String name, boolean onlyIfExists);
         NativeLong XGetSelectionOwner(Pointer display, NativeLong selection);
+        int XSetWindowBackground(Pointer display, NativeLong window, NativeLong pixel);
         int XFlush(Pointer display);
     }
 
@@ -88,6 +89,20 @@ final class LinuxInputShape {
             open = current;
         }
         return result;
+    }
+
+    /**
+     * Fill newly allocated window area with transparency. Java leaves it undefined, so a window
+     * that grows with a larger frame shows leftover memory until the frame is drawn.
+     */
+    static synchronized void clearNewArea(java.awt.Window window) {
+        if (!window.isDisplayable() || !open()) return;
+        try {
+            x11.XSetWindowBackground(display, new NativeLong(Native.getWindowID(window)), new NativeLong(0));
+            x11.XFlush(display);
+        } catch (RuntimeException | LinkageError failure) {
+            unavailable = true;
+        }
     }
 
     static synchronized boolean apply(java.awt.Window window, BufferedImage frame) {

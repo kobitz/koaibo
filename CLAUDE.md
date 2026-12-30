@@ -302,6 +302,7 @@ Chat & AI and Voice & Audio pages are assembled in `SettingsWindow.init()` (not 
 
 ## Patching Notes
 
+- **Linux X11 mascot windows:** keep the content/root panes non-opaque, replace pixels (`Src`) instead of clearing then painting, and only grow the window (a resized X11 window is empty until repainted). Don't reintroduce JNA `setWindowTransparent` on Linux. Test with a pack whose frames vary in size, by dragging it.
 - **Settings, Choose Shimeji and Get Mascots are `JFrame`s** (a `JDialog` has no minimize button). The first two keep blocking `display()` through `WindowSupport.showAndWait`, so they must be closed with `dispose()`, never `setVisible(false)`. They are not modal: `Main` allows one of the pair at a time and un-pauses mascots while it is minimized.
 
 - **Never `setVisible`/`setBackground` a Swing window from the manager thread (Nov 2026 hard freeze).** `AssistantBubble.positionWindow` (called every tick from `Mascot.tick`) used to show a hidden bubble directly; when the EDT was inside `setBackground()`/paint of the same window (screen-change timer, fade) the two threads deadlocked on the AWT tree lock vs the peer lock and the whole app froze (StallWatchdog: `DEADLOCK among threads: AWT-EventQueue-0 ManagerThread`). It now hops to the EDT. Any new off-EDT code that touches a window's visibility must do the same.

@@ -80,7 +80,10 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 			@Override
 			protected void paintComponent(final Graphics g) {
 				GenericNativeImage displayed = getImage();
-				if (displayed != null) g.drawImage(displayed.getManagedImage(), 0, 0, null);
+				if (displayed == null) return;
+				// Linux translucent windows are not always cleared first, so frames would pile up.
+				if (com.sun.jna.Platform.isLinux()) replacePixels((java.awt.Graphics2D) g.create(), displayed);
+				else g.drawImage(displayed.getManagedImage(), 0, 0, null);
 			}
 		};
 		this.setContentPane(this.panel);
@@ -89,6 +92,19 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
 	private void init() {
 		System.setProperty("sun.java2d.noddraw", "true");
 		if (!com.sun.jna.Platform.isLinux()) System.setProperty("sun.java2d.opengl", "true");
+	}
+
+	/**
+	 * A resized X11 window is empty until it is repainted, so on Linux the window only grows, in
+	 * steps, and smaller frames leave a transparent click-through margin.
+	 */
+	@Override
+	public void setBounds(int x, int y, int width, int height) {
+		if (com.sun.jna.Platform.isLinux() && !WL && width > 0 && height > 0) {
+			width = Math.max(getWidth(), (width + 63) / 64 * 64);
+			height = Math.max(getHeight(), (height + 63) / 64 * 64);
+		}
+		super.setBounds(x, y, width, height);
 	}
 
 	@Override
@@ -101,8 +117,14 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
         }
 		// JNA's X11 transparency clears the window, then draws over a second connection, so every
 		// frame blinks. Java's own per-pixel translucency draws offscreen and copies once.
-		if (b && com.sun.jna.Platform.isLinux()) setBackground(new java.awt.Color(0, 0, 0, 0));
+		if (b && com.sun.jna.Platform.isLinux()) {
+			setBackground(new java.awt.Color(0, 0, 0, 0));
+			// An opaque pane paints a white box behind the mascot whenever Swing redraws it.
+			((javax.swing.JComponent) getContentPane()).setOpaque(false);
+			getRootPane().setOpaque(false);
+		}
 		super.setVisible(b);
+		if (b && com.sun.jna.Platform.isLinux()) LinuxInputShape.clearNewArea(this);
 		if (b) {
 			if (!com.sun.jna.Platform.isLinux()) WindowUtils.setWindowTransparent(this, true);
             if (surface != null) surface.start();
@@ -185,6 +207,10 @@ class GenericTranslucentWindow extends JWindow implements TranslucentWindow {
         GenericNativeImage displayed = getImage();
         java.awt.Graphics2D g = (java.awt.Graphics2D) panel.getGraphics();
         if (displayed == null || g == null) { repaint(); return; }
+        replacePixels(g, displayed);
+    }
+
+    private void replacePixels(java.awt.Graphics2D g, GenericNativeImage displayed) {
         try {
             java.awt.image.BufferedImage frame = displayed.getManagedImage();
             g.setComposite(java.awt.AlphaComposite.Src);
