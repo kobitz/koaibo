@@ -54,6 +54,17 @@ wait_for_window() {
     return 1
 }
 
+# An unshaped window reports one full rectangle, so a sprite outline has several.
+has_sprite_clicks() {
+    /usr/bin/python3 -I - "$1" <<'PY'
+import sys
+from Xlib import display
+from Xlib.ext import shape
+window = display.Display().create_resource_object('window', int(sys.argv[1], 16))
+sys.exit(0 if len(window.shape_get_rectangles(shape.SK.Input).rectangles) > 1 else 1)
+PY
+}
+
 wait_for_mascot() {
     local pid="$1" log="$2" window info candidate=
     for (( attempt=0; attempt<40; attempt++ )); do
@@ -70,7 +81,8 @@ wait_for_mascot() {
                grep -q 'Map State: IsViewable' <<<"$info" &&
                grep -q 'Width: 128$' <<<"$info"; then
                 candidate="$info"
-                if grep -qE 'Window shape extents: +[1-9][0-9]*x[1-9]' <<<"$info"; then
+                # Composited windows shape only the clickable region; others cut the window.
+                if grep -qE 'Window shape extents: +[1-9][0-9]*x[1-9]' <<<"$info" || has_sprite_clicks "$window"; then
                     return 0
                 fi
             fi
