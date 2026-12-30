@@ -2,14 +2,13 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.2.1
 
-- Linux: mascots reach the true screen edges on GNOME.
-- Linux: menus close when you click outside them.
-- Linux: mascots no longer stand on the desktop icons layer.
-
-- Linux: on GNOME, Koaibo now runs in compatibility mode, which fixes blank buttons.
-- Linux: right-click menus and the Koaibo window menu work on GNOME.
+- Linux: select native Wayland automatically for Wayland sessions, including sessions that also expose `DISPLAY`. `KOAIBO_WAYLAND=0` keeps the compatibility path available.
+- Linux: place right-click menus at the native mascot click location, fixing popup placement on Wayland.
+- Linux: avoid redundant native-surface resizes and update mascot input regions only when sprite opacity changes.
+- Linux: mascots reach the true screen edges on GNOME, outside clicks close menus, and mascots stay above the desktop icons layer.
+- Linux: the GNOME control window minimizes when closed, and its menus stay interactive in compatibility mode.
 
 ## v2.2.0
 

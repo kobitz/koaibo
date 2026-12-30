@@ -75,13 +75,17 @@ def create_surface(place, key, overlay):
     window.set_skip_taskbar_hint(True)
     window.set_skip_pager_hint(True)
     closed = False
-    def destroy(*_):
-        nonlocal closed, pixels
-        closed = True
-        pixels = None
-    window.connect("destroy", destroy)
     pixels = None
     origin = [0, 0]
+    requested_size = None
+    input_mask = None
+
+    def destroy(*_):
+        nonlocal closed, pixels, input_mask
+        closed = True
+        pixels = None
+        input_mask = None
+    window.connect("destroy", destroy)
     window.connect("notify::scale-factor", lambda *_: window.queue_draw())
     window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK |
                       Gdk.EventMask.POINTER_MOTION_MASK)
@@ -118,13 +122,25 @@ def create_surface(place, key, overlay):
     window.connect("draw", draw)
 
     def present(x, y, width, height, data, above):
-        nonlocal pixels
+        nonlocal pixels, requested_size, input_mask
         if data:
             pixels = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, width, height)
-            window.resize(width, height)
+            size = (width, height)
+            if size != requested_size:
+                window.resize(width, height)
+                requested_size = size
             window.show()
-            region = cairo.Region() if overlay else Gdk.cairo_region_create_from_surface(pixels)
-            window.get_window().input_shape_combine_region(region, 0, 0)
+            if overlay:
+                if input_mask is not False:
+                    window.get_window().input_shape_combine_region(cairo.Region(), 0, 0)
+                    input_mask = False
+            else:
+                # Input shape depends on opaque pixels, not their color or alpha level.
+                mask = (size, bytes(1 if alpha else 0 for alpha in memoryview(data)[3::4]))
+                if mask != input_mask:
+                    region = Gdk.cairo_region_create_from_surface(pixels)
+                    window.get_window().input_shape_combine_region(region, 0, 0)
+                    input_mask = mask
             window.queue_draw()
         attempts = 0
         def settle():

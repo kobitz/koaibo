@@ -1035,7 +1035,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
                         keepOnlyThisDie();
                         if (isDisposed()) return;
                         closeInputPanel();
-                        new MascotPopupMenu( Mascot.this ).show( event.getX( ), event.getY( ) );
+                        new MascotPopupMenu( Mascot.this ).show( event );
                     }
                     catch( final Throwable t )
                     {

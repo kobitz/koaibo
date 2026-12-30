@@ -28,8 +28,10 @@ if [ "$#" -gt 0 ] && [ "$1" = "--editor" ]; then
     jar=mascot-editor.jar
     shift
 fi
-if [ "${XDG_SESSION_TYPE:-}" = wayland ] || { [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
-    if [ -n "${WAYLAND_DISPLAY:-}" ] && { [ -z "${DISPLAY:-}" ] || [ "${KOAIBO_WAYLAND:-0}" = 1 ]; }; then
+if [ "${KOAIBO_WAYLAND:-auto}" = 1 ] || [ "${XDG_SESSION_TYPE:-}" = wayland ] || \
+    { [ "${XDG_SESSION_TYPE:-}" != x11 ] && [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${KOAIBO_WAYLAND:-auto}" != 0 ] && \
+        { [ "${KOAIBO_WAYLAND:-auto}" = 1 ] || [ -z "${DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = wayland ]; }; then
         java="$PWD/jbr/bin/java"
         export KOAIBO_WAYLAND=1
         unset DISPLAY

@@ -116,7 +116,7 @@ final class MascotPopupMenu
         this.m = m;
     }
 
-    void show( final int x, final int y )
+    void show( final MouseEvent mouseEvent )
     {
         final JPopupMenu popup = new JPopupMenu( );
         final ResourceBundle languageBundle = Main.getInstance( ).getLanguageBundle( );
@@ -915,8 +915,7 @@ final class MascotPopupMenu
         // GTK owns the native mascot. Swing popups require a mapped Swing parent on Wayland,
         // but the popup location must still come from the mascot's actual click coordinates.
         final java.awt.Component mascotInvoker = m.getWindow().asComponent();
-        final Point clicked = new Point( x, y );
-        SwingUtilities.convertPointToScreen( clicked, mascotInvoker );
+        final Point clicked = mouseEvent.getLocationOnScreen( );
         java.awt.Rectangle monitor = mascotInvoker.getGraphicsConfiguration().getBounds();
         for( final java.awt.GraphicsDevice device : java.awt.GraphicsEnvironment
                 .getLocalGraphicsEnvironment().getScreenDevices() )

@@ -67,6 +67,13 @@ assert u.candidate([stable_220], "2.1.6-linux-rc.8")[0] == release_220
 assert u.candidate([stable_220], release_220) is None
 assert u.candidate([dict(stable_220, prerelease=True)], "2.1.6-linux-rc.8") is None
 assert u.candidate([dict(stable_220, draft=True)], "2.1.6-linux-rc.8") is None
+release_221 = "2.2.1-linux"
+release_221_name = "koaibo-" + release_221 + ".tar.gz"
+stable_221 = dict(release, tag_name="v2.2.1", prerelease=False, assets=[dict(
+    asset, name=release_221_name,
+    browser_download_url=u.BASE + "v2.2.1/" + release_221_name)])
+assert u.candidate([stable_221], release_220)[0] == release_221
+assert u.candidate([stable_221], release_221) is None
 future = "2.3.0-linux-rc.1"
 future_name = "koaibo-" + future + ".tar.gz"
 beta = dict(release, tag_name="v" + future, prerelease=True, assets=[dict(asset, name=future_name,
