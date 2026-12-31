@@ -117,10 +117,10 @@ jobs:
         shell: powershell
         run: |
           $ProgressPreference = 'SilentlyContinue'
-          $setup = Join-Path $env:RUNNER_TEMP 'koaibo-Setup-2.1.6.exe'
+          $setup = Join-Path $env:RUNNER_TEMP 'koaibo-Setup-2.2.2.exe'
           $support = Join-Path $env:RUNNER_TEMP 'koaibo-support'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/kobitz/koaibo/releases/download/v2.1.6/koaibo-Setup-2.1.6.exe' -OutFile $setup
-          $expected = '12393D7E9B7F397495625074C63C59621D9C2C60FB23119283BEFA1F45BDDED6'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/kobitz/koaibo/releases/download/v2.2.2/koaibo-Setup-2.2.2.exe' -OutFile $setup
+          $expected = 'B1534E83EB5DBE6D8DB5385C60FB3DDF744F4AA43CF9D4CD027568001BAB83F7'
           if ((Get-FileHash -LiteralPath $setup).Hash -ne $expected) { throw 'Windows support installer SHA-256 mismatch.' }
           $process = Start-Process -FilePath $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
             '/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/NOICONS','/NORESTART',
@@ -133,6 +133,19 @@ jobs:
           ant jar
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & .\installer\test-upgrade.ps1 -Launch4j (Join-Path $env:RUNNER_TEMP 'launch4j\launch4jc.exe') -SupportDir (Join-Path $env:RUNNER_TEMP 'koaibo-support')
+      - name: Build release installer
+        shell: powershell
+        run: |
+          $version = ([xml](Get-Content -LiteralPath build.xml -Raw)).SelectSingleNode("/project/property[@name='version']").value
+          & .\installer\stage-binaries.ps1 -Launch4j (Join-Path $env:RUNNER_TEMP 'launch4j\launch4jc.exe')
+          & .\installer\build-installer.ps1 -Version $version -SupportDir (Join-Path $env:RUNNER_TEMP 'koaibo-support')
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-release
+          path: |
+            dist/koaibo-Setup-*.exe
+            dist/release-input/Mascot Editor.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
         with:

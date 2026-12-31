@@ -2,7 +2,7 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
-## Next
+## v2.2.3
 
 - A mascot with missing or unplayable sounds now runs without them and warns once, instead of failing to load.
 
