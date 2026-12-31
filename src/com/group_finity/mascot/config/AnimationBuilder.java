@@ -24,6 +24,7 @@ import com.group_finity.mascot.hotspot.Hotspot;
 import com.group_finity.mascot.image.ImagePairLoader;
 import com.group_finity.mascot.image.ImagePairLoader.Filter;
 import com.group_finity.mascot.script.Variable;
+import com.group_finity.mascot.sound.MissingSounds;
 import com.group_finity.mascot.sound.SoundLoader;
 /**
  * Original Author: Yuki Yamada of Group Finity (http://www.group-finity.com/Shimeji/)
@@ -193,8 +194,10 @@ public class AnimationBuilder
             }
             catch( Exception e )
             {
-                log.log( Level.SEVERE, "Failed to load sound: {0}", soundText );
-                throw new IOException( Main.getInstance( ).getLanguageBundle( ).getString( "FailedLoadSoundErrorMessage" ) + soundText );
+                // A missing or unplayable sound must not stop the mascot loading.
+                if( MissingSounds.record( imageSet, soundText ) )
+                    log.log( Level.WARNING, "Failed to load sound: " + soundText, e );
+                soundText = null;
             }
         }
 

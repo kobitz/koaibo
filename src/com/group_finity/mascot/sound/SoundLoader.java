@@ -18,10 +18,23 @@ public class SoundLoader
         if( Sounds.contains( name + volume ) )
             return;
         
-        AudioInputStream audioInputStream = AudioSystem.getAudioInputStream( new File( name ) );
-        final Clip clip = AudioSystem.getClip( );
-        clip.open( audioInputStream );
-        ( (FloatControl) clip.getControl( FloatControl.Type.MASTER_GAIN ) ).setValue( volume );
+        final Clip clip;
+        try( AudioInputStream audioInputStream = AudioSystem.getAudioInputStream( new File( name ) ) )
+        {
+            clip = AudioSystem.getClip( );
+            boolean ready = false;
+            try
+            {
+                clip.open( audioInputStream );
+                ( (FloatControl) clip.getControl( FloatControl.Type.MASTER_GAIN ) ).setValue( volume );
+                ready = true;
+            }
+            finally
+            {
+                if( !ready )
+                    clip.close( );
+            }
+        }
         clip.addLineListener( new LineListener( )
         {
             @Override

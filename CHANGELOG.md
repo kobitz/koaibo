@@ -2,6 +2,10 @@
 
 Per-version release history for koaibo. Windows installers ship from **github.com/kobitz/koaibo/releases**; this file and the GitHub release notes are the changelog of record. Release mechanics live in `CLAUDE.md` → Distribution / Releases.
 
+## Next
+
+- A mascot with missing or unplayable sounds now runs without them and warns once, instead of failing to load.
+
 ## v2.2.2
 
 - Linux: GNOME runs in compatibility mode again, so right-click menus open at the mascot, no longer raise the controls window, and mascots can pass the top of the screen.

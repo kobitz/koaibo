@@ -4828,6 +4828,7 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         if (set.equals(transformOrigin)) transformOrigin = null;
         refreshScaleRenderMode( );
         if(changed) {
+            com.group_finity.mascot.sound.MissingSounds.warnIfAny(set);
             liveChat.refreshVoiceMode();
             if (!isItemMascot() && !java.util.Objects.equals(previousBattleSet, battleImageSet)
                 && health.setMaximum(configuredHitPoints(battleImageSet))) {

@@ -634,6 +634,7 @@ public class Manager {
 			this.getRemoved().remove(mascot);
 		}
 		mascot.setManager(this);
+		com.group_finity.mascot.sound.MissingSounds.warnIfAny(mascot.getImageSet());
 	}
 
 	public void remove(final Mascot mascot) {

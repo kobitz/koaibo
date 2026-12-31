@@ -90,3 +90,4 @@ com.group_finity.mascot.assistant.LinuxMonitorCaptureTest
 com.group_finity.mascot.environment.LinuxSensorsTest
 com.group_finity.mascot.invent.InventTest
 com.group_finity.mascot.config.WindowActionTest
+com.group_finity.mascot.sound.MissingSoundsTest
