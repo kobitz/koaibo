@@ -129,6 +129,8 @@ public class RollingDie extends ActionBase {
 
     public boolean isMenuRoll() { return launch != null; }
 
+    public int sides() { return solid == null ? 0 : solid.sides; }
+
     /** Copy the source die's evaluated properties, independent of XML expressions or cursor motion. */
     public void prepareReroll(RollingDie source, double vx, double vy) {
         launch = new Launch(source.settings, vx, vy);
@@ -361,10 +363,7 @@ public class RollingDie extends ActionBase {
 
     private void announce(int value) {
         if (getMascot().recordDiceRollResult(value)) return;
-        String text = Integer.toString(value);
-        if (solid.sides == 20 && value == 20) text = "Natural 20!";
-        else if (solid.sides == 20 && value == 1) text = "Natural 1...";
-        getMascot().showDiceRollResult(text);
+        getMascot().showOwnDiceRoll(value, solid.sides);
     }
 
 }

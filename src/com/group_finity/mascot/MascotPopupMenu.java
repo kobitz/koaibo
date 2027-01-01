@@ -677,10 +677,11 @@ final class MascotPopupMenu
                 JMenuItem choice = new JMenuItem(label);
                 choice.addActionListener(e -> {
                     var manager = m.getManager();
-                    if (manager != null) manager.requestDiceRoll(m, rolls);
+                    if (manager != null) manager.requestDiceRoll(m, rolls, DiceScore.Mode.SUM);
                 });
                 dice.add(choice);
             }
+            addDiceScoring(dice);
             DiceThemeMenu.addTo(dice, m);
             popup.add(dice);
         }
@@ -1087,5 +1088,42 @@ final class MascotPopupMenu
             }
             event.consume();
         }
+    }
+
+    /** Advantage and disadvantage for a d20, and the bonus saved for this kind of die. */
+    private void addDiceScoring(JMenu dice) {
+        var main = Main.getInstance();
+        if (!(m.getBehavior() instanceof com.group_finity.mascot.behavior.UserBehavior user
+            && user.getAction() instanceof com.group_finity.mascot.action.RollingDie die)) return;
+        dice.addSeparator();
+        if (die.sides() == 20) {
+            for (DiceScore.Mode mode : new DiceScore.Mode[] {DiceScore.Mode.ADVANTAGE, DiceScore.Mode.DISADVANTAGE}) {
+                JMenuItem choice = new JMenuItem(mode == DiceScore.Mode.ADVANTAGE
+                    ? main.getLanguageString("DiceRollAdvantage", "Roll with Advantage")
+                    : main.getLanguageString("DiceRollDisadvantage", "Roll with Disadvantage"));
+                choice.addActionListener(e -> {
+                    var manager = m.getManager();
+                    if (manager != null) manager.requestDiceRoll(m, 2, mode);
+                });
+                dice.add(choice);
+            }
+        }
+        int current = DiceScore.bonus(main.getProperties(), m.getImageSet());
+        String title = main.getLanguageString("DiceRollBonus", "Bonus");
+        JMenu bonus = new JLongMenu(current == 0 ? title : title + " (" + DiceScore.signed(current) + ")",
+            2 * DiceScore.MAX_BONUS + 1);
+        for (int value = DiceScore.MAX_BONUS; value >= -DiceScore.MAX_BONUS; value--) {
+            int chosen = value;
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(value == 0
+                ? main.getLanguageString("DiceRollNoBonus", "None") : DiceScore.signed(value), value == current);
+            item.addActionListener(e -> {
+                String key = DiceScore.bonusKey(m.getImageSet());
+                if (chosen == 0) main.getProperties().remove(key);
+                else main.getProperties().setProperty(key, Integer.toString(chosen));
+                main.updateConfigFile();
+            });
+            bonus.add(item);
+        }
+        dice.add(bonus);
     }
 }

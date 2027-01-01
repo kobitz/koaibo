@@ -23,10 +23,14 @@ final class DiceRollGroup {
 
     private final List<Mascot> members;
     private final int[] faces;
+    private final DiceScore.Mode mode;
+    private final int sides;
     private boolean active = true;
     private boolean reported;
 
-    DiceRollGroup(List<Mascot> members) {
+    DiceRollGroup(List<Mascot> members, DiceScore.Mode mode, int sides) {
+        this.mode = mode;
+        this.sides = sides;
         this.members = List.copyOf(members);
         faces = new int[members.size()];
     }
@@ -38,7 +42,7 @@ final class DiceRollGroup {
             && mascot.getBehavior() instanceof UserBehavior user && user.getAction() instanceof RollingDie;
     }
 
-    static void start(Manager manager, Mascot source, int count) {
+    static void start(Manager manager, Mascot source, int count, DiceScore.Mode mode) {
         if (count < 1 || count > MAX_DICE || source.getManager() != manager || !canRoll(source)) return;
         source.keepOnlyThisDie();
         if (!(source.getBehavior() instanceof UserBehavior previous) || !(previous.getAction() instanceof RollingDie die)) return;
@@ -95,7 +99,7 @@ final class DiceRollGroup {
             source.setPaused(false);
             source.setAnimating(true);
             CollisionRegistry.remove(source.getId());
-            if (count > 1) new DiceRollGroup(members).publish(manager);
+            if (count > 1) new DiceRollGroup(members, mode, die.sides()).publish(manager);
         } catch (BehaviorInstantiationException | CantBeAliveException | RuntimeException failure) {
             disposeCopies(members);
             if (!behaviors.isEmpty() && source.getBehavior() == behaviors.get(0) && !source.isDisposed()) {
@@ -123,13 +127,11 @@ final class DiceRollGroup {
         int index = members.indexOf(member);
         if (!active || reported || index < 0) return;
         faces[index] = face;
-        int total = 0;
-        for (int value : faces) {
+        for (int value : faces)
             if (value == 0) return;
-            total += value;
-        }
         reported = true;
-        original().showDiceRollResult("Total " + total);
+        int bonus = DiceScore.bonus(Main.getInstance().getProperties(), original().getImageSet());
+        original().showDiceRollResult(DiceScore.text(faces, mode, bonus, sides));
     }
 
     void keep(Mascot survivor) {

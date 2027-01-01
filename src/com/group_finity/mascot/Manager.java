@@ -129,7 +129,7 @@ public class Manager {
 	private volatile java.util.Map<String,List<Mascot>> affordanceIndex =
 		java.util.Collections.emptyMap();
 
-	private record DiceRollRequest(Mascot mascot, int count) { }
+	private record DiceRollRequest(Mascot mascot, int count, DiceScore.Mode mode) { }
 	private final java.util.concurrent.ConcurrentLinkedQueue<DiceRollRequest> diceRolls =
 		new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -239,8 +239,8 @@ public class Manager {
 		}
 	}
 
-	void requestDiceRoll(Mascot mascot, int count) {
-		diceRolls.add(new DiceRollRequest(mascot, count));
+	void requestDiceRoll(Mascot mascot, int count, DiceScore.Mode mode) {
+		diceRolls.add(new DiceRollRequest(mascot, count, mode));
 	}
 
     // The compiled cache belongs to this thread. Only warm a cold scene,
@@ -278,7 +278,7 @@ public class Manager {
 
 		// Start all dice before the population snapshot so each gets the same first tick.
 		for (DiceRollRequest request; (request = diceRolls.poll()) != null; ) {
-			DiceRollGroup.start(this, request.mascot(), request.count());
+			DiceRollGroup.start(this, request.mascot(), request.count(), request.mode());
 		}
 
 		final List<Mascot> tickList;

@@ -3589,6 +3589,11 @@ public class Mascot implements com.group_finity.mascot.assistant.AssistantHost
         return true;
     }
 
+    public void showOwnDiceRoll(int face, int sides) {
+        int bonus = DiceScore.bonus(Main.getInstance().getProperties(), getImageSet());
+        showDiceRollResult(DiceScore.text(new int[] {face}, DiceScore.Mode.SUM, bonus, sides));
+    }
+
     public synchronized void showDiceRollResult(String text) {
         if (isDisposed()) return;
         lastDiceResult = com.group_finity.mascot.effect.StatusBadge.Model.message(text);

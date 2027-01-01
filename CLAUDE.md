@@ -322,6 +322,8 @@ Chat & AI and Voice & Audio pages are assembled in `SettingsWindow.init()` (not 
 
 ## Dice themes
 
+**Scoring:** `DiceScore` words every result (single, total, advantage/disadvantage) and adds the per-die-type bonus `DiceBonus.set.<imageSet>` (-10..10), which also applies to hand throws. Advantage is a two-die menu roll on a d20; test `DiceScoreTest`.
+
 `dice/DiceTheme` + `DiceThemes` (built-ins in Java, user overrides in `conf/dice-themes.properties`, settings keys `DiceTheme[.set.<imageSet>][.roll.<n|max>]`) + `DieThemePainter`; menu in `DiceThemeMenu`. A null theme takes the unchanged classic render path. Effects stay inside the silhouette so collision is unaffected; a resting die with an animated theme redraws every 120 ms. Format: `docs/DICE_THEMES.md`; test `dice/DiceThemeTest`.
 
 ## Current Mascots
