@@ -41,7 +41,7 @@ Copy-Item -LiteralPath "$work\img\koaibo\shime1.png" -Destination $withdrawn
 [IO.File]::WriteAllText("$withdrawn\conf\actions.xml",'<Actions/>')
 $allowlist = Join-Path $work 'installer\mascots.txt'
 Add-Content $allowlist 'Withdrawn'
-$app = Join-Path $work 'app'
+$app = Join-Path $work ('app-' + [char]::ConvertFromUtf32(0x1F451))
 function Install-Version($version) {
     & $builder -Version $version -Test *> (Join-Path $work "build-$version.log")
     $setup = Join-Path $work "dist\koaibo-Setup-$version-TEST.exe"
