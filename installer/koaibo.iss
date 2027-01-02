@@ -266,6 +266,21 @@ begin
   end;
 end;
 
+function RunJava(const AppDir, Java, Params: String; Visible: Boolean; var ExitCode: Integer): Boolean;
+var
+  cmd: String;
+  showCmd: Integer;
+begin
+  // Pass Java's executable and working directory through PowerShell's Unicode-aware process handling.
+  cmd := '$ErrorActionPreference = ''Stop''; Set-Location -LiteralPath ' + PsQuote(AppDir) +
+         '; & ' + PsQuote(Java) + ' ' + Params + '; exit $LASTEXITCODE';
+  showCmd := SW_HIDE;
+  if Visible then showCmd := SW_SHOWNORMAL;
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -ExecutionPolicy Bypass -Command "' + cmd + '"', '', showCmd,
+    ewWaitUntilTerminated, ExitCode);
+end;
+
 procedure VerifyJava;
 var
   rc: Integer;
@@ -275,7 +290,7 @@ begin
   java := appDir + '\jre\bin\java.exe';
   if not FileExists(appDir + '\jre\bin\javaw.exe') or
      not FileExists(java) or
-     not Exec(java, '--dry-run -jar koaibo.jar', appDir, SW_HIDE, ewWaitUntilTerminated, rc) or
+     not RunJava(appDir, java, '--dry-run -jar koaibo.jar', False, rc) or
      (rc <> 0) then
     RaiseException('Cannot start koaibo with the installed Java runtime. Repair the runtime with the offline installer.');
 end;
@@ -293,9 +308,8 @@ begin
   WizardForm.StatusLabel.Caption := 'Downloading and verifying the local AI model...';
   java := appDir + '\jre\bin\java.exe';
   rc := -1;
-  if not FileExists(java) or not Exec(java,
-       '-cp koaibo.jar com.group_finity.mascot.assistant.EmbeddedModelDownload',
-       appDir, SW_SHOWNORMAL, ewWaitUntilTerminated, rc) or (rc <> 0) then
+  if not FileExists(java) or not RunJava(appDir, java,
+       '-cp koaibo.jar com.group_finity.mascot.assistant.EmbeddedModelDownload', True, rc) or (rc <> 0) then
     SuppressibleMsgBox('The local AI download did not finish. You can retry from Settings > Chat & AI > Provider & Models. Choose Built-in llama.cpp and Download Gemma 4 E2B IT QAT.',
       mbInformation, MB_OK, IDOK);
 end;
